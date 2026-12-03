@@ -312,7 +312,7 @@
       <div class="tKick">ACE OPEN</div>
       <h1 class="tLogo"><span>TENNIS</span><b>テニス</b></h1>
       <button id="tPlay" class="tPlay">▶ プレイ</button>
-      <div class="tTap">タップしてスタート</div>
+      <div class="tTap">画面をタップで音楽／プレイで試合へ</div>
       <button id="tMusic" class="tMusic">♪ 音楽 ON</button>
       <nav class="tSub"><a href="#" id="tRank">ランキング</a><a href="#" id="tOnline">オンライン</a><a href="learn.html">動き方</a><a href="?viewer">モーション確認</a></nav>
     </div>
@@ -506,7 +506,7 @@ function playHit(power = 1){
 // タイトルとメニューで流す音楽：128BPM、Am-F-C-G の4小節ループ（キック・スネア・ハイハット・ベース・アルペジオ・パッド）
 const music = { on: false, timer: null, step: 0, next: 0, bus: null };
 function musicStart(){
-  const a = audio(); if (!a || music.on) return;
+  const a = audio(); if (!a || music.on) return; if (a.state !== 'running') { a.resume().then(() => { if (!music.on) musicStart(); }).catch(() => {}); return; }
   try { if (lsGet('tennis-music', '1') === '0') return; } catch (e) {}
   music.on = true; music.bus = a.createGain(); music.bus.gain.setValueAtTime(0.0001, a.currentTime); music.bus.gain.exponentialRampToValueAtTime(0.22, a.currentTime + 0.8); music.bus.connect(a.destination);
   music.step = 0; music.next = a.currentTime + 0.05;
@@ -678,7 +678,12 @@ function wipe(cb){
 { const t = document.getElementById('title');
   if (VIEWER || /[?&](host|join|localsig|room)/.test(location.search)) t.classList.add('hidden');
   const go = () => { audio(); musicStart(); wipe(() => { t.classList.add('hidden'); menu.classList.remove('hidden'); }); };
-  t.onclick = e => { if (e.target.closest('a') || e.target.closest('#rankOv')) return; go(); };
+  t.onclick = e => { if (e.target.closest('a') || e.target.closest('#rankOv') || e.target.closest('#tMusic')) return;
+    if (!music.on && !e.target.closest('#tPlay') && lsGet('tennis-music', '1') !== '0') { audio(); musicStart(); return; } // 1回目のタップは音楽だけ
+    go(); };
+  if (!t.classList.contains('hidden')) { try { musicStart(); } catch (e) {} } // 自動再生が許されているブラウザではすぐ流れる
+  const kick = () => { if (!t.classList.contains('hidden') || !menu.classList.contains('hidden')) { audio(); if (music.on && actx && actx.state !== 'running') actx.resume(); else musicStart(); } };
+  addEventListener('keydown', kick, { once: true });
   document.getElementById('tOnline').onclick = e => { e.preventDefault(); audio(); musicStart(); wipe(() => { t.classList.add('hidden'); menu.classList.remove('hidden'); setTimeout(() => document.getElementById('hostBtn').scrollIntoView({ block: 'center' }), 50); }); };
 }
 document.getElementById('rpBadge').onclick = document.getElementById('rpSkip').onclick = () => { if (replay) replay.skip = true; };
@@ -1828,6 +1833,14 @@ plane(160, 160, M('#244a2e'), 0, 0);
 // コート：落ち着いた濃い青のハードコート
 plane(DW * 2 + 4.4, HL * 2 + 7.6, M('#3f7cc4'), 0, 0, 0.02);
 plane(DW * 2, HL * 2, M('#2f66ad'), 0, 0, 0.028);
+{ // 屋根の影：奥のベースライン側にうっすら、手前の端にも少しだけ
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(0,10,30,.32)'); gr.addColorStop(0.55, 'rgba(0,10,30,.26)'); gr.addColorStop(1, 'rgba(0,10,30,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 256);
+  const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  const far = new THREE.Mesh(new THREE.PlaneGeometry(DW * 2 + 6, 9), mat); far.rotation.x = -Math.PI / 2; far.position.set(0, 0.04, -HL - 3.8 + 4.5); far.renderOrder = 2; scene.add(far);
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(HL * 2 + 8, 3.2), mat); side.rotation.x = -Math.PI / 2; side.rotation.z = Math.PI / 2; side.position.set(-DW - 2.2 + 1.6, 0.04, 0); side.renderOrder = 2; scene.add(side);
+}
 const lineMat = M('#ffffff', { roughness: 0.5 });
 const LW = 0.05;
 function cline(x1, z1, x2, z2){
@@ -1989,6 +2002,16 @@ function buildRig(p){
   else if (ch.hair === 'bun') hairX = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), hairM);
   else if (ch.hair === 'bob') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.135, 0.12, 16, 1, true), hairM);
   const band = ch.band ? new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.016, 6, 24), M(ch.band)) : null;
+  { // 顔：頭の前（ローカル −z）に目・まゆ・口を付ける
+    const eyeM = M('#1a1010', { roughness: 0.4 }), browM = M(ch.hairC || '#3b2a1e'), mouthM = M('#8a3a2c'), whiteM = M('#ffffff', { roughness: 0.3 });
+    for (const sx of [-1, 1]) {
+      const wht = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), whiteM); wht.scale.set(1, 1.15, 0.5); wht.position.set(sx * 0.04, 0.012, -0.103); head.add(wht);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), eyeM); eye.scale.z = 0.5; eye.position.set(sx * 0.04, 0.01, -0.113); head.add(eye);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.009, 0.01), browM); brow.position.set(sx * 0.041, 0.045, -0.104); brow.rotation.z = -sx * 0.12; head.add(brow);
+    }
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 6, 12, Math.PI), mouthM); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.04, -0.106); head.add(mouth);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), M(ch.skin || '#f0c8a6')); nose.scale.set(0.8, 1, 0.9); nose.position.set(0, -0.012, -0.114); head.add(nose);
+  }
   const ua = [limbMesh(0.05, shirt), limbMesh(0.05, shirt)], fa = [limbMesh(0.04, skin), limbMesh(0.04, skin)];
   const fistGeo = new THREE.BoxGeometry(0.075, 0.1, 0.085), fists = [new THREE.Mesh(fistGeo, skin), new THREE.Mesh(fistGeo, skin)]; fists.forEach(f => f.castShadow = true);
   const hands = [ball3(0.04, skin), ball3(0.04, skin)], elbows = [ball3(0.045, skin), ball3(0.045, skin)], shoulders = [ball3(0.07, shirt), ball3(0.07, shirt)];
@@ -2042,7 +2065,7 @@ function computePose(p){
   if (st < D && POSES[p.shot]) {
     // スイング：引いた位置 → 打点 → 振り抜き途中 → フィニッシュ
     const P0 = POSES[p.shot], k = st / D, from = p.fromPose || P0.back2;
-    pose = k < 0.12 ? lerpPose(from, P0.hit, k / 0.12) : k < 0.45 ? lerpPose(P0.hit, P0.mid, (k - 0.12) / 0.33) : lerpPose(P0.mid, P0.fol, (k - 0.45) / 0.55);
+    pose = k < 0.12 ? lerpPose(from, P0.hit, k / 0.12, true) : k < 0.45 ? lerpPose(P0.hit, P0.mid, (k - 0.12) / 0.33, true) : lerpPose(P0.mid, P0.fol, 1 - Math.pow(1 - (k - 0.45) / 0.55, 2), true); // 区切りで止まらず、最後だけゆっくり止まる
   } else if (st < D + 0.35 && POSES[p.shot]) {
     pose = lerpPose(POSES[p.shot].fol, READY, (st - D) / 0.35);
   } else if (state === 'serve' && p === servingPlayer() && !tossing) {
@@ -2076,7 +2099,7 @@ function updateRig(R){
   const p = R.p, cp = computePose(p), { ph, mv } = cp;
   // ポーズを毎フレームなめらかに追いかける（急な切り替わりでカクつかないように）
   const tgt = cp.pose, inSwing = (p.st ?? 9) < 0.5;
-  const kk = 1 - Math.exp(-frameDt * (inSwing ? 30 : 16));
+  const kk = 1 - Math.exp(-frameDt * (inSwing ? 26 : 14)); // 毎フレーム少しずつ追いかけて、角をまるめる
   const tl = tgt.l === 'grip' ? null : tgt.l;
   if (!R.sm) R.sm = { h: tgt.h.slice(), r: tgt.r.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, yaw: cp.yaw };
   const sm = R.sm, ap = (a, b) => { for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * kk; };
@@ -2123,7 +2146,7 @@ function updateRig(R){
   R.chest.position.copy(W(0, 0, 1.21)); R.chest.rotation.set(-tilt, heading(twist * 0.85), 0, 'YXZ');
   R.hips.position.copy(W(0, 0, 0.7)); R.hips.rotation.set(0, heading(twist * 0.3), 0);
   setLimb(R.neck, W(0, 0, 1.22), W(0, 0, 1.36));
-  R.head.position.copy(W(0, 0.0, 1.46));
+  R.head.position.copy(W(0, 0.0, 1.46)); R.head.rotation.set(0, heading(twist * 0.5), 0);
   R.hair.position.copy(W(0, -0.015, 1.475)); R.hair.rotation.set(0, heading(twist * 0.5), 0);
   R.hair.rotateX(-0.35 * (1)); // 後頭部側を厚く
   if (R.hairX) {
@@ -2337,8 +2360,8 @@ const POSES = {
 };
 const SHOT_NAME = { fvs: 'フォアボレー', bvs: 'バックボレー', fsl: 'フォアスライス', bsl: 'バックスライス', bs1: 'バックストローク（片手）', bvc: 'バックボレー（正面）', jk: 'エアK！', bjk: 'ジャンプバック！', fs: 'フォアストローク', bs: 'バックストローク', fv: 'フォアボレー', bv: 'バックボレー', sm: 'スマッシュ' };
 function lerp3(a, b, t){ return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
-function lerpPose(A, B, t){
-  t = Math.max(0, Math.min(1, t)); t = t * t * (3 - 2 * t);
+function lerpPose(A, B, t, lin){
+  t = Math.max(0, Math.min(1, t)); if (!lin) t = t * t * (3 - 2 * t);
   const gl = (P0) => P0.l === 'grip' ? [P0.h[0] - 0.02, P0.h[1] - 0.04, P0.h[2] - 0.1] : P0.l;
   const l = (A.l === 'grip' && B.l === 'grip') ? 'grip' : lerp3(gl(A), gl(B), t);
   const o = { h: lerp3(A.h, B.h, t), r: lerp3(A.r, B.r, t), l };
@@ -2349,7 +2372,7 @@ function lerpPose(A, B, t){
 function prepPose(p){
   const P0 = POSES[p.prepType], pr = p.prep || 0;
   if (!P0 || pr <= 0.03) return READY;
-  return pr < 0.65 ? lerpPose(READY, P0.back1, pr / 0.65) : lerpPose(P0.back1, P0.back2, (pr - 0.65) / 0.35);
+  return pr < 0.65 ? lerpPose(READY, P0.back1, Math.min(1, pr / 0.65 * 1.0), true) : lerpPose(P0.back1, P0.back2, (pr - 0.65) / 0.35, true);
 }
 resize();
 

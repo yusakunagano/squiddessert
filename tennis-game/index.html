@@ -71,6 +71,10 @@
   .cc.sel{transform:scale(1);box-shadow:0 0 0 3px #fff,0 0 28px rgba(242,212,61,.8)}
   .cc .cTop{position:relative;height:150px;border-radius:10px;overflow:hidden;background:radial-gradient(circle at 60% 30%,rgba(255,255,255,.6),transparent 60%),linear-gradient(180deg,var(--sh),rgba(0,0,0,.25))}
   .cc .pv{position:absolute;right:-6px;bottom:0;width:160px;height:160px}
+  .cc .cBg{position:absolute;inset:0;width:100%;height:100%}
+  .cc .p3{position:absolute;right:-14px;bottom:-4px;width:170px;height:170px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+  .cc.sel .p3{animation:p3f 2.6s ease-in-out infinite}
+  @keyframes p3f{50%{transform:translateY(-4px)}}
   .cc .cOvr{position:absolute;left:8px;top:6px;z-index:1;display:flex;flex-direction:column;align-items:center;line-height:1;text-shadow:0 1px 0 rgba(255,255,255,.5)}
   .cc .cOvr b{font:900 34px system-ui}
   .cc .cOvr span{font:800 10px system-ui;letter-spacing:.05em;margin-top:3px}
@@ -450,7 +454,7 @@ function charSVG(c){ // 選手の上半身の絵（髪型・肌・シャツ・�
   const val = n => 40 + n * 11; // 能力1〜5 → 51〜95
   grid.innerHTML = CHARS.map((c, i) => { const o = ovr(c), tier = c.jr ? 'jr' : o >= 83 ? 'gold' : o >= 80 ? 'silver' : 'bronze';
     return `<button class="cc ${tier}${i === 0 ? ' sel' : ''}" data-ch="${i}" style="--sh:${c.shirt}">
-      <div class="cTop"><div class="cOvr"><b>${o}</b><span>${c.lefty ? 'LEFT' : 'RIGHT'}</span><span>${c.oneBH ? '1HB' : '2HB'}</span></div>${charSVG(c)}</div>
+      <div class="cTop"><svg class="cBg" viewBox="0 0 200 150" preserveAspectRatio="none"><g fill="rgba(255,255,255,.16)"><path d="M120 0h26L70 150H44z"/><path d="M160 0h12L96 150H84z"/></g><text x="196" y="146" text-anchor="end" font-size="64" font-weight="900" fill="rgba(255,255,255,.18)" font-style="italic">${c.lefty ? 'L' : 'R'}</text></svg><div class="cOvr"><b>${o}</b><span>${c.lefty ? 'LEFT' : 'RIGHT'}</span><span>${c.oneBH ? '1HB' : '2HB'}</span></div>${charSVG(c)}</div>
       <div class="cName">${c.name}</div>
       <div class="cMeta">${c.jr ? '学生・' : ''}${c.sex === 'f' ? '女子' : '男子'}・${Math.round(c.h * 100)}cm</div>
       <div class="cStats">${Object.keys(ST_NAME).map(k => `<div class="${c.st[k] >= 5 ? 'hi' : ''}"><b>${val(c.st[k])}</b><span>${ST_SHORT[k]}</span></div>`).join('')}</div>
@@ -1942,8 +1946,8 @@ ballBlob.rotation.x = -Math.PI / 2; scene.add(ballBlob);
 
 // 選手の3D人形
 const SKIN = '#e2b48c';
-const geoCyl = new THREE.CylinderGeometry(1, 1, 1, 10);
-const geoSph = new THREE.SphereGeometry(1, 14, 10);
+const geoCyl = new THREE.CylinderGeometry(1, 1, 1, 20);
+const geoSph = new THREE.SphereGeometry(1, 20, 14);
 function limbMesh(r, mat){ const m = new THREE.Mesh(geoCyl, mat); m.userData.r = r; m.castShadow = true; return m; }
 function setLimbMesh(m, a, b){ const d = new V3().subVectors(b, a); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); }
 function setLimb(m, a, b){
@@ -2002,21 +2006,22 @@ function buildRig(p){
   else if (ch.hair === 'bun') hairX = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), hairM);
   else if (ch.hair === 'bob') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.135, 0.12, 16, 1, true), hairM);
   const band = ch.band ? new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.016, 6, 24), M(ch.band)) : null;
-  { // 顔：頭の前（ローカル −z）に目・まゆ・口を付ける
+  { // 顔：頭の前（ローカル −z）に目・まゆ・口を付ける（頭は半径で縮めてあるので、その分だけ戻す）
+    const fg = new THREE.Group(); fg.scale.setScalar(1 / 0.115); head.add(fg);
     const eyeM = M('#1a1010', { roughness: 0.4 }), browM = M(ch.hairC || '#3b2a1e'), mouthM = M('#8a3a2c'), whiteM = M('#ffffff', { roughness: 0.3 });
     for (const sx of [-1, 1]) {
-      const wht = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), whiteM); wht.scale.set(1, 1.15, 0.5); wht.position.set(sx * 0.04, 0.012, -0.103); head.add(wht);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), eyeM); eye.scale.z = 0.5; eye.position.set(sx * 0.04, 0.01, -0.113); head.add(eye);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.009, 0.01), browM); brow.position.set(sx * 0.041, 0.045, -0.104); brow.rotation.z = -sx * 0.12; head.add(brow);
+      const wht = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), whiteM); wht.scale.set(1, 1.15, 0.5); wht.position.set(sx * 0.04, 0.012, -0.103); fg.add(wht);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), eyeM); eye.scale.z = 0.5; eye.position.set(sx * 0.04, 0.01, -0.113); fg.add(eye);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.009, 0.01), browM); brow.position.set(sx * 0.041, 0.045, -0.104); brow.rotation.z = -sx * 0.12; fg.add(brow);
     }
-    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 6, 12, Math.PI), mouthM); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.04, -0.106); head.add(mouth);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), M(ch.skin || '#f0c8a6')); nose.scale.set(0.8, 1, 0.9); nose.position.set(0, -0.012, -0.114); head.add(nose);
+    const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 6, 12, Math.PI), mouthM); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.04, -0.106); fg.add(mouth);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), M(ch.skin || '#f0c8a6')); nose.scale.set(0.8, 1, 0.9); nose.position.set(0, -0.012, -0.114); fg.add(nose);
   }
   const ua = [limbMesh(0.05, shirt), limbMesh(0.05, shirt)], fa = [limbMesh(0.04, skin), limbMesh(0.04, skin)];
-  const fistGeo = new THREE.BoxGeometry(0.075, 0.1, 0.085), fists = [new THREE.Mesh(fistGeo, skin), new THREE.Mesh(fistGeo, skin)]; fists.forEach(f => f.castShadow = true);
+  const fistGeo = new THREE.SphereGeometry(0.048, 14, 10).scale(0.85, 1.1, 0.95), fists = [new THREE.Mesh(fistGeo, skin), new THREE.Mesh(fistGeo, skin)]; fists.forEach(f => f.castShadow = true);
   const hands = [ball3(0.04, skin), ball3(0.04, skin)], elbows = [ball3(0.045, skin), ball3(0.045, skin)], shoulders = [ball3(0.07, shirt), ball3(0.07, shirt)];
   const th = [limbMesh(0.075, skin), limbMesh(0.075, skin)], sh = [limbMesh(0.055, skin), limbMesh(0.055, skin)], knees = [ball3(0.06, skin), ball3(0.06, skin)];
-  const shoes = [new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.27), shoe), new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.27), shoe)];
+  const shoeGeo = new THREE.SphereGeometry(1, 16, 10).scale(0.058, 0.045, 0.14), shoes = [new THREE.Mesh(shoeGeo, shoe), new THREE.Mesh(shoeGeo, shoe)];
   shoes.forEach(s => s.castShadow = true);
   // ラケット
   const racket = new THREE.Group();
@@ -2227,6 +2232,29 @@ function labelFor(R){
 }
 const tmpV = new V3();
 let lastPadServe = null, frameDt = 1 / 60;
+// 選手カードの絵：試合と同じ3Dの選手を、ライトを当てて正面ななめから撮る
+setTimeout(function makePortraits(){
+  try {
+    const W0 = 512, rd = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); rd.setSize(W0, W0); rd.setPixelRatio(1);
+    const st = new THREE.Scene();
+    st.add(new THREE.HemisphereLight('#ffffff', '#55606c', 0.55));
+    const key = new THREE.DirectionalLight('#fff4e0', 0.85); key.position.set(2, 3, -3); st.add(key);
+    const rim = new THREE.DirectionalLight('#bfe0ff', 0.6); rim.position.set(-2.5, 2, 2); st.add(rim);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    const keepDt = frameDt; frameDt = 1;
+    document.querySelectorAll('#charGrid [data-ch]').forEach(b => {
+      const c = CHARS[+b.dataset.ch], p = applyChar(mkPlayer(0, 'back', false, c.shirt), c);
+      const R = buildRig(p); scene.remove(R.g); st.add(R.g);
+      for (let i = 0; i < 30; i++) updateRig(R);
+      const hy = (c.h || 1.8) / 1.8;
+      cam.position.set(0.75, 1.6 * hy, -2.3); cam.lookAt(0, 1.3 * hy, 0);
+      rd.render(st, cam); st.remove(R.g);
+      const img = new Image(); img.className = 'p3'; img.src = rd.domElement.toDataURL();
+      const svg = b.querySelector('.pv'); if (svg) svg.replaceWith(img);
+    });
+    frameDt = keepDt; rd.dispose();
+  } catch (e) { console.warn('portrait', e); }
+}, 0);
 function render3d(){
   // 選手リグの同期
   for (let i = rigs.length - 1; i >= 0; i--) if (!players.includes(rigs[i].p)) { scene.remove(rigs[i].g); rigs[i].label && rigs[i].label.remove(); rigs.splice(i, 1); }

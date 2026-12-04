@@ -54,6 +54,14 @@
   #menu .hero{text-align:center;padding:10px 0 2px}
   #menu .kicker{display:inline-block;font:800 12px/1 system-ui;letter-spacing:.35em;color:#0b1a12;background:#f2d43d;padding:6px 10px 6px 14px;border-radius:999px}
   #menu .hero h1{font-size:44px;margin:10px 0 4px;letter-spacing:.06em}
+  .aceLogo{display:inline-grid;grid-template-columns:auto auto;align-items:center;column-gap:10px;padding:6px 4px 0;animation:aceIn .9s cubic-bezier(.2,1.3,.4,1) both}
+  .aceLogo .aBall{width:46px;height:46px;filter:drop-shadow(0 4px 10px rgba(217,242,58,.5));animation:aceSpin 6s linear infinite}
+  .aceLogo .aTxt{display:flex;gap:8px;font:900 italic 46px/1 system-ui;letter-spacing:.02em;transform:skewX(-8deg)}
+  .aceLogo .aTxt b{background:linear-gradient(180deg,#fff 0%,#fff 45%,#cfe3ff 55%,#9fc2ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #0b2a66)}
+  .aceLogo .aTxt b.o{background:linear-gradient(180deg,#fff6c8 0%,#f2d43d 50%,#c9961a 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 3px 0 #6a4a05)}
+  .aceLogo i{grid-column:1/-1;font:800 10px/1 system-ui;letter-spacing:.5em;opacity:.75;margin-top:8px;padding-top:6px;border-top:2px solid;border-image:linear-gradient(90deg,transparent,#f2d43d,transparent) 1;font-style:normal}
+  @keyframes aceIn{from{opacity:0;transform:scale(1.4) translateY(-10px);filter:blur(6px)}}
+  @keyframes aceSpin{to{transform:rotate(360deg)}}
   #menu .hero p{margin:0;opacity:.8;font-size:14px}
   #menu .panel{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:16px}
   #menu .ph{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -67,8 +75,13 @@
   .cc.jr{background:linear-gradient(160deg,#e6fbff 0%,#7fd3e8 35%,#2f8fb0 70%,#c9f3ff 100%)}
   .cc.bronze{background:linear-gradient(160deg,#ffe0c2 0%,#d89a63 35%,#9c6236 70%,#f4c69b 100%)}
   .cc::before{content:'';position:absolute;inset:5px;border-radius:12px;border:2px solid rgba(255,255,255,.55);clip-path:inherit;pointer-events:none}
-  .cc:not(.sel){transform:scale(.9);filter:saturate(.75) brightness(.85)}
-  .cc.sel{transform:scale(1);box-shadow:0 0 0 3px #fff,0 0 28px rgba(242,212,61,.8)}
+  #charGrid{perspective:900px}
+  .cc{transform:perspective(900px) rotateY(calc(var(--ry,0deg) + var(--py,0deg))) rotateX(var(--px,0deg)) translateZ(var(--tz,0px)) scale(var(--sc,1));transition:filter .3s,box-shadow .3s;will-change:transform}
+  .cc:not(.sel){--sc:.9;filter:saturate(.75) brightness(.85)}
+  .cc.sel{--sc:1;box-shadow:0 0 0 3px #fff,0 0 28px rgba(242,212,61,.8)}
+  .cc::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.45) 48%,transparent 62%);background-size:250% 100%;background-position:var(--shine,120%) 0;mix-blend-mode:overlay;clip-path:inherit}
+  .cc.flyIn{animation:ccIn .7s cubic-bezier(.2,1.2,.4,1) both;animation-delay:var(--dl,0s)}
+  @keyframes ccIn{from{opacity:0;transform:perspective(900px) rotateY(-80deg) translateX(120px) translateZ(-200px)}}
   .cc .cTop{position:relative;height:150px;border-radius:10px;overflow:hidden;background:radial-gradient(circle at 60% 30%,rgba(255,255,255,.6),transparent 60%),linear-gradient(180deg,var(--sh),rgba(0,0,0,.25))}
   .cc .pv{position:absolute;right:-6px;bottom:0;width:160px;height:160px}
   .cc .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}
@@ -335,8 +348,7 @@
   <div class="menu hidden" id="menu">
     <div class="mwrap">
       <header class="hero">
-        <div class="kicker">ACE OPEN</div>
-        <h1>🎾 テニス</h1>
+        <div class="aceLogo"><svg viewBox="0 0 40 40" class="aBall"><circle cx="20" cy="20" r="17" fill="#d9f23a"/><path d="M5 14c8 3 10 12 5 21M35 6c-6 7-6 18 0 26" fill="none" stroke="#fff" stroke-width="3"/></svg><div class="aTxt"><b>ACE</b><b class="o">OPEN</b></div><i>TENNIS CHAMPIONSHIP</i></div>
       </header>
       <section class="panel">
         <div class="ph"><span class="num">1</span><h2>選手を選ぶ</h2><span class="pick" id="pickName"></span></div>
@@ -349,6 +361,7 @@
           <div class="opt"><span class="ol">種目</span><div class="seg"><button data-mode="singles" class="sel">シングルス</button><button data-mode="doubles">ダブルス</button></div></div>
           <div class="opt hidden" id="posBox"><span class="ol">ポジション</span><div class="seg"><button data-pos="back" class="sel">後衛</button><button data-pos="front">前衛</button></div></div>
           <div class="opt"><span class="ol">1セット</span><div class="seg"><button data-gps="1" class="sel">1ゲーム</button><button data-gps="3">3ゲーム</button><button data-gps="6">6ゲーム</button></div><span class="on">2セット先取</span></div>
+          <div class="opt"><span class="ol">コート</span><div class="seg"><button data-surf="hard" class="sel">ハード</button><button data-surf="clay">クレー</button><button data-surf="grass">芝</button></div><span class="on" id="surfNote"></span></div>
           <div class="opt"><span class="ol">CPUの強さ</span><div class="seg"><button data-lv="0">やさしい</button><button data-lv="1" class="sel">ふつう</button><button data-lv="2">つよい</button></div></div>
         </div>
       </section>
@@ -404,18 +417,18 @@ let mode = 'singles', pos = 'back', level = 1;
 // 能力1つあたりの効き目は小さめにしてあるので、だれかが一方的に勝つことはない
 // spd=足の速さ, str=ストローク, srv=サーブ, con=ミスの少なさ, net=前に出る, vol=ボレーのうまさ
 const CHARS = [
-  { id: 'mederer', photo: 'img/mederer.jpg', name: 'メデラー', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
-  { id: 'cinnamon', photo: 'img/cinnamon.jpg', name: 'シナモン', sex: 'm', h: 1.91, lefty: false, oneBH: false, hair: 'curly', hairC: '#c0582b', skin: '#f3cfb3', shirt: '#2fbf71', st: { spd: 3, str: 5, srv: 3, con: 3, net: 2, vol: 2 }, note: '長身から打つ、伸びのある強いストローク。' },
-  { id: 'nadare', photo: 'img/nadare.jpg', name: 'ナダレ', sex: 'm', h: 1.85, lefty: true, oneBH: false, hair: 'long', hairC: '#2a1a10', band: '#d23a2a', skin: '#d9a982', shirt: '#ff8a1f', st: { spd: 5, str: 4, srv: 2, con: 5, net: 2, vol: 3 }, note: '左利き。足が速く、粘り強くてミスが少ない。' },
-  { id: 'alcaros', photo: 'img/alcaros.jpg', name: 'アルカロス', sex: 'm', h: 1.83, lefty: false, oneBH: false, hair: 'short', hairC: '#2b1d14', skin: '#d6a37c', shirt: '#3a7bd5', st: { spd: 5, str: 4, srv: 3, con: 2, net: 3, vol: 4 }, note: '足が速くて何でもできる。前にも出てくる。' },
-  { id: 'shakovic', photo: 'img/shakovic.jpg', name: 'シャコビッチ', sex: 'm', h: 1.88, lefty: false, oneBH: false, hair: 'crop', hairC: '#3a2a20', skin: '#ecc4a2', shirt: '#1f2a44', st: { spd: 4, str: 4, srv: 3, con: 5, net: 2, vol: 3 }, note: 'とにかくミスが少ない、鉄壁の守り。' },
-  { id: 'nishikigoi', photo: 'img/nishikigoi.jpg', name: '錦鯉', sex: 'm', h: 1.78, lefty: false, oneBH: false, hair: 'short', hairC: '#111111', skin: '#e6b98f', shirt: '#f0f0f0', st: { spd: 4, str: 3, srv: 2, con: 3, net: 3, vol: 3 }, airK: 1.6, note: '足が速く、ジャンプして打つエアKが得意。' },
-  { id: 'naoko', photo: 'img/naoko.jpg', name: '東京なおこ', sex: 'f', h: 1.80, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', band: '#ff4fa3', skin: '#8d5a3b', shirt: '#ff4fa3', st: { spd: 2, str: 4, srv: 5, con: 2, net: 2, vol: 2 }, note: '強烈なサーブと強いストローク。' },
-  { id: 'kimiko', photo: 'img/kimiko.jpg', name: '伊藤きみこ', sex: 'f', h: 1.63, lefty: false, oneBH: false, hair: 'bob', hairC: '#111111', skin: '#efc9a4', shirt: '#ffd23f', st: { spd: 3, str: 3, srv: 2, con: 4, net: 4, vol: 5 }, note: '小柄だがミスが少なく、前に出てボレーもうまい。' },
+  { id: 'mederer', face: [0.5, 0.39, 0.27], photo: 'img/mederer.jpg', name: 'メデラー', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
+  { id: 'cinnamon', face: [0.5, 0.32, 0.24], photo: 'img/cinnamon.jpg', name: 'シナモン', sex: 'm', h: 1.91, lefty: false, oneBH: false, hair: 'curly', hairC: '#c0582b', skin: '#f3cfb3', shirt: '#2fbf71', st: { spd: 3, str: 5, srv: 3, con: 3, net: 2, vol: 2 }, note: '長身から打つ、伸びのある強いストローク。' },
+  { id: 'nadare', face: [0.51, 0.31, 0.24], photo: 'img/nadare.jpg', name: 'ナダレ', sex: 'm', h: 1.85, lefty: true, oneBH: false, hair: 'long', hairC: '#2a1a10', band: '#d23a2a', skin: '#d9a982', shirt: '#ff8a1f', st: { spd: 5, str: 4, srv: 2, con: 5, net: 2, vol: 3 }, note: '左利き。足が速く、粘り強くてミスが少ない。' },
+  { id: 'alcaros', face: [0.49, 0.39, 0.25], photo: 'img/alcaros.jpg', name: 'アルカロス', sex: 'm', h: 1.83, lefty: false, oneBH: false, hair: 'short', hairC: '#2b1d14', skin: '#d6a37c', shirt: '#3a7bd5', st: { spd: 5, str: 4, srv: 3, con: 2, net: 3, vol: 4 }, note: '足が速くて何でもできる。前にも出てくる。' },
+  { id: 'shakovic', face: [0.5, 0.32, 0.25], photo: 'img/shakovic.jpg', name: 'シャコビッチ', sex: 'm', h: 1.88, lefty: false, oneBH: false, hair: 'crop', hairC: '#3a2a20', skin: '#ecc4a2', shirt: '#1f2a44', st: { spd: 4, str: 4, srv: 3, con: 5, net: 2, vol: 3 }, note: 'とにかくミスが少ない、鉄壁の守り。' },
+  { id: 'nishikigoi', face: [0.49, 0.36, 0.27], photo: 'img/nishikigoi.jpg', name: '錦鯉', sex: 'm', h: 1.78, lefty: false, oneBH: false, hair: 'short', hairC: '#111111', skin: '#e6b98f', shirt: '#f0f0f0', st: { spd: 4, str: 3, srv: 2, con: 3, net: 3, vol: 3 }, airK: 1.6, note: '足が速く、ジャンプして打つエアKが得意。' },
+  { id: 'naoko', face: [0.51, 0.32, 0.23], photo: 'img/naoko.jpg', name: '東京なおこ', sex: 'f', h: 1.80, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', band: '#ff4fa3', skin: '#8d5a3b', shirt: '#ff4fa3', st: { spd: 2, str: 4, srv: 5, con: 2, net: 2, vol: 2 }, note: '強烈なサーブと強いストローク。' },
+  { id: 'kimiko', face: [0.5, 0.33, 0.25], photo: 'img/kimiko.jpg', name: '伊藤きみこ', sex: 'f', h: 1.63, lefty: false, oneBH: false, hair: 'bob', hairC: '#111111', skin: '#efc9a4', shirt: '#ffd23f', st: { spd: 3, str: 3, srv: 2, con: 4, net: 4, vol: 5 }, note: '小柄だがミスが少なく、前に出てボレーもうまい。' },
   // 学生チャンピオン：プロより弱い。自分で選んで遊ぶだけで、相手やトーナメントには出てこない
-  { id: 'univ', jr: true, photo: 'img/univ.jpg', name: '大学生チャンプ', sex: 'm', h: 1.80, lefty: false, oneBH: false, hair: 'crop', hairC: '#1c140e', band: '#2f7cf6', skin: '#e9c09a', shirt: '#1f6feb', st: { spd: 3, str: 3, srv: 3, con: 2, net: 2, vol: 2 }, note: '大学の全国チャンピオン。バランスよくまとまっている。' },
-  { id: 'hs', jr: true, photo: 'img/hs.jpg', name: '高校生チャンプ', sex: 'f', h: 1.66, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', skin: '#f0c9a6', shirt: '#13a39a', st: { spd: 3, str: 2, srv: 2, con: 2, net: 2, vol: 1 }, note: '高校の全国チャンピオン。足を使って粘る。' },
-  { id: 'kids', jr: true, photo: 'img/kids.jpg', name: 'キッズチャンプ', sex: 'm', h: 1.38, lefty: false, oneBH: false, hair: 'short', hairC: '#3a2414', band: '#ffb000', skin: '#f3cfae', shirt: '#ff7a1a', st: { spd: 2, str: 1, srv: 1, con: 2, net: 1, vol: 1 }, note: 'キッズ大会のチャンピオン。勝てたらすごい！' },
+  { id: 'univ', face: [0.5, 0.31, 0.24], jr: true, photo: 'img/univ.jpg', name: '大学生チャンプ', sex: 'm', h: 1.80, lefty: false, oneBH: false, hair: 'crop', hairC: '#1c140e', band: '#2f7cf6', skin: '#e9c09a', shirt: '#1f6feb', st: { spd: 3, str: 3, srv: 3, con: 2, net: 2, vol: 2 }, note: '大学の全国チャンピオン。バランスよくまとまっている。' },
+  { id: 'hs', face: [0.49, 0.36, 0.25], jr: true, photo: 'img/hs.jpg', name: '高校生チャンプ', sex: 'f', h: 1.66, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', skin: '#f0c9a6', shirt: '#13a39a', st: { spd: 3, str: 2, srv: 2, con: 2, net: 2, vol: 1 }, note: '高校の全国チャンピオン。足を使って粘る。' },
+  { id: 'kids', face: [0.49, 0.4, 0.27], jr: true, photo: 'img/kids.jpg', name: 'キッズチャンプ', sex: 'm', h: 1.38, lefty: false, oneBH: false, hair: 'short', hairC: '#3a2414', band: '#ffb000', skin: '#f3cfae', shirt: '#ff7a1a', st: { spd: 2, str: 1, srv: 1, con: 2, net: 1, vol: 1 }, note: 'キッズ大会のチャンピオン。勝てたらすごい！' },
 ];
 const ST_NAME = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: 'ミスの少なさ', net: '前に出る', vol: 'ボレー' };
 const ST_SHORT = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: '安定感', net: '前に出る', vol: 'ボレー' };
@@ -429,6 +442,16 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
   document.getElementById('posBox').classList.toggle('hidden', mode !== 'doubles');
 });
 document.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { pos = b.dataset.pos; sel('[data-pos]', b); });
+// コートの種類：はずみ方・球の速さ・スピンの効き方がちがう
+const SURF = {
+  hard: { name: 'ハード', out: '#3f7cc4', inn: '#2f66ad', bz: 1, keep: 1, kick: 1, slice: 1, run: 1, note: 'クセが少ない標準のコート' },
+  clay: { name: 'クレー', out: '#c8693e', inn: '#bb5a30', bz: 1.12, keep: 0.84, kick: 1.15, slice: 0.95, run: 0.94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
+  grass: { name: '芝', out: '#4a8f3a', inn: '#57a446', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
+};
+let surf = 'hard';
+const surfNote = () => { const n = document.getElementById('surfNote'); if (n) n.textContent = SURF[surf].note; };
+setTimeout(surfNote, 0);
+document.querySelectorAll('[data-surf]').forEach(b => b.onclick = () => { surf = b.dataset.surf; sel('[data-surf]', b); surfNote(); });
 document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { level = +b.dataset.lv; sel('[data-lv]', b); });
 function sel(q, b){ document.querySelectorAll(q).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); }
 document.getElementById('start').onclick = () => { online = false; wipe(() => { if (fmt === 'tour' && mode === 'singles' && !myChar.jr) startTournament(); else startMatch(); }); };
@@ -470,6 +493,21 @@ function charSVG(c){ // 選手の上半身の絵（髪型・肌・シャツ・�
       <div class="note">${c.note}</div></button>`; }).join('');
   const pickName = () => { document.getElementById('pickName').textContent = 'あなた：' + myChar.name; };
   pickName();
+  { // 立体モーション：中央から離れたカードほど奥へ回り込む
+    const cards = [...grid.querySelectorAll('.cc')];
+    const upd3d = () => { const r = grid.getBoundingClientRect(), cx = r.left + r.width / 2;
+      for (const c of cards) { const b = c.getBoundingClientRect(), d = ((b.left + b.width / 2) - cx) / b.width; const dd = Math.max(-2, Math.min(2, d));
+        c.style.setProperty('--ry', (-dd * 24).toFixed(1) + 'deg'); c.style.setProperty('--tz', (-Math.abs(dd) * 70).toFixed(0) + 'px'); c.style.zIndex = 10 - Math.round(Math.abs(dd) * 3); } };
+    grid.addEventListener('scroll', () => requestAnimationFrame(upd3d), { passive: true }); addEventListener('resize', upd3d);
+    for (const c of cards) {
+      c.addEventListener('pointermove', e => { const b = c.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - 0.5, y = (e.clientY - b.top) / b.height - 0.5;
+        c.style.setProperty('--py', (x * 18).toFixed(1) + 'deg'); c.style.setProperty('--px', (-y * 14).toFixed(1) + 'deg'); c.style.setProperty('--shine', (100 - (x + 0.5) * 100).toFixed(0) + '%'); });
+      c.addEventListener('pointerleave', () => { c.style.setProperty('--py', '0deg'); c.style.setProperty('--px', '0deg'); c.style.setProperty('--shine', '120%'); });
+    }
+    const show = () => { cards.forEach((c, i) => { c.classList.remove('flyIn'); void c.offsetWidth; c.style.setProperty('--dl', (i * 0.06) + 's'); c.classList.add('flyIn'); }); setTimeout(upd3d, 30); };
+    new MutationObserver(() => { if (!document.getElementById('menu').classList.contains('hidden')) show(); }).observe(document.getElementById('menu'), { attributes: true, attributeFilter: ['class'] });
+    setTimeout(upd3d, 50);
+  }
   grid.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { myChar = CHARS[+b.dataset.ch]; sel('#charGrid [data-ch]', b); pickName(); b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }); }
 document.querySelectorAll('[data-fmt2]').forEach(b => b.onclick = () => { fmt = b.dataset.fmt2; sel('[data-fmt2]', b); });
 document.querySelectorAll('[data-gps]').forEach(b => b.onclick = () => { gamesPerSet = +b.dataset.gps; sel('[data-gps]', b); });
@@ -518,13 +556,16 @@ function playHit(power = 1){
 }
 // タイトルとメニューで流す音楽：128BPM、Am-F-C-G の4小節ループ（キック・スネア・ハイハット・ベース・アルペジオ・パッド）
 const music = { on: false, timer: null, step: 0, next: 0, bus: null };
-function musicStart(){
-  const a = audio(); if (!a || music.on) return; if (a.state !== 'running') { a.resume().then(() => { if (!music.on) musicStart(); }).catch(() => {}); return; }
+function musicStart(song){
+  song = song || (document.getElementById('title') && !document.getElementById('title').classList.contains('hidden') ? 'title' : 'menu');
+  if (music.on && music.song !== song) musicStop();
+  const a = audio(); if (!a || music.on) return; if (a.state !== 'running') { a.resume().then(() => { if (!music.on) musicStart(song); }).catch(() => {}); return; }
+  music.song = song; const MENU = song === 'menu';
   try { if (lsGet('tennis-music', '1') === '0') return; } catch (e) {}
   music.on = true; music.bus = a.createGain(); music.bus.gain.setValueAtTime(0.0001, a.currentTime); music.bus.gain.exponentialRampToValueAtTime(0.22, a.currentTime + 0.8); music.bus.connect(a.destination);
   music.step = 0; music.next = a.currentTime + 0.05;
-  const SPB = 60 / 128 / 4; // 16分音符
-  const CH = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // Am F C G
+  const SPB = 60 / (MENU ? 112 : 128) / 4; // 16分音符
+  const CH = MENU ? [[48, 52, 55], [57, 60, 64], [53, 57, 60], [55, 59, 62]] : [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; // 選手選択：C Am F G（明るくはずむ）／タイトル：Am F C G
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
   const tone = (type, f, t, d, g, cut) => { const o = a.createOscillator(), e = a.createGain(); o.type = type; o.frequency.value = f; let node = o; if (cut) { const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(cut, t); lp.frequency.exponentialRampToValueAtTime(cut * 0.3, t + d); o.connect(lp); node = lp; } e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(g, t + 0.005); e.gain.exponentialRampToValueAtTime(0.0001, t + d); node.connect(e); e.connect(music.bus); o.start(t); o.stop(t + d + 0.02); };
   const nz = (t, d, g, f, type) => { const n = noise(a), bp = a.createBiquadFilter(), e = a.createGain(); bp.type = type; bp.frequency.value = f; e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(0.0001, t + d); n.connect(bp); bp.connect(e); e.connect(music.bus); n.start(t, Math.random() * 0.1); n.stop(t + d + 0.02); };
@@ -534,10 +575,11 @@ function musicStart(){
     while (music.next < a.currentTime + 0.15) {
       const st = music.step, t = music.next, bar = Math.floor(st / 16) % 4, k = st % 16, ch = CH[bar];
       if (k % 4 === 0) kick(t);
-      if (k === 4 || k === 12) { nz(t, 0.16, 0.5, 1800, 'bandpass'); tone('triangle', 190, t, 0.08, 0.15); }
+      if ((k === 4 || k === 12) || (MENU && k === 14)) { nz(t, 0.16, MENU && k === 14 ? 0.25 : 0.5, 1800, 'bandpass'); tone('triangle', 190, t, 0.08, 0.15); }
       if (k % 2 === 0) nz(t, k % 4 === 2 ? 0.07 : 0.03, k % 4 === 2 ? 0.22 : 0.1, 8000, 'highpass');
       if (k % 2 === 0) tone('sawtooth', hz(ch[0] - 24 + (k % 4 === 2 ? 12 : 0)), t, SPB * 1.8, 0.16, 900);
-      tone('square', hz(ch[[0, 1, 2, 1][k % 4]] + 12 + (k >= 8 ? 12 : 0)), t, SPB * 0.9, 0.045, 3200);
+      if (MENU) { if (k % 2 === 0 || k === 7 || k === 15) tone('triangle', hz(ch[[0, 2, 1, 2, 0, 1, 2, 1][(k >> 1) % 8]] + 24), t, SPB * 1.4, 0.06, 4000); if (k === 6 || k === 14) tone('sine', hz(ch[2] + 36), t, SPB * 2, 0.03); }
+      else tone('square', hz(ch[[0, 1, 2, 1][k % 4]] + 12 + (k >= 8 ? 12 : 0)), t, SPB * 0.9, 0.045, 3200);
       if (k === 0) ch.forEach(n => tone('sawtooth', hz(n), t, SPB * 15, 0.035, 1400));
       if (bar === 3 && k >= 12) nz(t, 0.1, 0.25, 1200 + k * 200, 'bandpass'); // つなぎのフィル
       music.step++; music.next += SPB;
@@ -649,6 +691,7 @@ function mkPlayer(team, role, isHuman, color){
 }
 function startMatch(){
   if (document.activeElement) document.activeElement.blur();
+  try { applySurface(); } catch (e) {}
   musicStop(); menu.classList.add('hidden'); document.getElementById('bracket').classList.add('hidden'); document.getElementById('result').classList.add('hidden');
   players = [];
   // 相手（と味方）は、あなた以外の選手からランダムに選ぶ（トーナメントでは決まった相手）
@@ -696,14 +739,14 @@ function wipe(cb){
 }
 { const t = document.getElementById('title');
   if (VIEWER || /[?&](host|join|localsig|room)/.test(location.search)) t.classList.add('hidden');
-  const go = () => { audio(); musicStart(); wipe(() => { t.classList.add('hidden'); menu.classList.remove('hidden'); }); };
+  const go = () => { audio(); musicStart('menu'); wipe(() => { t.classList.add('hidden'); menu.classList.remove('hidden'); }); };
   t.onclick = e => { if (e.target.closest('a') || e.target.closest('#rankOv') || e.target.closest('#tMusic')) return;
     if (!music.on && !e.target.closest('#tPlay') && lsGet('tennis-music', '1') !== '0') { audio(); musicStart(); return; } // 1回目のタップは音楽だけ
     go(); };
   if (!t.classList.contains('hidden')) { try { musicStart(); } catch (e) {} } // 自動再生が許されているブラウザではすぐ流れる
   const kick = () => { if (!t.classList.contains('hidden') || !menu.classList.contains('hidden')) { audio(); if (music.on && actx && actx.state !== 'running') actx.resume(); else musicStart(); } };
   addEventListener('keydown', kick, { once: true });
-  document.getElementById('tOnline').onclick = e => { e.preventDefault(); audio(); musicStart(); wipe(() => { t.classList.add('hidden'); menu.classList.remove('hidden'); setTimeout(() => document.getElementById('hostBtn').scrollIntoView({ block: 'center' }), 50); }); };
+  document.getElementById('tOnline').onclick = e => { e.preventDefault(); audio(); musicStart('menu'); wipe(() => { t.classList.add('hidden'); menu.classList.remove('hidden'); setTimeout(() => document.getElementById('hostBtn').scrollIntoView({ block: 'center' }), 50); }); };
 }
 document.getElementById('rpBadge').onclick = document.getElementById('rpSkip').onclick = () => { if (replay) replay.skip = true; };
 { const b = document.getElementById('tMusic'), upd = () => { b.textContent = lsGet('tennis-music', '1') === '0' ? '♪ 音楽 OFF' : '♪ 音楽 ON'; }; upd();
@@ -713,7 +756,7 @@ document.getElementById('rankOv').onclick = e => { if (e.target.id === 'rankOv')
 document.getElementById('rkClose').onclick = () => document.getElementById('rankOv').classList.add('hidden');
 document.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { rkTab = b.dataset.rk; renderRanking(); });
 function toMenu(){ wipe(toMenu0); }
-function toMenu0(){ musicStart(); state = 'menu'; players = []; human = null; msgEl.textContent = ''; document.getElementById('result').classList.add('hidden'); menu.classList.remove('hidden'); }
+function toMenu0(){ musicStart('menu'); state = 'menu'; players = []; human = null; msgEl.textContent = ''; document.getElementById('result').classList.add('hidden'); menu.classList.remove('hidden'); }
 // ゲーム／セットが終わるたびの切り替え画面（斜めの帯がすべり込み、大きな文字がたたきつけられる）
 function gameCard(big, line, score, mine){
   if (online && net.role !== 'host') return false;
@@ -1723,7 +1766,7 @@ function stepBall(dt, dead){
     }
   }
   if (ball.z <= 0) {
-    ball.z = 0; ball.curve = 0; const bz = ball.spin === 'kick' ? 1.05 : ball.spin === 'slice' ? 0.42 : 0.62; ball.vz = -ball.vz * bz; const keep = ball.spin === 'slice' ? 0.58 : ball.spin === 'kick' ? 0.72 : ball.volley ? 0.55 : 0.68; ball.vx *= keep; ball.vy *= keep; ball.spin = null;
+    ball.z = 0; ball.curve = 0; const S = SURF[surf]; const bz = (ball.spin === 'kick' ? 1.05 * S.kick : ball.spin === 'slice' ? 0.42 : 0.62) * S.bz; ball.vz = -ball.vz * bz; const keep = Math.min(0.95, (ball.spin === 'slice' ? 0.58 * S.slice : ball.spin === 'kick' ? 0.72 : ball.volley ? 0.55 : 0.68) * S.keep); ball.vx *= keep; ball.vy *= keep; ball.spin = null;
     bounces++; playBounce();
     const opp = 1 - lastHitter.team;
     if (bounces === 1) {
@@ -1856,8 +1899,21 @@ function plane(w, h, mat, x, z, y = 0){
 }
 plane(160, 160, M('#244a2e'), 0, 0);
 // コート：落ち着いた濃い青のハードコート
-plane(DW * 2 + 4.4, HL * 2 + 7.6, M('#3f7cc4'), 0, 0, 0.02);
-plane(DW * 2, HL * 2, M('#2f66ad'), 0, 0, 0.028);
+const courtOut = plane(DW * 2 + 4.4, HL * 2 + 7.6, M('#3f7cc4'), 0, 0, 0.02);
+const courtIn = plane(DW * 2, HL * 2, M('#2f66ad'), 0, 0, 0.028);
+function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は刈り込みのしま
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
+  if (kind === 'grass') { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,0)'; g.fillRect(0, i * 32, 256, 32); } for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(0,${Math.random() < 0.5 ? 40 : 0},0,${Math.random() * 0.12})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 3); } }
+  else if (kind === 'clay') { for (let i = 0; i < 6000; i++) { const v = Math.random() < 0.5 ? 255 : 60; g.fillStyle = `rgba(${v},${v * 0.8},${v * 0.6},${Math.random() * 0.14})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } }
+  else { for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+const surfTexs = {};
+function applySurface(){
+  const S = SURF[surf], t = surfTexs[surf] || (surfTexs[surf] = surfTex(surf));
+  for (const [m, col, rep] of [[courtOut, S.out, [4, 6]], [courtIn, S.inn, [3, 7]]]) { m.material.color.set(col); m.material.map = t.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set(...rep); m.material.roughness = surf === 'grass' ? 0.95 : surf === 'clay' ? 0.98 : 0.7; m.material.needsUpdate = true; }
+}
 { // 屋根の影：奥のベースライン側にうっすら、手前の端にも少しだけ
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(0,10,30,.32)'); gr.addColorStop(0.55, 'rgba(0,10,30,.26)'); gr.addColorStop(1, 'rgba(0,10,30,0)');
@@ -1967,6 +2023,16 @@ ballBlob.rotation.x = -Math.PI / 2; scene.add(ballBlob);
 
 // 選手の3D人形
 const SKIN = '#e2b48c';
+const PHOTO_FACE = true;
+function headDeform(g, r){ const pa = g.attributes.position;
+  for (let i = 0; i < pa.count; i++) { let x = pa.getX(i) / r, y = pa.getY(i) / r, z = pa.getZ(i) / r;
+    const low = y < 0 ? Math.pow(-y, 1.5) : 0; // 下へいくほど細く（あご）
+    x *= 0.88 * (1 - 0.3 * low); z *= (z < 0 ? 0.97 : 1.06) * (1 - 0.14 * low);
+    if (z > 0 && y > -0.2) z *= 1.04; // 後頭部
+    if (y < -0.55) z -= 0.07 * low; // あごを少し前へ
+    pa.setXYZ(i, x * r, y * r, z * r); }
+  g.computeVertexNormals(); return g; }
+const HEAD_GEO = headDeform(new THREE.SphereGeometry(1, 28, 20), 1); // 写真がある選手は、顔に写真を貼る
 const geoCyl = new THREE.CylinderGeometry(1, 1, 1, 20);
 const geoSph = new THREE.SphereGeometry(1, 20, 14);
 function limbMesh(r, mat){ const m = new THREE.Mesh(geoCyl, mat); m.userData.r = r; m.castShadow = true; return m; }
@@ -2019,7 +2085,7 @@ function buildRig(p){
   const chest = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), shirt); chest.scale.set(1, 0.5, 0.62); chest.castShadow = true;
   const hips = new THREE.Mesh(ch.sex === 'f' ? new THREE.CylinderGeometry(0.16, 0.27, 0.28, 16) : new THREE.CylinderGeometry(0.16, 0.19, 0.24, 14), shorts); // 女子はスカート hips.scale.z = 0.7; hips.castShadow = true;
   const neck = limbMesh(0.05, skin);
-  const head = ball3(0.115, skin); head.scale.y = 0.132; // 少し縦長の顔
+  const head = new THREE.Mesh(HEAD_GEO, skin); head.castShadow = true; head.scale.set(0.115, 0.132, 0.115); // 人らしい形の頭
   const hair = new THREE.Mesh(ch.hair === 'curly' ? new THREE.IcosahedronGeometry(0.135, 1) : new THREE.SphereGeometry(ch.hair === 'crop' ? 0.119 : 0.122, 14, 10, 0, Math.PI * 2, 0, Math.PI * (ch.hair === 'crop' ? 0.45 : ch.hair === 'bob' ? 0.68 : 0.55)), hairM);
   // 髪型ごとの追加パーツ：長髪（後ろに垂らす）、おだんご、ボブ。ヘアバンド
   const hairB = ch.hair === 'bob' || ch.hair === 'long' ? null : new THREE.Mesh(new THREE.SphereGeometry(ch.hair === 'curly' ? 0.128 : 0.121, 16, 12, 0, Math.PI, 0, Math.PI * 0.78), hairM); // 後頭部
@@ -2039,6 +2105,15 @@ function buildRig(p){
     }
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 6, 12, Math.PI), mouthM); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.04, -0.106); fg.add(mouth);
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), M(ch.skin || '#f0c8a6')); nose.scale.set(0.8, 1, 0.9); nose.position.set(0, -0.012, -0.114); fg.add(nose);
+  }
+  if (ch.photo && ch.face && PHOTO_FACE) { // 写真の顔を頭の前に貼る（ふちはぼかして肌になじませる）
+    const cv2 = document.createElement('canvas'); cv2.width = cv2.height = 128; const tex = new THREE.CanvasTexture(cv2);
+    const im = new Image(); im.onload = () => { const g2 = cv2.getContext('2d'), [fx, fy, fs] = ch.face, W2 = im.width, sz = fs * W2 * 1.15;
+      g2.drawImage(im, fx * W2 - sz / 2, fy * W2 - sz * 0.55, sz, sz, 0, 0, 128, 128);
+      g2.globalCompositeOperation = 'destination-in'; const gr = g2.createRadialGradient(64, 66, 30, 64, 66, 62); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
+      tex.needsUpdate = true; }; im.src = ch.photo;
+    const fm = new THREE.Mesh(headDeform(new THREE.SphereGeometry(1.012, 24, 16, Math.PI * 1.5 - 0.95, 1.9, Math.PI * 0.2, Math.PI * 0.64), 1.012), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, depthWrite: false }));
+    head.add(fm); head.children.forEach(c => { if (c !== fm) c.visible = false; }); // 描いた目や口は隠す
   }
   const ua = [limbMesh(0.045, skin), limbMesh(0.045, skin)], sleeves = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)], fa = [limbMesh(0.04, skin), limbMesh(0.04, skin)];
   const fistGeo = new THREE.SphereGeometry(0.048, 14, 10).scale(0.85, 1.1, 0.95), fists = [new THREE.Mesh(fistGeo, skin), new THREE.Mesh(fistGeo, skin)]; fists.forEach(f => f.castShadow = true);
@@ -2090,13 +2165,14 @@ function computePose(p){
   else if (p.prepType === 'sm' && (p.prep || 0) > 0.03 && (p.st ?? 9) > 0.7) yaw = 0.9 * p.prep * handY; // スマッシュの構えも横向き
   else if (p.shot === 'sm' && (p.st ?? 9) < 0.5) { const st = p.st ?? 9; yaw = handY * (0.9 * Math.max(0, 1 - st / 0.3) - 0.25 * Math.min(1, st / 0.3) * Math.max(0, 1 - (st - 0.3) / 0.2)); }
   let pose;
-  const D = 0.5, st = p.st ?? 9;
+  const isStroke = /^(f|b)s/.test(p.shot || ''), D = isStroke ? 0.66 : 0.5, BACK = isStroke ? 0.42 : 0.35, st = p.st ?? 9;
   if (st < D && POSES[p.shot]) {
     // スイング：引いた位置 → 打点 → 振り抜き途中 → フィニッシュ
     const P0 = POSES[p.shot], k = st / D, from = p.fromPose || P0.back2;
-    pose = k < 0.12 ? lerpPose(from, P0.hit, k / 0.12, true) : k < 0.45 ? lerpPose(P0.hit, P0.mid, (k - 0.12) / 0.33, true) : lerpPose(P0.mid, P0.fol, 1 - Math.pow(1 - (k - 0.45) / 0.55, 2), true); // 区切りで止まらず、最後だけゆっくり止まる
-  } else if (st < D + 0.35 && POSES[p.shot]) {
-    pose = lerpPose(POSES[p.shot].fol, READY, (st - D) / 0.35);
+    const a1 = isStroke ? 0.09 : 0.12, a2 = isStroke ? 0.36 : 0.45, a3 = isStroke ? 0.8 : 1; // ストロークは振り切った形でひと呼吸止める
+    pose = k < a1 ? lerpPose(from, P0.hit, k / a1, true) : k < a2 ? lerpPose(P0.hit, P0.mid, (k - a1) / (a2 - a1), true) : lerpPose(P0.mid, P0.fol, 1 - Math.pow(1 - Math.min(1, (k - a2) / (a3 - a2)), 2), true); // 区切りで止まらず、最後だけゆっくり止まる
+  } else if (st < D + BACK && POSES[p.shot]) {
+    pose = lerpPose(POSES[p.shot].fol, READY, (st - D) / BACK);
   } else if (state === 'serve' && p === servingPlayer() && !tossing) {
     // ボールつき：横向きのまま腰から前にかがみ、左手でつく
     const q = dribbleQ(timer);
@@ -2141,7 +2217,9 @@ function updateRig(R){
   const hand = p.lefty ? -1 : 1, hsc = (p.char ? p.char.h : 1.8) / 1.8; // 左利きは左右反転、身長で大きさを変える
   const yaw = sm.yaw + hand * (pose.yw || 0); // 体全体（足ごと）の向き：フォアは右向き、バックは左向き
   const st0 = p.st ?? 9;
-  const receiving = state === 'serve' && p.team !== server;
+  const receiving0 = state === 'serve' && p.team !== server;
+  p.rcvK = (p.rcvK ?? 0) + ((receiving0 ? 1 : 0) - (p.rcvK ?? 0)) * Math.min(1, frameDt * (receiving0 ? 4 : 2.5)); // 構えをいきなり解かず、少しずつ戻す
+  const receiving = p.rcvK > 0.01, rK = p.rcvK;
   const wideOK = (state === 'serve' && p !== servingPlayer()) || Math.abs(p.y) < HL / 2;
   const sg = sideSign(p.team);
   const rx = sg, fz = -sg; // 右手方向 = (sg,0,0)、ネット方向 = (0,0,-sg)
@@ -2154,8 +2232,8 @@ function updateRig(R){
   const jt0 = p.jumpT ?? 9, bigJump = (p.jumpAmp ?? 0.5) >= 0.45;
   const airStraight = bigJump && jt0 > 0.05 && jt0 < 0.63;
   const landK = bigJump && jt0 >= 0.63 && jt0 < 1.0 ? Math.sin(Math.PI * (jt0 - 0.63) / 0.37) * 0.3 : 0;
-  const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = receiving ? Math.sin(swayT) * 0.075 * idle : 0; // レシーブの構え：左右にゆっくり体重を移す
-  const bob = -landK + Math.abs(Math.sin(ph)) * 0.04 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 && !receiving ? 1 : 0) - (receiving ? (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle : 0) - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - (receiving ? 0.07 : 0);
+  const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = Math.sin(swayT) * 0.075 * idle * rK; // レシーブの構え：左右にゆっくり体重を移す
+  const bob = -landK + Math.abs(Math.sin(ph)) * 0.04 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 ? 1 - rK : 0) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
   const jt = p.jumpT ?? 9, jumpH = jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9, lean = lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
@@ -2229,7 +2307,7 @@ function updateRig(R){
     const tap = Math.max(0, Math.sin(fw * 0.5 + i * Math.PI)) * 0.045 * idle;
     const ff = stride * k + (i === 0 ? (pose.sl || 0) : (pose.sr || 0)), fu = Math.max(0, Math.sin(ph) * k) * lift + tap + (i === 1 ? (pose.kr || 0) : (pose.kl || 0));
     const ssw = cp.sideStep ? 1.4 + 0.9 * Math.sin(ph) : 0; // サイドステップ：足を開いて閉じる
-    const wide = 1.15 + (wideOK ? 3.2 : 1.1) * idle + (receiving ? 1.0 : 0) + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
+    const wide = 1.15 + (wideOK ? 3.2 : 1.1) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
     const lstep = lean && Math.sign(la) === Math.sign(lean) ? Math.abs(lean) * 0.45 : 0; // 傾けた側の足を大きく踏み出す
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
     const stance = state === 'serve' && p === servingPlayer() ? (i === 0 ? [0.1, 0.15] : [-0.1, -0.35]) : null;
@@ -2347,7 +2425,7 @@ const POSES = {
         back2: { tw: -1.75, h: [-0.68, -0.8, 0.9], r: [-0.2, -0.5, -0.4], l: 'grip', cr: 0.14, sr: 0.35 },
         hit:   { tw: -0.3, h: [-0.2, 0.5, 0.95], r: [-0.6, 0.25, 0.05], l: 'grip', cr: 0.08, sr: 0.35 },
         mid:   { tw: 0.45, h: [0.25, 0.45, 1.35], r: [0.35, 0.1, 0.5], l: 'grip', cr: 0.04, sr: 0.3, sl: 0.2 },
-        fol:   { tw: 0.95, h: [0.32, 0.0, 1.6], r: [0.2, -0.45, -0.25], l: 'grip', cr: 0.02, sr: 0.25, sl: 0.4 } }, // 打った後は左足を少し前へ
+        fol:   { tw: 1.15, h: [0.5, -0.3, 1.78], r: [0.25, -0.55, -0.3], l: 'grip', cr: 0.02, sr: 0.25, sl: 0.4 } }, // 打った後は左足を少し前へ
   fv: { back1: { tw: 0.75, h: [0.62, -0.1, 1.25], r: [0.05, 0.27, 0.6], l: [-0.1, 0.45, 1.1], bend: 0.3, cr: 0.06, sl: -0.1, sr: 0.31, kl: 0, kr: 0, eu: 0.26 }, // 教えてもらったテイクバック
         back2: { tw: 0.7, h: [0.65, -0.18, 1.25], r: [0.05, -0.2, 0.58], l: [-0.1, 0.45, 1.1], cr: 0.12, sl: 0.15 },
         hit:   { tw: 0.1, h: [0.5, 0.5, 1.15], r: [0.25, 0.35, 0.45], l: [-0.3, 0.3, 1.0], cr: 0.14, sl: 0.4 }, // 打つときに左足を出す

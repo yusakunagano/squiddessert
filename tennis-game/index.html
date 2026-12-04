@@ -101,6 +101,7 @@
   .chev{width:1em;height:1em;vertical-align:-.12em;fill:none;stroke:currentColor;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;display:inline-block}
   .chev2{display:inline-flex;font-style:normal}.chev2 .chev+.chev{margin-left:-.45em}
   .pMark{display:block;margin:0 auto;width:20px;height:20px;color:#fff;transform:rotate(90deg);filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+  .cc .cMeta .sta{color:#b3200e;letter-spacing:-.05em}
   .cc .cBg{position:absolute;inset:0;width:100%;height:100%}
   .cc .p3{position:absolute;right:-14px;bottom:-4px;width:170px;height:170px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
   .cc.sel .p3{animation:p3f 2.6s ease-in-out infinite}
@@ -429,24 +430,25 @@ const HL = 11.885, DW = 5.485, SW = 4.115, SL = 6.4, NET_H = 0.914, G = 9.8;
 const VIEW_W = 16;
 
 // ---- settings ----
-let mode = 'singles', pos = 'back', level = 1;
+let mode = 'singles', pos = 'back', level = 1, userLv = 1;
+const LV_NAME = ['やさしい', 'ふつう', 'つよい', '鬼', '世界トップ'];
 // ---- 選手（実在の名選手をもじった架空のキャラクター）----
 // 能力は 1〜5。歴史的な名選手（メデラー・ナダレ・シャコビッチ）は合計18と少し高め、ほかは15〜17。
 // 能力1つあたりの効き目は小さめにしてあるので、だれかが一方的に勝つことはない
 // spd=足の速さ, str=ストローク, srv=サーブ, con=ミスの少なさ, net=前に出る, vol=ボレーのうまさ
 const CHARS = [
-  { id: 'mederer', face: [0.5, 0.39, 0.27], photo: 'img/mederer.jpg', name: 'メデラー', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
-  { id: 'cinnamon', face: [0.5, 0.32, 0.24], photo: 'img/cinnamon.jpg', name: 'シナモン', sex: 'm', h: 1.91, lefty: false, oneBH: false, hair: 'curly', hairC: '#c0582b', skin: '#f3cfb3', shirt: '#2fbf71', st: { spd: 3, str: 5, srv: 3, con: 3, net: 2, vol: 2 }, note: '長身から打つ、伸びのある強いストローク。' },
-  { id: 'nadare', face: [0.51, 0.31, 0.24], photo: 'img/nadare.jpg', name: 'ナダレ', sex: 'm', h: 1.85, lefty: true, oneBH: false, hair: 'long', hairC: '#2a1a10', band: '#d23a2a', skin: '#d9a982', shirt: '#ff8a1f', st: { spd: 5, str: 4, srv: 2, con: 5, net: 2, vol: 3 }, note: '左利き。足が速く、粘り強くてミスが少ない。' },
-  { id: 'alcaros', face: [0.49, 0.39, 0.25], photo: 'img/alcaros.jpg', name: 'アルカロス', sex: 'm', h: 1.83, lefty: false, oneBH: false, hair: 'short', hairC: '#2b1d14', skin: '#d6a37c', shirt: '#3a7bd5', st: { spd: 5, str: 4, srv: 3, con: 2, net: 3, vol: 4 }, note: '足が速くて何でもできる。前にも出てくる。' },
-  { id: 'shakovic', face: [0.5, 0.32, 0.25], photo: 'img/shakovic.jpg', name: 'シャコビッチ', sex: 'm', h: 1.88, lefty: false, oneBH: false, hair: 'crop', hairC: '#3a2a20', skin: '#ecc4a2', shirt: '#1f2a44', st: { spd: 4, str: 4, srv: 3, con: 5, net: 2, vol: 3 }, note: 'とにかくミスが少ない、鉄壁の守り。' },
-  { id: 'nishikigoi', face: [0.49, 0.36, 0.27], photo: 'img/nishikigoi.jpg', name: '錦鯉', sex: 'm', h: 1.78, lefty: false, oneBH: false, hair: 'short', hairC: '#111111', skin: '#e6b98f', shirt: '#f0f0f0', st: { spd: 4, str: 3, srv: 2, con: 3, net: 3, vol: 3 }, airK: 1.6, note: '足が速く、ジャンプして打つエアKが得意。' },
-  { id: 'naoko', face: [0.51, 0.32, 0.23], photo: 'img/naoko.jpg', name: '東京なおこ', sex: 'f', h: 1.80, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', band: '#ff4fa3', skin: '#8d5a3b', shirt: '#ff4fa3', st: { spd: 2, str: 4, srv: 5, con: 2, net: 2, vol: 2 }, note: '強烈なサーブと強いストローク。' },
-  { id: 'kimiko', face: [0.5, 0.33, 0.25], photo: 'img/kimiko.jpg', name: '伊藤きみこ', sex: 'f', h: 1.63, lefty: false, oneBH: false, hair: 'bob', hairC: '#111111', skin: '#efc9a4', shirt: '#ffd23f', st: { spd: 3, str: 3, srv: 2, con: 4, net: 4, vol: 5 }, note: '小柄だがミスが少なく、前に出てボレーもうまい。' },
+  { id: 'mederer', sta: 4, face: [0.5, 0.39, 0.27], photo: 'img/mederer.jpg', name: 'メデラー', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
+  { id: 'cinnamon', sta: 4, face: [0.5, 0.32, 0.24], photo: 'img/cinnamon.jpg', name: 'シナモン', sex: 'm', h: 1.91, lefty: false, oneBH: false, hair: 'curly', hairC: '#c0582b', skin: '#f3cfb3', shirt: '#2fbf71', st: { spd: 3, str: 5, srv: 3, con: 3, net: 2, vol: 2 }, note: '長身から打つ、伸びのある強いストローク。' },
+  { id: 'nadare', sta: 5, face: [0.51, 0.31, 0.24], photo: 'img/nadare.jpg', name: 'ナダレ', sex: 'm', h: 1.85, lefty: true, oneBH: false, hair: 'long', hairC: '#2a1a10', band: '#d23a2a', skin: '#d9a982', shirt: '#ff8a1f', st: { spd: 5, str: 4, srv: 2, con: 5, net: 2, vol: 3 }, note: '左利き。足が速く、粘り強くてミスが少ない。' },
+  { id: 'alcaros', sta: 4, face: [0.49, 0.39, 0.25], photo: 'img/alcaros.jpg', name: 'アルカロス', sex: 'm', h: 1.83, lefty: false, oneBH: false, hair: 'short', hairC: '#2b1d14', skin: '#d6a37c', shirt: '#3a7bd5', st: { spd: 5, str: 4, srv: 3, con: 2, net: 3, vol: 4 }, note: '足が速くて何でもできる。前にも出てくる。' },
+  { id: 'shakovic', sta: 5, face: [0.5, 0.32, 0.25], photo: 'img/shakovic.jpg', name: 'シャコビッチ', sex: 'm', h: 1.88, lefty: false, oneBH: false, hair: 'crop', hairC: '#3a2a20', skin: '#ecc4a2', shirt: '#1f2a44', st: { spd: 4, str: 4, srv: 3, con: 5, net: 2, vol: 3 }, note: 'とにかくミスが少ない、鉄壁の守り。' },
+  { id: 'nishikigoi', sta: 3, face: [0.49, 0.36, 0.27], photo: 'img/nishikigoi.jpg', name: '錦鯉', sex: 'm', h: 1.78, lefty: false, oneBH: false, hair: 'short', hairC: '#111111', skin: '#e6b98f', shirt: '#f0f0f0', st: { spd: 4, str: 3, srv: 2, con: 3, net: 3, vol: 3 }, airK: 1.6, note: '足が速く、ジャンプして打つエアKが得意。' },
+  { id: 'naoko', sta: 3, face: [0.51, 0.32, 0.23], photo: 'img/naoko.jpg', name: '東京なおこ', sex: 'f', h: 1.80, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', band: '#ff4fa3', skin: '#8d5a3b', shirt: '#ff4fa3', st: { spd: 2, str: 4, srv: 5, con: 2, net: 2, vol: 2 }, note: '強烈なサーブと強いストローク。' },
+  { id: 'kimiko', sta: 4, face: [0.5, 0.33, 0.25], photo: 'img/kimiko.jpg', name: '伊藤きみこ', sex: 'f', h: 1.63, lefty: false, oneBH: false, hair: 'bob', hairC: '#111111', skin: '#efc9a4', shirt: '#ffd23f', st: { spd: 3, str: 3, srv: 2, con: 4, net: 4, vol: 5 }, note: '小柄だがミスが少なく、前に出てボレーもうまい。' },
   // 学生チャンピオン：プロより弱い。自分で選んで遊ぶだけで、相手やトーナメントには出てこない
-  { id: 'univ', face: [0.5, 0.31, 0.24], jr: true, photo: 'img/univ.jpg', name: '大学生チャンプ', sex: 'm', h: 1.80, lefty: false, oneBH: false, hair: 'crop', hairC: '#1c140e', band: '#2f7cf6', skin: '#e9c09a', shirt: '#1f6feb', st: { spd: 3, str: 3, srv: 3, con: 2, net: 2, vol: 2 }, note: '大学の全国チャンピオン。バランスよくまとまっている。' },
-  { id: 'hs', face: [0.49, 0.36, 0.25], jr: true, photo: 'img/hs.jpg', name: '高校生チャンプ', sex: 'f', h: 1.66, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', skin: '#f0c9a6', shirt: '#13a39a', st: { spd: 3, str: 2, srv: 2, con: 2, net: 2, vol: 1 }, note: '高校の全国チャンピオン。足を使って粘る。' },
-  { id: 'kids', face: [0.49, 0.4, 0.27], jr: true, photo: 'img/kids.jpg', name: 'キッズチャンプ', sex: 'm', h: 1.38, lefty: false, oneBH: false, hair: 'short', hairC: '#3a2414', band: '#ffb000', skin: '#f3cfae', shirt: '#ff7a1a', st: { spd: 2, str: 1, srv: 1, con: 2, net: 1, vol: 1 }, note: 'キッズ大会のチャンピオン。勝てたらすごい！' },
+  { id: 'univ', sta: 3, face: [0.5, 0.31, 0.24], jr: true, photo: 'img/univ.jpg', name: '大学生チャンプ', sex: 'm', h: 1.80, lefty: false, oneBH: false, hair: 'crop', hairC: '#1c140e', band: '#2f7cf6', skin: '#e9c09a', shirt: '#1f6feb', st: { spd: 3, str: 3, srv: 3, con: 2, net: 2, vol: 2 }, note: '大学の全国チャンピオン。バランスよくまとまっている。' },
+  { id: 'hs', sta: 3, face: [0.49, 0.36, 0.25], jr: true, photo: 'img/hs.jpg', name: '高校生チャンプ', sex: 'f', h: 1.66, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', skin: '#f0c9a6', shirt: '#13a39a', st: { spd: 3, str: 2, srv: 2, con: 2, net: 2, vol: 1 }, note: '高校の全国チャンピオン。足を使って粘る。' },
+  { id: 'kids', sta: 2, face: [0.49, 0.4, 0.27], jr: true, photo: 'img/kids.jpg', name: 'キッズチャンプ', sex: 'm', h: 1.38, lefty: false, oneBH: false, hair: 'short', hairC: '#3a2414', band: '#ffb000', skin: '#f3cfae', shirt: '#ff7a1a', st: { spd: 2, str: 1, srv: 1, con: 2, net: 1, vol: 1 }, note: 'キッズ大会のチャンピオン。勝てたらすごい！' },
 ];
 const ST_NAME = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: 'ミスの少なさ', net: '前に出る', vol: 'ボレー' };
 const ST_SHORT = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: '安定感', net: '前に出る', vol: 'ボレー' };
@@ -470,7 +472,7 @@ let surf = 'hard';
 const surfNote = () => { const n = document.getElementById('surfNote'); if (n) n.textContent = SURF[surf].note; };
 setTimeout(surfNote, 0);
 document.querySelectorAll('[data-surf]').forEach(b => b.onclick = () => { surf = b.dataset.surf; sel('[data-surf]', b); surfNote(); });
-document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { level = +b.dataset.lv; sel('[data-lv]', b); });
+document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { level = userLv = +b.dataset.lv; sel('[data-lv]', b); });
 function sel(q, b){ document.querySelectorAll(q).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); }
 document.getElementById('start').onclick = () => { online = false; wipe(() => { if (fmt === 'career') showCareer(); else if (fmt === 'tour' && mode === 'singles' && !myChar.jr) startTournament(); else startMatch(); }); };
 // 選手カード（スポーツゲームのカード風。横にスクロールして選ぶ）
@@ -506,7 +508,7 @@ function charSVG(c){ // 選手の上半身の絵（髪型・肌・シャツ・�
     return `<button class="cc ${tier}${i === 0 ? ' sel' : ''}" data-ch="${i}" style="--sh:${c.shirt}">
       <div class="cTop"><svg class="cBg" viewBox="0 0 200 150" preserveAspectRatio="none"><g fill="rgba(255,255,255,.16)"><path d="M120 0h26L70 150H44z"/><path d="M160 0h12L96 150H84z"/></g><text x="196" y="146" text-anchor="end" font-size="64" font-weight="900" fill="rgba(255,255,255,.18)" font-style="italic">${c.lefty ? 'L' : 'R'}</text></svg><div class="cOvr"><b>${o}</b><span>${c.lefty ? 'LEFT' : 'RIGHT'}</span><span>${c.oneBH ? '1HB' : '2HB'}</span></div>${c.photo ? `<img class="ph" src="${c.photo}" alt="">` : charSVG(c)}</div>
       <div class="cName">${c.name}</div>
-      <div class="cMeta">${c.jr ? '学生・' : ''}${c.sex === 'f' ? '女子' : '男子'}・${Math.round(c.h * 100)}cm</div>
+      <div class="cMeta">${c.jr ? '学生・' : ''}${c.sex === 'f' ? '女子' : '男子'}・${Math.round(c.h * 100)}cm<br>スタミナ <span class="sta">${'★'.repeat(c.sta || 3)}${'☆'.repeat(5 - (c.sta || 3))}</span></div>
       <div class="cStats">${Object.keys(ST_NAME).map(k => `<div class="${c.st[k] >= 5 ? 'hi' : ''}"><b>${val(c.st[k])}</b><span>${ST_SHORT[k]}</span></div>`).join('')}</div>
       <div class="note">${c.note}</div></button>`; }).join('');
   const pickName = () => { document.getElementById('pickName').textContent = 'あなた：' + myChar.name; };
@@ -702,7 +704,7 @@ const joy = { active: false, x: 0, y: 0, id: null };
 // team 0 = player side (bottom, y>0), team 1 = CPU (top, y<0)
 let players = [], ball, state = 'menu', timer = 0;
 let score, server, serveSide, faults, lastHitter, bounces, isServe, rallyHits, human;
-const SPEED = [2.8, 3.1, 3.6];
+const SPEED = [2.8, 3.1, 3.6, 3.85, 4.05];
 
 function mkPlayer(team, role, isHuman, color){
   return { team, role, isHuman, color, x: 0, y: 0, hx: 0, hy: 0, cool: 0, swing: 0 };
@@ -715,7 +717,7 @@ function startMatch(){
   // 相手（と味方）は、あなた以外の選手からランダムに選ぶ（トーナメントでは決まった相手）
   const others = shuffle(CHARS.filter(c => c !== myChar && !c.jr));
   const opp = tour && tour.opp ? tour.opp : career && career.opp ? career.opp.char : others[0];
-  SETS_TO_WIN = career ? 1 : 2; if (career) { career.keep = career.keep || { gps: gamesPerSet, lv: level }; gamesPerSet = 3; level = career.opp.lv; }
+  SETS_TO_WIN = 2; if (career) level = career.opp.lv; // ツアーも3セットマッチ（2セット先取） else level = tour ? Math.min(4, userLv + (tour.round || 0)) : userLv;
   if (mode === 'singles' || career) {
     players.push(human = applyChar(mkPlayer(0, 'back', true, '#2f7cf6'), myChar));
     players.push(applyChar(mkPlayer(1, 'back', false, '#e5483b'), opp));
@@ -728,6 +730,7 @@ function startMatch(){
   score = { pts: [0, 0], games: [0, 0], sets: [0, 0] }; rec = { won: 0, lost: 0, tech: new Set() };
   const opps = players.filter(p => p.team === 1).map(p => p.char.name).join('・');
   for (const q of players) q.stam = 1;
+  if (career) for (const q of players) if (!q.isHuman) q.staMul = career.opp.lv >= 3 ? 0.7 : 1;
   showMsg((tour ? tour.roundName + '\n' : career ? `ツアー ${career.opp.rank}位 との対戦\n` : '') + `${myChar.name} vs ${opps}`, 2.2);
   server = 0; faults = 0;
   newPoint();
@@ -751,22 +754,22 @@ function showCareer(){
   // 相手：自分より少し上〜すぐ下の選手
   const lo = Math.max(1, d.rank - 6), hi = Math.min(100, d.rank + 2), cand = crTable(d.rank).filter(x => !x.me && x.r >= lo && x.r <= hi);
   const o = cand[Math.floor(Math.random() * cand.length)], base = shuffle(CHARS.filter(c => c !== myChar && !c.jr))[0];
-  career.opp = { rank: o.r, name: o.name, lv: o.r > 60 ? 0 : o.r > 20 ? 1 : 2, char: Object.assign({}, base, { name: o.name }) };
+  career.opp = { rank: o.r, name: o.name, lv: o.r > 60 ? 0 : o.r > 35 ? 1 : o.r > 15 ? 2 : o.r > 5 ? 3 : 4, char: Object.assign({}, base, { name: o.name }) };
   const el = document.getElementById('bracket'); menu.classList.add('hidden'); el.classList.remove('hidden');
   const rows = crTable(d.rank).filter(x => Math.abs(x.r - d.rank) <= 5 || x.r <= 3);
   el.innerHTML = `<div class="crHead"><small>ACE OPEN TOUR</small><h1>世界ランキング</h1><div class="crRank"><b>${d.rank}</b><span>位</span></div>
       <div class="crStat">${d.w}勝 ${d.l}敗　最高 ${d.best}位${d.streak > 1 ? `　🔥${d.streak}連勝中` : ''}</div>${d.decay ? `<div class="crDecay">試合をしていない間に ${d.decay} 位さがりました</div>` : ''}</div>
     <div class="round crList">${rows.map((x, i) => `${i > 0 && x.r - rows[i - 1].r > 1 ? '<div class="crGap">⋮</div>' : ''}<div class="mt${x.me ? ' me' : ''}${x.r === o.r ? ' opp' : ''}"><span>${x.r}位</span><span>${x.name}</span><span>${x.r === o.r ? '次の相手' : ''}</span></div>`).join('')}</div>
-    <div>次の相手：<b>${o.name}</b>（${o.r}位・CPU ${['やさしい', 'ふつう', 'つよい'][career.opp.lv]}）　3ゲーム先取の1セット</div>
+    <div>次の相手：<b>${o.name}</b>（${o.r}位・CPU ${LV_NAME[career.opp.lv]}）　3セットマッチ（2セット先取・1セット${gamesPerSet}ゲーム）</div>
     <div class="row"><button id="brGo">試合開始 <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="brQuit" class="sub">やめる</button></div>`;
   document.getElementById('brGo').onclick = () => { el.classList.add('hidden'); startMatch(); };
   document.getElementById('brQuit').onclick = () => { crEnd(); el.classList.add('hidden'); toMenu(); };
 }
-function crEnd(){ if (career && career.keep) { gamesPerSet = career.keep.gps; level = career.keep.lv; } career = null; SETS_TO_WIN = 2; }
+function crEnd(){ level = userLv; career = null; SETS_TO_WIN = 2; }
 function crAfter(won){ // 勝てば上がり、連勝でさらに上がる。負けると少し下がる
   const d = career.d, o = career.opp, before = d.rank;
-  if (won) { d.streak++; d.w++; const gain = Math.round(2 + Math.min(6, d.streak) + Math.max(0, d.rank - o.rank) * 0.6 + (d.rank > 50 ? 2 : 0)); d.rank = Math.max(1, d.rank - gain); }
-  else { d.streak = 0; d.l++; d.rank = Math.min(100, d.rank + 1 + (o.rank > d.rank ? 2 : 0)); }
+  if (won) { d.streak++; d.w++; let gain = 2 + Math.min(6, d.streak) + Math.max(0, d.rank - o.rank) * 0.6 + (d.rank > 50 ? 2 : 0); if (d.rank <= 30) gain *= 0.6; if (d.rank <= 10) gain = Math.min(gain, 2); gain = Math.max(1, Math.round(gain)); d.rank = Math.max(1, d.rank - gain); } // 上位ほど上がりにくい（トップ10は1〜2つずつ）
+  else { d.streak = 0; d.l++; d.rank = Math.min(100, d.rank + 1 + (o.rank > d.rank ? 2 : 0) + (d.rank <= 10 ? 2 : 0)); }
   d.best = Math.min(d.best, d.rank); d.last = Date.now(); crSave(d);
   return { before, after: d.rank }; }
 // ---- トーナメント（8人）と、試合後の表彰 ----
@@ -847,7 +850,7 @@ function matchScore(won){
   const tot = Object.values(myChar.st).reduce((a, b) => a + b, 0);
   const mults = [
     ['選手 ' + myChar.name, +(1 + Math.max(0, 23 - tot) * 0.12).toFixed(2)], // 弱い選手ほど大きい（キッズは×2.8）
-    ['CPU ' + ['やさしい', 'ふつう', 'つよい'][level], [0.6, 1, 1.5][level]],
+    ['CPU ' + LV_NAME[level], [0.6, 1, 1.5, 2, 2.6][level]],
     [`1セット${gamesPerSet}ゲーム`, { 1: 1, 3: 1.6, 6: 2.5 }[gamesPerSet] || 1],
   ];
   if (mode === 'doubles') mults.push(['ダブルス', 0.9]);
@@ -1365,7 +1368,7 @@ function hit(p, reach = 1.5){
   p.akPlanned = false;
   const bodyVolley = isVolley && Math.abs(ball.x - p.x) < 0.35; // 体の正面に来たボレーはバックボレーでさばく
   p.shot = shotKey(p, isSmash ? 'sm' : isAirK ? (side === 'f' ? 'jk' : 'bjk') : bodyVolley ? 'bvc' : side + (isVolley ? 'v' : 's'));
-  const err = [1.6, 1.1, 0.7][level];
+  const err = [1.6, 1.1, 0.7, 0.5, 0.36][level];
   if (p.isHuman) {
     let aim = 0;
     const I = p.inp || NOINP;
@@ -1393,7 +1396,7 @@ function hit(p, reach = 1.5){
       const d = Math.min(...opps.map(o => Math.abs(o.x - cx)));
       if (d > bestScore) { bestScore = d; best = cx; }
     }
-    tx = best * [0.5, 0.75, 0.9][level] + (Math.random() - .5) * err * 2;
+    tx = best * [0.5, 0.75, 0.9, 0.94, 0.97][level] + (Math.random() - .5) * err * 2;
     ty = -s * (HL - 1.5 - Math.random() * 4);
     if (p.role === 'front' && Math.abs(p.y) < 5) ty = -s * (4 + Math.random() * 5); // volley angle
     // ダブルス：後衛は時々ストレート（サイドライン沿い）に打って、相手前衛の横を抜く
@@ -1411,7 +1414,7 @@ function hit(p, reach = 1.5){
       tx = Math.max(-W + 0.8, Math.min(W - 0.8, netMan.x + (netMan.x > 0 ? -1 : 1) * (1 + Math.random() * 2)));
     }
     // small chance of error
-    if (Math.random() < [0.16, 0.09, 0.04][level] * (1.36 - 0.12 * stK(p, 'con'))) { tx *= 1.35; ty *= 1.12; }
+    if (Math.random() < [0.16, 0.09, 0.04, 0.025, 0.014][level] * (1.36 - 0.12 * stK(p, 'con'))) { tx *= 1.35; ty *= 1.12; }
   }
   if (isSmash) {
     // スマッシュ：高い打点から叩きつける
@@ -1422,7 +1425,7 @@ function hit(p, reach = 1.5){
     else if ((p.inp || NOINP).left) tx = -(W - 1); else if ((p.inp || NOINP).right) tx = W - 1;
     ty = -s * (SL - 1.5 + Math.random() * 4.5);
     lob = false; power = false;
-    if (Math.random() < (p.isHuman ? 0.06 : [0.18, 0.1, 0.05][level])) ty *= 1.5;
+    if (Math.random() < (p.isHuman ? 0.06 : [0.18, 0.1, 0.05, 0.035, 0.022][level])) ty *= 1.5;
   }
   let mishit = false, netMiss = false;
   // ボレー：近くから打たれると反応が間に合わずミスしやすい
@@ -1468,7 +1471,7 @@ function hit(p, reach = 1.5){
   }
   let dist = Math.hypot(tx - ball.x, ty - ball.y);
   if (close === 'float') { lob = true; power = false; ty = -s * (4 + Math.random() * 6); tx *= 0.6; }
-  let spd = lob ? 11 : (p.isHuman ? (power ? 44 : 26) : [20, 23, 27][level]) * (0.9 + 0.04 * stK(p, 'str')); // ストロークの強さ
+  let spd = lob ? 11 : (p.isHuman ? (power ? 44 : 26) : [20, 23, 27, 29, 31][level]) * (0.9 + 0.04 * stK(p, 'str')); // ストロークの強さ
   if (close === 'float') spd = 8;
   if (mishit) spd *= 0.6;
   // 体の正面より少し横（0.55〜1.2m）で打つと力が伝わる。正面だと弱い球になる
@@ -1481,7 +1484,7 @@ function hit(p, reach = 1.5){
   if (slice && !isSmash && !lob) spd *= 0.72; // スライス：遅めで、弾んだあとは伸びずに低く止まる
   if (slice && !isSmash && !isVolley && !isAirK && !lob) p.shot = side === 'f' ? 'fsl' : 'bsl'; // 上から下へ切るように振る
   const weak = pf < 0.8 && !isSmash;
-  if (isSmash) spd = (p.isHuman ? 32 : [25, 28, 31][level]) * (mishit ? 0.6 : 1);
+  if (isSmash) spd = (p.isHuman ? 32 : [25, 28, 31, 32, 33][level]) * (mishit ? 0.6 : 1);
   // ギリギリで届いた球：体勢を崩して、ゆるい球で返す
   const stretch = Math.max(0, Math.min(1, (Math.abs(ball.x - p.x) / reach - 0.8) / 0.2)); // 体の横へ大きく外れた球だけ
   const lunge = stretch > 0.15 && !isSmash && !isAirK;
@@ -1520,7 +1523,7 @@ function hit(p, reach = 1.5){
   techAdd(p, isSmash ? 'smash' : isAirK ? 'airk' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'stretchV' : 'reach') : drop ? 'drop' : lob ? 'lob' : slice ? 'slice' : isVolley ? 'volley' : power ? 'power' : 'stroke');
   if (approachShot && !mishit) techAdd(p, 'approach');
   p.tag = approachShot && !mishit ? 'アプローチ！' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'なんとか…！' : 'ギリギリ…') : slice && !isSmash ? (p.shot === 'fsl' || p.shot === 'bsl' ? '' : 'スライス') : close === 'ctrl' ? 'ブレた！' : drop && !isSmash ? 'ドロップ' : close === 'float' ? 'ふわっ…' : close === 'good' ? 'ナイス反応！' : mishit ? '詰まった！' : weak ? '正面…' : power ? '強打！' : '';
-  lastHitter = p; bounces = 0; isServe = false; rallyHits++; p.stam = Math.max(0.05, (p.stam ?? 1) - 0.01 - 0.002 * Math.min(10, rallyHits)); // 打つたびに少し疲れる（ラリーが長いほど）
+  lastHitter = p; bounces = 0; isServe = false; rallyHits++; p.stam = Math.max(0.05, (p.stam ?? 1) - (0.006 + 0.0012 * Math.min(10, rallyHits)) * (1.36 - 0.09 * ((p.char && p.char.sta) || 3)) * (p.staMul || 1)); // 打つたびに少し疲れる（ラリーが長いほど）
   hitFrom = { x: ball.x, y: ball.y };
   p.prepType = p.prepType && p.prepType === p.shot ? p.prepType : p.shot;
   p.fromPose = (p.prep || 0) > 0.3 && p.prepType === p.shot ? prepPose(p) : POSES[p.shot].back2;
@@ -1557,7 +1560,7 @@ function serve(p){
   // 入る確率：フラットは入りにくく（約2倍）、スライスはよく入る（約3分の1）
   const faultMul = (kind === 'flat' ? 1.9 : kind === 'slice' ? 0.35 : kind === 'kick' ? 0.7 : 1) * (1 + (stK(p, 'srv') - 3) * 0.08) * (1.24 - 0.08 * stK(p, 'con'));
   sv *= 0.88 + 0.06 * stK(p, 'srv'); // サーブの強さ
-  if (Math.random() < (p.isHuman ? 0.12 : [0.3, 0.2, 0.12][level]) * faultMul) ty -= s * (0.7 + Math.random() * 0.6);
+  if (Math.random() < (p.isHuman ? 0.12 : [0.3, 0.2, 0.12, 0.09, 0.07][level]) * faultMul) ty -= s * (0.7 + Math.random() * 0.6);
   const ax = -Math.sign(boxX) * curveAmt;
   ball.z = Math.max(ball.z, 2.4);
   const dist = Math.hypot(tx - ball.x, ty - ball.y);
@@ -1607,7 +1610,7 @@ function pointTo(team, reason){
         state = 'over'; timer = 0;
         const [s0, s1] = score.sets;
         if (online) showMsg((w === myTeam() ? `🏆 ${teamName(myTeam())}の勝ち！` : `${teamName(w)}の勝ち…`) + `  セット ${s0}-${s1}\nクリック/タップでメニュー`, 999);
-        else { showMsg('ゲームセット', 1.2); const won = w === myTeam(); setTimeout(() => { if (state === 'over') { msgEl.textContent = ''; matchOver(won); } }, 1200); }
+        else { showMsg('ゲームセット', 1.2); const won = w === myTeam(); const mad = !won && human && Math.random() < 0.05; if (mad) { human.throwT = 0; human.shot = 'sm'; human.st = 0; human.fromPose = POSES.sm.back2; human.tag = 'くそっ！'; human.label = 2; } setTimeout(() => { if (state === 'over') { msgEl.textContent = ''; matchOver(won); } }, mad ? 2800 : 1200); }
         return;
       }
       score.games = [0, 0];
@@ -1740,7 +1743,7 @@ function update(dt){
         if (bounces === 1 && ball.z > (longRun ? 0.6 : approach ? 0.8 : 1.0) && d < 4 && tti < 0.42 && lat > 0.3 && lat < 1.5 && (p.jumpT ?? 9) > 1.2 && p.akDecided !== rallyHits) {
           p.akDecided = rallyHits;
           const akMul = (p.char && p.char.airK) || 1;
-          const chance = akMul * (longRun ? (p.isHuman ? 1 : 0.85) : p.isHuman ? (approach ? 0.95 : 0.8) : [0.2, 0.35, 0.5][level] * (approach ? 1.8 : 1));
+          const chance = akMul * (longRun ? (p.isHuman ? 1 : 0.85) : p.isHuman ? (approach ? 0.95 : 0.8) : [0.2, 0.35, 0.5, 0.6, 0.7][level] * (approach ? 1.8 : 1));
           if (Math.random() < chance) { p.jumpT = 0; p.jumpAmp = 0.6; p.akPlanned = true; p.akSide = sd; }
         }
       }
@@ -1801,7 +1804,7 @@ function update(dt){
     if (lastHitter.team === p.team) continue;
     if (isServe && bounces === 0) continue; // must let serve bounce
     if (sideSign(p.team) * ball.y < 0) continue;
-    let reach = p.isHuman ? 1.5 : [1.0, 1.25, 1.45][level];
+    let reach = p.isHuman ? 1.5 : [1.0, 1.25, 1.45, 1.55, 1.62][level];
     // ノーバウンドのボレー・スマッシュは届く範囲を狭く
     if (bounces === 0) reach *= ball.z > 2.9 ? 0.65 : 0.88; // ボレーは手を伸ばして届く範囲を少し広く
     const d = Math.hypot(ball.x - p.x, ball.y - p.y);
@@ -2374,6 +2377,13 @@ function updateRig(R){
   R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
   R.racket.position.copy(Cp);
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
+  if (p.throwT !== undefined && p.throwT > 0.12) { // 振り下ろした手からラケットが離れ、地面にたたきつけられて曲がる
+    if (!R.thr) { const fwd = new V3(0, 0, -sideSign(p.team)); R.thr = { a: R.racket.position.clone(), q: R.racket.quaternion.clone(), b: new V3(p.x + sideSign(p.team) * (p.lefty ? 1.0 : -1.0), 0.09, p.y).addScaledVector(fwd, 1.9) }; }
+    const k = Math.min(1, (p.throwT - 0.12) / 0.22), T = R.thr;
+    R.racket.position.lerpVectors(T.a, T.b, k); R.racket.position.y += Math.sin(Math.PI * k) * 0.2;
+    if (k < 1) R.racket.rotateX(k * 9); else { if (!T.hit) { T.hit = true; try { playHit(1.3); playBounce(); } catch (e) {} } R.racket.rotation.set(-Math.PI / 2 + 0.3, 0.6, 0.4); R.racket.scale.set(1.25, 1.1, 1.1); R.racket.children[0].rotation.z = 0.5; }
+    R.handle.position.copy(R.racket.position).addScaledVector(new V3(0, 0, 1).applyQuaternion(R.racket.quaternion), 0); R.handle.visible = false;
+  }
   // 脚
   const sprintK = cp.sprint || 0, stride = cp.sideStep ? 0 : Math.sin(ph) * 0.28 * mv * (1 + 0.45 * sprintK + 0.35 * (cp.hustle || 0)), lift = 0.1 * mv * (1 + 0.8 * sprintK + 0.6 * (cp.hustle || 0));
   [[-0.1, 1], [0.1, -1]].forEach(([la, k], i) => {
@@ -2438,6 +2448,7 @@ function render3d(){
   for (let i = rigs.length - 1; i >= 0; i--) if (!players.includes(rigs[i].p)) { scene.remove(rigs[i].g); rigs[i].label && rigs[i].label.remove(); rigs.splice(i, 1); }
   for (const p of players) if (!rigs.find(r => r.p === p)) rigs.push(buildRig(p));
   for (const R of rigs) {
+    if (state === 'over' && R.p.throwT !== undefined) { R.p.throwT += frameDt; R.p.st += frameDt; } // 試合後の投げつけは、試合の計算が止まっても動かす
     updateRig(R);
     { const q = R.p, st = Math.floor((q.walk || 0) / Math.PI); if (R.stepN !== undefined && st !== R.stepN && (q.mv || 0) > 0.35 && !replay && (state === 'rally' || state === 'serve')) playStep((q === human ? 1 : 0.45) * Math.min(1, q.mv)); R.stepN = st; }
     const p = R.p, el = labelFor(R);
@@ -2648,8 +2659,8 @@ function viewerUpdate(dt){
   { // 体力：走るほど減り、ポイントの合間に少し戻る
     if (p.stam === undefined) p.stam = 1;
     const v = Math.hypot(p.mvx || 0, p.mvy || 0);
-    if (state === 'rally') p.stam -= dt * (0.004 + 0.022 * Math.min(1, v / 7)) * (1.15 - 0.05 * stK(p, 'spd'));
-    else if (state === 'dead' || state === 'serve') p.stam += dt * 0.018;
+    if (state === 'rally') p.stam -= dt * (0.0025 + 0.013 * Math.min(1, v / 7)) * (1.36 - 0.09 * ((p.char && p.char.sta) || 3)) * (p.staMul || 1); // スタミナが多い選手ほど減りにくい
+    else if (state === 'dead' || state === 'serve') p.stam += dt * (0.014 + 0.003 * ((p.char && p.char.sta) || 3));
     p.stam = Math.max(0.05, Math.min(1, p.stam)); }
   const run = (vx, vy, spd) => { p.mv = Math.min(1, (p.mv || 0) + dt * 6); p.walk += dt * spd * 3.8; p.vxs = vx; p.vys = vy; };
   const label = (txt) => { if (vwOnce('lb')) { p.label = 1.2; p.tag = ''; } };

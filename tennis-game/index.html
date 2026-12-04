@@ -12,7 +12,7 @@
   #wrap{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
   canvas{display:block;position:absolute;inset:0}
   #hud{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);padding:6px 14px;border-radius:8px;font-size:15px;white-space:nowrap;text-align:center}
-  #msg{white-space:pre-line;position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);font-size:26px;font-weight:bold;text-shadow:0 2px 6px #000;pointer-events:none;text-align:center}
+  #msg{white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;width:max-content;max-width:92vw;line-height:1.35;position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);font-size:clamp(17px,5.4vw,26px);font-weight:bold;text-shadow:0 2px 6px #000;pointer-events:none;text-align:center}
   .menu{position:absolute;inset:0;background:rgba(10,30,20,.92);display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:16px;overflow-y:auto;box-sizing:border-box;touch-action:pan-y}
   .menu h1{margin:0 0 8px;font-size:34px}
   .menu h2{margin:8px 0 0;font-size:18px;font-weight:normal;opacity:.85}
@@ -73,6 +73,14 @@
   .cc .pv{position:absolute;right:-6px;bottom:0;width:160px;height:160px}
   .cc .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%}
   .cc .ph~.cOvr,.cc .cOvr:has(~.ph){color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+  .rPics{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px}
+  .rPic{position:relative;width:118px;height:118px;border-radius:14px;overflow:hidden;background:#123;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:rPicIn .6s .2s both cubic-bezier(.2,1.4,.4,1)}
+  .rPic img{width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+  .rPic span{position:absolute;left:0;right:0;bottom:0;padding:14px 4px 4px;font:800 12px system-ui;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+  .rPic.up{width:140px;height:140px;outline:3px solid #f2d43d}
+  .rPic.down{filter:grayscale(1) brightness(.6);transform:scale(.92)}
+  .rVs{font:900 italic 22px system-ui;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+  @keyframes rPicIn{from{opacity:0;transform:translateY(20px) scale(.8)}}
   .cc .cBg{position:absolute;inset:0;width:100%;height:100%}
   .cc .p3{position:absolute;right:-14px;bottom:-4px;width:170px;height:170px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
   .cc.sel .p3{animation:p3f 2.6s ease-in-out infinite}
@@ -329,7 +337,6 @@
       <header class="hero">
         <div class="kicker">ACE OPEN</div>
         <h1>🎾 テニス</h1>
-        <p>どこかで見たような名選手や学生チャンピオンから1人を選んで、CPUと対戦しよう。</p>
       </header>
       <section class="panel">
         <div class="ph"><span class="num">1</span><h2>選手を選ぶ</h2><span class="pick" id="pickName"></span></div>
@@ -757,10 +764,16 @@ function matchOver(won){
       <div class="rsSubmit hidden" id="rsSubmit"><input id="rsName" maxlength="12" placeholder="ランキングの名前"><button id="rsSend">登録</button><button id="rsAnon" class="sub">名無しで登録</button></div>
     </div>`;
   const page = (kind, word, sub, icon, btn) => `<div class="rRays"></div><div class="rFlash"></div><div class="rStripe"></div>
-    <div class="rIn ${kind}"><div class="rHero"><div class="rIcon">${icon}</div><div class="rWord" data-t="${word}">${word}</div><div class="rSub">${sub}</div>${board}</div>
+    <div class="rIn ${kind}"><div class="rHero">${vsPics(kind)}<div class="rIcon">${icon}</div><div class="rWord" data-t="${word}">${word}</div><div class="rSub">${sub}</div>${board}</div>
     ${scorePanel}
     <div class="row">${btn}<button id="rsRankBtn" class="sub">ランキング</button></div></div>`;
   const toM = '<button id="rsMenu">メニューへ</button>';
+  function vsPics(kind){ // 自分と相手の写真（負けた側は色を落とす）
+    const opp = (tour && tour.opp) || ((players.find(q => q.team !== me) || {}).char) || null;
+    const pic = (c, cls) => c ? `<div class="rPic ${cls}">${c.photo ? `<img src="${c.photo}" alt="">` : ''}<span>${c.name}</span></div>` : '';
+    const lose = kind === 'lose';
+    return `<div class="rPics">${pic(myChar, lose ? 'down' : 'up')}<b class="rVs">VS</b>${pic(opp, lose ? 'up' : 'down')}</div>`;
+  }
   let win = won;
   if (tour) {
     // ほかの試合はランダムに勝者を決める
@@ -1970,7 +1983,7 @@ const rigs = [];
   const tie = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, 0.08), shirt); tie.position.copy(P(-0.02, 2.45, 0));
   const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.2, 14), pants); hips.scale.z = 0.7; hips.position.copy(P(0.14, 2.02, 0)); hips.rotation.y = Math.PI / 2;
   const neck = limbMesh(0.05, skin); setLimb(neck, P(0.1, 2.55, 0), P(0.08, 2.68, 0));
-  const head = ball3(0.115, skin); head.position.copy(P(0.07, 2.78, 0));
+  const head = ball3(0.115, skin); head.scale.y = 0.132; // 少し縦長の顔 head.position.copy(P(0.07, 2.78, 0));
   const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 18), M('#f2f2f2')); hat.position.copy(P(0.07, 2.88, 0));
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.012, 22), M('#f2f2f2')); brim.position.copy(P(0.07, 2.845, 0));
   g.add(torso, chest, tie, hips, neck, head, hat, brim);
@@ -2000,7 +2013,7 @@ function buildRig(p){
   const chest = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), shirt); chest.scale.set(1, 0.5, 0.62); chest.castShadow = true;
   const hips = new THREE.Mesh(ch.sex === 'f' ? new THREE.CylinderGeometry(0.16, 0.27, 0.28, 16) : new THREE.CylinderGeometry(0.16, 0.19, 0.24, 14), shorts); // 女子はスカート hips.scale.z = 0.7; hips.castShadow = true;
   const neck = limbMesh(0.05, skin);
-  const head = ball3(0.115, skin);
+  const head = ball3(0.115, skin); head.scale.y = 0.132; // 少し縦長の顔
   const hair = new THREE.Mesh(ch.hair === 'curly' ? new THREE.IcosahedronGeometry(0.135, 1) : new THREE.SphereGeometry(ch.hair === 'crop' ? 0.119 : 0.122, 14, 10, 0, Math.PI * 2, 0, Math.PI * (ch.hair === 'crop' ? 0.45 : ch.hair === 'bob' ? 0.68 : 0.55)), hairM);
   // 髪型ごとの追加パーツ：長髪（後ろに垂らす）、おだんご、ボブ。ヘアバンド
   let hairX = null;
@@ -2009,7 +2022,7 @@ function buildRig(p){
   else if (ch.hair === 'bob') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.135, 0.12, 16, 1, true), hairM);
   const band = ch.band ? new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.016, 6, 24), M(ch.band)) : null;
   { // 顔：頭の前（ローカル −z）に目・まゆ・口を付ける（頭は半径で縮めてあるので、その分だけ戻す）
-    const fg = new THREE.Group(); fg.scale.setScalar(1 / 0.115); head.add(fg);
+    const fg = new THREE.Group(); fg.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(fg);
     const eyeM = M('#1a1010', { roughness: 0.4 }), browM = M(ch.hairC || '#3b2a1e'), mouthM = M('#8a3a2c'), whiteM = M('#ffffff', { roughness: 0.3 });
     for (const sx of [-1, 1]) {
       const wht = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), whiteM); wht.scale.set(1, 1.15, 0.5); wht.position.set(sx * 0.04, 0.012, -0.103); fg.add(wht);
@@ -2021,7 +2034,7 @@ function buildRig(p){
   }
   const ua = [limbMesh(0.05, shirt), limbMesh(0.05, shirt)], fa = [limbMesh(0.04, skin), limbMesh(0.04, skin)];
   const fistGeo = new THREE.SphereGeometry(0.048, 14, 10).scale(0.85, 1.1, 0.95), fists = [new THREE.Mesh(fistGeo, skin), new THREE.Mesh(fistGeo, skin)]; fists.forEach(f => f.castShadow = true);
-  const hands = [ball3(0.04, skin), ball3(0.04, skin)], elbows = [ball3(0.045, skin), ball3(0.045, skin)], shoulders = [ball3(0.07, shirt), ball3(0.07, shirt)];
+  const hands = [ball3(0.04, skin), ball3(0.04, skin)], elbows = [ball3(0.045, skin), ball3(0.045, skin)], shoulders = [ball3(0.06, shirt), ball3(0.06, shirt)], traps = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)];
   const th = [limbMesh(0.075, skin), limbMesh(0.075, skin)], sh = [limbMesh(0.055, skin), limbMesh(0.055, skin)], knees = [ball3(0.06, skin), ball3(0.06, skin)];
   const shoeGeo = new THREE.SphereGeometry(1, 16, 10).scale(0.058, 0.045, 0.14), shoes = [new THREE.Mesh(shoeGeo, shoe), new THREE.Mesh(shoeGeo, shoe)];
   shoes.forEach(s => s.castShadow = true);
@@ -2037,8 +2050,8 @@ function buildRig(p){
     for (const sx of [-1, 1]) seg(top, new V3(sx * 0.075, -0.145, 0), 0.011);
     seg(new V3(-0.05, -0.19, 0), new V3(0.05, -0.19, 0), 0.008); }
   if (hairX) { hairX.castShadow = true; g.add(hairX); } if (band) g.add(band);
-  g.add(...fists, torso, belly, chest, hips, neck, head, hair, ...ua, ...fa, ...hands, ...elbows, ...shoulders, ...th, ...sh, ...knees, ...shoes, handle, racket);
-  return { p, g, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, th, sh, knees, shoes, handle, racket };
+  g.add(...fists, torso, belly, chest, hips, neck, head, hair, ...ua, ...fa, ...hands, ...elbows, ...shoulders, ...traps, ...th, ...sh, ...knees, ...shoes, handle, racket);
+  return { p, g, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, th, sh, knees, shoes, handle, racket };
 }
 
 function computePose(p){
@@ -2132,7 +2145,8 @@ function updateRig(R){
   const jt0 = p.jumpT ?? 9, bigJump = (p.jumpAmp ?? 0.5) >= 0.45;
   const airStraight = bigJump && jt0 > 0.05 && jt0 < 0.63;
   const landK = bigJump && jt0 >= 0.63 && jt0 < 1.0 ? Math.sin(Math.PI * (jt0 - 0.63) / 0.37) * 0.3 : 0;
-  const bob = -landK + Math.abs(Math.sin(ph)) * 0.04 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 ? 1 : 0) - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - (receiving ? 0.07 : 0);
+  const swayT = gtime * 2.4 + p.x * 0.5 + p.team, sway = receiving ? Math.sin(swayT) * 0.075 * idle : 0; // レシーブの構え：左右にゆっくり体重を移す
+  const bob = -landK + Math.abs(Math.sin(ph)) * 0.04 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 && !receiving ? 1 : 0) - (receiving ? (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle : 0) - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - (receiving ? 0.07 : 0);
   const jt = p.jumpT ?? 9, jumpH = jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9, lean = lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
@@ -2140,7 +2154,7 @@ function updateRig(R){
   const LEG = 0.12; // 脚を長くした分だけ上半身を持ち上げる
   // 転んだとき：体ごと横に倒れて、しばらくして起き上がる
   const ft = p.fallT ?? 9, fallK = ft < FALL_T ? (ft < 0.3 ? ft / 0.3 : ft < 0.9 ? 1 : Math.max(0, 1 - (ft - 0.9) / 0.45)) : 0, fallDir = p.lungeDir || 1;
-  const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) u += LEG; if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; return new V3(p.x + rx * a2 * hsc, (u + (noBob ? 0 : bob)) * hsc + jumpH, p.y + fz * f2 * hsc); };
+  const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG; a += sway * hand * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; return new V3(p.x + rx * a2 * hsc, (u + (noBob ? 0 : bob)) * hsc + jumpH, p.y + fz * f2 * hsc); };
   const getUp = ft > 0.9 && ft < FALL_T ? Math.sin(0.85 * 1.3) - Math.sin(fallK * 0.85 * 1.3) : 0; // 起き上がる間に、足を手をついた側へ寄せる
   const W = !fallK && !getUp ? W0 : (a, f, u, noBob) => { const v = W0(a, f, u, noBob), h = v.y; const k = fallK * 0.85; // 足元を軸に倒す
     v.x += rx * fallDir * (h * Math.sin(k * 1.3) + 1.05 * getUp); v.y = h * Math.cos(k * 1.3) + 0.08 * k; return v; };
@@ -2154,7 +2168,7 @@ function updateRig(R){
   R.hips.position.copy(W(0, 0, 0.7)); R.hips.rotation.set(0, heading(twist * 0.3), 0);
   setLimb(R.neck, W(0, 0, 1.22), W(0, 0, 1.36));
   R.head.position.copy(W(0, 0.0, 1.46)); R.head.rotation.set(0, heading(twist * 0.5), 0);
-  R.hair.position.copy(W(0, -0.015, 1.475)); R.hair.rotation.set(0, heading(twist * 0.5), 0);
+  R.hair.position.copy(W(0, -0.015, 1.485)); R.hair.rotation.set(0, heading(twist * 0.5), 0); R.hair.scale.y = 1.1;
   R.hair.rotateX(-0.35 * (1)); // 後頭部側を厚く
   if (R.hairX) {
     if (p.char.hair === 'long') setLimbMesh(R.hairX, W(0, -0.09, 1.47), W(0, -0.13, 1.2));
@@ -2179,7 +2193,7 @@ function updateRig(R){
     const pole = new V3().subVectors(W(sa * (2.2 - 0.6 * eu), -0.35 + 0.1 * eu, 0.2 + 2.6 * eu), W(0, 0, 1.25));
     pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0); pole.normalize();
     const E = S0.clone().addScaledVector(dir, a).addScaledVector(pole, hh);
-    R.shoulders[i].position.copy(S0); R.elbows[i].position.copy(E); R.hands[i].position.copy(H);
+    R.shoulders[i].position.copy(S0); R.shoulders[i].scale.set(0.062, 0.05, 0.058); setLimb(R.traps[i], W(sa * 0.25 * twc, -sa * 0.25 * tws, 1.27), W(sa * 0.85 * twc, -sa * 0.85 * tws, 1.185)); R.elbows[i].position.copy(E); R.hands[i].position.copy(H);
     setLimb(R.ua[i], S0, E); setLimb(R.fa[i], E, H);
     // 拳：手首の先に、前腕の向きにそろえた握りこぶし
     const fd = new V3().subVectors(H, E).normalize();

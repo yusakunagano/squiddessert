@@ -549,6 +549,12 @@ function musicStop(){
   if (!music.on) return; music.on = false; clearInterval(music.timer);
   const a = actx, b = music.bus; if (a && b) { b.gain.cancelScheduledValues(a.currentTime); b.gain.setValueAtTime(b.gain.value, a.currentTime); b.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.6); setTimeout(() => b.disconnect(), 800); }
 }
+function playStep(v){ // 足音：コートをこする短い音（ごく小さく）
+  const a = actx; if (!a || a.state !== 'running') return;
+  const t = a.currentTime, n = noise(a), f = a.createBiquadFilter(), g = a.createGain();
+  f.type = 'bandpass'; f.frequency.value = 500 + Math.random() * 300; f.Q.value = 1.2;
+  env(a, g, t, 0.07 * v, 0.04); n.connect(f); f.connect(g); g.connect(out(a)); n.start(t, Math.random() * 0.2); n.stop(t + 0.06);
+}
 function playCrowd(mine){ // 点が入ったとき：観客のざわめき（ノイズを重ねてふくらませる）
   const a = actx; if (!a || a.state !== 'running') return;
   const t = a.currentTime, dur = 1.6 + Math.random() * 0.4;
@@ -2016,6 +2022,8 @@ function buildRig(p){
   const head = ball3(0.115, skin); head.scale.y = 0.132; // 少し縦長の顔
   const hair = new THREE.Mesh(ch.hair === 'curly' ? new THREE.IcosahedronGeometry(0.135, 1) : new THREE.SphereGeometry(ch.hair === 'crop' ? 0.119 : 0.122, 14, 10, 0, Math.PI * 2, 0, Math.PI * (ch.hair === 'crop' ? 0.45 : ch.hair === 'bob' ? 0.68 : 0.55)), hairM);
   // 髪型ごとの追加パーツ：長髪（後ろに垂らす）、おだんご、ボブ。ヘアバンド
+  const hairB = ch.hair === 'bob' || ch.hair === 'long' ? null : new THREE.Mesh(new THREE.SphereGeometry(ch.hair === 'curly' ? 0.128 : 0.121, 16, 12, 0, Math.PI, 0, Math.PI * 0.78), hairM); // 後頭部
+  if (hairB) { hairB.scale.y = 1.12; hairB.castShadow = true; }
   let hairX = null;
   if (ch.hair === 'long') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.075, 0.26, 10), hairM);
   else if (ch.hair === 'bun') hairX = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), hairM);
@@ -2032,7 +2040,7 @@ function buildRig(p){
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 6, 12, Math.PI), mouthM); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.04, -0.106); fg.add(mouth);
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), M(ch.skin || '#f0c8a6')); nose.scale.set(0.8, 1, 0.9); nose.position.set(0, -0.012, -0.114); fg.add(nose);
   }
-  const ua = [limbMesh(0.05, shirt), limbMesh(0.05, shirt)], fa = [limbMesh(0.04, skin), limbMesh(0.04, skin)];
+  const ua = [limbMesh(0.045, skin), limbMesh(0.045, skin)], sleeves = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)], fa = [limbMesh(0.04, skin), limbMesh(0.04, skin)];
   const fistGeo = new THREE.SphereGeometry(0.048, 14, 10).scale(0.85, 1.1, 0.95), fists = [new THREE.Mesh(fistGeo, skin), new THREE.Mesh(fistGeo, skin)]; fists.forEach(f => f.castShadow = true);
   const hands = [ball3(0.04, skin), ball3(0.04, skin)], elbows = [ball3(0.045, skin), ball3(0.045, skin)], shoulders = [ball3(0.06, shirt), ball3(0.06, shirt)], traps = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)];
   const th = [limbMesh(0.075, skin), limbMesh(0.075, skin)], sh = [limbMesh(0.055, skin), limbMesh(0.055, skin)], knees = [ball3(0.06, skin), ball3(0.06, skin)];
@@ -2049,9 +2057,9 @@ function buildRig(p){
     const top = new V3(0, -0.29, 0);
     for (const sx of [-1, 1]) seg(top, new V3(sx * 0.075, -0.145, 0), 0.011);
     seg(new V3(-0.05, -0.19, 0), new V3(0.05, -0.19, 0), 0.008); }
-  if (hairX) { hairX.castShadow = true; g.add(hairX); } if (band) g.add(band);
-  g.add(...fists, torso, belly, chest, hips, neck, head, hair, ...ua, ...fa, ...hands, ...elbows, ...shoulders, ...traps, ...th, ...sh, ...knees, ...shoes, handle, racket);
-  return { p, g, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, th, sh, knees, shoes, handle, racket };
+  if (hairB) g.add(hairB); if (hairX) { hairX.castShadow = true; g.add(hairX); } if (band) g.add(band);
+  g.add(...fists, torso, belly, chest, hips, neck, head, hair, ...ua, ...fa, ...hands, ...elbows, ...shoulders, ...traps, ...sleeves, ...th, ...sh, ...knees, ...shoes, handle, racket);
+  return { p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
 }
 
 function computePose(p){
@@ -2069,6 +2077,7 @@ function computePose(p){
   // 走る向きに体を向ける。速く遠くへ走るほど、はっきりその方向を向く（後ろへ下がるときは横向きで）
   const sgn = sideSign(p.team), latV = (p.vxs || 0) * sgn, fwdV = -(p.vys || 0) * sgn, spd = Math.hypot(latV, fwdV);
   const sprint = Math.max(0, Math.min(1, (spd - 0.9) / 1.3));
+  const hustle = state === 'rally' && ball ? sprint * Math.max(0, Math.min(1, (Math.hypot(ball.x - p.x, ball.y - p.y) - 5) / 6)) : 0; // ボールが遠いほど必死に
   let runYaw = fwdV >= 0 ? Math.atan2(latV, Math.max(0.01, fwdV)) : Math.sign(latV || 1) * Math.min(1.57, 0.9 + Math.abs(Math.atan2(-fwdV, Math.abs(latV) + 0.01)) * 0.3);
   runYaw = Math.max(-1.57, Math.min(1.57, runYaw)); // 押し続けると真横まで向く
   let yaw = Math.max(-1, Math.min(1, latV / 5)) * 0.6 * (1 - sprint) + runYaw * sprint;
@@ -2110,9 +2119,9 @@ function computePose(p){
     const side0 = Math.abs(latV) > 0.4 ? (latV * (p.lefty ? -1 : 1) > 0 ? 'fs' : 'bs') : (state === 'rally' && p.prepType && POSES[p.prepType] && p.prepType[1] === 's' ? p.prepType : 'fs');
     const side = shotKey(p, side0);
     const base = lerpPose(READY, POSES[side].back1, 0.6);
-    pose = { h: [base.h[0], base.h[1] + a * 0.06, base.h[2] + Math.abs(a) * 0.03], r: base.r, l: base.l === 'grip' ? 'grip' : [base.l[0], base.l[1] - a * 0.08, base.l[2]], tw: (base.tw || 0) * 0.8, bend: 0.12 + 0.15 * sprint, cr: 0.04 + 0.04 * sprint };
+    pose = { h: [base.h[0], base.h[1] + a * (0.06 + 0.22 * hustle), base.h[2] + Math.abs(a) * (0.03 + 0.12 * hustle)], r: base.r, l: base.l === 'grip' ? 'grip' : [base.l[0], base.l[1] - a * (0.08 + 0.3 * hustle), base.l[2] + Math.abs(a) * 0.1 * hustle], tw: (base.tw || 0) * 0.8 * (1 - 0.5 * hustle), bend: 0.12 + 0.15 * sprint + 0.25 * hustle, cr: 0.04 + 0.04 * sprint + 0.04 * hustle };
   } else pose = netPos && state === 'rally' ? READY_NET : READY;
-  return { pose, yaw, ph, mv, sprint, sideStep };
+  return { pose, yaw, ph, mv, sprint, sideStep, hustle };
 }
 
 function updateRig(R){
@@ -2145,7 +2154,7 @@ function updateRig(R){
   const jt0 = p.jumpT ?? 9, bigJump = (p.jumpAmp ?? 0.5) >= 0.45;
   const airStraight = bigJump && jt0 > 0.05 && jt0 < 0.63;
   const landK = bigJump && jt0 >= 0.63 && jt0 < 1.0 ? Math.sin(Math.PI * (jt0 - 0.63) / 0.37) * 0.3 : 0;
-  const swayT = gtime * 2.4 + p.x * 0.5 + p.team, sway = receiving ? Math.sin(swayT) * 0.075 * idle : 0; // レシーブの構え：左右にゆっくり体重を移す
+  const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = receiving ? Math.sin(swayT) * 0.075 * idle : 0; // レシーブの構え：左右にゆっくり体重を移す
   const bob = -landK + Math.abs(Math.sin(ph)) * 0.04 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 && !receiving ? 1 : 0) - (receiving ? (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle : 0) - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - (receiving ? 0.07 : 0);
   const jt = p.jumpT ?? 9, jumpH = jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
@@ -2170,6 +2179,7 @@ function updateRig(R){
   R.head.position.copy(W(0, 0.0, 1.46)); R.head.rotation.set(0, heading(twist * 0.5), 0);
   R.hair.position.copy(W(0, -0.015, 1.485)); R.hair.rotation.set(0, heading(twist * 0.5), 0); R.hair.scale.y = 1.1;
   R.hair.rotateX(-0.35 * (1)); // 後頭部側を厚く
+  if (R.hairB) { R.hairB.position.copy(W(0, 0, 1.465)); R.hairB.rotation.set(0, heading(twist * 0.5), 0); }
   if (R.hairX) {
     if (p.char.hair === 'long') setLimbMesh(R.hairX, W(0, -0.09, 1.47), W(0, -0.13, 1.2));
     else if (p.char.hair === 'bun') R.hairX.position.copy(W(0, -0.07, 1.6));
@@ -2194,7 +2204,7 @@ function updateRig(R){
     pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0); pole.normalize();
     const E = S0.clone().addScaledVector(dir, a).addScaledVector(pole, hh);
     R.shoulders[i].position.copy(S0); R.shoulders[i].scale.set(0.062, 0.05, 0.058); setLimb(R.traps[i], W(sa * 0.25 * twc, -sa * 0.25 * tws, 1.27), W(sa * 0.85 * twc, -sa * 0.85 * tws, 1.185)); R.elbows[i].position.copy(E); R.hands[i].position.copy(H);
-    setLimb(R.ua[i], S0, E); setLimb(R.fa[i], E, H);
+    setLimb(R.ua[i], S0, E); setLimb(R.fa[i], E, H); setLimb(R.sleeves[i], S0, S0.clone().lerp(E, 0.45));
     // 拳：手首の先に、前腕の向きにそろえた握りこぶし
     const fd = new V3().subVectors(H, E).normalize();
     R.fists[i].position.copy(H).addScaledVector(fd, 0.045); R.fists[i].quaternion.setFromUnitVectors(new V3(0, 1, 0), fd);
@@ -2213,7 +2223,7 @@ function updateRig(R){
   R.racket.position.copy(Cp);
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
   // 脚
-  const sprintK = cp.sprint || 0, stride = cp.sideStep ? 0 : Math.sin(ph) * 0.28 * mv * (1 + 0.45 * sprintK), lift = 0.1 * mv * (1 + 0.8 * sprintK);
+  const sprintK = cp.sprint || 0, stride = cp.sideStep ? 0 : Math.sin(ph) * 0.28 * mv * (1 + 0.45 * sprintK + 0.35 * (cp.hustle || 0)), lift = 0.1 * mv * (1 + 0.8 * sprintK + 0.6 * (cp.hustle || 0));
   [[-0.1, 1], [0.1, -1]].forEach(([la, k], i) => {
     const hip = W(la, 0, 0.66);
     const tap = Math.max(0, Math.sin(fw * 0.5 + i * Math.PI)) * 0.045 * idle;
@@ -2277,6 +2287,7 @@ function render3d(){
   for (const p of players) if (!rigs.find(r => r.p === p)) rigs.push(buildRig(p));
   for (const R of rigs) {
     updateRig(R);
+    { const q = R.p, st = Math.floor((q.walk || 0) / Math.PI); if (R.stepN !== undefined && st !== R.stepN && (q.mv || 0) > 0.35 && !replay && (state === 'rally' || state === 'serve')) playStep((q === human ? 1 : 0.45) * Math.min(1, q.mv)); R.stepN = st; }
     const p = R.p, el = labelFor(R);
     tmpV.set(p.x, 2.05, p.y).project(camera);
     const sx = (tmpV.x + 1) / 2 * cv.clientWidth, sy = (1 - tmpV.y) / 2 * cv.clientHeight;

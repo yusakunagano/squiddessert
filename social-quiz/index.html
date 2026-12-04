@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="../ga.js?v=20261104"></script>
+<title>歴史総合 一問一答</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 試験前の自習プリント、きびきび。
+   IDEA: 穴埋めプリントの「( 番号 ____ )」そのものが問題カードになる。
+   PICTURE: 大きな穴埋め文＋手書き風の解答欄、右上に進捗の赤ペン丸。
+   COLOUR and TYPE: 紙の白、墨、赤ペン #d7263d、蛍光ピンク #ffd3dc。Zen Kaku Gothic New。
+   LAYOUT: 上に単元チップ、中央に問題カード一枚、下に選択肢。600px以下は縦積み。 */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf6,#16171a);--card:light-dark(#fff,#202227);--ink:light-dark(#1b1b1b,#ecebe6);--sub:light-dark(#6b6b6b,#a3a3a3);--line:light-dark(#d9d6cc,#3a3c42);--red:light-dark(#d7263d,#ff5d70);--hl:light-dark(#ffd3dc,#5a2430);--ok:light-dark(#1f7a4d,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 4px;font-weight:900}
+.lead{color:var(--sub);margin:0 0 20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;font:inherit;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.seg{display:flex;border:1.5px solid var(--ink);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;color:var(--ink);font:inherit;padding:10px 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{border:0;background:var(--red);color:#fff;font:inherit;font-weight:700;border-radius:10px;padding:12px 20px;min-height:44px;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border:1.5px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.card{position:relative;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:clamp(20px,4vw,36px);box-shadow:0 10px 30px -18px rgba(0,0,0,.35);background-image:repeating-linear-gradient(transparent 0 35px,var(--line) 35px 36px);background-position:0 18px}
+.meta{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--sub);margin-bottom:12px;background:var(--card)}
+.ring{position:absolute;top:-18px;right:18px;width:64px;height:64px;border:3px solid var(--red);border-radius:50%;display:grid;place-items:center;color:var(--red);font-weight:900;font-size:18px;background:var(--card);transform:rotate(-8deg)}
+.q{font-size:clamp(19px,3vw,24px);font-weight:700;line-height:1.75;margin:4px 0 22px;text-wrap:pretty}
+.blank{display:inline-block;min-width:6em;border-bottom:3px solid var(--red);margin:0 4px;text-align:center;color:var(--red)}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.opt{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:14px;min-height:56px;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.opt:hover{border-color:var(--ink)}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+.opt.ng{border-color:var(--red);background:var(--hl)}
+.type{display:flex;gap:10px;flex-wrap:wrap}
+.type input{flex:1 1 220px;font:inherit;font-size:18px;padding:12px 14px;border:1.5px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink);min-height:48px}
+.fb{margin-top:16px;min-height:28px;font-weight:700;background:var(--card)}
+.fb .x{color:var(--red)}.fb .o{color:var(--ok)}
+.hint{display:block;font-weight:500;color:var(--sub);font-size:14px;margin-top:4px}
+.next{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+.res{text-align:center}.res .big{font-size:clamp(48px,10vw,80px);font-weight:900;color:var(--red);line-height:1}
+.miss{text-align:left;margin:18px 0;padding:0;list-style:none}
+.miss li{border-bottom:1px solid var(--line);padding:10px 0;background:var(--card)}
+.miss b{color:var(--red)}
+.foot{color:var(--sub);font-size:13px;margin-top:22px}
+@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}.ring{width:54px;height:54px;font-size:15px}}
+@media(prefers-reduced-motion:no-preference){.card.pop{animation:pop .25s ease}@keyframes pop{from{transform:translateY(6px);opacity:.4}}}
+</style></head><body>
+<div class="wrap">
+<h1>歴史総合 一問一答</h1>
+<p class="lead">プリント No.1〜No.9.5（ファシズム〜戦後改革）の穴埋めから出題。</p>
+<div class="chips" id="units"></div>
+<div class="row">
+ <div class="seg" role="group" aria-label="出題形式"><button id="m4" aria-pressed="true">4択</button><button id="mt" aria-pressed="false">記述</button></div>
+ <div class="seg" role="group" aria-label="出題順"><button id="o1" aria-pressed="true">ランダム</button><button id="o2" aria-pressed="false">プリント順</button></div>
+ <button class="btn" id="start">はじめる</button>
+ <button class="btn ghost" id="retry" hidden>間違えた問題だけ</button>
+</div>
+<div class="card" id="card"></div>
+<p class="foot">答えはプリントの手書き部分を教科書の正しい表記に直しています（例：宥和政策、国民徴用令、大政翼賛会）。</p>
+</div>
+<script>
+{
+const U={1:"No.1 世界恐慌",2:"No.2 ファシズム",3:"No.3 満州事変",4:"No.4 日中戦争",45:"日中戦争〜総力戦",5:"No.5 第二次大戦",6:"No.6 太平洋戦争",7:"No.7 大戦の終結",8:"No.8 冷戦",9:"No.9 東アジア",95:"No.9.5 日本の改革"};
+const Q=[
+[1,"1929年に発生し、アメリカから世界へ波及した恐慌は（　）","世界恐慌"],
+[1,"1929年、NYの（　）で株価が大暴落した","ウォール街"],
+[1,"世界恐慌の原因の一つは企業（農業）の（　）だった","生産過剰"],
+[1,"ドイツは英仏に第一次大戦の（　）を支払えなくなった","賠償金"],
+[1,"世界恐慌の影響を受けず、工業生産を伸ばした国は（　）","ソ連"],
+[1,"1933年に就任した民主党の大統領は（　）","フランクリン=ローズヴェルト"],
+[1,"ローズヴェルトが掲げた恐慌対策は（　）","ニューディール政策"],
+[1,"失業者救済のための公共事業を行った機関は（　）","テネシー川流域開発公社"],
+[1,"労働者の権利を拡張し保護した法律は（　）","ワグナー法"],
+[1,"イギリスが連邦内の貿易を優先した経済圏は（　）","ブロック経済"],
+[1,"ブロック経済では連邦以外からの輸入品に高い（　）をかけた","関税"],
+[1,"レーニンの死後、一国社会主義論を掲げて独裁を確立したのは（　）","スターリン"],
+[1,"ソ連が工業化と農業集団化を進めた計画は（　）","五か年計画"],
+[2,"国家による強力な社会統制を目指す思想や独裁体制を（　）という","ファシズム"],
+[2,"ファシズムは領土拡大とともに（　）を主張した","反共産主義"],
+[2,"イタリアで（　）がファシスト党を結成した（1921）","ムッソリーニ"],
+[2,"ムッソリーニが1921年に結成した政党は（　）","ファシスト党"],
+[2,"ムッソリーニは1922年の（　）を経て政権を獲得した","ローマ進軍"],
+[2,"イタリアは1935〜36年にアフリカの（　）を侵略した","エチオピア"],
+[2,"国民社会主義ドイツ労働者党の通称は（　）","ナチ党"],
+[2,"1921年、（　）がナチ党の党首に選出された","ヒトラー"],
+[2,"1933年、政府に立法権を委ねることを認めた（　）が成立","全権委任法"],
+[2,"1934年、ヒトラーは大統領と首相を兼ねる（　）に就任","総統"],
+[2,"ナチ党は失業者対策として軍需産業の再興と（　）の拡大を行った","公共事業"],
+[2,"ナチ党は反対派の弾圧に加えて（　）を迫害した","ユダヤ人"],
+[2,"ナチスの外交は（　）体制の破壊をめざした","ヴェルサイユ"],
+[2,"英仏がヒトラーに譲歩を重ねた外交方針を（　）という","宥和政策"],
+[2,"ソ連がファシズムに反対する勢力の結集を図った方針を（　）という","人民戦線"],
+[2,"1936〜39年、フランコ将軍の反乱で始まった内戦は（　）","スペイン内戦"],
+[2,"スペイン内戦で人民戦線内閣に反乱を起こした将軍は（　）","フランコ"],
+[2,"ピカソが描いた、ドイツ軍の空襲を受けた都市は（　）","ゲルニカ"],
+[2,"1938年、ドイツ軍が進駐し併合した国は（　）","オーストリア"],
+[2,"ヒトラーはチェコスロヴァキアに（　）地方の割譲を要求した","ズデーテン"],
+[2,"英仏独伊が出席し、ヒトラーの要求を認めた1938年の会議は（　）","ミュンヘン会談"],
+[3,"1931年9月18日、柳条湖事件から始まった軍事行動は（　）","満州事変"],
+[3,"満州に駐留し「満蒙領有論」を主張した日本軍は（　）","関東軍"],
+[3,"1932年、日本軍が建国したかいらい国家は（　）","満州国"],
+[3,"満州国の執政に就任した清朝最後の皇帝は（　）","溥儀"],
+[3,"満州での拡大に消極的で、五・一五事件で暗殺された首相は（　）","犬養毅"],
+[3,"1932年5月15日、海軍青年将校が首相を暗殺した事件は（　）","五・一五事件"],
+[3,"国際連盟が満州事変の調査のため派遣したのは（　）調査団","リットン"],
+[3,"大規模な公共投資で日本をいち早く不況から脱出させた大蔵大臣は（　）","高橋是清"],
+[4,"1936年、陸軍の青年将校が高橋是清らを殺害した事件は（　）","二・二六事件"],
+[4,"長征の過程で共産党内の主導権を握ったのは（　）","毛沢東"],
+[4,"共産党が国民党に呼びかけた、日本に対抗する統一戦線は（　）","抗日民族統一戦線"],
+[4,"1936年、張学良が蒋介石を監禁した事件は（　）","西安事件"],
+[4,"盧溝橋事件後に結成された国民党と共産党の統一戦線は（　）","第二次国共合作"],
+[45,"1937年、盧溝橋事件から始まった全面戦争は（　）","日中戦争"],
+[45,"日本軍が南京で住民・捕虜を多数殺害した事件は（　）","南京事件"],
+[45,"日本が樹立した南京国民政府の首班は（　）","汪兆銘"],
+[45,"1937年、日本・ドイツ・イタリアが結んだ協定は（　）","日独伊三国防共協定"],
+[45,"1939年、国境線をめぐる日ソ間の大規模な戦闘は（　）","ノモンハン事件"],
+[45,"全ての人的・物的資源を政府が統制運用できる法律は（　）","国家総動員法"],
+[45,"国民を強制的に労働力として動員できるようにした勅令は（　）","国民徴用令"],
+[45,"1940年、政党が解散して合流した組織は（　）","大政翼賛会"],
+[5,"1939年9月1日、ドイツのポーランド侵攻で始まった戦争は（　）","第二次世界大戦"],
+[5,"大戦直前、ドイツがソ連と結んだ条約は（　）","独ソ不可侵条約"],
+[5,"フランス国民にレジスタンスを呼びかけた人物は（　）","ド=ゴール"],
+[5,"激しい空襲に耐えドイツ軍の上陸を阻んだイギリス首相は（　）","チャーチル"],
+[5,"1940年、日独伊三か国の枢軸国陣営を形成した同盟は（　）","日独伊三国同盟"],
+[5,"1941年6月22日、ドイツがソ連に侵攻して始まった戦争は（　）","独ソ戦"],
+[5,"1941年、アメリカとイギリスが共通の戦争目的をうたったものは（　）","大西洋憲章"],
+[5,"1941年、近衛内閣が北方の守りを固めるためソ連と結んだ条約は（　）","日ソ中立条約"],
+[5,"日米関係改善の条件として中国・仏印からの全面撤退などを示した文書は（　）","ハル=ノート"],
+[5,"ハル=ノートを最後通牒と受け止め、開戦を決意した内閣は（　）内閣","東条英機"],
+[6,"1941年12月8日に勃発した戦争は（　）","太平洋戦争"],
+[6,"1941年12月8日、日本軍がハワイで行った奇襲攻撃は（　）","真珠湾攻撃"],
+[6,"日本が東南アジア占領後に建設を表明したのは（　）","大東亜共栄圏"],
+[6,"台湾・朝鮮などで現地民を日本人化しようとした政策は（　）","皇民化政策"],
+[6,"朝鮮で日本式の氏名に変えさせた政策は（　）","創氏改名"],
+[6,"1942年6月、日本がアメリカに大敗し主導権を失った戦いは（　）","ミッドウェー海戦"],
+[6,"1944年7月、（　）陥落で東条内閣が退陣した","サイパン島"],
+[6,"1945年3月10日、死者10万人以上を出した空襲は（　）","東京大空襲"],
+[6,"中学生以上の学生が軍需工場で働いたことを（　）という","勤労動員"],
+[6,"それまで徴兵されなかった大学生が戦場に送られたことを（　）という","学徒出陣"],
+[6,"都市部の児童らが地方に避難したことを（　）という","学童疎開"],
+[7,"1943年2月、ソ連がドイツに勝利し戦局が転換した戦いは（　）","スターリングラードの戦い"],
+[7,"1943年11月、満州・台湾の返還などを要求した米英中の会談は（　）","カイロ会談"],
+[7,"1944年6月、パリ解放につながった作戦は（　）","ノルマンディー上陸作戦"],
+[7,"1945年2月、ソ連の対日参戦を秘密に決めた米英ソの会談は（　）","ヤルタ会談"],
+[7,"1945年7月、日本に無条件降伏を求めた宣言は（　）","ポツダム宣言"],
+[7,"アメリカが8月6日広島、9日長崎に投下したのは（　）","原子爆弾"],
+[7,"ポツダム宣言の受諾を決定した内閣は（　）内閣","鈴木貫太郎"],
+[7,"8月15日、昭和天皇が終戦を国民に伝えたラジオ放送は（　）","玉音放送"],
+[7,"ソ連参戦後、捕虜となった軍人らがシベリアに送られたことを（　）という","シベリア抑留"],
+[8,"1945年6月、国際連合憲章を採択した会議は（　）","サンフランシスコ会議"],
+[8,"国際連合の中心機関で、軍事制裁権を持つのは（　）","安全保障理事会"],
+[8,"安全保障理事会の常任理事国が持つ、決議を阻止できる権利は（　）","拒否権"],
+[8,"米ドルを基軸通貨とした戦後の国際経済体制は（　）体制","ブレトン=ウッズ"],
+[8,"為替の安定を図るため設立された機関は（　）（IMF）","国際通貨基金"],
+[8,"米ソを軸に東西を二分した直接戦火を交えない対立を（　）という","冷戦"],
+[8,"1946年、チャーチルがソ連の東欧政策を非難した演説は（　）演説","鉄のカーテン"],
+[8,"1947年、アメリカの対ソ封じ込め政策は（　）","トルーマン=ドクトリン"],
+[8,"1947年、世界の共産党の団結を深めるため作られたのは（　）","コミンフォルム"],
+[8,"アメリカによる西欧諸国への経済援助計画は（　）","マーシャル=プラン"],
+[8,"1949年に結成された米主導の反共軍事同盟は（　）","北大西洋条約機構"],
+[8,"1955年に結成された共産圏の軍事同盟は（　）","ワルシャワ条約機構"],
+[8,"マーシャル=プランに対抗したソ連の経済協力組織は（　）","経済相互援助会議"],
+[8,"1948年、ソ連が西ベルリンへの交通を断ったことを（　）という","ベルリン封鎖"],
+[9,"戦後、東南アジアで激化した宗主国からの独立をめざす運動は（　）","民族独立運動"],
+[9,"1945年にベトナム民主共和国を建国したのは（　）","ホー=チ=ミン"],
+[9,"1945年、ホー=チ=ミンが建国した国は（　）","ベトナム民主共和国"],
+[9,"1946〜54年、ベトナムとフランスとの間の戦争は（　）","インドシナ戦争"],
+[9,"1954年の休戦協定で暫定軍事境界線とされたのは（　）","北緯17度線"],
+[95,"戦後日本を占領統治した機関は（　）（GHQ）","連合国軍最高司令官総司令部"],
+[95,"GHQの最高司令官となったアメリカ人は（　）","マッカーサー"],
+[95,"GHQは日本政府を利用する（　）を実施した","間接統治"],
+[95,"昭和天皇が自身の神格を否定したのは（　）","人間宣言"],
+[95,"独占禁止法を制定し、産業界の力を分散させた改革は（　）","財閥解体"],
+[95,"土地の所有権を耕作者に与えた改革は（　）","農地改革"],
+[95,"労働者の権利を保障するために作られた法律は（　）","労働組合法"],
+[95,"教育の機会均等や男女共学などを定めた法律は（　）","教育基本法"],
+[95,"1946年11月3日に公布された憲法は（　）","日本国憲法"],
+[95,"東条英機らが裁かれた国際軍事裁判は（　）","極東国際軍事裁判"]
+].map((r,i)=>({u:r[0],q:r[1],a:r[2],i}));
+const $=id=>document.getElementById(id),card=$("card");
+const sel=new Set(Object.keys(U).map(Number));
+let mode="4",order="r",deck=[],pos=0,score=0,miss=[],locked=false;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let lastMiss=store.get("hq-miss")||[];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>s.replace(/[\s　・=＝＿_\-ー（）()]/g,"").replace(/内閣$/,"").toLowerCase();
+function chips(){$("units").innerHTML=`<button class="chip" data-u="all" aria-pressed="${sel.size===Object.keys(U).length}">すべて</button>`+Object.entries(U).map(([k,v])=>`<button class="chip" data-u="${k}" aria-pressed="${sel.has(+k)}">${v}</button>`).join("");$("retry").hidden=!lastMiss.length;$("retry").textContent=`間違えた問題だけ（${lastMiss.length}）`}
+$("units").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const u=b.dataset.u;if(u==="all"){if(sel.size===Object.keys(U).length)sel.clear();else Object.keys(U).forEach(k=>sel.add(+k))}else{const n=+u;sel.has(n)?sel.delete(n):sel.add(n)}chips()};
+const seg=(a,b,f)=>{a.onclick=()=>{a.setAttribute("aria-pressed","true");b.setAttribute("aria-pressed","false");f(0)};b.onclick=()=>{b.setAttribute("aria-pressed","true");a.setAttribute("aria-pressed","false");f(1)}};
+seg($("m4"),$("mt"),x=>mode=x?"t":"4");seg($("o1"),$("o2"),x=>order=x?"s":"r");
+function start(list){if(!list.length){card.innerHTML=`<p class="q">単元を1つ以上選んでください。</p>`;return}deck=order==="r"?shuf(list):list;pos=0;score=0;miss=[];show()}
+$("start").onclick=()=>start(Q.filter(q=>sel.has(q.u)));
+$("retry").onclick=()=>start(Q.filter(q=>lastMiss.includes(q.i)));
+function show(){locked=false;const c=deck[pos];const qtxt=esc(c.q).replace("（　）",'<span class="blank">？</span>');
+let body;if(mode==="4"){const pool=Q.filter(x=>x.a!==c.a);const same=shuf(pool.filter(x=>x.u===c.u));const rest=shuf(pool.filter(x=>x.u!==c.u));const ds=[...new Set([...same,...rest].map(x=>x.a))].slice(0,3);body=`<div class="opts">${shuf([c.a,...ds]).map(o=>`<button class="opt" data-a="${esc(o)}">${esc(o)}</button>`).join("")}</div>`}
+else body=`<form class="type" id="tf"><input id="ti" autocomplete="off" placeholder="答えを入力" aria-label="答え"><button class="btn">答える</button><button type="button" class="btn ghost" id="giveup">わからない</button></form>`;
+card.innerHTML=`<div class="ring">${pos+1}/${deck.length}</div><div class="meta"><span>${U[c.u]}</span><span>正解 ${score}</span></div><p class="q">${qtxt}</p>${body}<div class="fb" id="fb" aria-live="polite"></div><div class="next" id="nx"></div>`;
+card.classList.remove("pop");void card.offsetWidth;card.classList.add("pop");
+if(mode==="4")card.querySelector(".opts").onclick=e=>{const b=e.target.closest(".opt");if(b)judge(b.dataset.a===c.a,b)};
+else{const ti=$("ti");ti.focus();$("tf").onsubmit=e=>{e.preventDefault();if(ti.value.trim())judge(norm(ti.value)===norm(c.a))};$("giveup").onclick=()=>judge(false)}}
+function judge(ok,btn){if(locked)return;locked=true;const c=deck[pos];
+if(mode==="4")card.querySelectorAll(".opt").forEach(o=>{o.disabled=true;if(o.dataset.a===c.a)o.classList.add("ok");else if(o===btn)o.classList.add("ng")});
+else{$("ti").disabled=true;card.querySelectorAll("#tf button").forEach(b=>b.disabled=true)}
+card.querySelector(".blank").textContent=c.a;
+if(ok)score++;else miss.push(c);
+$("fb").innerHTML=ok?`<span class="o">◯ 正解！</span>`:`<span class="x">✕ 正解は「${esc(c.a)}」</span>`;
+$("nx").innerHTML=`<button class="btn" id="go">${pos+1<deck.length?"次へ":"結果を見る"}</button>`;$("go").focus();$("go").onclick=next}
+function next(){pos++;if(pos<deck.length)show();else result()}
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&locked&&$("go")&&document.activeElement!==$("go")){e.preventDefault();next()}if(mode==="4"&&!locked&&/^[1-4]$/.test(e.key)){const o=card.querySelectorAll(".opt")[e.key-1];o&&o.click()}});
+function result(){const p=Math.round(score/deck.length*100);lastMiss=miss.map(m=>m.i);store.set("hq-miss",lastMiss);chips();
+card.innerHTML=`<div class="res"><p class="lead">${deck.length}問中 ${score}問正解</p><div class="big">${p}点</div><p>${p===100?"完璧！":p>=80?"あと少し！":"間違えた問題を復習しよう"}</p></div>${miss.length?`<ul class="miss">${miss.map(m=>`<li>${esc(m.q).replace("（　）",`（<b>${esc(m.a)}</b>）`)}</li>`).join("")}</ul>`:""}<div class="next"><button class="btn" id="again">もう一度</button>${miss.length?`<button class="btn ghost" id="rm">間違えた問題だけ</button>`:""}</div>`;
+$("again").onclick=()=>$("start").click();if(miss.length)$("rm").onclick=()=>$("retry").click()}
+chips();
+card.innerHTML=`<p class="q">全${Q.length}問。単元を選んで「はじめる」を押してください。<span class="hint">4択は数字キー1〜4、Enterで次へ進めます。記述は「・」「=」の有無は問いません。</span></p>`;
+}
+</script></body></html>

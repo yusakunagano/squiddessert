@@ -436,26 +436,32 @@ const LV_NAME = ['やさしい', 'ふつう', 'つよい', '鬼', '世界トッ�
 // ---- 選手（実在の名選手をもじった架空のキャラクター）----
 // 能力は 1〜5。歴史的な名選手（メデラー・ナダレ・シャコビッチ）は合計18と少し高め、ほかは15〜17。
 // 能力1つあたりの効き目は小さめにしてあるので、だれかが一方的に勝つことはない
-// spd=足の速さ, str=ストローク, srv=サーブ, con=ミスの少なさ, net=前に出る, vol=ボレーのうまさ
+// spd=足の速さ, str=ストローク, srv=サーブ, con=ミスの少なさ, net=前進力（ネットに詰めてくる）, vol=ボレーのうまさ, men=メンタル（負けている時ほど力を出す）
 const CHARS = [
-  { id: 'mederer', sta: 4, face: [0.5, 0.39, 0.27], photo: 'img/mederer.jpg', name: 'メデラー', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
-  { id: 'cinnamon', sta: 4, face: [0.5, 0.32, 0.24], photo: 'img/cinnamon.jpg', name: 'シナモン', sex: 'm', h: 1.91, lefty: false, oneBH: false, hair: 'curly', hairC: '#c0582b', skin: '#f3cfb3', shirt: '#2fbf71', st: { spd: 3, str: 5, srv: 3, con: 3, net: 2, vol: 2 }, note: '長身から打つ、伸びのある強いストローク。' },
-  { id: 'nadare', sta: 5, face: [0.51, 0.31, 0.24], photo: 'img/nadare.jpg', name: 'ナダレ', sex: 'm', h: 1.85, lefty: true, oneBH: false, hair: 'long', hairC: '#2a1a10', band: '#d23a2a', skin: '#d9a982', shirt: '#ff8a1f', st: { spd: 5, str: 4, srv: 2, con: 5, net: 2, vol: 3 }, note: '左利き。足が速く、粘り強くてミスが少ない。' },
-  { id: 'alcaros', sta: 4, face: [0.49, 0.39, 0.25], photo: 'img/alcaros.jpg', name: 'アルカロス', sex: 'm', h: 1.83, lefty: false, oneBH: false, hair: 'short', hairC: '#2b1d14', skin: '#d6a37c', shirt: '#3a7bd5', st: { spd: 5, str: 4, srv: 3, con: 2, net: 3, vol: 4 }, note: '足が速くて何でもできる。前にも出てくる。' },
-  { id: 'shakovic', sta: 5, face: [0.5, 0.32, 0.25], photo: 'img/shakovic.jpg', name: 'シャコビッチ', sex: 'm', h: 1.88, lefty: false, oneBH: false, hair: 'crop', hairC: '#3a2a20', skin: '#ecc4a2', shirt: '#1f2a44', st: { spd: 4, str: 4, srv: 3, con: 5, net: 2, vol: 3 }, note: 'とにかくミスが少ない、鉄壁の守り。' },
-  { id: 'nishikigoi', sta: 3, face: [0.49, 0.36, 0.27], photo: 'img/nishikigoi.jpg', name: '錦鯉', sex: 'm', h: 1.78, lefty: false, oneBH: false, hair: 'short', hairC: '#111111', skin: '#e6b98f', shirt: '#f0f0f0', st: { spd: 4, str: 3, srv: 2, con: 3, net: 3, vol: 3 }, airK: 1.6, note: '足が速く、ジャンプして打つエアKが得意。' },
-  { id: 'naoko', sta: 3, face: [0.51, 0.32, 0.23], photo: 'img/naoko.jpg', name: '東京なおこ', sex: 'f', h: 1.80, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', band: '#ff4fa3', skin: '#8d5a3b', shirt: '#ff4fa3', st: { spd: 2, str: 4, srv: 5, con: 2, net: 2, vol: 2 }, note: '強烈なサーブと強いストローク。' },
-  { id: 'kimiko', sta: 4, face: [0.5, 0.33, 0.25], photo: 'img/kimiko.jpg', name: '伊藤きみこ', sex: 'f', h: 1.63, lefty: false, oneBH: false, hair: 'bob', hairC: '#111111', skin: '#efc9a4', shirt: '#ffd23f', st: { spd: 3, str: 3, srv: 2, con: 4, net: 4, vol: 5 }, note: '小柄だがミスが少なく、前に出てボレーもうまい。' },
+  { id: 'mederer', sta: 4, face: [0.5, 0.39, 0.27], photo: 'img/mederer.jpg', name: 'メデラー', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5, men: 4 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
+  { id: 'cinnamon', sta: 4, face: [0.5, 0.32, 0.24], photo: 'img/cinnamon.jpg', name: 'シナモン', sex: 'm', h: 1.91, lefty: false, oneBH: false, hair: 'curly', hairC: '#c0582b', skin: '#f3cfb3', shirt: '#2fbf71', st: { spd: 3, str: 5, srv: 3, con: 3, net: 2, vol: 2, men: 3 }, note: '長身から打つ、伸びのある強いストローク。' },
+  { id: 'nadare', sta: 5, face: [0.51, 0.31, 0.24], photo: 'img/nadare.jpg', name: 'ナダレ', sex: 'm', h: 1.85, lefty: true, oneBH: false, hair: 'long', hairC: '#2a1a10', band: '#d23a2a', skin: '#d9a982', shirt: '#ff8a1f', st: { spd: 5, str: 4, srv: 2, con: 5, net: 2, vol: 3, men: 5 }, note: '左利き。足が速く、粘り強くてミスが少ない。' },
+  { id: 'alcaros', sta: 4, face: [0.49, 0.39, 0.25], photo: 'img/alcaros.jpg', name: 'アルカロス', sex: 'm', h: 1.83, lefty: false, oneBH: false, hair: 'short', hairC: '#2b1d14', skin: '#d6a37c', shirt: '#3a7bd5', st: { spd: 5, str: 4, srv: 3, con: 2, net: 3, vol: 4, men: 4 }, note: '足が速くて何でもできる。前にも出てくる。' },
+  { id: 'shakovic', sta: 5, face: [0.5, 0.32, 0.25], photo: 'img/shakovic.jpg', name: 'シャコビッチ', sex: 'm', h: 1.88, lefty: false, oneBH: false, hair: 'crop', hairC: '#3a2a20', skin: '#ecc4a2', shirt: '#1f2a44', st: { spd: 4, str: 4, srv: 3, con: 5, net: 2, vol: 3, men: 5 }, note: 'とにかくミスが少ない、鉄壁の守り。' },
+  { id: 'nishikigoi', sta: 3, face: [0.49, 0.36, 0.27], photo: 'img/nishikigoi.jpg', name: '錦鯉', sex: 'm', h: 1.78, lefty: false, oneBH: false, hair: 'short', hairC: '#111111', skin: '#e6b98f', shirt: '#f0f0f0', st: { spd: 4, str: 3, srv: 2, con: 3, net: 3, vol: 3, men: 4 }, airK: 1.6, note: '足が速く、ジャンプして打つエアKが得意。' },
+  { id: 'naoko', sta: 3, face: [0.51, 0.32, 0.23], photo: 'img/naoko.jpg', name: '東京なおこ', sex: 'f', h: 1.80, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', band: '#ff4fa3', skin: '#8d5a3b', shirt: '#ff4fa3', st: { spd: 2, str: 4, srv: 5, con: 2, net: 2, vol: 2, men: 3 }, note: '強烈なサーブと強いストローク。' },
+  { id: 'kimiko', sta: 4, face: [0.5, 0.33, 0.25], photo: 'img/kimiko.jpg', name: '伊藤きみこ', sex: 'f', h: 1.63, lefty: false, oneBH: false, hair: 'bob', hairC: '#111111', skin: '#efc9a4', shirt: '#ffd23f', st: { spd: 3, str: 3, srv: 2, con: 4, net: 4, vol: 5, men: 4 }, note: '小柄だがミスが少なく、前に出てボレーもうまい。' },
   // 学生チャンピオン：プロより弱い。自分で選んで遊ぶだけで、相手やトーナメントには出てこない
-  { id: 'univ', sta: 3, face: [0.5, 0.31, 0.24], jr: true, photo: 'img/univ.jpg', name: '大学生チャンプ', sex: 'm', h: 1.80, lefty: false, oneBH: false, hair: 'crop', hairC: '#1c140e', band: '#2f7cf6', skin: '#e9c09a', shirt: '#1f6feb', st: { spd: 3, str: 3, srv: 3, con: 2, net: 2, vol: 2 }, note: '大学の全国チャンピオン。バランスよくまとまっている。' },
-  { id: 'hs', sta: 3, face: [0.49, 0.36, 0.25], jr: true, photo: 'img/hs.jpg', name: '高校生チャンプ', sex: 'f', h: 1.66, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', skin: '#f0c9a6', shirt: '#13a39a', st: { spd: 3, str: 2, srv: 2, con: 2, net: 2, vol: 1 }, note: '高校の全国チャンピオン。足を使って粘る。' },
-  { id: 'kids', sta: 2, face: [0.49, 0.4, 0.27], jr: true, photo: 'img/kids.jpg', name: 'キッズチャンプ', sex: 'm', h: 1.38, lefty: false, oneBH: false, hair: 'short', hairC: '#3a2414', band: '#ffb000', skin: '#f3cfae', shirt: '#ff7a1a', st: { spd: 2, str: 1, srv: 1, con: 2, net: 1, vol: 1 }, note: 'キッズ大会のチャンピオン。勝てたらすごい！' },
+  { id: 'univ', sta: 3, face: [0.5, 0.31, 0.24], jr: true, photo: 'img/univ.jpg', name: '大学生チャンプ', sex: 'm', h: 1.80, lefty: false, oneBH: false, hair: 'crop', hairC: '#1c140e', band: '#2f7cf6', skin: '#e9c09a', shirt: '#1f6feb', st: { spd: 3, str: 3, srv: 3, con: 2, net: 2, vol: 2, men: 3 }, note: '大学の全国チャンピオン。バランスよくまとまっている。' },
+  { id: 'hs', sta: 3, face: [0.49, 0.36, 0.25], jr: true, photo: 'img/hs.jpg', name: '高校生チャンプ', sex: 'f', h: 1.66, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', skin: '#f0c9a6', shirt: '#13a39a', st: { spd: 3, str: 2, srv: 2, con: 2, net: 2, vol: 1, men: 2 }, note: '高校の全国チャンピオン。足を使って粘る。' },
+  { id: 'kids', sta: 2, face: [0.49, 0.4, 0.27], jr: true, photo: 'img/kids.jpg', name: 'キッズチャンプ', sex: 'm', h: 1.38, lefty: false, oneBH: false, hair: 'short', hairC: '#3a2414', band: '#ffb000', skin: '#f3cfae', shirt: '#ff7a1a', st: { spd: 2, str: 1, srv: 1, con: 2, net: 1, vol: 1, men: 2 }, note: 'キッズ大会のチャンピオン。勝てたらすごい！' },
 ];
-const ST_NAME = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: 'ミスの少なさ', net: '前に出る', vol: 'ボレー' };
-const ST_SHORT = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: '安定感', net: '前に出る', vol: 'ボレー' };
+const ST_NAME = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: 'ミスの少なさ', net: '前進力', vol: 'ボレー', men: 'メンタル' };
+const ST_SHORT = { spd: '足の速さ', str: 'ストローク', srv: 'サーブ', con: '安定感', net: '前進力', vol: 'ボレー', men: 'メンタル' };
 let myChar = CHARS[0], fmt = 'match', gamesPerSet = 1; // fmt: 'match'（1試合）/ 'tour'（トーナメント）
 let SETS_TO_WIN = 2;
-const stK = (p, k) => p && p.char ? p.char.st[k] : 3; // 能力（キャラ未設定は 3＝ふつう）
+const stK = (p, k) => p && p.char ? (p.char.st[k] ?? 3) : 3; // 能力（キャラ未設定は 3＝ふつう）
+// メンタル：セットを取られている・ゲーム差が開いている・ポイントで追い込まれている時ほど、メンタルが高い選手は力を出し、低い選手は崩れる
+function clutchK(p){ if (!p || !score || !score.games) return 0; const t = p.team, o = 1 - t; let c = 0;
+  if ((score.sets[o] || 0) > (score.sets[t] || 0)) c += 0.5;
+  const gd = score.games[o] - score.games[t]; if (gd >= 2) c += 0.25 + 0.15 * Math.min(3, gd - 2);
+  if (score.pts[o] - score.pts[t] >= 2 && score.pts[o] >= 3) c += 0.3;
+  return Math.min(1, c) * (stK(p, 'men') - 3) / 2; }
 function shuffle(a){ for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function applyChar(p, c){ p.char = c; p.color = c.shirt; p.lefty = c.lefty; p.oneBH = c.oneBH; return p; }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
@@ -502,7 +508,7 @@ function charSVG(c){ // 選手の上半身の絵（髪型・肌・シャツ・�
   </svg>`;
 }
 { const grid = document.getElementById('charGrid');
-  const tot = c => Object.values(c.st).reduce((x, y) => x + y, 0);
+  const tot = c => Object.entries(c.st).reduce((x, [k, y]) => x + (k === 'men' ? 0 : y), 0); // 総合値はメンタルを除いた6つで
   const ovr = c => Math.round(40 + tot(c) * 2); // 総合値（カードの大きな数字）
   const val = n => 40 + n * 11; // 能力1〜5 → 51〜95
   grid.innerHTML = CHARS.map((c, i) => { const o = ovr(c), tier = c.jr ? 'jr' : o >= 83 ? 'gold' : o >= 80 ? 'silver' : 'bronze';
@@ -1453,8 +1459,9 @@ function hit(p, reach = 1.5){
     const fast = Math.max(0, Math.min(1, (inSpd - 21) / 16));
     const slowK = Math.max(0.2, Math.min(1, (inSpd - 8) / 14)); // 緩い球はミスしにくい
     const tired = 1 - (p.stam ?? 1);
-    const pressure = Math.min(1, slowK * Math.min(1, Math.max(quick, center * 0.8, fast) + 0.25 * (quick + center + fast - Math.max(quick, center, fast))) + tired * 0.22) * (1 + tired * 0.5); // 疲れるとミスが増える
-    if (Math.random() < pressure * 0.5 * (1.36 - 0.12 * stK(p, 'con')) * (slice ? 0.5 : 1) * (isVolley ? 1.3 - 0.1 * stK(p, 'vol') : 1)) { // スライスはミスが少ない // ミスの少なさで変わる
+    const pressure = Math.min(1, slowK * Math.min(1, Math.max(quick, center * 0.8, fast) + 0.25 * (quick + center + fast - Math.max(quick, center, fast))) + tired * 0.22) * (1 + tired * 0.5) * (1 - 0.35 * clutchK(p)); // 疲れるとミスが増える／追い込まれた時はメンタルで変わる
+    const netDuel = isVolley && lastHitter && lastHitter !== p && Math.abs(lastHitter.y) < 6.5 ? 0.11 * (1.3 - 0.1 * stK(p, 'vol')) : 0; // 近い距離のボレー戦は反応が間に合わずミスが出やすい
+    if (Math.random() < pressure * 0.5 * (1.36 - 0.12 * stK(p, 'con')) * (slice ? 0.5 : 1) * (isVolley ? 1.3 - 0.1 * stK(p, 'vol') : 1) + netDuel) { // スライスはミスが少ない // ミスの少なさで変わる
       const q = Math.random();
       close = q < 0.45 ? 'ctrl' : q < 0.8 ? 'float' : 'net';
       rush = Math.max(rush, pressure);
@@ -1481,6 +1488,7 @@ function hit(p, reach = 1.5){
   let pf = lat < 0.3 ? 0.55 : lat < 0.55 ? 0.55 + (lat - 0.3) / 0.25 * 0.45 : 1.0;
   if (lat >= 0.55 && lat <= 1.2) pf = 1.08;
   if (!lob && !isSmash) spd *= pf;
+  spd *= 1 + 0.07 * clutchK(p); // メンタルが高いと、負けている時ほど球が強くなる
   if (isVolley && !lob) spd *= 0.79 + 0.03 * stK(p, 'vol'); // ボレーがうまいほど強く鋭い
   if (drop && !isSmash && !mishit) spd = 8.5;
   if (slice && !isSmash && !lob) spd *= 0.72; // スライス：遅めで、弾んだあとは伸びずに低く止まる
@@ -2210,12 +2218,13 @@ function buildRig(p){
   const soleM = M('#d9d9d9', { roughness: 0.8 }), accM = M(p.team === 0 ? '#2f6fd6' : '#d23a2a', { roughness: 0.5 }), laceM = M('#ffffff', { roughness: 0.9 });
   const mkShoe = () => { const sg = new THREE.Group(); // ソール・アッパー・つま先・かかと・ライン・ひも
     const add = (geo, mat, sc, pos) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...sc); m.position.set(...pos); m.castShadow = true; sg.add(m); return m; };
-    add(geoSph, soleM, [0.064, 0.02, 0.152], [0, -0.032, 0.008]);
-    add(geoSph, shoe, [0.056, 0.042, 0.13], [0, -0.008, 0.004]);
-    add(geoSph, shoe, [0.05, 0.03, 0.06], [0, -0.016, 0.1]);
-    add(geoSph, shoe, [0.05, 0.05, 0.05], [0, 0.012, -0.07]);
-    add(geoSph, accM, [0.058, 0.017, 0.085], [0, -0.012, -0.015]);
-    add(geoSph, laceM, [0.022, 0.012, 0.05], [0, 0.03, 0.035]);
+    add(geoSph, soleM, [0.06, 0.018, 0.13], [0, -0.034, 0.03]); // ソール（かかとは足首の真下まで）
+    add(geoSph, shoe, [0.054, 0.04, 0.11], [0, -0.01, 0.035]); // アッパー
+    add(geoSph, shoe, [0.048, 0.028, 0.055], [0, -0.018, 0.11]); // つま先
+    add(geoSph, shoe, [0.047, 0.055, 0.045], [0, 0.0, -0.035]); // かかとを高く包む
+    const col = add(geoCyl, shoe, [0.045, 0.035, 0.045], [0, 0.04, -0.018]); // 足首をおおう履き口
+    add(geoSph, accM, [0.056, 0.016, 0.075], [0, -0.012, 0.0]); // ライン
+    add(geoSph, laceM, [0.02, 0.012, 0.045], [0, 0.026, 0.06]); // ひも
     return sg; };
   const shoes = [mkShoe(), mkShoe()];
   // ラケット

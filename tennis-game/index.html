@@ -307,12 +307,12 @@
   .pbtn{position:absolute;width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,255,255,.7);color:#fff;font:bold 14px sans-serif;display:flex;align-items:center;justify-content:center;text-shadow:0 1px 2px #000;box-shadow:0 2px 8px rgba(0,0,0,.35);touch-action:none}
   .pbtn.on{transform:scale(.92);filter:brightness(1.3)}
   #bPower{right:0;bottom:40px;width:78px;height:78px;background:rgba(255,110,40,.75);font-size:20px}
-  #bLob{right:92px;bottom:80px;background:rgba(60,150,255,.72);font-size:16px}
+  #bLob{right:5px;bottom:132px;background:rgba(60,150,255,.72);font-size:16px}
   #bDrop{right:92px;bottom:0;background:rgba(120,200,120,.72);font-size:14px}
   #bFlat{right:0;bottom:40px;width:72px;height:72px;background:rgba(242,212,61,.8);color:#222;text-shadow:none}
   #bSlice{right:84px;bottom:80px;width:64px;height:64px;background:rgba(190,120,255,.78)}
   #bKick{right:84px;bottom:6px;width:64px;height:64px;background:rgba(255,120,170,.78)}
-  #bCut{right:5px;bottom:132px;background:rgba(190,120,255,.72)}
+  #bCut{right:92px;bottom:80px;background:rgba(190,120,255,.72)}
   #pad{height:205px!important}
 </style>
 </head>
@@ -380,7 +380,7 @@
           <div class="opt"><span class="ol">種目</span><div class="seg"><button data-mode="singles" class="sel">シングルス</button><button data-mode="doubles">ダブルス</button></div></div>
           <div class="opt hidden" id="posBox"><span class="ol">ポジション</span><div class="seg"><button data-pos="back" class="sel">後衛</button><button data-pos="front">前衛</button></div></div>
           <div class="opt"><span class="ol">1セット</span><div class="seg"><button data-gps="1" class="sel">1ゲーム</button><button data-gps="3">3ゲーム</button><button data-gps="6">6ゲーム</button></div><span class="on">2セット先取</span></div>
-          <div class="opt"><span class="ol">コート</span><div class="seg"><button data-surf="hard" class="sel">ハード</button><button data-surf="clay">クレー</button><button data-surf="grass">芝</button></div><span class="on" id="surfNote"></span></div>
+          <div class="opt"><span class="ol">コート</span><div class="seg"><button data-surf="random" class="sel">ランダム</button><button data-surf="hard">ハード</button><button data-surf="clay">クレー</button><button data-surf="grass">芝</button></div><span class="on" id="surfNote"></span></div>
           <div class="opt"><span class="ol">CPUの強さ</span><div class="seg"><button data-lv="0">やさしい</button><button data-lv="1" class="sel">ふつう</button><button data-lv="2">つよい</button></div></div>
         </div>
       </section>
@@ -468,10 +468,10 @@ const SURF = {
   clay: { name: 'クレー', out: '#c8693e', inn: '#bb5a30', bz: 1.12, keep: 0.84, kick: 1.15, slice: 0.95, run: 0.94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
   grass: { name: '芝', out: '#2f5f29', inn: '#36702f', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
 };
-let surf = 'hard';
-const surfNote = () => { const n = document.getElementById('surfNote'); if (n) n.textContent = SURF[surf].note; };
+let surf = 'hard', surfSel = 'random';
+const surfNote = () => { const n = document.getElementById('surfNote'); if (n) n.textContent = surfSel === 'random' ? '試合ごとにハード・クレー・芝からえらぶ' : SURF[surfSel].note; };
 setTimeout(surfNote, 0);
-document.querySelectorAll('[data-surf]').forEach(b => b.onclick = () => { surf = b.dataset.surf; sel('[data-surf]', b); surfNote(); });
+document.querySelectorAll('[data-surf]').forEach(b => b.onclick = () => { surfSel = b.dataset.surf; sel('[data-surf]', b); surfNote(); });
 document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { level = userLv = +b.dataset.lv; sel('[data-lv]', b); });
 function sel(q, b){ document.querySelectorAll(q).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); }
 document.getElementById('start').onclick = () => { online = false; wipe(() => { if (fmt === 'career') showCareer(); else if (fmt === 'tour' && mode === 'singles' && !myChar.jr) startTournament(); else startMatch(); }); };
@@ -711,6 +711,7 @@ function mkPlayer(team, role, isHuman, color){
 }
 function startMatch(){
   if (document.activeElement) document.activeElement.blur();
+  surf = surfSel === 'random' ? ['hard', 'clay', 'grass'][Math.floor(Math.random() * 3)] : surfSel;
   try { applySurface(); } catch (e) {}
   musicStop(); menu.classList.add('hidden'); document.getElementById('bracket').classList.add('hidden'); document.getElementById('result').classList.add('hidden');
   players = [];
@@ -1523,6 +1524,7 @@ function hit(p, reach = 1.5){
   techAdd(p, isSmash ? 'smash' : isAirK ? 'airk' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'stretchV' : 'reach') : drop ? 'drop' : lob ? 'lob' : slice ? 'slice' : isVolley ? 'volley' : power ? 'power' : 'stroke');
   if (approachShot && !mishit) techAdd(p, 'approach');
   p.tag = approachShot && !mishit ? 'アプローチ！' : lunge ? (p.shot === 'fvs' || p.shot === 'bvs' ? 'なんとか…！' : 'ギリギリ…') : slice && !isSmash ? (p.shot === 'fsl' || p.shot === 'bsl' ? '' : 'スライス') : close === 'ctrl' ? 'ブレた！' : drop && !isSmash ? 'ドロップ' : close === 'float' ? 'ふわっ…' : close === 'good' ? 'ナイス反応！' : mishit ? '詰まった！' : weak ? '正面…' : power ? '強打！' : '';
+  p.compact = isServe && !lob && !power && !drop && !slice && /^(f|b)s/.test(p.shot || ''); // サーブリターン（ボタンなし）はコンパクトに振る
   lastHitter = p; bounces = 0; isServe = false; rallyHits++; p.stam = Math.max(0.05, (p.stam ?? 1) - (0.006 + 0.0012 * Math.min(10, rallyHits)) * (1.36 - 0.09 * ((p.char && p.char.sta) || 3)) * (p.staMul || 1)); // 打つたびに少し疲れる（ラリーが長いほど）
   hitFrom = { x: ball.x, y: ball.y };
   p.prepType = p.prepType && p.prepType === p.shot ? p.prepType : p.shot;
@@ -1928,6 +1930,7 @@ const scene = new THREE.Scene();
   }
   const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.anisotropy = 4;
   scene.background = tex;
+  new THREE.TextureLoader().load('img/sky.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = renderer.outputEncoding; scene.background = t; }); // 本物の空の写真（360度パノラマ）
 }
 scene.fog = new THREE.Fog('#cfe3f2', 70, 140);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 300);
@@ -2109,7 +2112,8 @@ function headDeform(g, r){ const pa = g.attributes.position;
 const HEAD_GEO = headDeform(new THREE.SphereGeometry(1, 28, 20), 1); // 写真がある選手は、顔に写真を貼る
 const geoCyl = new THREE.CylinderGeometry(1, 1, 1, 20);
 const geoSph = new THREE.SphereGeometry(1, 20, 14);
-function limbMesh(r, mat){ const m = new THREE.Mesh(geoCyl, mat); m.userData.r = r; m.castShadow = true; return m; }
+const geoCylT = new THREE.CylinderGeometry(0.68, 1, 1, 20), geoCylT2 = new THREE.CylinderGeometry(0.8, 1, 1, 20); // 先に向けて細くなる（太もも→ひざ、ふくらはぎ→足首）
+function limbMesh(r, mat, geo){ const m = new THREE.Mesh(geo || geoCyl, mat); m.userData.r = r; m.castShadow = true; return m; }
 function setLimbMesh(m, a, b){ const d = new V3().subVectors(b, a); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); }
 function setLimb(m, a, b){
   const d = new V3().subVectors(b, a), len = d.length();
@@ -2162,8 +2166,8 @@ function buildRig(p){
   const head = new THREE.Mesh(HEAD_GEO, skin); head.castShadow = true; head.scale.set(0.115, 0.132, 0.115); // 人らしい形の頭
   const hair = new THREE.Mesh(ch.hair === 'curly' ? new THREE.IcosahedronGeometry(0.135, 1) : new THREE.SphereGeometry(ch.hair === 'crop' ? 0.119 : 0.122, 14, 10, 0, Math.PI * 2, 0, Math.PI * (ch.hair === 'crop' ? 0.45 : ch.hair === 'bob' ? 0.68 : 0.55)), hairM);
   // 髪型ごとの追加パーツ：長髪（後ろに垂らす）、おだんご、ボブ。ヘアバンド
-  const hairB = ch.hair === 'bob' || ch.hair === 'long' ? null : new THREE.Mesh(new THREE.SphereGeometry(ch.hair === 'curly' ? 0.128 : 0.121, 16, 12, 0, Math.PI, 0, Math.PI * 0.78), hairM); // 後頭部
-  if (hairB) { hairB.scale.y = 1.12; hairB.castShadow = true; }
+  const hairB = ch.hair === 'bob' || ch.hair === 'long' ? null : new THREE.Mesh(new THREE.SphereGeometry(ch.hair === 'curly' ? 0.132 : 0.126, 18, 14, 0, Math.PI, 0, Math.PI * 0.8), hairM); // 後頭部（頭全体をおおう大きさ）
+  if (hairB) { hairB.scale.set(1, 1.2, 1.06); hairB.castShadow = true; }
   let hairX = null;
   if (ch.hair === 'long') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.075, 0.26, 10), hairM);
   else if (ch.hair === 'bun') hairX = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), hairM);
@@ -2178,7 +2182,6 @@ function buildRig(p){
       const brow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.009, 0.01), browM); brow.position.set(sx * 0.041, 0.045, -0.104); brow.rotation.z = -sx * 0.12; fg.add(brow);
     }
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 6, 12, Math.PI), mouthM); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.04, -0.106); fg.add(mouth);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), M(ch.skin || '#f0c8a6')); nose.scale.set(0.8, 1, 0.9); nose.position.set(0, -0.012, -0.114); fg.add(nose);
   }
   if (ch.photo && ch.face && PHOTO_FACE) { // 写真の顔を頭の前に貼る（ふちはぼかして肌になじませる）
     const cv2 = document.createElement('canvas'); cv2.width = cv2.height = 128; const tex = new THREE.CanvasTexture(cv2);
@@ -2189,12 +2192,31 @@ function buildRig(p){
     const fm = new THREE.Mesh(headDeform(new THREE.SphereGeometry(1.012, 24, 16, Math.PI * 1.5 - 0.95, 1.9, Math.PI * 0.2, Math.PI * 0.64), 1.012), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, depthWrite: false }));
     head.add(fm); head.children.forEach(c => { if (c !== fm) c.visible = false; }); // 描いた目や口は隠す
   }
-  const ua = [limbMesh(0.045, skin), limbMesh(0.045, skin)], sleeves = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)], fa = [limbMesh(0.04, skin), limbMesh(0.04, skin)];
-  const fistGeo = new THREE.SphereGeometry(0.048, 14, 10).scale(0.85, 1.1, 0.95), fists = [new THREE.Mesh(fistGeo, skin), new THREE.Mesh(fistGeo, skin)]; fists.forEach(f => f.castShadow = true);
+  { // 耳と三角の鼻（写真の顔の上にも付ける）
+    const ex = new THREE.Group(); ex.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(ex);
+    for (const sx of [-1, 1]) { const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), skin); ear.scale.set(0.014, 0.032, 0.023); ear.position.set(sx * 0.127, -0.022, 0.004); ear.rotation.y = sx * 0.35; ear.castShadow = true; ex.add(ear); }
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.032, 3), skin); nose.rotation.x = -Math.PI / 2; nose.scale.set(0.85, 1, 1.5); nose.position.set(0, -0.016, -0.124); ex.add(nose); }
+  const ua = [limbMesh(0.045, skin), limbMesh(0.045, skin)], sleeves = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)], fa = [limbMesh(0.046, skin, geoCylT), limbMesh(0.046, skin, geoCylT)];
+  const fistGeo = new THREE.SphereGeometry(0.048, 14, 10).scale(0.85, 1.1, 0.95), fists = [0, 1].map(() => { // 手：手のひら・4本の曲げた指・親指で握った形
+    const hg = new THREE.Group(), pt = (x, y, z) => new V3(x, y, z);
+    const seg = (a, b, rad) => { const m = new THREE.Mesh(geoCyl, skin); const d = new V3().subVectors(b, a); m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(rad, d.length(), rad); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); m.castShadow = true; hg.add(m); const j = new THREE.Mesh(geoSph, skin); j.scale.setScalar(rad); j.position.copy(b); hg.add(j); };
+    const palm = new THREE.Mesh(geoSph, skin); palm.scale.set(0.038, 0.042, 0.02); palm.position.set(0, 0.028, 0.006); palm.castShadow = true; hg.add(palm);
+    [[-0.021, 0.9], [-0.007, 1], [0.007, 0.97], [0.021, 0.82]].forEach(([x, L]) => { const k0 = pt(x, 0.058, 0.008), k1 = pt(x, 0.058 + 0.022 * L, -0.008), k2 = pt(x, 0.05 + 0.018 * L, -0.026); const j0 = new THREE.Mesh(geoSph, skin); j0.scale.setScalar(0.0095); j0.position.copy(k0); hg.add(j0); seg(k0, k1, 0.0092); seg(k1, k2, 0.0085); });
+    seg(pt(0.026, 0.018, 0.0), pt(0.027, 0.045, -0.022), 0.0105); seg(pt(0.027, 0.045, -0.022), pt(0.012, 0.058, -0.03), 0.009); // 親指
+    return hg; });
   const hands = [ball3(0.04, skin), ball3(0.04, skin)], elbows = [ball3(0.045, skin), ball3(0.045, skin)], shoulders = [ball3(0.06, shirt), ball3(0.06, shirt)], traps = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)];
-  const th = [limbMesh(0.075, skin), limbMesh(0.075, skin)], sh = [limbMesh(0.055, skin), limbMesh(0.055, skin)], knees = [ball3(0.06, skin), ball3(0.06, skin)];
-  const shoeGeo = new THREE.SphereGeometry(1, 16, 10).scale(0.058, 0.045, 0.14), shoes = [new THREE.Mesh(shoeGeo, shoe), new THREE.Mesh(shoeGeo, shoe)];
-  shoes.forEach(s => s.castShadow = true);
+  const th = [limbMesh(0.078, skin, geoCylT2), limbMesh(0.078, skin, geoCylT2)], sh = [limbMesh(0.06, skin, geoCylT), limbMesh(0.06, skin, geoCylT)], knees = [ball3(0.06, skin), ball3(0.06, skin)];
+  const soleM = M('#d9d9d9', { roughness: 0.8 }), accM = M(p.team === 0 ? '#2f6fd6' : '#d23a2a', { roughness: 0.5 }), laceM = M('#ffffff', { roughness: 0.9 });
+  const mkShoe = () => { const sg = new THREE.Group(); // ソール・アッパー・つま先・かかと・ライン・ひも
+    const add = (geo, mat, sc, pos) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...sc); m.position.set(...pos); m.castShadow = true; sg.add(m); return m; };
+    add(geoSph, soleM, [0.064, 0.02, 0.152], [0, -0.032, 0.008]);
+    add(geoSph, shoe, [0.056, 0.042, 0.13], [0, -0.008, 0.004]);
+    add(geoSph, shoe, [0.05, 0.03, 0.06], [0, -0.016, 0.1]);
+    add(geoSph, shoe, [0.05, 0.05, 0.05], [0, 0.012, -0.07]);
+    add(geoSph, accM, [0.058, 0.017, 0.085], [0, -0.012, -0.015]);
+    add(geoSph, laceM, [0.022, 0.012, 0.05], [0, 0.03, 0.035]);
+    return sg; };
+  const shoes = [mkShoe(), mkShoe()];
   // ラケット
   const racket = new THREE.Group();
   const handle = limbMesh(0.017, M('#e8e8e8', { roughness: 0.8 })); // グリップ（白いテープ）
@@ -2242,14 +2264,15 @@ function computePose(p){
   else if (p.prepType === 'sm' && (p.prep || 0) > 0.03 && (p.st ?? 9) > 0.7) yaw = 0.9 * p.prep * handY; // スマッシュの構えも横向き
   else if (p.shot === 'sm' && (p.st ?? 9) < 0.5) { const st = p.st ?? 9; yaw = handY * (0.9 * Math.max(0, 1 - st / 0.3) - 0.25 * Math.min(1, st / 0.3) * Math.max(0, 1 - (st - 0.3) / 0.2)); }
   let pose;
-  const isStroke = /^(f|b)s/.test(p.shot || ''), D = isStroke ? 0.66 : 0.5, BACK = isStroke ? 0.42 : 0.35, st = p.st ?? 9;
+  const isStroke = /^(f|b)s/.test(p.shot || ''), cpt = isStroke && p.compact, D = cpt ? 0.5 : isStroke ? 0.66 : 0.5, BACK = isStroke ? 0.42 : 0.35, st = p.st ?? 9;
   if (st < D && POSES[p.shot]) {
     // スイング：引いた位置 → 打点 → 振り抜き途中 → フィニッシュ
-    const P0 = POSES[p.shot], k = st / D, from = p.fromPose || P0.back2;
+    let P0 = POSES[p.shot], k = st / D, from = p.fromPose || P0.back2;
+    if (cpt) { P0 = { hit: P0.hit, mid: lerpPose(P0.hit, P0.mid, 0.55), fol: lerpPose(P0.hit, P0.fol, 0.45) }; from = lerpPose(P0.hit, from, 0.65); } // リターン：小さく引いて短く振り抜く
     const a1 = isStroke ? 0.09 : 0.12, a2 = isStroke ? 0.36 : 0.45, a3 = isStroke ? 0.8 : 1; // ストロークは振り切った形でひと呼吸止める
     pose = k < a1 ? lerpPose(from, P0.hit, k / a1, true) : k < a2 ? lerpPose(P0.hit, P0.mid, (k - a1) / (a2 - a1), true) : lerpPose(P0.mid, P0.fol, 1 - Math.pow(1 - Math.min(1, (k - a2) / (a3 - a2)), 2), true); // 区切りで止まらず、最後だけゆっくり止まる
   } else if (st < D + BACK && POSES[p.shot]) {
-    pose = lerpPose(POSES[p.shot].fol, READY, (st - D) / BACK);
+    pose = lerpPose(cpt ? lerpPose(POSES[p.shot].hit, POSES[p.shot].fol, 0.45) : POSES[p.shot].fol, READY, (st - D) / BACK);
   } else if (state === 'serve' && p === servingPlayer() && !tossing) {
     // ボールつき：横向きのまま腰から前にかがみ、左手でつく
     const q = dribbleQ(timer);
@@ -2264,6 +2287,7 @@ function computePose(p){
     pose = tossT < 0.15 ? lerpPose(SERVE_READY, SERVE_DOWN, tossT / 0.15) : tossT < 0.38 ? lerpPose(SERVE_DOWN, SERVE_TROPHY, (tossT - 0.15) / 0.23) : tossT < dropAt ? SERVE_TROPHY : lerpPose(SERVE_TROPHY, SERVE_DROP, (tossT - dropAt) / 0.18);
   } else if ((p.prep || 0) > 0.03 && POSES[p.prepType]) {
     pose = prepPose(p);
+    if (isServe && lastHitter && lastHitter !== p && p.prepType[1] === 's' && !(p.isHuman && p.inp && (p.inp.power || p.inp.lob || p.inp.drop || p.inp.slice))) pose = lerpPose(READY, pose, 0.6); // リターンはテイクバックも小さく
   } else if (mv > 0.35) {
     // 走るとき：腕は大きく振らず、ラケットを軽く引いた（テイクバックした）まま走る
     if (sideStep && netPos) { pose = READY_NET; return { pose, yaw, ph, mv, sprint, sideStep }; }
@@ -2362,7 +2386,7 @@ function updateRig(R){
     setLimb(R.ua[i], S0, E); setLimb(R.fa[i], E, H); setLimb(R.sleeves[i], S0, S0.clone().lerp(E, 0.45));
     // 拳：手首の先に、前腕の向きにそろえた握りこぶし
     const fd = new V3().subVectors(H, E).normalize();
-    R.fists[i].position.copy(H).addScaledVector(fd, 0.045); R.fists[i].quaternion.setFromUnitVectors(new V3(0, 1, 0), fd);
+    R.fists[i].position.copy(H).addScaledVector(fd, 0.0); R.fists[i].userData.fd = fd;
     handsW.push(H);
   });
   // ラケット（手首から先。向きはポーズの r に従うので、前腕とは別に手首が曲がる）
@@ -2377,6 +2401,9 @@ function updateRig(R){
   R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
   R.racket.position.copy(Cp);
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
+  for (const [i, fs] of R.fists.entries()) { // 手の向き：前腕の先に、柄を横切るように握る
+    const fy = fs.userData.fd; let fx = yAx.clone().addScaledVector(fy, -yAx.dot(fy)); if (fx.lengthSq() < 1e-4) fx = new V3(1, 0, 0); fx.normalize(); if (i === 1) fx.negate();
+    fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, fy, new V3().crossVectors(fx, fy))); }
   if (p.throwT !== undefined && p.throwT > 0.12) { // 振り下ろした手からラケットが離れ、地面にたたきつけられて曲がる
     if (!R.thr) { const fwd = new V3(0, 0, -sideSign(p.team)); R.thr = { a: R.racket.position.clone(), q: R.racket.quaternion.clone(), b: new V3(p.x + sideSign(p.team) * (p.lefty ? 1.0 : -1.0), 0.09, p.y).addScaledVector(fwd, 1.9) }; }
     const k = Math.min(1, (p.throwT - 0.12) / 0.22), T = R.thr;

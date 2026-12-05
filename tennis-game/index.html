@@ -191,7 +191,8 @@
   #gcard.show .gLine,#gcard.show .gSc{animation:gFade 2.5s both}
   @keyframes gSlam{0%,8%{opacity:0;transform:skewX(-10deg) scale(2.6)}20%{opacity:1;transform:skewX(-10deg) scale(.94)}26%{transform:skewX(-10deg) scale(1.03)}32%,80%{opacity:1;transform:skewX(-10deg) scale(1)}100%{opacity:0;transform:skewX(-10deg) translateX(60vw)}}
   @keyframes gFade{0%,22%{opacity:0;transform:translateY(12px)}34%,80%{opacity:1;transform:none}100%{opacity:0}}
-  #result.rwin,#result.rlose{background:radial-gradient(circle at 50% 40%,#1d4a33 0%,#07140d 70%);overflow:hidden}
+  #result.rwin,#result.rlose{background:radial-gradient(circle at 50% 40%,#1d4a33 0%,#07140d 70%);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  #result .rRays,#result .rStripe,#result .rFlash{position:fixed!important} /* 背景の飾りはスクロール量に入れない */
   #result.rlose{background:radial-gradient(circle at 50% 40%,#2a3442 0%,#0a0d14 70%)}
   #result .rRays{position:absolute;left:50%;top:38%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(rgba(242,212,61,.13) 0 6deg,transparent 6deg 18deg);animation:rSpin 30s linear infinite;pointer-events:none}
   #result.rlose .rRays{background:repeating-linear-gradient(100deg,rgba(150,180,220,.06) 0 2px,transparent 2px 22px);animation:rRain 1s linear infinite}

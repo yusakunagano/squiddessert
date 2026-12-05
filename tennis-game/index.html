@@ -436,18 +436,18 @@ const VIEW_W = 16;
 let mode = 'singles', pos = 'back', level = 1, userLv = 1;
 const LV_NAME = ['やさしい', 'ふつう', 'つよい', '鬼', '世界トップ'];
 // ---- 選手（実在の名選手をもじった架空のキャラクター）----
-// 能力は 1〜5。歴史的な名選手（メデラー・ナダレ・シャコビッチ）は合計18と少し高め、ほかは15〜17。
+// 能力は 1〜5。歴史的な名選手（メデロ・フェルナンデス・ペトロビッチ）は合計18と少し高め、ほかは15〜17。
 // 能力1つあたりの効き目は小さめにしてあるので、だれかが一方的に勝つことはない
 // spd=足の速さ, str=ストローク, srv=サーブ, con=ミスの少なさ, net=前進力（ネットに詰めてくる）, vol=ボレーのうまさ, men=メンタル（負けている時ほど力を出す）
 const CHARS = [
-  { id: 'mederer', sta: 4, face: [0.5, 0.39, 0.27], photo: 'img/mederer.jpg', name: 'メデラー', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5, men: 4 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
-  { id: 'cinnamon', sta: 4, face: [0.5, 0.32, 0.24], photo: 'img/cinnamon.jpg', name: 'シナモン', sex: 'm', h: 1.91, lefty: false, oneBH: false, hair: 'curly', hairC: '#c0582b', skin: '#f3cfb3', shirt: '#2fbf71', st: { spd: 3, str: 5, srv: 3, con: 3, net: 2, vol: 2, men: 3 }, note: '長身から打つ、伸びのある強いストローク。' },
-  { id: 'nadare', sta: 5, face: [0.51, 0.31, 0.24], photo: 'img/nadare.jpg', name: 'ナダレ', sex: 'm', h: 1.85, lefty: true, oneBH: false, hair: 'long', hairC: '#2a1a10', band: '#d23a2a', skin: '#d9a982', shirt: '#ff8a1f', st: { spd: 5, str: 4, srv: 2, con: 5, net: 2, vol: 3, men: 5 }, note: '左利き。足が速く、粘り強くてミスが少ない。' },
-  { id: 'alcaros', sta: 4, face: [0.49, 0.39, 0.25], photo: 'img/alcaros.jpg', name: 'アルカロス', sex: 'm', h: 1.83, lefty: false, oneBH: false, hair: 'short', hairC: '#2b1d14', skin: '#d6a37c', shirt: '#3a7bd5', st: { spd: 5, str: 4, srv: 3, con: 2, net: 3, vol: 4, men: 4 }, note: '足が速くて何でもできる。前にも出てくる。' },
-  { id: 'shakovic', sta: 5, face: [0.5, 0.32, 0.25], photo: 'img/shakovic.jpg', name: 'シャコビッチ', sex: 'm', h: 1.88, lefty: false, oneBH: false, hair: 'crop', hairC: '#3a2a20', skin: '#ecc4a2', shirt: '#1f2a44', st: { spd: 4, str: 4, srv: 3, con: 5, net: 2, vol: 3, men: 5 }, note: 'とにかくミスが少ない、鉄壁の守り。' },
-  { id: 'nishikigoi', sta: 3, face: [0.49, 0.36, 0.27], photo: 'img/nishikigoi.jpg', name: '錦鯉', sex: 'm', h: 1.78, lefty: false, oneBH: false, hair: 'short', hairC: '#111111', skin: '#e6b98f', shirt: '#f0f0f0', st: { spd: 4, str: 3, srv: 2, con: 3, net: 3, vol: 3, men: 4 }, airK: 1.6, note: '足が速く、ジャンプして打つエアKが得意。' },
-  { id: 'naoko', sta: 3, face: [0.51, 0.32, 0.23], photo: 'img/naoko.jpg', name: '東京なおこ', sex: 'f', h: 1.80, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', band: '#ff4fa3', skin: '#8d5a3b', shirt: '#ff4fa3', st: { spd: 2, str: 4, srv: 5, con: 2, net: 2, vol: 2, men: 3 }, note: '強烈なサーブと強いストローク。' },
-  { id: 'kimiko', sta: 4, face: [0.5, 0.33, 0.25], photo: 'img/kimiko.jpg', name: '伊藤きみこ', sex: 'f', h: 1.63, lefty: false, oneBH: false, hair: 'bob', hairC: '#111111', skin: '#efc9a4', shirt: '#ffd23f', st: { spd: 3, str: 3, srv: 2, con: 4, net: 4, vol: 5, men: 4 }, note: '小柄だがミスが少なく、前に出てボレーもうまい。' },
+  { id: 'mederer', sta: 4, face: [0.5, 0.39, 0.27], photo: 'img/mederer.jpg', name: 'メデロ', sex: 'm', h: 1.85, lefty: false, oneBH: true, hair: 'short', hairC: '#5a3a22', band: '#ffffff', skin: '#f0c8a6', shirt: '#d93b3b', st: { spd: 3, str: 4, srv: 4, con: 3, net: 4, vol: 5, men: 4 }, note: '前に出るのが好き。サーブとネットプレーがうまい。片手バック。' },
+  { id: 'cinnamon', sta: 4, face: [0.5, 0.32, 0.24], photo: 'img/cinnamon.jpg', name: 'グリーン', sex: 'm', h: 1.91, lefty: false, oneBH: false, hair: 'curly', hairC: '#c0582b', skin: '#f3cfb3', shirt: '#2fbf71', st: { spd: 3, str: 5, srv: 3, con: 3, net: 2, vol: 2, men: 3 }, note: '長身から打つ、伸びのある強いストローク。' },
+  { id: 'nadare', sta: 5, face: [0.51, 0.31, 0.24], photo: 'img/nadare.jpg', name: 'フェルナンデス', sex: 'm', h: 1.85, lefty: true, oneBH: false, hair: 'long', hairC: '#2a1a10', band: '#d23a2a', skin: '#d9a982', shirt: '#ff8a1f', st: { spd: 5, str: 4, srv: 2, con: 5, net: 2, vol: 3, men: 5 }, note: '左利き。足が速く、粘り強くてミスが少ない。' },
+  { id: 'alcaros', sta: 4, face: [0.49, 0.39, 0.25], photo: 'img/alcaros.jpg', name: 'ガルシア', sex: 'm', h: 1.83, lefty: false, oneBH: false, hair: 'short', hairC: '#2b1d14', skin: '#d6a37c', shirt: '#3a7bd5', st: { spd: 5, str: 4, srv: 3, con: 2, net: 3, vol: 4, men: 4 }, note: '足が速くて何でもできる。前にも出てくる。' },
+  { id: 'shakovic', sta: 5, face: [0.5, 0.32, 0.25], photo: 'img/shakovic.jpg', name: 'ペトロビッチ', sex: 'm', h: 1.88, lefty: false, oneBH: false, hair: 'crop', hairC: '#3a2a20', skin: '#ecc4a2', shirt: '#1f2a44', st: { spd: 4, str: 4, srv: 3, con: 5, net: 2, vol: 3, men: 5 }, note: 'とにかくミスが少ない、鉄壁の守り。' },
+  { id: 'nishikigoi', sta: 3, face: [0.49, 0.36, 0.27], photo: 'img/nishikigoi.jpg', name: '西本', sex: 'm', h: 1.78, lefty: false, oneBH: false, hair: 'short', hairC: '#111111', skin: '#e6b98f', shirt: '#f0f0f0', st: { spd: 4, str: 3, srv: 2, con: 3, net: 3, vol: 3, men: 4 }, airK: 1.6, note: '足が速く、ジャンプして打つエアKが得意。' },
+  { id: 'naoko', sta: 3, face: [0.51, 0.32, 0.23], photo: 'img/naoko.jpg', name: '京本さやか', sex: 'f', h: 1.80, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', band: '#ff4fa3', skin: '#8d5a3b', shirt: '#ff4fa3', st: { spd: 2, str: 4, srv: 5, con: 2, net: 2, vol: 2, men: 3 }, note: '強烈なサーブと強いストローク。' },
+  { id: 'kimiko', sta: 4, face: [0.5, 0.33, 0.25], photo: 'img/kimiko.jpg', name: '伊吹きみか', sex: 'f', h: 1.63, lefty: false, oneBH: false, hair: 'bob', hairC: '#111111', skin: '#efc9a4', shirt: '#ffd23f', st: { spd: 3, str: 3, srv: 2, con: 4, net: 4, vol: 5, men: 4 }, note: '小柄だがミスが少なく、前に出てボレーもうまい。' },
   // 学生チャンピオン：プロより弱い。自分で選んで遊ぶだけで、相手やトーナメントには出てこない
   { id: 'univ', sta: 3, face: [0.5, 0.31, 0.24], jr: true, photo: 'img/univ.jpg', name: '大学生チャンプ', sex: 'm', h: 1.80, lefty: false, oneBH: false, hair: 'crop', hairC: '#1c140e', band: '#2f7cf6', skin: '#e9c09a', shirt: '#1f6feb', st: { spd: 3, str: 3, srv: 3, con: 2, net: 2, vol: 2, men: 3 }, note: '大学の全国チャンピオン。バランスよくまとまっている。' },
   { id: 'hs', sta: 3, face: [0.49, 0.36, 0.25], jr: true, photo: 'img/hs.jpg', name: '高校生チャンプ', sex: 'f', h: 1.66, lefty: false, oneBH: false, hair: 'bun', hairC: '#2a1a12', skin: '#f0c9a6', shirt: '#13a39a', st: { spd: 3, str: 2, srv: 2, con: 2, net: 2, vol: 1, men: 2 }, note: '高校の全国チャンピオン。足を使って粘る。' },
@@ -2600,7 +2600,7 @@ const POSES = {
         hit:   { tw: -0.45, h: [-1.05, 0.35, 0.8], r: [-0.55, 0.3, 0.1], l: [0.5, -0.15, 1.2], bend: 0.03, cr: 0.17, sl: 0.6 },
         mid:   { tw: -0.4, h: [-1.0, 0.4, 0.8], r: [-0.5, 0.35, 0.1], l: [0.5, -0.2, 1.2], bend: 0.03, cr: 0.17, sl: 0.6 },
         fol:   { tw: -0.3, h: [-0.9, 0.45, 0.85], r: [-0.4, 0.4, 0.15], l: [0.45, -0.15, 1.15], bend: 0.02, cr: 0.01, sl: 0.55 } },
-  // 片手バックハンド（メデラーなど）：左肩の上に高く引き、右足の前で打って、両腕を大きく開く
+  // 片手バックハンド（メデロなど）：左肩の上に高く引き、右足の前で打って、両腕を大きく開く
   bs1: { back1: { tw: -1.3, h: [-0.35, -0.15, 1.45], r: [-0.05, -0.15, 0.65], l: 'grip', cr: 0.08, sr: 0.3 },
         back2: { tw: -1.35, h: [-0.5, -0.4, 0.9], r: [-0.15, -0.45, -0.4], l: [-0.35, -0.25, 0.95], cr: 0.12, sr: 0.35 },
         hit:   { tw: -0.4, h: [0.05, 0.5, 0.95], r: [-0.6, 0.2, 0.05], l: [-0.45, -0.35, 1.0], cr: 0.08, sr: 0.35 },

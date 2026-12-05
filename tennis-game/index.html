@@ -367,7 +367,7 @@
   <div class="menu hidden" id="menu">
     <div class="mwrap">
       <header class="hero">
-        <div class="aceLogo"><svg viewBox="0 0 40 40" class="aBall"><circle cx="20" cy="20" r="17" fill="#d9f23a"/><path d="M5 14c8 3 10 12 5 21M35 6c-6 7-6 18 0 26" fill="none" stroke="#fff" stroke-width="3"/></svg><div class="aTxt"><b>ACE</b><b class="o">OPEN</b></div><i>TENNIS CHAMPIONSHIP</i></div>
+        <div class="aceLogo"><svg viewBox="0 0 40 40" class="aBall"><defs><clipPath id="aBc"><circle cx="20" cy="20" r="17"/></clipPath></defs><circle cx="20" cy="20" r="17" fill="#d9f23a"/><g clip-path="url(#aBc)" fill="none" stroke="#fff" stroke-width="3"><path d="M3 9c9 4 13 15 6 28M37 3c-8 8-8 21 0 31"/></g></svg><div class="aTxt"><b>ACE</b><b class="o">OPEN</b></div><i>TENNIS CHAMPIONSHIP</i></div>
       </header>
       <section class="panel">
         <div class="ph"><span class="num">1</span><h2>選手を選ぶ</h2><span class="pick" id="pickName"></span></div>
@@ -580,7 +580,7 @@ function musicStart(song){
   song = song || (document.getElementById('title') && !document.getElementById('title').classList.contains('hidden') ? 'title' : 'menu');
   if (music.on && music.song !== song) musicStop();
   const a = audio(); if (!a || music.on) return; if (a.state !== 'running') { a.resume().then(() => { if (!music.on) musicStart(song); }).catch(() => {}); return; }
-  music.song = song; const MENU = song === 'menu';
+  music.song = song; const MENU = song === 'title'; // トップ画面はゆったりした曲、2画面目はテンポの速い曲
   try { if (lsGet('tennis-music', '1') === '0') return; } catch (e) {}
   music.on = true; music.bus = a.createGain(); music.bus.gain.setValueAtTime(0.0001, a.currentTime); music.bus.gain.exponentialRampToValueAtTime(0.22, a.currentTime + 0.8); music.bus.connect(a.destination);
   music.step = 0; music.next = a.currentTime + 0.05;

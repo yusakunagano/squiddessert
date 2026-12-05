@@ -383,7 +383,7 @@
           <div class="opt hidden" id="posBox"><span class="ol">ポジション</span><div class="seg"><button data-pos="back" class="sel">後衛</button><button data-pos="front">前衛</button></div></div>
           <div class="opt"><span class="ol">1セット</span><div class="seg"><button data-gps="1" class="sel">1ゲーム</button><button data-gps="3">3ゲーム</button><button data-gps="6">6ゲーム</button></div><span class="on">2セット先取</span></div>
           <div class="opt"><span class="ol">コート</span><div class="seg"><button data-surf="random" class="sel">ランダム</button><button data-surf="hard">ハード</button><button data-surf="clay">クレー</button><button data-surf="grass">芝</button></div><span class="on" id="surfNote"></span></div>
-          <div class="opt"><span class="ol">CPUの強さ</span><div class="seg"><button data-lv="0">やさしい</button><button data-lv="1" class="sel">ふつう</button><button data-lv="2">つよい</button></div></div>
+          <div class="opt"><span class="ol">CPUの強さ</span><div class="seg"><button data-lv="0" class="sel">やさしい</button><button data-lv="1">ふつう</button><button data-lv="2">つよい</button></div></div>
         </div>
       </section>
       <div class="startbar"><button id="start" class="cta">試合開始 <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
@@ -433,7 +433,7 @@ const HL = 11.885, DW = 5.485, SW = 4.115, SL = 6.4, NET_H = 0.914, G = 9.8;
 const VIEW_W = 16;
 
 // ---- settings ----
-let mode = 'singles', pos = 'back', level = 1, userLv = 1;
+let mode = 'singles', pos = 'back', level = 0, userLv = 0;
 const LV_NAME = ['やさしい', 'ふつう', 'つよい', '鬼', '世界トップ'];
 // ---- 選手（実在の名選手をもじった架空のキャラクター）----
 // 能力は 1〜5。歴史的な名選手（メデロ・フェルナンデス・ペトロビッチ）は合計18と少し高め、ほかは15〜17。
@@ -473,9 +473,9 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
 document.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { pos = b.dataset.pos; sel('[data-pos]', b); });
 // コートの種類：はずみ方・球の速さ・スピンの効き方がちがう
 const SURF = {
-  hard: { name: 'ハード', out: '#3f7cc4', inn: '#2f66ad', bz: 1, keep: 1, kick: 1, slice: 1, run: 1, note: 'クセが少ない標準のコート' },
-  clay: { name: 'クレー', out: '#c8693e', inn: '#bb5a30', bz: 1.12, keep: 0.84, kick: 1.15, slice: 0.95, run: 0.94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
-  grass: { name: '芝', out: '#2f5f29', inn: '#36702f', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
+  hard: { name: 'ハード', out: '#4a6f99', inn: '#3c5f88', bz: 1, keep: 1, kick: 1, slice: 1, run: 1, note: 'クセが少ない標準のコート' },
+  clay: { name: 'クレー', out: '#b06b4d', inn: '#a25e42', bz: 1.12, keep: 0.84, kick: 1.15, slice: 0.95, run: 0.94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
+  grass: { name: '芝', out: '#3b5a35', inn: '#42653b', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
 };
 let surf = 'hard', surfSel = 'random';
 const surfNote = () => { const n = document.getElementById('surfNote'); if (n) n.textContent = surfSel === 'random' ? '試合ごとにハード・クレー・芝からえらぶ' : SURF[surfSel].note; };
@@ -1522,7 +1522,7 @@ function hit(p, reach = 1.5){
   t = dist / spd;
   if (lob) t = Math.max(t, close === 'float' ? 1.4 : lunge ? 1.3 : p.isHuman ? 1.7 : 1.9);
   if (lunge) t = Math.max(t, dist / (8 + Math.random() * 3));
-  if (lunge && p.stretchV) { t = Math.max(t, 1.25 + Math.random() * 0.35); p.stretchV = false; }
+  if (lunge && p.stretchV) { t = Math.max(t, 1.5 + Math.random() * 0.4); p.stretchV = false; } // ギリギリのボレーはふわっと浮いて、相手のチャンスボールに
   const z = Math.max(ball.z, 0.4);
   const v = launch(ball.x, ball.y, z, tx, ty, t);
   Object.assign(ball, v); ball.z = z;
@@ -1819,9 +1819,9 @@ function update(dt){
     if (sideSign(p.team) * ball.y < 0) continue;
     let reach = p.isHuman ? 1.5 : [1.0, 1.25, 1.45, 1.55, 1.62][level];
     // ノーバウンドのボレー・スマッシュは届く範囲を狭く
-    if (bounces === 0) reach *= ball.z > 2.9 ? 0.65 : 0.88; // ボレーは手を伸ばして届く範囲を少し広く
+    if (bounces === 0) reach *= ball.z > 2.9 ? 0.82 : 1.12; // ボレーは横に踏み込んで手を伸ばせば届く（ギリギリだと浮いたチャンスボールになる）
     const d = Math.hypot(ball.x - p.x, ball.y - p.y);
-    if (d < reach * (ball.smash ? 0.85 : 1) && ball.z < 3.3) { hit(p, reach); break; }
+    if (d < reach * (ball.smash ? 0.95 : 1) && ball.z < 3.55) { hit(p, reach); break; } // スマッシュは少し高い球・遠い球まで届く
     if (p.tipTry !== rallyHits && d < reach * 1.08 && ball.z < 2.6 && !ball.smash && ((ball.x - p.x) * ball.vx + (ball.y - p.y) * ball.vy) >= 0) { /* まだ近づいてくる球は普通に打てるので対象外 */ p.tipTry = rallyHits; if (Math.random() < 0.55) { tipHit(p, reach); break; } }
     // ギリギリで届かなかった球にも、ラケットを振る（空振り）
     if (p.whiff !== rallyHits && d < reach * 1.9 && ball.z < 3.3 && sideSign(p.team) * (ball.y - p.y) > 0.15 && sideSign(p.team) * ball.vy > 0) {
@@ -1995,7 +1995,11 @@ function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は�
   if (kind === 'grass') { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,0)'; g.fillRect(0, i * 32, 256, 32); } for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(0,${Math.random() < 0.5 ? 40 : 0},0,${Math.random() * 0.12})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 3); } }
   else if (kind === 'clay') { for (let i = 0; i < 6000; i++) { const v = Math.random() < 0.5 ? 255 : 60; g.fillStyle = `rgba(${v},${v * 0.8},${v * 0.6},${Math.random() * 0.14})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } }
   else { for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); } }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  // ムラ：大きくぼんやりした濃淡をつなぎ目なく散らす（使い込んだ表面の質感）
+  for (let i = 0; i < 26; i++) { const x = Math.random() * 256, y = Math.random() * 256, rr = 20 + Math.random() * 60, dark = Math.random() < 0.55, a = kind === 'grass' ? 0.035 : kind === 'clay' ? 0.045 : 0.03;
+    for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rr); gr.addColorStop(0, dark ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + ox - rr, y + oy - rr, rr * 2, rr * 2); } }
+  if (kind === 'hard') for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.025})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); } // ざらつき
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 const surfTexs = {};
 function applySurface(){
@@ -2060,39 +2064,64 @@ cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
   ag.fillStyle = '#ffffff'; ag.font = 'bold italic 34px sans-serif'; ag.textAlign = 'center'; ag.textBaseline = 'middle'; ag.fillText('ACE OPEN', 128, 34);
   const adMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(ac), roughness: 0.6 });
   for (let i = -3; i <= 3; i += 2) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.15), adMat); b.position.set(i * 2.2, 0.45, backZ + 0.6); b.castShadow = true; scene.add(b); }
-  // 観客席（段）と観客
-  const standMat = M('#8e959c');
-  const rows = 12, bodies = [], heads = [];
-  const addStand = (cx, cz, len, ry) => {
-    for (let r = 0; r < rows; r++) {
-      const st = new THREE.Mesh(new THREE.BoxGeometry(len, 0.62, 0.9), r % 2 ? standMat : M('#7a8188'));
-      const off = 0.9 * r + 0.6, y = 1.1 + r * 0.62;
+  // 観客席：コートを四方から囲むすり鉢状のスタジアム（濃い緑の段に、ぎっしりの観客）
+  const standMat = M('#5f7068'), standMat2 = M('#516159'); // グレーと濃い緑の間
+  const rows = 16, RH = 0.55, RD = 0.78, bodies = [], heads = [];
+  const addStand = (cx, cz, len, ry, nr = rows) => {
+    for (let r = 0; r < nr; r++) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(len + r * RD * 2, RH, RD), r % 2 ? standMat : standMat2); // 上の段ほど長く（角がつながる）
+      const off = RD * r + 0.6, y = 1.1 + r * RH;
       const dx = Math.sin(ry) * off, dz = Math.cos(ry) * off;
-      st.position.set(cx - dx, y - 0.27, cz - dz); st.rotation.y = ry; scene.add(st);
-      for (let k = 0; k < len / 0.62; k++) {
-        if (Math.random() < 0.15) continue;
-        const t = -len / 2 + 0.31 + k * 0.62 + (Math.random() - .5) * 0.1;
+      st.position.set(cx - dx, y - 0.24, cz - dz); st.rotation.y = ry; st.receiveShadow = true; scene.add(st);
+      const L = len + r * RD * 2;
+      for (let k = 0; k < L / 0.48; k++) {
+        if (Math.random() < 0.06) continue;
+        const t = -L / 2 + 0.24 + k * 0.48 + (Math.random() - .5) * 0.08;
         const px = cx - dx + Math.cos(ry) * t, pz = cz - dz - Math.sin(ry) * t;
-        bodies.push([px, y + 0.25, pz]); heads.push([px, y + 0.6, pz]);
+        bodies.push([px, y + 0.2, pz]); heads.push([px, y + 0.5, pz]);
       }
     }
   };
-  addStand(0, backZ - 0.4, 34, 0);
-  // 大きなスタンドの屋根と柱
-  { const top = 1.1 + rows * 0.62 + 2.2, zr = backZ - 0.4 - rows * 0.9 * 0.5 - 0.6, steel = M('#3a3f45', { metalness: 0.5, roughness: 0.5 });
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(36, 0.25, rows * 0.9 + 2.5), steel); roof.position.set(0, top, zr); scene.add(roof);
-    for (let i = -3; i <= 3; i++) { const col = new THREE.Mesh(new THREE.BoxGeometry(0.25, top, 0.25), steel); col.position.set(i * 5.5, top / 2, backZ - 0.4 - rows * 0.9 - 0.3); scene.add(col);
-      const tr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, rows * 0.9 + 2.5), steel); tr.position.set(i * 5.5, top - 0.4, zr); scene.add(tr); } }
-  // 左右の低いスタンド（壁の外）
-  for (const sx of [-1, 1]) { const side = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.2, HL * 2 + 6), M('#2b4636')); side.position.set(sx * (sideX + 2.2), 1.1, 0); scene.add(side); }
-  const bodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.36, 0.5, 0.28), M('#ffffff'), bodies.length);
-  const headIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), M('#ffffff'), heads.length);
+  const SX = sideX + 8.8, BZ = HL + 6.2; // 左右の観客席はコートから大きく離す // 左右は少し離して、前後は壁のすぐ外
+  addStand(0, -BZ, SX * 2, 0); addStand(0, BZ, SX * 2, Math.PI);
+  for (const sx of [-1, 1]) addStand(sx * SX, 0, BZ * 2, -sx * Math.PI / 2);
+  // 左右の通路の床
+  for (const sx of [-1, 1]) { const fl = new THREE.Mesh(new THREE.BoxGeometry(SX - sideX, 0.05, BZ * 2), M('#203a2b')); fl.position.set(sx * (sideX + SX) / 2, 0.02, 0); scene.add(fl); }
+  // 前後の大きなスタンドの屋根と柱（黒い鉄骨）
+  for (const sz of [-1, 1]) { const top = 1.1 + rows * RH + 2.2, zr = sz * (BZ + rows * RD * 0.5 + 0.6), steel = M('#3a3f45', { metalness: 0.5, roughness: 0.5 }), W3 = SX * 2 + 4;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(W3, 0.25, rows * RD + 2.5), steel); roof.position.set(0, top, zr); scene.add(roof);
+    for (let i = -4; i <= 4; i++) { const x = i * W3 / 9; const col = new THREE.Mesh(new THREE.BoxGeometry(0.25, top, 0.25), steel); col.position.set(x, top / 2, sz * (BZ + rows * RD + 0.3)); scene.add(col);
+      const tr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, rows * RD + 2.5), steel); tr.position.set(x, top - 0.4, zr); scene.add(tr); } }
+  const bodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.42, 0.26), M('#ffffff'), bodies.length);
+  const headIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), M('#ffffff'), heads.length);
   const mtx = new THREE.Matrix4(), col = new THREE.Color();
-  const shirtCols = ['#e74c3c', '#3498db', '#f1c40f', '#ecf0f1', '#2ecc71', '#9b59b6', '#34495e', '#e67e22', '#1abc9c', '#fd79a8'];
+  const shirtCols = ['#ffffff', '#f4f1ea', '#dfe7f0', '#c9dcf2', '#2f3b52', '#e9d8a6', '#9fb8d6', '#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#e67e22', '#1abc9c', '#fd79a8', '#34495e']; // 白っぽい服と、色とりどりの服をまぜる
   const skinCols = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
   bodies.forEach((b, i) => { mtx.setPosition(b[0], b[1], b[2]); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0])); });
   heads.forEach((b, i) => { mtx.setPosition(b[0], b[1], b[2]); headIM.setMatrixAt(i, mtx); headIM.setColorAt(i, col.set(skinCols[(Math.random() * skinCols.length) | 0])); });
   scene.add(bodyIM, headIM);
+  // コートのまわりの人：線審（いすに座る）とボールパーソン（しゃがむ）
+  { const skinC = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
+    const person = (x, z, kind) => { const g = new THREE.Group(), sk = M(skinC[(Math.random() * 5) | 0]);
+      const judge = kind === 'judge', top = M(judge ? '#26355a' : '#4b3a7a'), low = M(judge ? '#e8e2d0' : '#2b2b33');
+      if (judge) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), M('#3a3f45')); ch.position.y = 0.22; g.add(ch); }
+      const hy = judge ? 0.45 : 0.0; // 座る／しゃがむ
+      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.42), low); legs.position.set(0, hy + 0.08 + (judge ? 0 : 0.18), -0.12); g.add(legs);
+      if (judge) { const shin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.45, 0.14), low); shin.position.set(0, 0.22, -0.32); g.add(shin); }
+      else { const shin = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.14), low); shin.position.set(0, 0.15, -0.28); g.add(shin); }
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.5, 0.24), top); body.position.set(0, hy + 0.42 + (judge ? 0 : 0.12), judge ? 0 : -0.06); body.rotation.x = judge ? 0 : -0.35; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), sk); head.position.set(0, hy + 0.8 + (judge ? 0 : 0.08), judge ? 0 : -0.16); g.add(head);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), judge ? M('#e8e2d0') : top); cap.position.copy(head.position).add(new V3(0, 0.02, 0)); g.add(cap);
+      g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+      g.position.set(x, 0, z); g.lookAt(x === 0 ? 0 : x * 0.2, 0, z === 0 ? 0 : z * 0.2); g.rotateY(Math.PI); scene.add(g); };
+    const sxp = sideX - 0.55, bzp = -backZ - 0.9;
+    for (const sz of [-1, 1]) {
+      person(-sxp, sz * (HL - 0.5), 'judge'); person(-sxp, sz * SL, 'judge'); person(sxp, sz * (HL - 0.5), 'judge'); // 横の線審（右側は審判台があるのでネット寄りは置かない）
+      person(sz * 2.6, sz * bzp, 'judge'); person(-sz * 4.6, sz * bzp, 'judge'); // 後ろの線審
+      person(sz * 6.2, sz * (bzp + 0.2), 'kid'); person(-sz * 6.2, sz * (bzp + 0.2), 'kid'); // 後ろの角のボールパーソン
+    }
+    person(-(DW + 0.9), 0.0, 'kid'); person(DW + 0.9, -0.9, 'kid'); // ネットぎわのボールパーソン
+  }
   // 審判台
   const chair = new THREE.Group();
   const cm = M('#e9eef2'), cb = M('#3aa3c9');
@@ -2441,7 +2470,7 @@ function updateRig(R){
     setLimb(R.th[i], hip, knee); setLimb(R.sh[i], knee, foot);
     R.knees[i].position.copy(knee);
     R.shoes[i].position.copy(foot).add(new V3(0, -0.01, 0)); R.shoes[i].position.addScaledVector(new V3(0, 0, fz), 0.04);
-    R.shoes[i].rotation.set(0, heading(0), 0);
+    R.shoes[i].rotation.set(0, heading(0) + Math.PI, 0); // つま先を前に
   });
 }
 

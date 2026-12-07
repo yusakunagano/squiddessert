@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="models/racket.js"></script>
+<script src="models/shoe.js"></script>
 <style>
   html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
   #wrap{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
@@ -2166,7 +2167,15 @@ function setLimb(m, a, b){
 function ball3(r, mat){ const m = new THREE.Mesh(geoSph, mat); m.scale.setScalar(r); m.castShadow = true; return m; }
 const rigs = [];
 // Blenderで作ったラケット（読み込めたら、円や棒で作ったラケットと差し替える。読めなければ今までのまま）
-let RACKET_GLB = null;
+let RACKET_GLB = null, SHOE_GLB = null;
+function setShoeModel(sg, p){ // Blenderで作った靴に差し替える（ラインの色はチームで変える）
+  while (sg.children.length) sg.remove(sg.children[0]);
+  const m = SHOE_GLB.clone(true); // つま先は +z（今までの靴と同じ向き）
+  m.traverse(o => { if (!o.isMesh) return; o.castShadow = true;
+    const fix = mt => { if (mt.name === 'Accent') { mt = mt.clone(); mt.color.set(p.team === 0 ? '#2f6fd6' : '#d23a2a'); } return mt; };
+    o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); });
+  sg.add(m); }
+try { if (THREE.GLTFLoader && window.SHOE_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.SHOE_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { SHOE_GLB = gl.scene; for (const R of rigs) if (R.shoes && R.p) for (const sh of R.shoes) setShoeModel(sh, R.p); }); } catch (e) {}
 function setRacketModel(rk, p){
   while (rk.children.length) rk.remove(rk.children[0]);
   const m = RACKET_GLB.clone(true);
@@ -2287,6 +2296,7 @@ function buildRig(p){
   const kW = Math.min(1, (ch.h || 1.8) / 1.8);
   if (kW < 1) for (const c of g.children) { if (c === racket) continue; if (c.userData.r) c.userData.r *= kW; else c.scale.multiplyScalar(kW); }
   if (RACKET_GLB) setRacketModel(racket, p);
+  if (SHOE_GLB) for (const sh of shoes) setShoeModel(sh, p);
   return { kW, p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
 }
 

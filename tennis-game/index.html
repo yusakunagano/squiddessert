@@ -2226,14 +2226,14 @@ function setBody(R){
   if (!sm) return;
   R.g.add(sc); sc.updateMatrixWorld(true); const root = new THREE.Group(); R.g.add(root);
   const bones = {}; for (const b of sm.skeleton.bones) { root.attach(b); bones[b.name] = { b, q0: b.quaternion.clone(), s0: b.scale.clone() }; }
-  for (const [n, [a, c, rk]] of Object.entries(BODY_REST.B)) if (bones[n]) { const d0 = BODY_REST.v(c).sub(BODY_REST.v(a)); bones[n].inv0 = frameM(new THREE.Matrix4(), d0, BODY_REST.ref[rk]).invert(); }
+  for (const [n, [a, c, rk]] of Object.entries(BODY_REST.B)) if (bones[n]) { const d0 = BODY_REST.v(c).sub(BODY_REST.v(a)); bones[n].inv0 = frameM(new THREE.Matrix4(), d0, BODY_REST.ref[rk]).invert(); bones[n].len0 = d0.length(); }
   R.body = { sc, sm, bones };
   const hide = [R.torso, R.belly, R.chest, R.neck, ...R.ua, ...R.fa, ...R.sleeves, ...R.shoulders, ...R.traps, ...R.elbows, ...R.th, ...R.sh, ...R.knees, ...R.hands];
   if (ch.sex !== 'f') hide.push(R.hips); for (const m of hide) if (m) m.visible = false; }
 function driveBody(R, J, ref, hsc){
   for (const [n, [a, c, rk]] of Object.entries(BODY_REST.B)) { const B = R.body.bones[n]; if (!B || !J[a] || !J[c]) continue;
     frameM(_m1, new V3().subVectors(J[c], J[a]), ref[rk]).multiply(B.inv0); _q.setFromRotationMatrix(_m1);
-    B.b.quaternion.copy(_q).multiply(B.q0); B.b.position.copy(J[a]); B.b.scale.copy(B.s0).multiplyScalar(hsc); } }
+    B.b.quaternion.copy(_q).multiply(B.q0); B.b.position.copy(J[a]); B.b.scale.copy(B.s0).multiplyScalar(hsc); if (B.len0) B.b.scale.y *= J[c].distanceTo(J[a]) / (B.len0 * hsc); } } // 骨の長さを関節の間の長さに合わせる（足首と靴がはなれないように）
 let HAND_GEO = null; // Blenderで作った手（手のひら・指・親指が一体）
 function setHandModel(hg, skin){ if (!HAND_GEO || hg.userData.blend) return; const mt = (hg.children[0] && hg.children[0].material) || skin;
   while (hg.children.length) hg.remove(hg.children[0]); const m = new THREE.Mesh(HAND_GEO, mt); m.castShadow = true; hg.add(m); hg.userData.blend = true; }
@@ -2491,7 +2491,7 @@ function updateRig(R){
   if (!R.body && BODY_GLB) setBody(R);
   if (!R.blendHair && PROPS) applyHair(R);
   if (R.body) { const fwd = T => { const h = heading(T); return new V3(-Math.sin(h), 0, -Math.cos(h)); };
-    R.bj = { pelvis: W(0, 0, 0.66), belly: W(0, 0, 0.81), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
+    R.bj = { pelvis: W(0, 0, 0.71), belly: W(0, 0, 0.845), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
     R.bref = { f: fwd(twist * 0.6) }; R.bfw = { hips: fwd(twist * 0.3), spine: fwd(twist * 0.45), chest: fwd(twist * 0.85), neck: fwd(twist * 0.5), legs: fwd(0) }; }
   // 胴体・腰・頭
   const tilt = Math.atan(0.55 * (pose.bend || 0)); // ＋で前かがみ、−で背中を反らす
@@ -2520,7 +2520,11 @@ function updateRig(R){
     const S0 = W(...s), Ht = W(...hand);
     const dir = new V3().subVectors(Ht, S0); let d = dir.length(); dir.normalize();
     d = Math.min(d, L1 + L2 - 0.002); d = Math.max(d, 0.12);
-    const H = S0.clone().addScaledVector(dir, d);
+    let H = S0.clone().addScaledVector(dir, d);
+    { // 体の反対側へ手を伸ばすときは、胸の前を通す（腕が背中に回らないように）
+      const C0 = W(0, 0, 1.0), fW = W(tws, twc, 1.0).sub(C0).normalize(), rW = W(twc, -tws, 1.0).sub(C0).normalize();
+      const rel = H.clone().sub(C0), cross = Math.max(0, -rel.dot(rW) * Math.sign(sa)), minF = 0.2 + 0.35 * cross, f0 = rel.dot(fW);
+      if (f0 < minF) { H.addScaledVector(fW, minF - f0); dir.subVectors(H, S0); d = Math.min(dir.length(), L1 + L2 - 0.002); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
     const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
     // 肘の向き：ふだんは外・後ろ・下。サーブ／スマッシュの右腕は肘を高く上げて曲げる（外・上）
     const eu = i === 0 ? (pose.eu || 0) : 0;
@@ -2569,7 +2573,7 @@ function updateRig(R){
   // 脚
   const sprintK = cp.sprint || 0, stride = cp.sideStep ? 0 : Math.sin(ph) * 0.28 * mv * (1 + 0.45 * sprintK + 0.35 * (cp.hustle || 0)), lift = 0.1 * mv * (1 + 0.8 * sprintK + 0.6 * (cp.hustle || 0));
   [[-0.1, 1], [0.1, -1]].forEach(([la, k], i) => {
-    const hip = W(la, 0, 0.66);
+    const hip = W(la, 0, 0.71);
     const tap = Math.max(0, Math.sin(fw * 0.5 + i * Math.PI)) * 0.045 * idle;
     const ff = stride * k + (i === 0 ? (pose.sl || 0) : (pose.sr || 0)), fu = Math.max(0, Math.sin(ph) * k) * lift + tap + (i === 1 ? (pose.kr || 0) : (pose.kl || 0));
     const ssw = cp.sideStep ? 1.4 + 0.9 * Math.sin(ph) : 0; // サイドステップ：足を開いて閉じる
@@ -2578,7 +2582,7 @@ function updateRig(R){
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
     const stance = state === 'serve' && p === servingPlayer() ? (i === 0 ? [0.1, 0.15] : [-0.1, -0.35]) : null;
     const foot = stance ? W(stance[0], stance[1], 0.05 + fu, true) : W(la * wide + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
-    const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.42 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 2.4 : 0.45) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
+    const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.445 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 2.4 : 0.45) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
     if (airStraight) knee.copy(hip).lerp(foot, 0.5); // 空中ではひざを伸ばす
     else if (landK) { knee.z += fz * landK * 0.9; knee.y -= landK * 0.2; } // 着地でひざを前に出して曲げる
     if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = foot.clone().add(new V3(0, 0.03 * hsc, 0)); }
@@ -2848,7 +2852,10 @@ function viewerUpdate(dt){
   { // 体力：走るほど減り、ポイントの合間に少し戻る
     if (p.stam === undefined) p.stam = 1;
     const v = Math.hypot(p.mvx || 0, p.mvy || 0);
-    if (state === 'rally') p.stam -= dt * (0.0025 + 0.013 * Math.min(1, v / 7)) * (1.36 - 0.09 * ((p.char && p.char.sta) || 3)) * (p.staMul || 1); // スタミナが多い選手ほど減りにくい
+    const staK = (1.36 - 0.09 * ((p.char && p.char.sta) || 3)) * (p.staMul || 1), vx = p.mvx || 0;
+    if (state === 'rally') { p.stam -= dt * (0.0025 + 0.013 * Math.min(1, v / 7) + 0.014 * Math.min(1, Math.abs(vx) / 6)) * staK; // スタミナが多い選手ほど減りにくい。左右に走るほど多く減る
+      if (Math.abs(vx) > 2 && p.lastVx !== undefined && Math.sign(vx) !== Math.sign(p.lastVx) && Math.abs(p.lastVx) > 2) p.stam -= 0.006 * staK; // 左右に振られて切り返すとさらに減る
+      if (Math.abs(vx) > 2) p.lastVx = vx; }
     else if (state === 'dead' || state === 'serve') p.stam += dt * (0.014 + 0.003 * ((p.char && p.char.sta) || 3));
     p.stam = Math.max(0.05, Math.min(1, p.stam)); }
   const run = (vx, vy, spd) => { p.mv = Math.min(1, (p.mv || 0) + dt * 6); p.walk += dt * spd * 3.8; p.vxs = vx; p.vys = vy; };

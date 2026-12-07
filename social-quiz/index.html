@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <script src="../ga.js?v=20261104"></script>
-<title>歴史総合 一問一答</title>
+<title>社会 一問一答</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 試験前の自習プリント、きびきび。
@@ -16,6 +16,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Goth
 .wrap{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
 h1{font-size:clamp(28px,5vw,40px);line-height:1.1;margin:0 0 4px;font-weight:900}
 .lead{color:var(--sub);margin:0 0 20px}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin:14px 0 12px}.tabs button{border:0;background:none;color:var(--sub);font:inherit;font-weight:700;font-size:17px;padding:10px 18px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .chip{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;font:inherit;font-size:14px;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -51,8 +52,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 @media(prefers-reduced-motion:no-preference){.card.pop{animation:pop .25s ease}@keyframes pop{from{transform:translateY(6px);opacity:.4}}}
 </style></head><body>
 <div class="wrap">
-<h1>歴史総合 一問一答</h1>
-<p class="lead">プリント No.1〜No.9.5（ファシズム〜戦後改革）の穴埋めから出題。</p>
+<h1>社会 一問一答</h1>
+<div class="tabs" role="tablist" id="tabs"><button role="tab" data-s="h" aria-selected="true">歴史総合</button><button role="tab" data-s="b" aria-selected="false">仏教</button></div>
+<p class="lead" id="lead"></p>
 <div class="chips" id="units"></div>
 <div class="row">
  <div class="seg" role="group" aria-label="出題形式"><button id="m4" aria-pressed="true">4択</button><button id="mt" aria-pressed="false">記述</button></div>
@@ -65,7 +67,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-of
 </div>
 <script>
 {
-const U={1:"No.1 世界恐慌",2:"No.2 ファシズム",3:"No.3 満州事変",4:"No.4 日中戦争",45:"日中戦争〜総力戦",5:"No.5 第二次大戦",6:"No.6 太平洋戦争",7:"No.7 大戦の終結",8:"No.8 冷戦",9:"No.9 東アジア",95:"No.9.5 日本の改革"};
+const U={1:"No.1 世界恐慌",2:"No.2 ファシズム",3:"No.3 満州事変",4:"No.4 日中戦争",45:"日中戦争〜総力戦",5:"No.5 第二次大戦",6:"No.6 太平洋戦争",7:"No.7 大戦の終結",8:"No.8 冷戦",9:"No.9 東アジア",95:"No.9.5 日本の改革",101:"お釈迦さまの生い立ち",102:"お釈迦さまの名前と尊称"};
+const SUB={h:{t:"歴史総合 一問一答",l:"プリント No.1〜No.9.5（世界恐慌〜戦後改革）の穴埋めから出題。",u:[1,2,3,4,45,5,6,7,8,9,95]},b:{t:"仏教 一問一答",l:"教科書「お釈迦さまと仏教」から出題。",u:[101,102]}};
 const Q=[
 [1,"1929年に発生し、アメリカから世界へ波及した恐慌は（　）","世界恐慌"],
 [1,"1929年、NYの（　）で株価が大暴落した","ウォール街"],
@@ -180,25 +183,49 @@ const Q=[
 [95,"労働者の権利を保障するために作られた法律は（　）","労働組合法"],
 [95,"教育の機会均等や男女共学などを定めた法律は（　）","教育基本法"],
 [95,"1946年11月3日に公布された憲法は（　）","日本国憲法"],
-[95,"東条英機らが裁かれた国際軍事裁判は（　）","極東国際軍事裁判"]
+[95,"東条英機らが裁かれた国際軍事裁判は（　）","極東国際軍事裁判"],
+[101,"お釈迦さまは紀元前（　）世紀頃の人物である","五"],
+[101,"お釈迦さまの時代、インドは統一されておらず、様々な（　）が乱立していた","部族国家"],
+[101,"ヒマラヤ山脈の麓で、迦毘羅城を治めていた一族は（　）","釈迦族"],
+[101,"釈迦族が治めていた城は（　）（カピラヴァストゥ）","迦毘羅城"],
+[101,"迦毘羅城のサンスクリット名は（　）","カピラヴァストゥ"],
+[101,"お釈迦さまの父で、国を治めていた王は（　）","浄飯王"],
+[101,"お釈迦さまの母は（　）","摩耶夫人"],
+[101,"後のお釈迦さまとなる、王と夫人の間に誕生した太子は（　）","悉達太子"],
+[101,"お釈迦さまの生涯を後世の伝説で彩った八つの伝承を（　）という","釈迦八相"],
+[102,"お釈迦さまの名前は、梵語でガウタマ・（　）という","シッダールタ"],
+[102,"姓のガウタマ（ゴータマ）は「（　）」という意味である","最上の牛"],
+[102,"名のシッダールタは「（　）」という意味である","あらゆる目的を達成する者"],
+[102,"シッダールタを漢訳すると（　）","一切義成就"],
+[102,"ゴータマ・シッダールタを音写すると（　）","瞿曇悉達多"],
+[102,"釈迦牟尼の「牟尼」は梵語ムニ＝「（　）」の音写である","聖なる者"],
+[102,"梵語ブッダ＝「真理に目覚めた者＝悟った者」の音写は（　）","仏陀"],
+[102,"「如＝真理」を伝えに来た者という意味の尊称は（　）","如来"],
+[102,"釈迦族の尊者という意味の尊称は（　）","釈尊"],
+[102,"「世界で最も尊い者」の漢訳で、梵語バガヴァットにあたる尊称は（　）","世尊"],
+[102,"梵語バガヴァット＝「世界で最も尊い者」を音写した尊称は（　）","薄伽梵"],
+[102,"「偉大な聖人」という意味の尊称は（　）","大聖"],
+[102,"「覚りの王」という意味の尊称は（　）","覚王"],
+[102,"「能仁＝慈悲深い人」「寂黙＝智慧深い人」を合わせた、慈悲と智慧を具えた者という尊称は（　）","能仁寂黙"]
 ].map((r,i)=>({u:r[0],q:r[1],a:r[2],i}));
 const $=id=>document.getElementById(id),card=$("card");
-const sel=new Set(Object.keys(U).map(Number));
+let cs="h";const sel=new Set(SUB.h.u);const inS=q=>SUB[cs].u.includes(q.u);
 let mode="4",order="r",deck=[],pos=0,score=0,miss=[],locked=false;
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let lastMiss=store.get("hq-miss")||[];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const norm=s=>s.replace(/[\s　・=＝＿_\-ー（）()]/g,"").replace(/内閣$/,"").toLowerCase();
-function chips(){$("units").innerHTML=`<button class="chip" data-u="all" aria-pressed="${sel.size===Object.keys(U).length}">すべて</button>`+Object.entries(U).map(([k,v])=>`<button class="chip" data-u="${k}" aria-pressed="${sel.has(+k)}">${v}</button>`).join("");$("retry").hidden=!lastMiss.length;$("retry").textContent=`間違えた問題だけ（${lastMiss.length}）`}
-$("units").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const u=b.dataset.u;if(u==="all"){if(sel.size===Object.keys(U).length)sel.clear();else Object.keys(U).forEach(k=>sel.add(+k))}else{const n=+u;sel.has(n)?sel.delete(n):sel.add(n)}chips()};
+function chips(){const us=SUB[cs].u,all=us.every(u=>sel.has(u));$("lead").textContent=SUB[cs].l;$("units").innerHTML=`<button class="chip" data-u="all" aria-pressed="${all}">すべて</button>`+us.map(k=>`<button class="chip" data-u="${k}" aria-pressed="${sel.has(k)}">${U[k]}</button>`).join("");const lm=Q.filter(q=>lastMiss.includes(q.i)&&inS(q)).length;$("retry").hidden=!lm;$("retry").textContent=`間違えた問題だけ（${lm}）`}
+$("units").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const u=b.dataset.u,us=SUB[cs].u;if(u==="all"){if(us.every(k=>sel.has(k)))sel.clear();else us.forEach(k=>sel.add(k))}else{const n=+u;sel.has(n)?sel.delete(n):sel.add(n)}chips()};
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b||b.dataset.s===cs)return;cs=b.dataset.s;$("tabs").querySelectorAll("button").forEach(x=>x.setAttribute("aria-selected",x===b));sel.clear();SUB[cs].u.forEach(k=>sel.add(k));document.title=SUB[cs].t;chips();intro()};
 const seg=(a,b,f)=>{a.onclick=()=>{a.setAttribute("aria-pressed","true");b.setAttribute("aria-pressed","false");f(0)};b.onclick=()=>{b.setAttribute("aria-pressed","true");a.setAttribute("aria-pressed","false");f(1)}};
 seg($("m4"),$("mt"),x=>mode=x?"t":"4");seg($("o1"),$("o2"),x=>order=x?"s":"r");
 function start(list){if(!list.length){card.innerHTML=`<p class="q">単元を1つ以上選んでください。</p>`;return}deck=order==="r"?shuf(list):list;pos=0;score=0;miss=[];show()}
-$("start").onclick=()=>start(Q.filter(q=>sel.has(q.u)));
-$("retry").onclick=()=>start(Q.filter(q=>lastMiss.includes(q.i)));
+$("start").onclick=()=>start(Q.filter(q=>sel.has(q.u)&&inS(q)));
+$("retry").onclick=()=>start(Q.filter(q=>lastMiss.includes(q.i)&&inS(q)));
 function show(){locked=false;const c=deck[pos];const qtxt=esc(c.q).replace("（　）",'<span class="blank">？</span>');
-let body;if(mode==="4"){const pool=Q.filter(x=>x.a!==c.a);const same=shuf(pool.filter(x=>x.u===c.u));const rest=shuf(pool.filter(x=>x.u!==c.u));const ds=[...new Set([...same,...rest].map(x=>x.a))].slice(0,3);body=`<div class="opts">${shuf([c.a,...ds]).map(o=>`<button class="opt" data-a="${esc(o)}">${esc(o)}</button>`).join("")}</div>`}
+let body;if(mode==="4"){const pool=Q.filter(x=>x.a!==c.a&&inS(x));const same=shuf(pool.filter(x=>x.u===c.u));const rest=shuf(pool.filter(x=>x.u!==c.u));const ds=[...new Set([...same,...rest].map(x=>x.a))].slice(0,3);body=`<div class="opts">${shuf([c.a,...ds]).map(o=>`<button class="opt" data-a="${esc(o)}">${esc(o)}</button>`).join("")}</div>`}
 else body=`<form class="type" id="tf"><input id="ti" autocomplete="off" placeholder="答えを入力" aria-label="答え"><button class="btn">答える</button><button type="button" class="btn ghost" id="giveup">わからない</button></form>`;
 card.innerHTML=`<div class="ring">${pos+1}/${deck.length}</div><div class="meta"><span>${U[c.u]}</span><span>正解 ${score}</span></div><p class="q">${qtxt}</p>${body}<div class="fb" id="fb" aria-live="polite"></div><div class="next" id="nx"></div>`;
 card.classList.remove("pop");void card.offsetWidth;card.classList.add("pop");
@@ -213,10 +240,11 @@ $("fb").innerHTML=ok?`<span class="o">◯ 正解！</span>`:`<span class="x">✕
 $("nx").innerHTML=`<button class="btn" id="go">${pos+1<deck.length?"次へ":"結果を見る"}</button>`;$("go").focus();$("go").onclick=next}
 function next(){pos++;if(pos<deck.length)show();else result()}
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&locked&&$("go")&&document.activeElement!==$("go")){e.preventDefault();next()}if(mode==="4"&&!locked&&/^[1-4]$/.test(e.key)){const o=card.querySelectorAll(".opt")[e.key-1];o&&o.click()}});
-function result(){const p=Math.round(score/deck.length*100);lastMiss=miss.map(m=>m.i);store.set("hq-miss",lastMiss);chips();
+function result(){const p=Math.round(score/deck.length*100);lastMiss=[...lastMiss.filter(i=>!inS(Q[i])),...miss.map(m=>m.i)];store.set("hq-miss",lastMiss);chips();
 card.innerHTML=`<div class="res"><p class="lead">${deck.length}問中 ${score}問正解</p><div class="big">${p}点</div><p>${p===100?"完璧！":p>=80?"あと少し！":"間違えた問題を復習しよう"}</p></div>${miss.length?`<ul class="miss">${miss.map(m=>`<li>${esc(m.q).replace("（　）",`（<b>${esc(m.a)}</b>）`)}</li>`).join("")}</ul>`:""}<div class="next"><button class="btn" id="again">もう一度</button>${miss.length?`<button class="btn ghost" id="rm">間違えた問題だけ</button>`:""}</div>`;
 $("again").onclick=()=>$("start").click();if(miss.length)$("rm").onclick=()=>$("retry").click()}
 chips();
-card.innerHTML=`<p class="q">全${Q.length}問。単元を選んで「はじめる」を押してください。<span class="hint">4択は数字キー1〜4、Enterで次へ進めます。記述は「・」「=」の有無は問いません。</span></p>`;
+function intro(){card.innerHTML=`<p class="q">全${Q.filter(inS).length}問。単元を選んで「はじめる」を押してください。<span class="hint">4択は数字キー1〜4、Enterで次へ進めます。記述は「・」「=」の有無は問いません。</span></p>`}
+intro();
 }
 </script></body></html>

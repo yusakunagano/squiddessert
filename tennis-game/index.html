@@ -1549,7 +1549,7 @@ function hit(p, reach = 1.5){
   hitFrom = { x: ball.x, y: ball.y };
   p.prepType = p.prepType && p.prepType === p.shot ? p.prepType : p.shot;
   p.fromPose = (p.prep || 0) > 0.3 && p.prepType === p.shot ? prepPose(p) : POSES[p.shot].back2;
-  p.swing = 0.25; p.st = 0; p.prep = 0; p.serveSwing = false;
+  p.swing = 0.25; p.st = 0; p.prep = 0; p.serveSwing = false; p.hitPt = new V3(ball.x, Math.max(0, ball.z) + 0.075, ball.y); // ラケットを打点へ寄せる
   if (!p.isHuman && mode === 'singles' && p.char && !lob && Math.random() < stK(p, 'net') * 0.08) p.netRush = true; // 前に出やすい選手は打ったあとネットへ
   playHit(isSmash || power || isAirK ? 1.3 : lob || drop || mishit ? 0.6 : 1);
   p.label = 0.9;
@@ -1592,7 +1592,7 @@ function serve(p){
   Object.assign(ball, v);
   ball.curve = ax;
   ball.live = true; lastHitter = p; hitFrom = { x: p.x, y: p.y }; bounces = 0; isServe = true;
-  p.swing = 0.3; p.cool = 0.5; p.shot = 'sm'; p.prepType = 'sm'; p.fromPose = SERVE_DROP; p.st = 0; p.prep = 0; ball.smash = false; ball.volley = false; p.serveSwing = true; playHit(kind === 'flat' ? 1.3 : 1); ball.spin = kind === 'kick' ? 'kick' : kind === 'slice' ? 'slice' : null; p.label = 1.1; p.tag = kind === 'flat' ? 'フラットサーブ' : kind === 'slice' ? 'スライスサーブ' : kind === 'kick' ? 'キックサーブ' : 'サーブ'; p.jumpT = 0; p.jumpAmp = 0.22;
+  p.swing = 0.3; p.cool = 0.5; p.shot = 'sm'; p.prepType = 'sm'; p.fromPose = SERVE_DROP; p.st = 0; p.prep = 0; p.hitPt = new V3(ball.x, Math.max(0, ball.z) + 0.075, ball.y); ball.smash = false; ball.volley = false; p.serveSwing = true; playHit(kind === 'flat' ? 1.3 : 1); ball.spin = kind === 'kick' ? 'kick' : kind === 'slice' ? 'slice' : null; p.label = 1.1; p.tag = kind === 'flat' ? 'フラットサーブ' : kind === 'slice' ? 'スライスサーブ' : kind === 'kick' ? 'キックサーブ' : 'サーブ'; p.jumpT = 0; p.jumpAmp = 0.22;
   state = 'rally'; showMsg('', 0);
 }
 
@@ -1984,8 +1984,8 @@ const M = (color, opt = {}) => new THREE.MeshStandardMaterial(Object.assign({ co
 scene.add(new THREE.HemisphereLight('#e8f2ff', '#b0704a', 0.65));
 const sun = new THREE.DirectionalLight('#fff6e8', 0.95);
 sun.position.set(-14, 28, 12); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 80 });
+sun.shadow.mapSize.set(3072, 3072);
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 110 }); // 屋根の影まで入る広さ
 sun.shadow.bias = -0.0005;
 scene.add(sun);
 
@@ -2167,7 +2167,7 @@ function applyProps(){
   try { if (THREE.GLTFLoader && window.STADIUM_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.STADIUM_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { // Blenderで作った会場
     const sbc = document.createElement('canvas'); sbc.width = 512; sbc.height = 184; const sg = sbc.getContext('2d'); sg.fillStyle = '#0d1a2e'; sg.fillRect(0, 0, 512, 184);
     sg.fillStyle = '#ffffff'; sg.font = 'bold italic 64px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('ACE OPEN', 256, 78); sg.fillStyle = '#dfff3a'; sg.font = 'bold 30px sans-serif'; sg.fillText('CENTRE COURT', 256, 140);
-    gl.scene.traverse(m => { if (!m.isMesh) return; m.receiveShadow = true; m.material.side = THREE.DoubleSide;
+    gl.scene.traverse(m => { if (!m.isMesh) return; m.receiveShadow = true; m.material.side = THREE.DoubleSide; if (m.material.name === 'RoofTop' || m.material.name === 'Steel' || m.material.name === 'Concrete') m.castShadow = true; // 屋根と鉄骨の影を落とす
       if (m.material.name === 'ChairW' || m.material.name === 'ChairB') m.castShadow = true;
       if (m.material.name === 'Screen') m.visible = false; });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sbc) })); scr.position.set(0, 8.385, -(HL + 6.2 + 3.2) + 0.06); gl.scene.add(scr);
@@ -2419,7 +2419,7 @@ function computePose(p){
     // ボールつきの構え：大きく前かがみ。右手は頭の横で肘を上げ、ラケットは背中側へ垂らす。左手は体の前の低い所でつく
     // ボールつき：腰から深く前にかがみ、右手のラケットは体の前で下に垂らし、左手で足の前にボールをつく（間をあけるときは少し体を起こす）
     const pz = dribblePause(timer);
-    pose = { h: [0.22, 0.32, 0.98], r: [0.02, 0.12, -0.65], l: [-0.05, 0.55, 0.32 + 0.22 * q], tw: 0.1, cr: 0.16, bend: pz ? 0.6 : 0.95 - 0.1 * q };
+    pose = { h: [0.32, -0.12, 1.4], r: [-0.05, -0.5, -0.6], l: [-0.05, 0.5, 0.42 + 0.25 * q], tw: 0.6, cr: 0.1, bend: pz ? 0.6 : 0.9 - 0.08 * q }; // 参考写真：右手は頭の横に上げてラケットを背中側へ垂らし、前かがみで左手でつく
   } else if (state === 'serve' && p === servingPlayer() && tossing) {
     // トス：両腕をいっしょに下ろす → 左手を上へ伸ばしひざを深く曲げ背中を反らす（トロフィー）→ ラケットを背中に落とす
     // 高いトスの間、トロフィーポーズでしっかり止まってから、打つ直前にラケットを背中に落とす
@@ -2491,7 +2491,7 @@ function updateRig(R){
   if (!R.body && BODY_GLB) setBody(R);
   if (!R.blendHair && PROPS) applyHair(R);
   if (R.body) { const fwd = T => { const h = heading(T); return new V3(-Math.sin(h), 0, -Math.cos(h)); };
-    R.bj = { pelvis: W(0, 0, 0.71), belly: W(0, 0, 0.845), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
+    R.bj = { pelvis: W(0, 0, 0.75), belly: W(0, 0, 0.87), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
     R.bref = { f: fwd(twist * 0.6) }; R.bfw = { hips: fwd(twist * 0.3), spine: fwd(twist * 0.45), chest: fwd(twist * 0.85), neck: fwd(twist * 0.5), legs: fwd(0) }; }
   // 胴体・腰・頭
   const tilt = Math.atan(0.55 * (pose.bend || 0)); // ＋で前かがみ、−で背中を反らす
@@ -2517,7 +2517,7 @@ function updateRig(R){
   const handsW = [];
   [[0.24, pose.h], [-0.24, lh]].forEach(([sa, hand], i) => {
     const s = [sa * twc, -sa * tws, 1.17];
-    const S0 = W(...s), Ht = W(...hand);
+    const S0 = W(...s), Ht = W(...hand); if (i === 0 && R.hitOff && R.hitW > 0) Ht.addScaledVector(R.hitOff, R.hitW); // 打った瞬間はラケット面がボールに来るよう手を寄せる
     const dir = new V3().subVectors(Ht, S0); let d = dir.length(); dir.normalize();
     d = Math.min(d, L1 + L2 - 0.002); d = Math.max(d, 0.12);
     let H = S0.clone().addScaledVector(dir, d);
@@ -2546,6 +2546,10 @@ function updateRig(R){
   const Np = off(0.42), Cp = off(0.75);
 
   const yAx = new V3().subVectors(Cp, Np).normalize();
+  { // 手首をグラグラさせない：柄と前腕の角度は60〜165度の範囲に収める（握手の形の手首）
+    const f0 = R.fists[0].userData.fd; if (f0) { const c = f0.dot(yAx), cmax = Math.cos(60 * Math.PI / 180), cmin = Math.cos(165 * Math.PI / 180);
+      if (c > cmax || c < cmin) { const nc = Math.min(cmax, Math.max(cmin, c)); let pp = yAx.clone().addScaledVector(f0, -c); if (pp.lengthSq() < 1e-6) pp = new V3(0, 1, 0).addScaledVector(f0, -f0.y); pp.normalize();
+        yAx.copy(f0).multiplyScalar(nc).addScaledVector(pp, Math.sqrt(1 - nc * nc)).normalize(); } } }
   let hint = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint)) > 0.9) hint = new V3(0, 1, 0);
   const xAx = new V3().crossVectors(yAx, hint).normalize(), zAx = new V3().crossVectors(xAx, yAx);
   R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
@@ -2558,6 +2562,10 @@ function updateRig(R){
     const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, 0.012); // 右手にするため手を鏡写しにしている（親指が柄の左側へ回る）
     Cp.copy(loopC).addScaledVector(yAx, 0.48); Hp.copy(loopC).addScaledVector(yAx, -0.04); } // 全長およそ68cm（グリップエンドは小指のすぐ下）
   R.racket.position.copy(Cp);
+  { // 打点合わせ：打ってすぐの間、ラケットの中心とボールのずれを少しずつ手で埋める
+    const stH = p.st ?? 9, w = p.hitPt ? Math.max(0, 1 - Math.abs(stH - 0.05) / 0.14) : 0; R.hitW = w;
+    if (w > 0) { if (!R.hitOff) R.hitOff = new V3(); R.hitOff.addScaledVector(new V3().subVectors(p.hitPt, Cp), 0.6); if (R.hitOff.length() > 0.7) R.hitOff.setLength(0.7); }
+    else if (R.hitOff) R.hitOff.set(0, 0, 0); }
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
   for (const [i, fs] of R.fists.entries()) { // 手の向き：前腕の先に、柄を横切るように握る
     if (i === 0 && fs.userData.basis) { const [bx, by, bz] = fs.userData.basis; fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz)); fs.scale.set(1, 1, -1); continue; }
@@ -2573,16 +2581,16 @@ function updateRig(R){
   // 脚
   const sprintK = cp.sprint || 0, stride = cp.sideStep ? 0 : Math.sin(ph) * 0.28 * mv * (1 + 0.45 * sprintK + 0.35 * (cp.hustle || 0)), lift = 0.1 * mv * (1 + 0.8 * sprintK + 0.6 * (cp.hustle || 0));
   [[-0.1, 1], [0.1, -1]].forEach(([la, k], i) => {
-    const hip = W(la, 0, 0.71);
+    const hip = W(la, 0, 0.75);
     const tap = Math.max(0, Math.sin(fw * 0.5 + i * Math.PI)) * 0.045 * idle;
     const ff = stride * k + (i === 0 ? (pose.sl || 0) : (pose.sr || 0)), fu = Math.max(0, Math.sin(ph) * k) * lift + tap + (i === 1 ? (pose.kr || 0) : (pose.kl || 0));
     const ssw = cp.sideStep ? 1.4 + 0.9 * Math.sin(ph) : 0; // サイドステップ：足を開いて閉じる
-    const wide = 1.15 + (wideOK ? 3.2 : 1.1) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
+    const wide = 1.15 + (wideOK ? 3.2 : 2.2) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
     const lstep = lean && Math.sign(la) === Math.sign(lean) ? Math.abs(lean) * 0.45 : 0; // 傾けた側の足を大きく踏み出す
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
     const stance = state === 'serve' && p === servingPlayer() ? (i === 0 ? [0.1, 0.15] : [-0.1, -0.35]) : null;
     const foot = stance ? W(stance[0], stance[1], 0.05 + fu, true) : W(la * wide + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
-    const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.445 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 2.4 : 0.45) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
+    const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.47 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 3.2 : 1.6) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
     if (airStraight) knee.copy(hip).lerp(foot, 0.5); // 空中ではひざを伸ばす
     else if (landK) { knee.z += fz * landK * 0.9; knee.y -= landK * 0.2; } // 着地でひざを前に出して曲げる
     if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = foot.clone().add(new V3(0, 0.03 * hsc, 0)); }
@@ -2689,11 +2697,11 @@ function render3d(){
 // 体ローカル座標 [a=右, f=ネット方向, u=高さ]。tw=上半身のひねり, cr=ひざの曲げ, sl/sr=左/右足の前後, kr=右足の蹴り上げ
 // ネット前（ボレーの位置）の構え：ラケットを顔の前に立て、左手はラケットの首に添える
 const READY_NET = { h: [0.1, 0.42, 1.12], r: [0.18, 0.32, 0.6], l: [0.03, 0.5, 1.3], cr: 0.16, bend: 0.12 };
-const SERVE_READY = { h: [0.06, 0.33, 0.95], r: [-0.35, 0.55, -0.12], l: [-0.07, 0.55, 0.92], cr: 0.04, bend: 0.12 }; // 構え：ラケットは腰の前で斜め前下へ（手首の角度を決めておく）、左手はボールを持ってスロートに添える
-const SERVE_DOWN = { h: [0.36, -0.12, 0.82], r: [0.12, -0.45, -0.45], l: [-0.04, 0.38, 1.35], cr: 0.1, bend: 0.1 }; // 両腕を一緒に：ラケットは下から後ろへ、左手はトスに向けて上がる
-const SERVE_TROPHY = { eu: 1, tw: 1.15, h: [0.45, -0.32, 1.55], r: [0.05, -0.15, 0.65], l: [-0.08, 0.2, 2.2], cr: 0.3, bend: -0.95 }; // トロフィー：ひざを深く曲げ、背中を反らし、左手はまっすぐ上
-const SERVE_DROP = { eu: 1, tw: 0.9, h: [0.2, -0.15, 1.58], r: [0.0, -0.25, -0.65], l: [-0.12, 0.3, 1.75], cr: 0.3, bend: -1.05 }; // ラケットダウン：ひじを高く、ラケットは背中側へ落ちる
-const READY = { h: [0.12, 0.34, 0.9], r: [-0.55, 0.45, 0.55], l: [-0.02, 0.48, 1.08], tw: 0, cr: 0.12, bend: 0.15 }; // パワーポジション：腰を落とし、ラケットは体の前で立てて左手でスロートを支える
+const SERVE_READY = { h: [0.08, 0.36, 0.95], r: [-0.2, 0.6, -0.22], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
+const SERVE_DOWN = { h: [0.42, -0.28, 0.88], r: [0.1, -0.6, -0.12], l: [-0.06, 0.45, 1.2], cr: 0.06, bend: 0.05 }; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
+const SERVE_TROPHY = { eu: 1, tw: 1.1, h: [0.45, -0.3, 1.5], r: [0.05, -0.15, 0.65], l: [-0.08, 0.2, 2.2], cr: 0.28, bend: -0.5 }; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
+const SERVE_DROP = { eu: 1, tw: 0.9, h: [0.2, -0.15, 1.58], r: [0.0, -0.25, -0.65], l: [-0.12, 0.3, 1.6], cr: 0.12, bend: -0.55 }; // ⑧⑨ラケットダウン：脚で伸び上がりながら、ラケットは背中側へ落ちる
+const READY = { h: [0.22, 0.4, 0.85], r: [-0.8, 0.3, 0.5], l: [0.02, 0.48, 0.97], tw: 0, cr: 0.12, bend: 0.28 }; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
 const POSES = {
   // フォアハンド：ラケットを高く引く → 後ろで下に落とす（ループ）→ 前で打つ → 左肩の上に巻きつけて終わる
   fs: { back1: { tw: 1.29, h: [0.76, -0.11, 1.23], r: [0.04, 0.04, 0.86], l: [0.32, 0.79, 1.45], bend: 0.27, cr: 0.12, sl: 0.45, sr: -0.04, kl: 0.13, kr: 0, eu: 0.86 }, // 教えてもらったテイクバック

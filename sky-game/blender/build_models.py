@@ -385,5 +385,117 @@ def pickup():
     join([t, b, c], 'pickup')
 pickup()
 
+# ================= 世界の名所（底面 y=0。Blender上の寸法×ゲーム内の倍率で使う） =================
+def box(loc, size, m, rot=(0, 0, 0)):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot); o = bpy.context.active_object; o.scale = size; o.data.materials.append(m); return o
+def taper(x0, y0, x1, y1, z0, z1, w0, w1, m):
+    """(x0,y0,z0)から(x1,y1,z1)へ伸びる、太さ w0→w1 の角柱"""
+    bm = bmesh.new()
+    a = [bm.verts.new((x0+dx*w0, y0+dy*w0, z0)) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    b = [bm.verts.new((x1+dx*w1, y1+dy*w1, z1)) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    bm.faces.new(a[::-1]); bm.faces.new(b)
+    for i in range(4): j = (i+1) % 4; bm.faces.new((a[i], a[j], b[j], b[i]))
+    return obj_from(bm, 't', m)
+
+# ---------- 電波塔（赤白の鉄塔。高さ10）
+def radio_tower():
+    red, white = mat('tower_red', (.9, .28, .1), .2, .5), mat('tower_white', (.95, .95, .95), .1, .5)
+    parts = []
+    def W(z): return 1.6 * (1 - z / 10) ** 1.6 + .12   # 高さzでの半幅
+    bands = [0, 1.2, 2.4, 3.6, 4.6, 5.6, 6.4, 7.2, 7.9, 8.6]
+    for k, (z0, z1) in enumerate(zip(bands, bands[1:])):
+        m = red if k % 2 == 0 else white
+        for sx in (1, -1):
+            for sy in (1, -1):  # 4本の脚
+                parts.append(taper(sx*W(z0), sy*W(z0), sx*W(z1), sy*W(z1), z0, z1, .09, .07, m))
+        for (ax, ay) in ((1, 0), (0, 1)):  # X字のブレース
+            for s in (1, -1):
+                w0, w1 = W(z0), W(z1)
+                if ax: parts.append(taper(-w0, s*w0, w1, s*w1, z0, z1, .03, .03, m)); parts.append(taper(w0, s*w0, -w1, s*w1, z0, z1, .03, .03, m))
+                else: parts.append(taper(s*w0, -w0, s*w1, w1, z0, z1, .03, .03, m)); parts.append(taper(s*w0, w0, s*w1, -w1, z0, z1, .03, .03, m))
+    parts.append(box((0, 0, 3.3), (1.9, 1.9, .45), mat('deck', (.25, .25, .27))))       # 大展望台
+    parts.append(box((0, 0, 3.3), (1.95, 1.95, .2), mat('canopy', (.25, .55, .8))))
+    parts.append(box((0, 0, 6.6), (.9, .9, .3), mat('canopy', (.25, .55, .8))))           # 特別展望台
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=.06, depth=1.6, location=(0, 0, 9.4)); a = bpy.context.active_object; a.data.materials.append(white); parts.append(a)
+    join(parts, 'radio_tower')
+radio_tower()
+
+# ---------- ピラミッド（底辺2×2・高さ1.3、石段つき）
+def pyramid():
+    m = mat('pyr_stone', (.86, .72, .48), 0, .95); parts = []
+    steps = 14
+    for i in range(steps):
+        w = 2 * (1 - i / steps); parts.append(box((0, 0, 1.3 * (i + .5) / steps), (w, w, 1.3 / steps * 1.02), m))
+    parts.append(taper(0, 0, 0, 0, 1.3 * (steps - 1) / steps, 1.3, 2 / steps, .01, mat('pyr_cap', (.95, .82, .4), .6, .3)))
+    join(parts, 'pyramid')
+pyramid()
+
+# ---------- 凱旋門（幅4.5・奥行2.2・高さ5。中央アーチは幅1.5・高さ3、くぐれる）
+def triumph_arch():
+    m = mat('arch_stone', (.88, .84, .74), 0, .85); d = mat('arch_dark', (.7, .66, .58), 0, .9); parts = []
+    for s in (1, -1):
+        parts.append(box((s*1.5, 0, 1.6), (1.5, 2.2, 3.2), m))                  # 柱（両脚）
+        parts.append(box((s*1.5, 0, .9), (1.52, 2.22, .1), d))                  # 帯の装飾
+        parts.append(box((s*1.5, 1.12, 1.9), (.9, .05, 1.2), d))                 # レリーフ
+        parts.append(box((s*1.5, -1.12, 1.9), (.9, .05, 1.2), d))
+    parts.append(box((0, 0, 4.1), (4.5, 2.2, 1.8), m))                          # 上部
+    parts.append(box((0, 0, 3.75), (4.6, 2.3, .15), d)); parts.append(box((0, 0, 4.95), (4.7, 2.35, .12), d))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=.75, depth=2.2, location=(0, 0, 3.2), rotation=(math.pi/2, 0, 0))
+    a = bpy.context.active_object; a.scale = (1, 1, 1); a.data.materials.append(m)
+    # アーチの丸み：半円の上側だけを残す
+    bm = bmesh.new(); bm.from_mesh(a.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -.05], context='VERTS'); bm.to_mesh(a.data); bm.free()
+    join(parts, 'triumph_arch')
+triumph_arch()
+
+# ---------- 議事堂（白いドームの建物。幅12・奥行3・ドーム頂上 高さ5.6）
+def capitol():
+    w = mat('marble', (.96, .95, .92), 0, .6); g = mat('marble_shade', (.82, .81, .78), 0, .7); parts = []
+    parts.append(box((0, 0, .6), (12, 3, 1.2), w)); parts.append(box((0, 0, 1.25), (12.2, 3.2, .1), g))
+    for x in [i * .5 - 1.75 for i in range(8)]:  # 正面の列柱
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=.1, depth=1.2, location=(x, 1.7, .6)); c = bpy.context.active_object; c.data.materials.append(w); parts.append(c)
+    parts.append(box((0, 1.7, 1.4), (4.2, .5, .3), w))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.4, depth=1.4, location=(0, 0, 2)); c = bpy.context.active_object; c.data.materials.append(g); parts.append(c)
+    for k in range(16):
+        a = k * math.pi * 2 / 16
+        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.06, depth=1.3, location=(1.5*math.cos(a), 1.5*math.sin(a), 2)); c = bpy.context.active_object; c.data.materials.append(w); parts.append(c)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.35, location=(0, 0, 2.7)); d = bpy.context.active_object
+    bm = bmesh.new(); bm.from_mesh(d.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -.05], context='VERTS'); bm.to_mesh(d.data); bm.free()
+    d.scale.z = 1.4; d.data.materials.append(w); parts.append(d)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.22, depth=.6, location=(0, 0, 4.9)); c = bpy.context.active_object; c.data.materials.append(w); parts.append(c)
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=.25, depth=.5, location=(0, 0, 5.4)); c = bpy.context.active_object; c.data.materials.append(g); parts.append(c)
+    for o in parts: shade_smooth(o, 40)
+    join(parts, 'capitol')
+capitol()
+
+# ---------- 記念塔（白いオベリスク。高さ10）
+def obelisk():
+    w = mat('marble', (.96, .95, .92)); parts = [taper(0, 0, 0, 0, 0, 9.2, .55, .38, w), taper(0, 0, 0, 0, 9.2, 10, .38, .01, w)]
+    join(parts, 'obelisk')
+obelisk()
+
+# ================= 宇宙 =================
+def asteroid():
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
+    for v in bm.verts:
+        n = v.co.normalized(); k = 1 + .25 * math.sin(n.x*3.1 + 1) * math.cos(n.y*2.7) + random.uniform(-.08, .08)
+        v.co = n * k
+    o = obj_from(bm, 'asteroid', mat('asteroid', (.42, .38, .34), 0, .95)); o.scale = (1, .8, .9)
+    bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.transform_apply(scale=True)
+asteroid()
+def station():
+    hull, panel, glow = mat('st_hull', (.85, .86, .9), .6, .35), mat('st_panel', (.1, .15, .45), .8, .2), mat('b3_line', (.2, .9, 1))
+    bpy.ops.mesh.primitive_torus_add(major_radius=6, minor_radius=.7, major_segments=40, minor_segments=10); r = bpy.context.active_object; r.data.materials.append(hull)
+    parts = [r]
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=1.2, depth=8, rotation=(0, 0, 0)); h = bpy.context.active_object; h.data.materials.append(hull); parts.append(h)
+    for k in range(4):
+        a = k * math.pi / 2
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=.2, depth=5.4, location=(3*math.cos(a), 3*math.sin(a), 0), rotation=(math.pi/2, 0, a + math.pi/2)); s = bpy.context.active_object; s.data.materials.append(hull); parts.append(s)
+    for z in (4.6, -4.6):
+        parts.append(box((0, 0, z), (11, .15, 2.4), panel)); parts.append(box((0, 0, z), (1.2, .4, .4), hull))
+    bpy.ops.mesh.primitive_torus_add(major_radius=6, minor_radius=.15, major_segments=40, minor_segments=6, location=(0, 0, .72)); g = bpy.context.active_object; g.data.materials.append(glow); parts.append(g)
+    join(parts, 'station')
+station()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

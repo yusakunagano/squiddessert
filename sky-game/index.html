@@ -9,13 +9,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:syste
 #hp{width:120px;height:10px;background:#0006;border-radius:5px;overflow:hidden;margin-top:4px}#hp>i{display:block;height:100%;background:#4f4;width:100%}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0008;color:#fff;text-align:center;padding:16px}
 #menu h1{font-size:40px;margin:0 0 8px}#menu p{opacity:.9;line-height:1.6;margin:4px}
+#cloud{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+#boss{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(70vw,520px);color:#fff;font-weight:800;text-align:center;text-shadow:0 1px 3px #000;pointer-events:none}
+#boss>div{height:10px;background:#0007;border-radius:5px;overflow:hidden;margin-top:4px}#boss i{display:block;height:100%;background:linear-gradient(90deg,#ff3b30,#ff9500);width:100%}
+#mbtn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;border:3px solid #fff;background:#d32f2fcc;color:#fff;font-weight:800;font-size:14px;touch-action:none}
 #menu button{margin-top:18px;font-size:20px;padding:12px 36px;border:0;border-radius:30px;background:#ffb300;color:#000;font-weight:800}
 </style></head><body>
-<div id="hud"><div>SCORE <span id="sc">0</span><div id="hp"><i></i></div></div><div><span id="dist">0</span> m</div></div>
-<div id="zone"></div>
+<div id="hud"><div>SCORE <span id="sc">0</span><div id="hp"><i></i></div></div><div style="text-align:right"><span id="dist">0</span> m<br>🚀 <span id="ammo2">6</span></div></div>
+<div id="zone"></div><div id="cloud"></div><div id="boss" hidden>巨大空中要塞<div><i></i></div></div><button id="mbtn">🚀<br><span id="ammo">6</span></button>
 <div id="menu"><h1>✈ スカイストライク</h1>
 <p>海・川の渓谷・山脈・ビルの谷間をくぐり抜けて敵機を撃墜せよ！</p>
-<p>PC：矢印/WASDで操縦・スペースで射撃<br>スマホ：画面をドラッグで操縦（自動射撃）</p>
+<p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
 <p id="last"></p><button id="go" disabled>読み込み中…</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -23,87 +27,153 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:syste
 const $=id=>document.getElementById(id);
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.prepend(R.domElement);
-const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.5,900);
-S.fog=new THREE.Fog(0x9fd4ff,150,700);S.background=new THREE.Color(0x9fd4ff);
-S.add(new THREE.HemisphereLight(0xffffff,0x557744,.85));const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(50,100,30);S.add(sun);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.5,1000);
+const FOG=[180,800];S.fog=new THREE.Fog(0x9fd4ff,FOG[0],FOG[1]);S.background=new THREE.Color(0x9fd4ff);
+S.add(new THREE.HemisphereLight(0xffffff,0x557744,.85));const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(50,100,30);S.add(sun);S.add(sun.target);
 function resize(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',resize);resize();
-const M=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true});
-const mat={water:M(0x2a7fd4),river:M(0x3a9be0),grass:M(0x5aa64a),sand:M(0xe8d79a),rock:M(0x8a7a6a),snow:M(0xffffff),road:M(0x444444),win:M(0xffe9a0)};
-const bMats=[0x8899aa,0xaab0b8,0x6c7a89,0xc9b79c,0x556070].map(M);
-const box=new THREE.BoxGeometry(1,1,1),cone=new THREE.ConeGeometry(1,1,7),plane=new THREE.PlaneGeometry(1,1);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const mat={water:new THREE.MeshBasicMaterial({color:0x2d6d96}),grass:M(0x5aa64a),road:M(0x555555),field:M(0x7cb456)};
+const plane=new THREE.PlaneGeometry(1,1);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+
+// ---- 波の立つ水面（シェーダー）
+const WU={time:{value:0},fogColor:{value:S.fog.color},fogNear:{value:FOG[0]},fogFar:{value:FOG[1]},sunDir:{value:V(.25,.35,-1).normalize()}};
+function waterMat(amp,deep,shallow){return new THREE.ShaderMaterial({uniforms:{...WU,amp:{value:amp},deep:{value:new THREE.Color(deep)},shallow:{value:new THREE.Color(shallow)}},
+ vertexShader:`uniform float time,amp;varying vec3 vW;varying vec3 vN;varying float vH;
+ void W(vec2 p,vec2 d,float k,float s,float a,inout float h,inout float dx,inout float dz){d=normalize(d);float f=dot(d,p)*k+time*s;h+=a*sin(f);float c=a*k*cos(f);dx+=c*d.x;dz+=c*d.y;}
+ void main(){vec4 w=modelMatrix*vec4(position,1.);float h=0.,dx=0.,dz=0.;vec2 p=w.xz;
+  W(p,vec2(.3,1.),.045,1.1,1.1,h,dx,dz);W(p,vec2(-.7,.6),.08,1.7,.55,h,dx,dz);W(p,vec2(1.,.15),.13,2.3,.3,h,dx,dz);W(p,vec2(-.2,-1.),.21,3.1,.15,h,dx,dz);
+  w.y+=h*amp;vW=w.xyz;vN=normalize(vec3(-dx*amp,1.,-dz*amp));vH=h;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:`uniform vec3 deep,shallow,fogColor,sunDir;uniform float fogNear,fogFar,time,amp;varying vec3 vW;varying vec3 vN;varying float vH;
+ float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
+ float rp(vec2 q){return ns(q)+.5*ns(q*2.3+vec2(time*.4,-time*.3))+.25*ns(q*5.1-time*.6);}
+ void main(){vec2 q=vW.xz*.18+vec2(time*.25,time*.1);float e=.15,n0=rp(q);
+  vec3 n=normalize(vN+vec3(-(rp(q+vec2(e,0))-n0)*1.2,0.,-(rp(q+vec2(0,e))-n0)*1.2));
+  vec3 v=normalize(cameraPosition-vW);float fr=pow(1.-max(dot(n,v),0.),4.);
+  vec3 col=mix(deep,shallow,clamp(vH*.35+.5,0.,1.));col=mix(col,vec3(.66,.85,1.),fr*.85+.04);
+  float sp=pow(max(dot(reflect(-sunDir,n),v),0.),180.);col+=vec3(1.,.95,.8)*sp*2.5;
+  float foam=smoothstep(.72,.95,vH*.32+.3+ns(vW.xz*.35+time*.5)*.35)*step(.5,amp);col=mix(col,vec3(.97),foam*.8);
+  float d=gl_FragCoord.z/gl_FragCoord.w;gl_FragColor=vec4(mix(col,fogColor,smoothstep(fogNear,fogFar,d)),1.);}`})}
+const seaMat=waterMat(1,0x08355e,0x1d86b8),riverMat=waterMat(.3,0x1a5a6a,0x3c9fb0);
+const SEG=200,seaGeo=new THREE.PlaneGeometry(1000,SEG,180,40).rotateX(-Math.PI/2),riverGeo=new THREE.PlaneGeometry(64,SEG,16,40).rotateX(-Math.PI/2);
 
 // ---- Blenderで作ったモデル（models.glb）
-const MD={};const pick=n=>MD[n].clone();
+const MD={},PARTS={};const pick=n=>MD[n].clone();
+function partsOf(n){if(PARTS[n])return PARTS[n];const root=MD[n],inv=new THREE.Matrix4();root.updateMatrixWorld(true);inv.copy(root.matrixWorld).invert();
+ const a=[];root.traverse(o=>{if(o.isMesh)a.push({geo:o.geometry,mat:o.material,m:new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)})});return PARTS[n]=a}
 function makePlane(kind){const g=new THREE.Group(),m=pick(kind);m.scale.setScalar(.85);g.add(m);return g}
 let P=new THREE.Group();S.add(P);
 
-// ---- world segments
-const SEG=200,LIM_X=45,TOP=55,BOT=4;let gapX=0;let segs=[],nextZ=0,segIdx=0;
+// ---- 地形セグメント（同じモデルはまとめてインスタンス描画）
+const LIM_X=120,TOP=58,BOT=4;let gapX=0,segs=[],nextZ=0,segIdx=0;
 const ZONES=[['sea','🌊 大海原'],['river','🏞 川の渓谷'],['mount','⛰ 山脈'],['city','🏙 ビルの谷間'],['town','🏘 街の上空']];
-function zoneOf(i){return i<2?0:Math.floor((i-2)/3)%5}
-function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=[],type=ZONES[zoneOf(i)][0];
+function zoneOf(i){return i<3?0:Math.floor((i-3)/3)%5}
+const PROF={mountain:'cone',rock:'cone',mountain_r:'round',hill:'dome',mesa:'mesa',island:'dome'};
+function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=[],clouds=[],type=ZONES[zoneOf(i)][0],batch={};
+ const put=(n,x,y,z,sx,sy,sz,ry=0)=>{(batch[n]=batch[n]||[]).push(new THREE.Matrix4().compose(V(x,y,z),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),ry),V(sx,sy,sz)))};
  const flat=(m,w,x,y=0)=>{const p=new THREE.Mesh(plane,m);p.rotation.x=-Math.PI/2;p.scale.set(w,SEG,1);p.position.set(x,y,zc);g.add(p)};
- const mtn=(x,z,r,h,snow)=>{const c=pick(snow&&h>45?'mountain':'rock');c.scale.set(r,h,r);c.position.set(x,0,z);c.rotation.y=Math.random()*6;g.add(c);obs.push({t:'c',x,z,r,h})};
- const bld=(x,z,w,d,h)=>{const b=pick('bld_'+'abcd'[(Math.random()*4)|0]);b.scale.set(w,h,d);b.position.set(x,0,z);g.add(b);obs.push({t:'b',x,z,w,d,h})};
- const rnd=(a,b)=>a+Math.random()*(b-a);
- const deco=(n,x,z,sc)=>{const o=pick(n);o.scale.setScalar(sc);o.position.set(x,0,z);o.rotation.y=(Math.random()*4|0)*Math.PI/2;g.add(o)};
+ const water=(geo,m,x)=>{const w=new THREE.Mesh(geo,m);w.position.set(x,0,zc);w.frustumCulled=false;g.add(w)};
+ const peak=(n,x,z,r,h)=>{put(n,x,0,z,r,h,r,Math.random()*6);obs.push({t:'c',p:PROF[n],x,z,r,h})};
+ const mtn=(x,z,r,h)=>peak(h>45?'mountain':'rock',x,z,r,h);
+ const bld=(x,z,w,d,h)=>{put('bld_'+'abcd'[(Math.random()*4)|0],x,0,z,w,h,d);obs.push({t:'b',x,z,w,d,h})};
+ const deco=(n,x,z,sc)=>put(n,x,0,z,sc,sc,sc,(Math.random()*4|0)*Math.PI/2);
  const town=(n,xa,xb,avoid)=>{for(let k=0;k<n;k++){const x=rnd(xa,xb)*(Math.random()<.5?-1:1);if(avoid&&avoid(x))continue;
   const z=z0-rnd(0,SEG);Math.random()<.65?deco(Math.random()<.5?'house_a':'house_b',x,z,rnd(3,4.5)):deco('tree',x,z,rnd(3,5))}};
- if(type==='sea'){flat(mat.water,1600,0);
-  for(let k=0;k<4;k++)if(i>0)mtn((Math.random()<.5?-1:1)*rnd(14,42),z0-rnd(20,SEG-20),rnd(4,8),rnd(8,25));}
- else if(type==='river'){flat(mat.river,40,0,.05);flat(mat.grass,1600,0);
-  town(40,22,30);for(let z=10;z<SEG;z+=22){mtn(-rnd(32,45),z0-z,rnd(14,22),rnd(40,80),1);mtn(rnd(32,45),z0-z,rnd(14,22),rnd(40,80),1);}
-  if(Math.random()<.7){// bridge across the river
-   const by=rnd(10,22),bz=z0-rnd(40,160);const b=pick('bridge');b.scale.set(1,2,1);b.position.set(0,by,bz);g.add(b);obs.push({t:'b',x:0,z:bz,w:80,d:6,h:2,y:by-1});
-   for(const px of[-18,18]){bld(px,bz,3,3,by-1)}}}
- else if(type==='mount'){flat(mat.grass,1600,0);
-  for(let z=15;z<SEG;z+=35){gapX=clamp(gapX+rnd(-10,10),-22,22);const gap=gapX;// 谷はゆるやかに曲がる
-   town(6,0,14,x=>Math.abs(x)>14);for(const o of g.children.slice(-6))o.position.x+=gap;
-   for(let x=-110;x<=110;x+=24){const dx=Math.abs(x-gap);if(dx<36)continue;
-    // 谷に近い山は低め（上を越えられる）
-    mtn(x+rnd(-3,3),z0-z-rnd(-6,6),rnd(13,18),dx<60?rnd(30,48):rnd(60,110),1)}}}
- else if(type==='town'){flat(mat.grass,1600,0);flat(mat.road,10,0,.05);town(90,6,90);
-  for(let k=0;k<3;k++)bld((Math.random()<.5?-1:1)*rnd(10,40),z0-rnd(20,SEG-20),rnd(8,10),rnd(8,10),rnd(30,60))}
- else{flat(mat.road,1600,0,0);
-  for(let z=12;z<SEG;z+=40){gapX=clamp(gapX+rnd(-8,8),-24,24);// 大通りはゆるやかに曲がる
-   for(const x of[-46,-28,-10,10,28,46]){if(Math.abs(x-gapX)<20||Math.random()<.3)continue;
-    bld(x+rnd(-1,1),z0-z,rnd(7,10),rnd(8,12),Math.random()<.3?rnd(12,25):rnd(40,90))}
-   for(const x of[-60,60,-80,80])bld(x,z0-z,rnd(12,18),rnd(10,16),rnd(40,140));}}
- S.add(g);segs.push({g,obs,z0,z1:z0-SEG,zone:zoneOf(i)});nextZ-=SEG}
+ const cloud=(x,y,z,s)=>{const n=3+(Math.random()*4|0);for(let k=0;k<n;k++){const cx=x+rnd(-1.6,1.6)*s,cz=z+rnd(-1.2,1.2)*s,cy=y+rnd(-.3,.3)*s,cs=s*rnd(.7,1.2);
+  put('cloud',cx,cy,cz,cs*1.4,cs,cs*1.4,Math.random()*6);clouds.push({x:cx,y:cy,z:cz,r:cs*1.5})}};
+ if(type==='sea'){water(seaGeo,seaMat,0);flat(mat.water,2400,0,-2.6);
+  if(i>0){for(let k=0;k<3;k++){const r=rnd(18,45);peak('island',(Math.random()<.5?-1:1)*rnd(25,200),z0-rnd(0,SEG),r,rnd(8,26))}
+   for(let k=0;k<3;k++)mtn((Math.random()<.5?-1:1)*rnd(14,120),z0-rnd(20,SEG-20),rnd(4,9),rnd(10,32));
+   for(let k=0;k<2;k++)deco('ship',rnd(-150,150),z0-rnd(0,SEG),rnd(1,1.6))}}
+ else if(type==='river'){water(riverGeo,riverMat,0);flat(mat.grass,2400,0,-.05);
+  for(let z=10;z<SEG;z+=22){for(const s of[-1,1]){mtn(s*rnd(44,54),z0-z,rnd(13,20),rnd(40,80));
+   if(Math.random()<.5)peak(Math.random()<.5?'hill':'mountain_r',s*rnd(90,200),z0-z-rnd(0,20),rnd(20,40),rnd(15,60))}}
+  town(50,70,190);
+  if(Math.random()<.7){const by=rnd(10,22),bz=z0-rnd(40,160);const b=pick('bridge');b.scale.set(1,2,1);b.position.set(0,by,bz);g.add(b);obs.push({t:'b',x:0,z:bz,w:80,d:6,h:2,y:by-1});
+   for(const px of[-34,34]){bld(px,bz,3,3,by-1)}}}
+ else if(type==='mount'){flat(mat.grass,2400,0);
+  for(let z=15;z<SEG;z+=35){gapX=clamp(gapX+rnd(-12,12),-70,70);const gap=gapX;// 谷はゆるやかに曲がる
+   for(let k=0;k<3;k++)deco(Math.random()<.6?'house_a':'tree',gap+rnd(-14,14),z0-z-rnd(0,30),rnd(3,4.5));
+   for(let x=-220;x<=220;x+=26){const dx=Math.abs(x-gap);if(dx<36)continue;
+    const near=dx<70,r=Math.random(),X=x+rnd(-3,3),Z=z0-z-rnd(-6,6);
+    // 鋭い山・丸い山・台地・丘を混ぜる。谷の近くは低めで越えられる
+    if(near){r<.5?peak('hill',X,Z,rnd(16,22),rnd(18,34)):r<.8?peak('mesa',X,Z,rnd(14,18),rnd(20,40)):mtn(X,Z,rnd(13,18),rnd(30,45))}
+    else{r<.4?mtn(X,Z,rnd(13,19),rnd(60,115)):r<.7?peak('mountain_r',X,Z,rnd(16,22),rnd(55,95)):r<.85?peak('mesa',X,Z,rnd(16,22),rnd(40,70)):peak('hill',X,Z,rnd(20,28),rnd(30,50))}}}}
+ else if(type==='town'){flat(mat.field,2400,0);flat(mat.road,10,0,.05);for(const x of[-80,80])flat(mat.road,8,x,.05);town(170,6,220);
+  for(let k=0;k<5;k++)bld((Math.random()<.5?-1:1)*rnd(12,110),z0-rnd(20,SEG-20),rnd(8,10),rnd(8,10),rnd(30,60))}
+ else{flat(mat.road,2400,0,0);
+  for(let z=12;z<SEG;z+=40){gapX=clamp(gapX+rnd(-10,10),-70,70);// 大通りはゆるやかに曲がる
+   for(let x=-154;x<=154;x+=18){if(Math.abs(x-gapX)<20||Math.random()<.3)continue;
+    bld(x+rnd(-1,1),z0-z,rnd(7,10),rnd(8,12),Math.random()<.3?rnd(12,25):rnd(40,95))}
+   for(const x of[-185,185])bld(x,z0-z,rnd(12,18),rnd(10,16),rnd(60,150))}}
+ // 雲：ときどき低い雲の中を突き抜ける
+ if(Math.random()<.75){const n=1+(Math.random()*3|0);for(let k=0;k<n;k++)cloud(rnd(-110,110),rnd(22,52),z0-rnd(20,SEG-20),rnd(9,16))}
+ if(Math.random()<.12)for(let x=-150;x<=150;x+=40)cloud(x+rnd(-10,10),rnd(30,42),z0-rnd(60,140),rnd(12,16));// 雲の層
+ for(const n in batch){const L=batch[n];for(const part of partsOf(n)){const im=new THREE.InstancedMesh(part.geo,part.mat,L.length);
+  L.forEach((m,k)=>im.setMatrixAt(k,new THREE.Matrix4().multiplyMatrices(m,part.m)));im.frustumCulled=false;g.add(im)}}
+ S.add(g);segs.push({g,obs,clouds,z0,z1:z0-SEG,zone:zoneOf(i)});nextZ-=SEG}
 function hit(o,x,y,z,r){if(o.t==='b'){const yb=o.y||0;return Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r&&y>yb-r&&y<yb+o.h+r}
- if(y>o.h)return false;const rad=o.r*(1-y/o.h);const dx=x-o.x,dz=z-o.z;return dx*dx+dz*dz<(rad+r)*(rad+r)}
+ if(y>o.h)return false;const t=y/o.h;
+ const k=o.p==='dome'?Math.sqrt(1-t*t):o.p==='mesa'?1-.45*t:o.p==='round'?(1-t)*(1+.35*Math.sqrt(t)*(1-t)):1-t;
+ const rad=o.r*k+r,dx=x-o.x,dz=z-o.z;return dx*dx+dz*dz<rad*rad}
 
-// ---- entities
-let bullets=[],eb=[],enemies=[],fx=[];
-const bGeo=new THREE.BoxGeometry(.3,.3,3),bMat=new THREE.MeshBasicMaterial({color:0xffee55}),ebMat=new THREE.MeshBasicMaterial({color:0xff3355}),sph=new THREE.SphereGeometry(1,8,6);
-function boom(p,s=1,c=0xff8822){const m=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:c,transparent:true}));m.position.copy(p);S.add(m);fx.push({m,t:0,s})}
-// 敵の種類: jet=戦闘機 / heli=攻撃ヘリ（前で止まって撃つ）/ bomber=大型爆撃機（硬い・弾幕）
+// ---- エフェクト・弾
+let bullets=[],eb=[],enemies=[],fx=[],missiles=[],boss=null;
+const bGeo=new THREE.BoxGeometry(.3,.3,3),bMat=new THREE.MeshBasicMaterial({color:0xffee55}),ebMat=new THREE.MeshBasicMaterial({color:0xff3355}),orbMat=new THREE.MeshBasicMaterial({color:0xd04cff}),sph=new THREE.SphereGeometry(1,8,6);
+function boom(p,s=1,c=0xff8822,grow=6,life=.5){const m=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:c,transparent:true,depthWrite:false}));m.position.copy(p);S.add(m);fx.push({m,t:0,s,grow,life})}
+// 敵の種類: jet=戦闘機 / heli=攻撃ヘリ / bomber=大型爆撃機
 const ETYPES={jet:{hp:2,r:3.5,pts:100,scale:.85},heli:{hp:6,r:4.5,pts:300,scale:1.1},bomber:{hp:30,r:12,pts:1500,scale:1.6}};
-let bomberCd=25;
-function spawnEnemy(kind){const t=ETYPES[kind],g=new THREE.Group(),m=pick(kind);g.add(m);g.scale.setScalar(t.scale);
+let bomberCd=25,nextBoss=3000;
+function spawnEnemy(kind){const t=ETYPES[kind],g=new THREE.Group(),m=pick(kind==='jet'?'enemy':kind);g.add(m);g.scale.setScalar(t.scale);
  let rotor=null;if(kind==='heli'){rotor=pick('heli_rotor');rotor.position.y=1.25;g.add(rotor)}
  g.rotation.y=Math.PI;const p=P.position;
- g.position.set((Math.random()*2-1)*(kind==='bomber'?15:35),kind==='bomber'?35+Math.random()*12:8+Math.random()*28,p.z-(kind==='heli'?350:400));S.add(g);
+ g.position.set(clamp(p.x+rnd(-1,1)*(kind==='bomber'?20:45),-LIM_X,LIM_X),kind==='bomber'?35+Math.random()*12:8+Math.random()*28,p.z-(kind==='heli'?350:400));S.add(g);
  enemies.push({m:g,kind,hp:t.hp,max:t.hp,r:t.r,pts:t.pts,rotor,ph:Math.random()*6,cd:1+Math.random()*2,dist:350,life:0})}
-function enemyShoot(from,to,spd,spread=0){const v=new THREE.Vector3().subVectors(to,from).normalize();
- if(spread)v.applyAxisAngle(new THREE.Vector3(0,1,0),spread);v.multiplyScalar(spd);
- const b=new THREE.Mesh(sph,ebMat);b.scale.setScalar(.7);b.position.copy(from);S.add(b);eb.push({m:b,v,t:0})}
+function enemyShoot(from,to,spd,spread=0,home=0){const v=V().subVectors(to,from).normalize();
+ if(spread)v.applyAxisAngle(V(0,1,0),spread);v.multiplyScalar(spd);
+ const b=new THREE.Mesh(sph,home?orbMat:ebMat);b.scale.setScalar(home?1.4:.7);b.position.copy(from);S.add(b);eb.push({m:b,v,t:0,home})}
+function hurt(e,n,pos){if(e.hp<=0)return;e.hp-=n;boom(pos,.8,0xffdd00);if(e.hp<=0){score+=e.pts;boom(e.m.position,e.kind==='bomber'?14:e.kind==='heli'?6:4)}}
 
-// ---- input
-const keys={};addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);
+// ---- ボス：空中要塞（通常の爆撃機の約10倍）
+const BOSS_SCALE=5;
+function spawnBoss(){const g=new THREE.Group(),m=pick('boss');g.add(m);g.scale.setScalar(BOSS_SCALE);g.rotation.y=Math.PI;
+ g.position.set(P.position.x,48,P.position.z-1300);S.add(g);
+ boss={m:g,hp:400,max:400,dist:1300,life:0,cd:2,cd2:5,ph:0,dying:0};$('boss').hidden=false;showZone('⚠ 巨大空中要塞 接近！')}
+// 当たり判定は胴体と主翼の2つの箱
+function bossHit(x,y,z,r=0){if(!boss||boss.dying)return false;const b=boss.m.position,dx=Math.abs(x-b.x),dy=y-b.y,dz=z-b.z;
+ return (dx<28+r&&Math.abs(dy)<20+r&&Math.abs(dz)<100+r)||(dx<110+r&&Math.abs(dy+2)<7+r&&Math.abs(dz+5)<45+r)}
+function hurtBoss(n,pos){boss.hp-=n;boom(pos,1.5,0xffdd00);if(boss.hp<=0&&!boss.dying){boss.dying=2.5;score+=20000}}
+
+// ---- 入力
+const keys={};let mReq=false;
+addEventListener('keydown',e=>{if(!keys[e.code]&&(e.code==='KeyX'||e.code.startsWith('Shift')))mReq=true;keys[e.code]=1;if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);
 let touch=null,auto=false;
 R.domElement.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY,px:P.position.x,py:P.position.y};auto=true});
-addEventListener('pointermove',e=>{if(!touch)return;const k=90/Math.min(innerWidth,innerHeight);
- tx=clamp(touch.px+(e.clientX-touch.x)*k,-LIM_X,LIM_X);ty=clamp(touch.py-(e.clientY-touch.y)*k,BOT,TOP)});
+addEventListener('pointermove',e=>{if(!touch)return;const k=100/Math.min(innerWidth,innerHeight);
+ tx=clamp(touch.px+(e.clientX-touch.x)*k*1.6,-LIM_X,LIM_X);ty=clamp(touch.py-(e.clientY-touch.y)*k,BOT,TOP)});
 addEventListener('pointerup',()=>{touch=null});
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));let tx=0,ty=12;
+$('mbtn').addEventListener('pointerdown',e=>{e.stopPropagation();mReq=true});
+let tx=0,ty=12;
 
-// ---- game state
+// ---- 追尾ミサイル
+let ammo=6,ammoT=0;
+function targets(){const p=P.position,a=[];
+ for(const e of enemies)if(e.hp>0&&e.m.position.z<p.z-15)a.push({e,pos:e.m.position});
+ if(boss&&!boss.dying)a.push({boss:1,pos:boss.m.position});
+ return a.map(t=>{const d=V().subVectors(t.pos,p),ang=Math.hypot(d.x,d.y)/-d.z;return{...t,score:ang*2+(-d.z)/600}}).filter(t=>t.score<3).sort((a,b)=>a.score-b.score)}
+function fireMissiles(){if(ammo<1)return;const T=targets();const p=P.position;
+ for(const [k,sx] of[[0,-2.5],[1,2.5]]){if(ammo<1)break;ammo--;const m=pick('hmissile');m.scale.setScalar(1.3);m.position.set(p.x+sx,p.y-.8,p.z);S.add(m);
+  missiles.push({m,dir:V(sx*.03,-.05,-1).normalize(),spd:speed+60,t:0,trail:0,tg:T[k%Math.max(1,T.length)]||null})}}
+const FWD=V(0,0,-1);
+
+// ---- ゲーム進行
 let run=false,score=0,hp=100,speed=70,fireCd=0,spawnCd=2,curZone=-1,inv=0;
 function reset(){for(const s of segs)S.remove(s.g);segs=[];nextZ=0;segIdx=0;
- [...bullets,...eb].forEach(b=>S.remove(b.m));enemies.forEach(e=>S.remove(e.m));bullets=[];eb=[];enemies=[];
- P.position.set(0,12,0);tx=0;ty=12;gapX=0;bomberCd=25;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
-function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;setTimeout(()=>z.style.opacity=0,2000)}
+ [...bullets,...eb,...missiles].forEach(b=>S.remove(b.m));enemies.forEach(e=>S.remove(e.m));if(boss)S.remove(boss.m);boss=null;$('boss').hidden=true;
+ bullets=[];eb=[];enemies=[];missiles=[];ammo=6;
+ P.position.set(0,12,0);tx=0;ty=12;gapX=0;bomberCd=25;nextBoss=3000;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
+function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;clearTimeout(showZone.t);showZone.t=setTimeout(()=>z.style.opacity=0,2200)}
 function dmg(n){if(inv>0)return;hp-=n;inv=.4;boom(P.position,1.5,0xffffff);if(hp<=0)over()}
 function over(){run=false;boom(P.position,6);P.visible=false;
  setTimeout(()=>{$('last').textContent=`SCORE ${score}　距離 ${Math.floor(-P.position.z)}m`;$('menu').style.display='flex'},900)}
@@ -112,39 +182,56 @@ new THREE.GLTFLoader().load('models.glb',gl=>{gl.scene.children.forEach(o=>MD[o.
  S.remove(P);P=makePlane('player');S.add(P);reset();const g=$('go');g.disabled=false;g.textContent='START'},undefined,e=>{$('go').textContent='モデルを読み込めませんでした'});
 
 let last=performance.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value=now/1000;
+ const p=P.position;
  if(run){speed=Math.min(140,speed+dt*.8);
   const ax=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),ay=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0);
-  if(ax||ay){tx=clamp(tx+ax*50*dt,-LIM_X,LIM_X);ty=clamp(ty+ay*35*dt,BOT,TOP)}
-  const ox=P.position.x,oy=P.position.y;
-  P.position.x+=(tx-P.position.x)*Math.min(1,dt*6);P.position.y+=(ty-P.position.y)*Math.min(1,dt*6);P.position.z-=speed*dt;
-  P.rotation.z=-(P.position.x-ox)/dt*.025;P.rotation.x=(P.position.y-oy)/dt*.02;
+  if(ax||ay){tx=clamp(tx+ax*75*dt,-LIM_X,LIM_X);ty=clamp(ty+ay*35*dt,BOT,TOP)}
+  const ox=p.x,oy=p.y;
+  p.x+=(tx-p.x)*Math.min(1,dt*5);p.y+=(ty-p.y)*Math.min(1,dt*6);p.z-=speed*dt;
+  P.rotation.z=clamp(-(p.x-ox)/dt*.02,-1.1,1.1);P.rotation.x=(p.y-oy)/dt*.02;
   inv-=dt;
-  // world stream
-  while(nextZ>P.position.z-800)addSeg();
-  while(segs.length&&segs[0].z1>P.position.z+60){S.remove(segs[0].g);segs.shift()}
-  const cs=segs.find(s=>P.position.z<=s.z0&&P.position.z>s.z1);
-  if(cs&&cs.zone!==curZone){curZone=cs.zone;showZone(ZONES[curZone][1])}
-  // collisions with terrain
-  const p=P.position;if(p.y<1.5){dmg(100)}
-  for(const s of segs)if(p.z<s.z0+20&&p.z>s.z1-20)for(const o of s.obs)if(hit(o,p.x,p.y,p.z,1.2)){dmg(100);break}
-  // fire
+  // 地形の生成と破棄
+  while(nextZ>p.z-900)addSeg();
+  while(segs.length&&segs[0].z1>p.z+60){S.remove(segs[0].g);segs[0].g.traverse(o=>o.isInstancedMesh&&o.dispose&&o.dispose());segs.shift()}
+  const cs=segs.find(s=>p.z<=s.z0&&p.z>s.z1);
+  if(cs&&cs.zone!==curZone){curZone=cs.zone;if(!boss)showZone(ZONES[curZone][1])}
+  // 地形との衝突
+  if(p.y<1.5)dmg(100);
+  for(const s of segs)if(p.z<s.z0+40&&p.z>s.z1-40)for(const o of s.obs)if(Math.abs(o.z-p.z)<60&&hit(o,p.x,p.y,p.z,1.2)){dmg(100);break}
+  // 機銃
   fireCd-=dt;if((keys.Space||auto&&touch)&&fireCd<=0){fireCd=.12;
    for(const sx of[-2.5,2.5]){const m=new THREE.Mesh(bGeo,bMat);m.position.set(p.x+sx,p.y,p.z-2);S.add(m);bullets.push({m,t:0})}}
-  bullets=bullets.filter(b=>{b.m.position.z-=(speed+260)*dt;b.t+=dt;let dead=b.t>1.4;
-   for(const s of segs)for(const o of s.obs)if(!dead&&Math.abs(o.z-b.m.position.z)<20&&hit(o,b.m.position.x,b.m.position.y,b.m.position.z,0)){dead=true;boom(b.m.position,.6,0xcccccc)}
-   for(const e of enemies)if(!dead&&e.hp>0&&e.m.position.distanceTo(b.m.position)<e.r){dead=true;e.hp--;boom(b.m.position,.8,0xffdd00);
-    if(e.hp<=0){score+=e.pts;boom(e.m.position,e.kind==='bomber'?14:e.kind==='heli'?6:4)}}
+  const terrainHit=(q)=>{for(const s of segs)if(q.z<s.z0+60&&q.z>s.z1-60)for(const o of s.obs)if(Math.abs(o.z-q.z)<60&&hit(o,q.x,q.y,q.z,0))return true;return q.y<0};
+  bullets=bullets.filter(b=>{const q=b.m.position;q.z-=(speed+260)*dt;b.t+=dt;let dead=b.t>1.5;
+   if(!dead&&terrainHit(q)){dead=true;boom(q,.6,0xcccccc)}
+   for(const e of enemies)if(!dead&&e.hp>0&&e.m.position.distanceTo(q)<e.r){dead=true;hurt(e,1,q)}
+   if(!dead&&bossHit(q.x,q.y,q.z)){dead=true;hurtBoss(1,q)}
    if(dead)S.remove(b.m);return!dead});
-  // enemies
-  spawnCd-=dt;if(spawnCd<=0){spawnCd=Math.max(.6,2.2-speed/120);spawnEnemy(Math.random()<.25?'heli':'jet')}
-  bomberCd-=dt;if(bomberCd<=0&&!enemies.some(e=>e.kind==='bomber')){bomberCd=35;spawnEnemy('bomber')}
-  enemies=enemies.filter(e=>{const m=e.m;e.ph+=dt;e.life+=dt;e.cd-=dt;const aim=new THREE.Vector3(p.x,p.y,p.z-speed*1.0);
+  // ミサイル
+  ammoT+=dt;if(ammoT>1.6){ammoT=0;ammo=Math.min(6,ammo+1)}
+  if(mReq){mReq=false;fireMissiles()}
+  missiles=missiles.filter(ms=>{const q=ms.m.position;ms.t+=dt;ms.spd=Math.min(speed+330,ms.spd+380*dt);
+   let tg=ms.tg;if(tg&&(tg.boss?(!boss||boss.dying):tg.e.hp<=0))tg=ms.tg=targets()[0]||null;
+   if(tg&&ms.t>.15){const want=V().subVectors(tg.boss?boss.m.position.clone().add(V(rnd(-20,20),-12,60)):tg.pos,q).normalize();ms.dir.lerp(want,Math.min(1,dt*4)).normalize()}
+   q.addScaledVector(ms.dir,ms.spd*dt);ms.m.quaternion.setFromUnitVectors(FWD,ms.dir);
+   ms.trail-=dt;if(ms.trail<=0){ms.trail=.03;boom(q,.5,0xdddddd,3,.7)}
+   let dead=ms.t>5;
+   if(!dead&&tg&&!tg.boss&&tg.e.m.position.distanceTo(q)<tg.e.r+1.5){dead=true;hurt(tg.e,5,q);boom(q,3)}
+   for(const e of enemies)if(!dead&&e.hp>0&&e.m.position.distanceTo(q)<e.r){dead=true;hurt(e,5,q);boom(q,3)}
+   if(!dead&&bossHit(q.x,q.y,q.z,1)){dead=true;hurtBoss(8,q);boom(q,4)}
+   if(!dead&&terrainHit(q)){dead=true;boom(q,3)}
+   if(dead)S.remove(ms.m);return!dead});
+  // 敵の出現
+  spawnCd-=dt;if(spawnCd<=0){spawnCd=Math.max(.6,2.2-speed/120)*(boss?2.5:1);spawnEnemy(Math.random()<.25?'heli':'jet')}
+  bomberCd-=dt;if(!boss&&bomberCd<=0&&!enemies.some(e=>e.kind==='bomber')){bomberCd=35;spawnEnemy('bomber')}
+  if(!boss&&-p.z>nextBoss){nextBoss+=6000;spawnBoss()}
+  enemies=enemies.filter(e=>{const m=e.m;e.ph+=dt;e.life+=dt;e.cd-=dt;const aim=V(p.x,p.y,p.z-speed*1.0);
    if(e.kind==='jet'){m.position.z+=40*dt;m.position.x+=Math.sin(e.ph*1.3)*15*dt;m.position.y=clamp(m.position.y+Math.cos(e.ph)*6*dt,BOT,TOP);m.rotation.z=Math.cos(e.ph*1.3)*.5;
     const d=p.z-m.position.z;if(e.cd<=0&&d<-40&&d>-300){e.cd=1.5+Math.random()*1.5;enemyShoot(m.position,aim,110)}}
    else if(e.kind==='heli'){// 自機の前方で一緒に進みながら横移動して撃つ。10秒で離脱
     e.dist=e.life<10?Math.max(70,e.dist-90*dt):e.dist-60*dt;m.position.z=p.z-e.dist;
-    m.position.x+=(clamp(p.x+Math.sin(e.ph*.7)*25,-40,40)-m.position.x)*dt*.8;m.position.y+=(clamp(p.y+6,BOT+4,TOP)-m.position.y)*dt*.6;
+    m.position.x+=(clamp(p.x+Math.sin(e.ph*.7)*25,-LIM_X,LIM_X)-m.position.x)*dt*.8;m.position.y+=(clamp(p.y+6,BOT+4,TOP)-m.position.y)*dt*.6;
     m.rotation.z=Math.sin(e.ph*.7)*.2;m.rotation.x=-.15;e.rotor.rotation.y+=dt*25;
     if(e.cd<=0&&e.dist<200){e.cd=1.1;enemyShoot(m.position,aim,90)}}
    else{// 爆撃機：ゆっくり向かってきて3方向弾
@@ -152,15 +239,32 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
     if(e.cd<=0&&e.dist<300){e.cd=1.6;for(const a of[-.18,0,.18])enemyShoot(m.position,aim,80,a)}}
    if(e.hp>0&&m.position.distanceTo(p)<e.r+1){if(e.kind==='bomber'){dmg(100)}else{e.hp=0;boom(m.position,4);dmg(35)}}
    const gone=e.hp<=0||m.position.z>p.z+30;if(gone)S.remove(m);return!gone});
-  eb=eb.filter(b=>{b.m.position.addScaledVector(b.v,dt);b.t+=dt;let dead=b.t>4||b.m.position.z>p.z+20;
-   if(!dead&&b.m.position.distanceTo(p)<2.2){dead=true;dmg(15)}if(dead)S.remove(b.m);return!dead});
+  // ボスの動き
+  if(boss){const b=boss,m=b.m;b.life+=dt;b.ph+=dt;
+   if(b.dying>0){b.dying-=dt;m.position.z=p.z-b.dist;m.position.y-=12*dt;m.rotation.z+=dt*.15;
+    if(Math.random()<dt*14)boom(m.position.clone().add(V(rnd(-90,90),rnd(-15,15),rnd(-80,80))),rnd(6,14));
+    if(b.dying<=0){boom(m.position,40);S.remove(m);boss=null;$('boss').hidden=true;showZone('🎉 巨大空中要塞 撃破！ +20000')}}
+   else{b.dist=Math.max(270,b.dist-160*dt);m.position.z=p.z-b.dist;
+    m.position.x+=(clamp(p.x+Math.sin(b.ph*.35)*50,-LIM_X,LIM_X)-m.position.x)*dt*.35;m.position.y=46+Math.sin(b.ph*.5)*6;m.rotation.z=Math.sin(b.ph*.35)*.06;
+    const rage=b.hp<b.max/2;b.cd-=dt;b.cd2-=dt;const aim=V(p.x,p.y,p.z-speed*1.4);
+    if(b.dist<700&&b.cd<=0){b.cd=rage?.9:1.4;// 砲塔から扇状の弾
+     for(const ox of[-50,0,50]){const from=m.position.clone().add(V(ox,-8,-90));for(let k=-2;k<=2;k++)enemyShoot(from,aim,95,k*.12)}}
+    if(b.dist<700&&b.cd2<=0){b.cd2=rage?2.5:4;for(const ox of[-35,35])enemyShoot(m.position.clone().add(V(ox,-15,-60)),aim,55,0,1)}// 追尾する紫の弾
+    if(bossHit(p.x,p.y,p.z,1))dmg(100)}
+   $('boss').querySelector('i').style.width=Math.max(0,boss?boss.hp/boss.max*100:0)+'%'}
+  eb=eb.filter(b=>{b.t+=dt;if(b.home&&b.t<3){const want=V(p.x,p.y,p.z).sub(b.m.position).normalize().multiplyScalar(b.v.length());b.v.lerp(want,dt*1.2)}
+   b.m.position.addScaledVector(b.v,dt);let dead=b.t>6||b.m.position.z>p.z+20;
+   if(!dead&&b.m.position.distanceTo(p)<(b.home?3:2.2)){dead=true;dmg(b.home?25:15)}if(dead)S.remove(b.m);return!dead});
+  // 雲の中にいると視界が白くなる
+  let cl=0;for(const s of segs)if(Math.abs(s.z0-SEG/2-C.position.z)<SEG)for(const c of s.clouds){const d=C.position.distanceTo(V(c.x,c.y,c.z))/c.r;if(d<1.25)cl=Math.max(cl,clamp((1.25-d)/.5,0,1))}
+  $('cloud').style.opacity=(cl*.85).toFixed(2);
   $('sc').textContent=score;$('dist').textContent=Math.floor(-p.z);$('hp').firstChild.style.width=Math.max(0,hp)+'%';
-  $('hp').firstChild.style.background=hp>50?'#4f4':hp>25?'#fc3':'#f44';
+  $('hp').firstChild.style.background=hp>50?'#4f4':hp>25?'#fc3':'#f44';$('ammo').textContent=$('ammo2').textContent=ammo;
   P.visible=inv<=0||Math.floor(inv*20)%2===0;
  }
- fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*6));f.m.material.opacity=1-f.t*2;if(f.t>.5){S.remove(f.m);return false}return true});
- C.position.set(P.position.x*.85,P.position.y+5,P.position.z+16);C.lookAt(P.position.x,P.position.y+1,P.position.z-30);
- sun.position.set(P.position.x+50,100,P.position.z+30);sun.target.position.copy(P.position);sun.target.updateMatrixWorld();
+ fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*f.grow));f.m.material.opacity=Math.max(0,1-f.t/f.life);if(f.t>f.life){S.remove(f.m);f.m.material.dispose();return false}return true});
+ C.position.x+=(p.x-C.position.x)*Math.min(1,dt*8);C.position.y=p.y+5;C.position.z=p.z+16;C.lookAt(C.position.x*.5+p.x*.5,p.y+1,p.z-30);
+ sun.position.set(p.x+50,100,p.z+30);sun.target.position.copy(p);
  R.render(S,C)}
 requestAnimationFrame(loop);
 </script></body></html>

@@ -213,5 +213,116 @@ def tree():
     join([t, l], 'tree')
 tree()
 
+# ---------- 山のバリエーション（底面 y=0、半径1・高さ1）
+def dome(name, mats_z, flat_top=0.0, noise=.08, seg=18, rings=8):
+    """丸い丘／台地。flat_top>0 で上が平らなテーブル状"""
+    bm = bmesh.new(); verts = []
+    for j in range(rings + 1):
+        t = j / rings
+        if flat_top:  # 台地：急な崖→平らな頂上
+            z = min(1, t * 1.6) if t < .62 else 1
+            r = 1 - .45 * min(1, t / .62) if t < .62 else (1 - .45) * (1 - (t - .62) / .38)
+        else:
+            a = t * math.pi / 2; z = math.sin(a); r = math.cos(a)
+        ring = []
+        for i in range(seg):
+            th = 2 * math.pi * i / seg; k = 1 + random.uniform(-noise, noise) * (1 if 0 < j < rings else 0)
+            ring.append(bm.verts.new((r * k * math.cos(th), r * k * math.sin(th), z + (random.uniform(-.03, .03) if 0 < j < rings else 0))))
+        verts.append(ring)
+    for a, b in zip(verts, verts[1:]):
+        for i in range(seg): bm.faces.new((a[i], a[(i+1)%seg], b[(i+1)%seg], b[i]))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.001)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
+    ms = [mat(n, c, 0, .95) for n, c in mats_z]
+    for m in ms: me.materials.append(m)
+    for pl in me.polygons:
+        z = pl.center.z; pl.material_index = min(len(ms) - 1, int(z * len(ms) * .999)) if not flat_top else (len(ms)-1 if z > .97 else int(z * (len(ms)-1) * .999) % (len(ms)-1))
+    shade_smooth(o, 50)
+    return o
+dome('hill', [('m_grass', (.25, .45, .2)), ('m_grass2', (.32, .52, .22)), ('m_rock', (.42, .36, .3))])
+dome('mesa', [('mesa1', (.62, .32, .2)), ('mesa2', (.75, .45, .28)), ('mesa3', (.55, .28, .18)), ('mesa_top', (.45, .5, .25))], flat_top=1, noise=.05)
+dome('island', [('sand', (.88, .8, .55)), ('m_grass', (.25, .45, .2)), ('m_grass2', (.32, .52, .22))], noise=.12)
+def rounded_peak():
+    o = mountain('mountain_r', True)
+    for v in o.data.vertices:  # 頂上を丸め、すそ野を広げる
+        z = v.co.z; k = 1 + .35 * (z ** .5) * (1 - z)
+        v.co.x *= k; v.co.y *= k
+        if z > .8: v.co.z = .8 + (z - .8) * .5
+    shade_smooth(o, 35)
+    return o
+rounded_peak()
+
+# ---------- 雲（もこもこ。半径1程度）
+def cloud():
+    parts = []
+    m = mat('cloud', (1, 1, 1), 0, 1)
+    for k in range(9):
+        r = random.uniform(.45, .75)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=(random.uniform(-1, 1), random.uniform(-.6, .6), random.uniform(-.1, .35)))
+        c = bpy.context.active_object; c.scale.z = .7; c.data.materials.append(m); parts.append(c)
+    o = join(parts, 'cloud'); shade_smooth(o, 90)
+cloud()
+
+# ---------- 船（長さ1＝ 全長10程度で使う。船首 +Y）
+def ship():
+    mh = mat('hull', (.15, .2, .3), .2, .6); mr = mat('hull_red', (.6, .12, .1), .1, .7); mw = mat('deckhouse', (.92, .92, .9), 0, .6)
+    hull = obj_from(loft([(5, .1, .3, .3), (4, .9, .6, 0), (-4, 1, .6, 0), (-5, .8, .5, .1)], 12), 'h', mh)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, -.35)); k = bpy.context.active_object; k.scale = (1.9, 9, .3); k.data.materials.append(mr)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -3, 1)); d = bpy.context.active_object; d.scale = (1.4, 1.6, 1.2); d.data.materials.append(mw)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.25, depth=1, location=(0, -3.2, 2)); f = bpy.context.active_object; f.data.materials.append(mr)
+    parts = [hull, k, d, f]
+    for y in (2.5, 1, -.5):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, y, .75)); c = bpy.context.active_object; c.scale = (1.4, 1.3, .9)
+        c.data.materials.append(mat('container%d' % int(y*2), random.choice([(.8, .4, .1), (.2, .5, .3), (.7, .7, .1), (.3, .4, .7)]), 0, .7)); parts.append(c)
+    join(parts, 'ship')
+ship()
+
+# ---------- 追尾ミサイル（機首 +Y、長さ2）
+def hmissile():
+    mb = mat('missile', (.85, .85, .85), .3, .4); mr = mat('hull_red', (.6, .12, .1))
+    b = obj_from(loft([(1, .02, .02, 0), (.75, .12, .12, 0), (-.9, .12, .12, 0), (-1, .1, .1, 0)], 10), 'mb', mb); shade_smooth(b)
+    parts = [b]
+    for a in range(4):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -.8, 0)); f = bpy.context.active_object; f.scale = (.5, .3, .03)
+        f.rotation_euler = (0, a * math.pi / 2, 0); f.data.materials.append(mr); parts.append(f)
+    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=.1, depth=.6, location=(0, -1.3, 0), rotation=(-math.pi/2, 0, 0))
+    fl = bpy.context.active_object; fl.data.materials.append(mat('flame', (1, .5, .1))); parts.append(fl)
+    join(parts, 'hmissile')
+hmissile()
+
+# ---------- ボス：空中要塞（全長 約40・翼幅 約44。ゲーム内で5倍）
+def boss():
+    mb = mat('boss_body', (.22, .23, .27), .6, .45); ma = mat('boss_accent', (.55, .08, .08), .3, .5)
+    mn = mat('nozzle', (.12, .12, .14)); mf = mat('flame', (1, .5, .1)); mc = mat('boss_core', (1, .15, .1), emit=(1, .1, .05))
+    hull = obj_from(loft([(20, .2, .2, 0), (17, 2.5, 2, 0), (10, 5, 3.5, .2), (-6, 5.5, 3.8, .3), (-15, 4.5, 3, .4), (-19, 3, 2, .5)], 20), 'bh', mb)
+    shade_smooth(hull, 35)
+    parts = [hull]
+    for o in wing(22, 16, 5, 14, 1.2, 6, -.5, .04): o.data.materials.append(mb); parts.append(o)
+    for o in wing(8, 6, 2.5, 4, .5, -12, 1.5, .1): o.data.materials.append(ma); parts.append(o)
+    for s in (1, -1):
+        v = wing(7, 6, 3, 4, .5, -11, 2.5, 0, mirror=False)[0]; v.rotation_euler = (0, math.radians(-90 + s*15), 0); v.location = (s*3, 0, 0)
+        v.data.materials.append(ma); parts.append(v)
+    for x in (-18, -13, -8, 8, 13, 18):  # エンジン6基
+        y = 6 - abs(x) * .62 - 8
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=1.3, depth=6, location=(x, y, -1.6), rotation=(math.pi/2, 0, 0))
+        e = bpy.context.active_object; e.data.materials.append(mn); parts.append(e)
+        bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=1, depth=4, location=(x, y-5, -1.6), rotation=(-math.pi/2, 0, 0))
+        f = bpy.context.active_object; f.data.materials.append(mf); parts.append(f)
+    # 砲塔（上下）
+    for (x, y, z) in [(0, 12, 3.2), (0, 2, 3.8), (0, -8, 3.6), (3.5, 6, -3.2), (-3.5, 6, -3.2), (10, -1, .9), (-10, -1, .9)]:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1.1, location=(x, y, z)); t = bpy.context.active_object
+        t.scale.z = .6; t.data.materials.append(ma); parts.append(t)
+        for dx in (-.35, .35):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.15, depth=2.4, location=(x+dx, y+1.4, z), rotation=(math.pi/2, 0, 0))
+            c = bpy.context.active_object; c.data.materials.append(mn); parts.append(c)
+    # 艦橋
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -3, 5.2)); t = bpy.context.active_object; t.scale = (2.5, 5, 2.2); t.data.materials.append(mb); parts.append(t)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -1, 5.6)); t = bpy.context.active_object; t.scale = (2.6, 1, .5); t.data.materials.append(mat('canopy', (.25, .55, .8))); parts.append(t)
+    # 弱点のコア（腹）
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=2.2, location=(0, 0, -3.6)); c = bpy.context.active_object; c.data.materials.append(mc); parts.append(c)
+    join(parts, 'boss')
+boss()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

@@ -1784,7 +1784,7 @@ function update(dt){
       if (sp.isHuman && sp.serveReq) serveQueued = true;
       // サーブを打つまで、ずっとボールをつき続ける
       const q = dribbleQ(timer);
-      ball.x = sp.x + 0.4 * sg * (sp.lefty ? -1 : 1); ball.y = sp.y - sg * 0.38; ball.z = 0.06 + 0.5 * q; // 足の前、かがんだ左手の下
+      if (sp.lhW) { ball.x = sp.lhW[0]; ball.y = sp.lhW[1]; ball.z = 0.06 + Math.max(0, sp.lhW[2] - 0.13) * q; } else { ball.x = sp.x + 0.4 * sg * (sp.lefty ? -1 : 1); ball.y = sp.y - sg * 0.38; ball.z = 0.06 + 0.5 * q; } // 左手の真下でつく
       ball.vx = ball.vy = ball.vz = 0;
       const caught = dribblePause(timer) || (q > 0.9 && ((timer % DRIB_CYCLE) % 0.5) / 0.5 > 0.5); // ボールが手に戻ってきた瞬間だけトスに移る
       if (timer >= 0.5 && caught && (sp.isHuman ? serveQueued : timer > DRIB + 0.5)) {
@@ -2419,12 +2419,14 @@ function computePose(p){
     // ボールつきの構え：大きく前かがみ。右手は頭の横で肘を上げ、ラケットは背中側へ垂らす。左手は体の前の低い所でつく
     // ボールつき：腰から深く前にかがみ、右手のラケットは体の前で下に垂らし、左手で足の前にボールをつく（間をあけるときは少し体を起こす）
     const pz = dribblePause(timer);
-    { const D = SERVE_DRIB; pose = { ...D, h: D.h.slice(), r: D.r.slice(), l: [D.l[0], D.l[1], D.l[2] + 0.25 * q], bend: (D.bend || 0) - (pz ? 0.3 : 0.08 * q) }; } // ボールをつく：右腕は伸ばして後ろ、ラケットは上向き、前かがみ
+    { const D = SERVE_DRIB; pose = { ...D, h: D.h.slice(), r: D.r.slice(), l: [D.l[0], D.l[1], D.l[2] + 0.18 * q], bend: (D.bend || 0) - (pz ? 0.3 : 0.08 * q) }; } // ボールをつく：右腕は伸ばして後ろ、ラケットは上向き、前かがみ
   } else if (state === 'serve' && p === servingPlayer() && tossing) {
     // トス：両腕をいっしょに下ろす → 左手を上へ伸ばしひざを深く曲げ背中を反らす（トロフィー）→ ラケットを背中に落とす
     // 高いトスの間、トロフィーポーズでしっかり止まってから、打つ直前にラケットを背中に落とす
     const dropAt = tossTc - 0.22; // ラケットを落とすのは打つ直前だけ。それまでトロフィーポーズで待つ
-    pose = tossT < 0.15 ? lerpPose(SERVE_READY, SERVE_DOWN, tossT / 0.15) : tossT < 0.38 ? lerpPose(SERVE_DOWN, SERVE_TROPHY, (tossT - 0.15) / 0.23) : tossT < dropAt ? SERVE_TROPHY : lerpPose(SERVE_TROPHY, SERVE_DROP, (tossT - dropAt) / 0.18);
+    const DR = { ...SERVE_DRIB, l: [SERVE_DRIB.l[0], SERVE_DRIB.l[1], SERVE_DRIB.l[2] + 0.18] }; // ボールつきの最後の形からそのまま続ける
+    pose = tossT < 0.22 ? lerpPose(DR, SERVE_DOWN, tossT / 0.22) : tossT < 0.55 ? lerpPose(SERVE_DOWN, SERVE_TROPHY, (tossT - 0.22) / 0.33) : tossT < dropAt ? SERVE_TROPHY : lerpPose(SERVE_TROPHY, SERVE_DROP, (tossT - dropAt) / 0.18);
+    if (tossT < 0.55) { const u = Math.min(1, tossT / 0.55), e = u * u * (3 - 2 * u); pose = { ...pose, yw: (SERVE_DRIB.yw || 0) + ((SERVE_TROPHY.yw || 0) - (SERVE_DRIB.yw || 0)) * e }; } // 体の向きは行ったり戻ったりせず、一方向にだけ回す
   } else if ((p.prep || 0) > 0.03 && POSES[p.prepType]) {
     pose = prepPose(p);
     if (isServe && lastHitter && lastHitter !== p && p.prepType[1] === 's' && !(p.isHuman && p.inp && (p.inp.power || p.inp.lob || p.inp.drop || p.inp.slice))) pose = lerpPose(READY, pose, 0.6); // リターンはテイクバックも小さく
@@ -2438,6 +2440,7 @@ function computePose(p){
     const base = lerpPose(READY, POSES[side].back1, 0.6);
     pose = { h: [base.h[0], base.h[1] + a * (0.06 + 0.22 * hustle), base.h[2] + Math.abs(a) * (0.03 + 0.12 * hustle)], r: base.r, l: base.l === 'grip' ? 'grip' : [base.l[0], base.l[1] - a * (0.08 + 0.3 * hustle), base.l[2] + Math.abs(a) * 0.1 * hustle], tw: (base.tw || 0) * 0.8 * (1 - 0.5 * hustle), bend: 0.12 + 0.15 * sprint + 0.25 * hustle, cr: 0.04 + 0.04 * sprint + 0.04 * hustle };
   } else pose = netPos && state === 'rally' ? READY_NET : READY;
+  if (state === 'serve' && p === servingPlayer() && pose && pose.hy === undefined) { const f = -2.1 * ((pose.yw || 0) + 0.5 * (pose.tw || 0)); pose = { ...pose, hy: Math.max(-1.8, Math.min(1.8, f)) }; } // サーブ中は顔をコート（相手）側へ向ける
   return { pose, yaw, ph, mv, sprint, sideStep, hustle };
 }
 
@@ -2447,13 +2450,13 @@ function updateRig(R){
   const tgt = cp.pose, inSwing = (p.st ?? 9) < 0.5;
   const kk = 1 - Math.exp(-frameDt * (inSwing ? 26 : 14)); // 毎フレーム少しずつ追いかけて、角をまるめる
   const tl = tgt.l === 'grip' ? null : tgt.l;
-  if (!R.sm) R.sm = { h: tgt.h.slice(), r: tgt.r.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, yaw: cp.yaw };
+  if (!R.sm) R.sm = { h: tgt.h.slice(), r: tgt.r.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, hy: 0, hp: 0, yaw: cp.yaw };
   const sm = R.sm, ap = (a, b) => { for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * kk; };
   ap(sm.h, tgt.h); ap(sm.r, tgt.r);
   ap(sm.l, tl || [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1]);
-  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
+  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
   sm.yaw += (cp.yaw - sm.yaw) * (1 - Math.exp(-frameDt * 12));
-  const pose = { h: sm.h, r: sm.r, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw };
+  const pose = { h: sm.h, r: sm.r, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp };
   if (!tl) sm.l = [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1];
   const hand = p.lefty ? -1 : 1, hsc = (p.char ? p.char.h : 1.8) / 1.8; // 左利きは左右反転、身長で大きさを変える
   const yaw = sm.yaw + hand * (pose.yw || 0); // 体全体（足ごと）の向き：フォアは右向き、バックは左向き
@@ -2487,6 +2490,7 @@ function updateRig(R){
   const W = !fallK && !getUp ? W0 : (a, f, u, noBob) => { const v = W0(a, f, u, noBob), h = v.y; const k = fallK * 0.85; // 足元を軸に倒す
     v.x += rx * fallDir * (h * Math.sin(k * 1.3) + 1.05 * getUp); v.y = h * Math.cos(k * 1.3) + 0.08 * k; return v; };
   const heading = (T) => { const a2 = Math.cos(T + yaw), f2 = -Math.sin(T + yaw); return Math.atan2(-(fz * f2), rx * a2); }; // ローカル右軸の向き
+  const headY = hand * (pose.hy || 0), headP = pose.hp || 0; // 顔の向き（首から上だけ回す）
   const twist = hand * (pose.tw || 0), twc = Math.cos(twist), tws = Math.sin(twist);
   if (!R.body && BODY_GLB) setBody(R);
   if (!R.blendHair && PROPS) applyHair(R);
@@ -2500,16 +2504,16 @@ function updateRig(R){
   R.chest.position.copy(W(0, 0, 1.21)); R.chest.rotation.set(-tilt, heading(twist * 0.85), 0, 'YXZ');
   R.hips.position.copy(W(0, 0, 0.7)); R.hips.rotation.set(0, heading(twist * 0.3), 0);
   setLimb(R.neck, W(0, 0, 1.22), W(0, 0, 1.36));
-  R.head.position.copy(W(0, 0.0, 1.43)); R.head.rotation.set(0, heading(twist * 0.5), 0);
-  R.hair.position.copy(W(0, -0.015, 1.455)); R.hair.rotation.set(0, heading(twist * 0.5), 0); R.hair.scale.y = 1.1 * R.kW;
+  R.head.position.copy(W(0, 0.0, 1.43)); R.head.rotation.set(headP, heading(twist * 0.5 + headY), 0, 'YXZ');
+  R.hair.position.copy(W(0, -0.015, 1.455)); R.hair.rotation.set(headP, heading(twist * 0.5 + headY), 0, 'YXZ'); R.hair.scale.y = 1.1 * R.kW;
   R.hair.rotateX(-0.35 * (1)); // 後頭部側を厚く
-  if (R.hairB) { R.hairB.position.copy(W(0, 0, 1.435)); R.hairB.rotation.set(0, heading(twist * 0.5), 0); }
+  if (R.hairB) { R.hairB.position.copy(W(0, 0, 1.435)); R.hairB.rotation.set(headP, heading(twist * 0.5 + headY), 0, 'YXZ'); }
   if (R.hairX) {
     if (p.char.hair === 'long') setLimbMesh(R.hairX, W(0, -0.09, 1.44), W(0, -0.13, 1.17));
     else if (p.char.hair === 'bun') R.hairX.position.copy(W(0, -0.07, 1.57));
-    else { R.hairX.position.copy(W(0, -0.01, 1.42)); R.hairX.rotation.set(0, heading(twist * 0.5), 0); }
+    else { R.hairX.position.copy(W(0, -0.01, 1.42)); R.hairX.rotation.set(headP, heading(twist * 0.5 + headY), 0, 'YXZ'); }
   }
-  if (R.band) { R.band.position.copy(W(0, 0, 1.47)); R.band.rotation.set(Math.PI / 2, 0, heading(twist * 0.5)); }
+  if (R.band) { R.band.position.copy(W(0, 0, 1.47)); R.band.rotation.set(Math.PI / 2 + headP, 0, heading(twist * 0.5 + headY)); }
   // 腕
   const lh = pose.l === 'grip' ? [pose.h[0] - 0.02, pose.h[1] - 0.04, pose.h[2] - 0.1] : pose.l;
   // 肩→肘→手首を2本の骨として解く（IK）。肘は外側・下・後ろ寄りに自然に曲がる
@@ -2539,6 +2543,7 @@ function updateRig(R){
     R.fists[i].position.copy(H).addScaledVector(fd, 0.0); R.fists[i].userData.fd = fd;
     handsW.push(H);
   });
+  if (handsW[1]) p.lhW = [handsW[1].x, handsW[1].z, handsW[1].y]; // 左手の位置（ボールつきでボールを手の真下に置く）
   // ラケット（手首から先。向きはポーズの r に従うので、前腕とは別に手首が曲がる）
   const h = pose.h, rv = pose.r;
   const base = W(...h), Hp = handsW[0].clone();
@@ -2697,7 +2702,7 @@ function render3d(){
 // 体ローカル座標 [a=右, f=ネット方向, u=高さ]。tw=上半身のひねり, cr=ひざの曲げ, sl/sr=左/右足の前後, kr=右足の蹴り上げ
 // ネット前（ボレーの位置）の構え：ラケットを顔の前に立て、左手はラケットの首に添える
 const READY_NET = {"h":[0.07,0.46,0.78],"r":[0.1,1,1],"l":[0.05,0.42,0.68],"yw":0.45,"tw":0.12,"bend":0.84,"cr":0.16};
-const SERVE_DRIB = {"h":[0.52,-0.33,0.59],"r":[-0.42,0.51,0.24],"l":[-0.15,0.35,1.11],"yw":1.1,"tw":-0.47,"bend":0.77,"cr":0.15,"sl":0.24,"sr":-0.48,"kl":0,"kr":0,"eu":0.92}; // サーブ前にボールをつく（左手は一番下の位置）
+const SERVE_DRIB = {"h":[0.52,-0.33,0.59],"r":[-0.42,0.51,0.24],"l":[-0.15,0.35,0.72],"yw":1.1,"tw":-0.47,"bend":0.77,"cr":0.15,"sl":0.24,"sr":-0.48,"kl":0,"kr":0,"eu":0.92}; // サーブ前にボールをつく（左手は一番下の位置）
 const SERVE_READY = { h: [0.08, 0.36, 0.95], r: [-0.2, 0.6, -0.22], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
 const SERVE_DOWN = {"h":[0.36,0.15,0.85],"r":[0.18,0.44,1],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
 const SERVE_TROPHY = {"h":[0.35,-0.67,1.11],"r":[1,0.88,1],"l":[-0.08,0.2,2.07],"yw":0.68,"tw":1.49,"bend":-0.25,"cr":0.26,"sl":-0.46,"sr":0.02,"kl":0.07,"eu":0.06}; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
@@ -2788,7 +2793,7 @@ function lerpPose(A, B, t, lin){
   const gl = (P0) => P0.l === 'grip' ? [P0.h[0] - 0.02, P0.h[1] - 0.04, P0.h[2] - 0.1] : P0.l;
   const l = (A.l === 'grip' && B.l === 'grip') ? 'grip' : lerp3(gl(A), gl(B), t);
   const o = { h: lerp3(A.h, B.h, t), r: lerp3(A.r, B.r, t), l };
-  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw']) o[k] = (A[k] || 0) + ((B[k] || 0) - (A[k] || 0)) * t;
+  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp']) o[k] = (A[k] || 0) + ((B[k] || 0) - (A[k] || 0)) * t;
   return o;
 }
 // 準備動作：構え → 高く引く(back1) → ラケットを落とす(back2)
@@ -2900,7 +2905,7 @@ function viewerUpdate(dt){
       if (!tossing && p.st > 5) {
         state = 'serve'; timer = t;
         const q = dribbleQ(timer);
-        ball.x = p.x + 0.4 * sg; ball.y = p.y - sg * 0.38; ball.z = 0.06 + 0.5 * q;
+        if (p.lhW) { ball.x = p.lhW[0]; ball.y = p.lhW[1]; ball.z = 0.06 + Math.max(0, p.lhW[2] - 0.13) * q; } else { ball.x = p.x + 0.4 * sg; ball.y = p.y - sg * 0.38; ball.z = 0.06 + 0.5 * q; }
         if (t >= DRIB + 0.3 && vwOnce('toss')) {
           tossing = true; tossT = 0; ball.vz = TOSS_VZ;
           tossTc = TOSS_VZ / G + Math.sqrt(2 * Math.max(0, ball.z + TOSS_VZ * TOSS_VZ / (2 * G) - SERVE_HIT_Z) / G);
@@ -2943,7 +2948,7 @@ for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES
 { const YW = { back1: 0.3, back2: 0.35, hit: 0.2, mid: 0.1, fol: 0.05 };
   for (const [k, sg] of [['fs', 1], ['fsl', 1], ['bsl', -1], ['fvs', 1], ['bvs', -1], ['fv', 1], ['jk', 1], ['bs', -1], ['bs1', -1], ['bv', -1], ['bjk', -1]])
     for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && POSES[k][ph].yw === undefined) POSES[k][ph].yw = sg * YW[ph]; }
-const POSE_KEYS_ALL = ['h', 'r', 'l', 'yw', 'tw', 'bend', 'cr', 'sl', 'sr', 'kl', 'kr', 'eu'];
+const POSE_KEYS_ALL = ['h', 'r', 'l', 'yw', 'tw', 'bend', 'cr', 'sl', 'sr', 'kl', 'kr', 'eu', 'hy', 'hp'];
 const clonePose = (o) => JSON.parse(JSON.stringify(o));
 const POSE_DEFAULT = {}; for (const k in POSE_REG) POSE_DEFAULT[k] = clonePose(POSE_REG[k].pose);
 function applyPoseData(target, data){ for (const key of POSE_KEYS_ALL) { if (key in data) target[key] = Array.isArray(data[key]) ? data[key].slice() : data[key]; else if (!['h', 'r', 'l'].includes(key)) delete target[key]; } }
@@ -2965,6 +2970,7 @@ const ED_SLIDERS = [
   ['l', 0, '左手：左右', -1, 1], ['l', 1, '左手：前後', -1, 1], ['l', 2, '左手：高さ', 0.2, 2.5],
   ['yw', -1, '体全体の向き（足ごと、＋で右向き）', -1.6, 1.6], ['tw', -1, '上半身のひねり（＋で右を向く）', -2, 2], ['bend', -1, '前かがみ（＋）／反り（−）', -1.2, 1.2], ['cr', -1, 'ひざの曲げ（腰を落とす）', -0.1, 0.4],
   ['sl', -1, '左足の前後', -0.6, 0.6], ['sr', -1, '右足の前後', -0.6, 0.6], ['kl', -1, '左足を上げる', 0, 0.7], ['kr', -1, '右足を上げる', 0, 0.7], ['eu', -1, '右ひじを上げる', 0, 1],
+  ['hy', -1, '顔の左右（＋で右を向く）', -1.2, 1.2], ['hp', -1, '顔の上下（＋で下を向く）', -0.8, 0.8],
 ];
 function editorSetup(){
   document.body.classList.add('editor');

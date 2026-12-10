@@ -2936,14 +2936,17 @@ const POSE_PHASES = ['back1', 'back2', 'hit', 'mid', 'fol'];
 const PHASE_NAME = { back1: '①テイクバック（高く引く）', back2: '②テイクバック（落とす）', hit: '③打点', mid: '④振り抜き途中', fol: '⑤フィニッシュ' };
 const POSE_GROUP = { fvs: 'ギリギリのフォアボレー', bvs: 'ギリギリのバックボレー', fs: 'フォアストローク', fsl: 'フォアスライス', bsl: 'バックスライス', bs: 'バックストローク', bs1: 'バックストローク（片手）', fv: 'フォアボレー', bv: 'バックボレー', bvc: 'バックボレー（正面）', sm: 'サーブ・スマッシュ（打つ）', jk: 'エアK', bjk: 'ジャンプバック' };
 const POSE_REG = {};
-POSE_REG['READY'] = { name: '構え（後ろ）', pose: READY };
-POSE_REG['READY_NET'] = { name: '構え（ネット前）', pose: READY_NET };
-POSE_REG['SERVE_DRIB'] = { name: 'サーブ：ボールをつく', pose: SERVE_DRIB };
-POSE_REG['SERVE_READY'] = { name: 'サーブ：最初の構え', pose: SERVE_READY };
-POSE_REG['SERVE_DOWN'] = { name: 'サーブ：腕を下ろす', pose: SERVE_DOWN };
-POSE_REG['SERVE_TROPHY'] = { name: 'サーブ：トロフィーポーズ', pose: SERVE_TROPHY };
-POSE_REG['SERVE_DROP'] = { name: 'サーブ：ラケットを背中に落とす', pose: SERVE_DROP };
-for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph]) POSE_REG[k + '.' + ph] = { name: POSE_GROUP[k] + ' ' + PHASE_NAME[ph], pose: POSES[k][ph] };
+// 並び順：構え → サーブ（動きの順番どおり）→ 各ショット。編集画面ではグループごとにまとめて表示する
+const POSE_GRP_OF = {};
+const regPose = (k, name, pose, grp) => { POSE_REG[k] = { name, pose }; POSE_GRP_OF[k] = grp; };
+regPose('READY', '構え（後ろ）', READY, '構え');
+regPose('READY_NET', '構え（ネット前）', READY_NET, '構え');
+regPose('SERVE_DRIB', 'サーブ①ボールをつく', SERVE_DRIB, 'サーブ（順番どおり）');
+regPose('SERVE_DOWN', 'サーブ②腕を下ろす（トス開始）', SERVE_DOWN, 'サーブ（順番どおり）');
+regPose('SERVE_TROPHY', 'サーブ③トロフィーポーズ', SERVE_TROPHY, 'サーブ（順番どおり）');
+regPose('SERVE_DROP', 'サーブ④ラケットを背中に落とす', SERVE_DROP, 'サーブ（順番どおり）');
+[['hit', '⑤打点'], ['mid', '⑥振り抜き途中'], ['fol', '⑦フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
+for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && !POSE_REG[k + '.' + ph]) regPose(k + '.' + ph, (k === 'sm' ? 'スマッシュ' : POSE_GROUP[k]) + ' ' + PHASE_NAME[ph], POSES[k][ph], k === 'sm' ? 'スマッシュ（構え）' : POSE_GROUP[k]);
 // 体全体の向き（yw）の初期値：フォアは少し右向き、バックは少し左向き（打ち終わりに近いほど正面へ戻る）
 { const YW = { back1: 0.3, back2: 0.35, hit: 0.2, mid: 0.1, fol: 0.05 };
   for (const [k, sg] of [['fs', 1], ['fsl', 1], ['bsl', -1], ['fvs', 1], ['bvs', -1], ['fv', 1], ['jk', 1], ['bs', -1], ['bs1', -1], ['bv', -1], ['bjk', -1]])
@@ -2975,7 +2978,7 @@ const ED_SLIDERS = [
 function editorSetup(){
   document.body.classList.add('editor');
   const box = document.createElement('div'); box.id = 'edPanel';
-  let opts = ''; for (const k in POSE_REG) opts += `<option value="${k}">${POSE_REG[k].name}</option>`;
+  let opts = '', og = null; for (const k in POSE_REG) { const g = POSE_GRP_OF[k] || 'その他'; if (g !== og) { if (og !== null) opts += '</optgroup>'; opts += `<optgroup label="${g}">`; og = g; } opts += `<option value="${k}">${POSE_REG[k].name}</option>`; } if (og !== null) opts += '</optgroup>';
   box.innerHTML = `<div class="vwHead"><b>ポーズを直す</b><a href="?viewer">← モーション確認へ</a></div>
     <div class="edBody">
       <select id="edSel">${opts}</select>

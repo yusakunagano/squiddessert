@@ -47,14 +47,14 @@ body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff
 const R=THREE;
 const renderer=new R.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true;document.body.prepend(renderer.domElement);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=R.PCFSoftShadowMap;renderer.outputEncoding=R.sRGBEncoding;renderer.toneMapping=R.ACESFilmicToneMapping;renderer.toneMappingExposure=.75;document.body.prepend(renderer.domElement);
 const scene=new R.Scene();scene.background=new R.Color(0x0a0a14);scene.fog=new R.Fog(0x0a0a14,8,30);
 const camera=new R.PerspectiveCamera(70,innerWidth/innerHeight,0.05,100);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 // lights
 scene.add(new R.HemisphereLight(0x8899ff,0x221111,0.5));
-const spot=new R.SpotLight(0xffffff,1.4,30,0.7,0.5);spot.position.set(0,10,0);spot.castShadow=true;scene.add(spot);scene.add(spot.target);const fl=new R.DirectionalLight(0xffeedd,.6);fl.position.set(0,3,4);scene.add(fl);
+const spot=new R.SpotLight(0xffffff,1.4,30,0.7,0.5);spot.position.set(0,10,0);spot.castShadow=true;scene.add(spot);scene.add(spot.target);const fl=new R.DirectionalLight(0xffeedd,.6);fl.position.set(0,3,4);scene.add(fl);const rim=new R.DirectionalLight(0x88aaff,1.2);rim.position.set(-2,3,-5);scene.add(rim);const rim2=new R.DirectionalLight(0xffaa66,.6);rim2.position.set(3,2,-4);scene.add(rim2);
 const M=(c,o={})=>new R.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o));
 
 // ring
@@ -67,25 +67,64 @@ const ropeM=M(0xeeeeee);
 [0.5,0.9,1.3].forEach(y=>{for(let s=0;s<4;s++){const r=new R.Mesh(new R.CylinderGeometry(.03,.03,6.8),ropeM);r.rotation.z=Math.PI/2;
  if(s<2){r.position.set(0,y,s?3.4:-3.4)}else{r.rotation.y=Math.PI/2;r.position.set(s==2?3.4:-3.4,y,0)}scene.add(r)}});
 
-// opponent
+// opponent (sculpted)
 const opp=new R.Group();scene.add(opp);opp.position.set(0,0,-1.4);
-const skin=M(0xc68863),red=M(0xcc1111),black=M(0x111111);
-const body=new R.Mesh(new R.CylinderGeometry(.32,.26,.75,12),skin);body.position.y=1.25;body.castShadow=true;opp.add(body);
-const shorts=new R.Mesh(new R.CylinderGeometry(.28,.3,.35,12),M(0x222299));shorts.position.y=.75;opp.add(shorts);
-[-.13,.13].forEach(x=>{const l=new R.Mesh(new R.CylinderGeometry(.09,.08,.6,8),skin);l.position.set(x,.3,0);opp.add(l)});
-const head=new R.Group();head.position.y=1.85;opp.add(head);
-head.add(new R.Mesh(new R.SphereGeometry(.2,16,16),skin));
-const hg=new R.Mesh(new R.SphereGeometry(.215,16,16,0,6.28,0,1.5),M(0xcc1111));head.add(hg);
-[-.07,.07].forEach(x=>{const e=new R.Mesh(new R.SphereGeometry(.025,8,8),black);e.position.set(x,.03,.18);head.add(e)});
-const mouth=new R.Mesh(new R.BoxGeometry(.08,.015,.01),black);mouth.position.set(0,-.08,.19);head.add(mouth);
-function makeArm(side){const sh=new R.Group();sh.position.set(side*.38,1.52,0);opp.add(sh);
- sh.add(new R.Mesh(new R.SphereGeometry(.085,10,10),skin));
- const up=new R.Mesh(new R.CylinderGeometry(.075,.065,1,10),skin);up.castShadow=true;sh.add(up);
- const elbow=new R.Mesh(new R.SphereGeometry(.065,10,10),skin);sh.add(elbow);
- const lo=new R.Mesh(new R.CylinderGeometry(.065,.055,1,10),skin);lo.castShadow=true;sh.add(lo);
- const fist=new R.Group();sh.add(fist);
- const gm=M(0xcc1111,{emissive:0x000000});const g=new R.Mesh(new R.SphereGeometry(.13,14,14),gm);g.scale.set(1,1,1.2);g.castShadow=true;fist.add(g);
- return{sh,up,lo,elbow,fist,gm,side}}
+const skin=new R.MeshPhysicalMaterial({color:0xb87650,roughness:.45,clearcoat:.25,clearcoatRoughness:.6}),black=M(0x111111),white=M(0xffffff,{roughness:.3});
+const V2=(x,y)=>new R.Vector2(x,y);
+function lathe(pts,mat,sx=1,sz=1,seg=32){const m=new R.Mesh(new R.LatheGeometry(pts.map(p=>V2(p[0],p[1])),seg),mat);m.scale.set(sx,1,sz);m.castShadow=true;return m}
+function blob(r,mat,sx,sy,sz){const m=new R.Mesh(new R.SphereGeometry(r,24,18),mat);m.scale.set(sx,sy,sz);m.castShadow=true;return m}
+function limb(r1,r2,len,mat){const g=new R.Group();const c=new R.Mesh(new R.CylinderGeometry(r1,r2,len,20),mat);c.castShadow=true;g.add(c);
+ const t=blob(r1,mat,1,1,1);t.position.y=len/2;g.add(t);const b=blob(r2,mat,1,1,1);b.position.y=-len/2;g.add(b);return g}
+// torso
+const body=new R.Group();body.position.y=.92;opp.add(body);
+body.add(lathe([[0,0],[.2,0],[.215,.12],[.24,.3],[.28,.45],[.29,.55],[.25,.64],[.15,.7],[.07,.72],[0,.72]],skin,1.25,.72));
+[-1,1].forEach(x=>{const pec=blob(.13,skin,1.15,.75,.5);pec.position.set(x*.12,.5,.15);pec.rotation.z=x*.15;body.add(pec);
+ const lat=blob(.12,skin,.6,1.3,.8);lat.position.set(x*.29,.42,0);body.add(lat);
+ const trap=blob(.1,skin,1.3,.6,.8);trap.position.set(x*.13,.68,-.02);body.add(trap);
+ for(let i=0;i<3;i++){const ab=blob(.045,skin,1.2,.9,.45);ab.position.set(x*.05,.33-i*.1,.15);body.add(ab)}});
+const neck=limb(.075,.085,.12,skin);neck.position.y=.78;body.add(neck);
+// shorts + legs
+opp.add(lathe([[0,.62],[.25,.62],[.27,.72],[.29,.84],[.24,.98],[0,.98]],M(0x1a2a99,{roughness:.35}),1.2,.8));
+const belt=new R.Mesh(new R.TorusGeometry(.245,.03,10,40),white);belt.scale.set(1.2,.8,1);belt.rotation.x=Math.PI/2;belt.position.y=.95;opp.add(belt);
+[-1,1].forEach(x=>{const st=new R.Mesh(new R.BoxGeometry(.015,.3,.02),white);st.position.set(x*.335,.78,0);st.rotation.z=x*.12;opp.add(st);
+ const th=limb(.1,.075,.25,M(0x1a2a99,{roughness:.35}));th.position.set(x*.13,.58,0);opp.add(th);
+ const calf=limb(.07,.05,.3,skin);calf.position.set(x*.14,.27,0);opp.add(calf);
+ const calfM=blob(.065,skin,1,1.6,1);calfM.position.set(x*.14,.32,-.03);opp.add(calfM);
+ const shoe=blob(.08,M(0xeeeeee,{roughness:.4}),.9,.6,1.5);shoe.position.set(x*.14,.06,.04);opp.add(shoe);
+ const sock=new R.Mesh(new R.CylinderGeometry(.058,.062,.08,16),white);sock.position.set(x*.14,.12,0);opp.add(sock)});
+// head
+const head=new R.Group();head.position.y=1.82;opp.add(head);
+head.add(blob(.15,skin,1,1.25,1.12));
+const jaw=blob(.12,skin,1.05,.75,1);jaw.position.set(0,-.1,.03);head.add(jaw);
+const chin=blob(.05,skin,1.2,1,1);chin.position.set(0,-.16,.1);head.add(chin);
+const nose=blob(.03,skin,.9,1.3,1.1);nose.position.set(0,0,.17);head.add(nose);
+[-1,1].forEach(x=>{const ear=blob(.035,skin,.5,1.1,.9);ear.position.set(x*.15,0,0);head.add(ear);
+ const ew=blob(.025,white,1.2,.8,.5);ew.position.set(x*.055,.04,.145);head.add(ew);
+ const pu=blob(.013,black,1,1,.5);pu.position.set(x*.055,.04,.157);head.add(pu);
+ const brow=blob(.035,skin,1.6,.45,.7);brow.position.set(x*.055,.08,.14);brow.rotation.z=-x*.15;head.add(brow);
+ const ck=blob(.04,skin,1,.8,.8);ck.position.set(x*.085,-.04,.12);head.add(ck)});
+const mouth=new R.Mesh(new R.TorusGeometry(.03,.008,6,16,Math.PI),M(0x5a2020));mouth.rotation.z=Math.PI;mouth.position.set(0,-.085,.155);head.add(mouth);
+const hgM=new R.MeshPhysicalMaterial({color:0xbb1111,roughness:.35,clearcoat:.8});
+const hg=blob(.168,hgM,1,1.2,1.15);hg.geometry=new R.SphereGeometry(.168,28,18,0,Math.PI*2,0,1.35);hg.position.y=.01;head.add(hg);
+[-1,1].forEach(x=>{const pad=blob(.06,hgM,.5,1.3,1.1);pad.position.set(x*.135,-.04,.04);head.add(pad)});
+const band=new R.Mesh(new R.TorusGeometry(.165,.02,8,32),hgM);band.scale.set(1,1.1,1);band.rotation.x=Math.PI/2;band.position.y=.06;head.add(band);
+// glove builder
+function makeGlove(color,s=1){const g=new R.Group();const mat=new R.MeshPhysicalMaterial({color,roughness:.3,clearcoat:1,clearcoatRoughness:.15,emissive:0});
+ const main=blob(.12*s,mat,1,1,1.25);main.position.z=.02*s;g.add(main);
+ const knuckle=blob(.11*s,mat,1.05,.8,.8);knuckle.position.set(0,.04*s,-.07*s);g.add(knuckle);
+ const th=blob(.045*s,mat,1,1,1.8);th.position.set(.09*s,-.03*s,-.02*s);th.rotation.y=-.4;g.add(th);
+ const cuff=new R.Mesh(new R.CylinderGeometry(.08*s,.085*s,.14*s,24),mat);cuff.rotation.x=Math.PI/2;cuff.position.z=.17*s;g.add(cuff);
+ const strip=new R.Mesh(new R.TorusGeometry(.083*s,.012*s,8,24),white);strip.position.z=.13*s;g.add(strip);
+ const lace=new R.Mesh(new R.BoxGeometry(.03*s,.012*s,.1*s),white);lace.position.set(0,.085*s,.17*s);g.add(lace);
+ g.traverse(o=>o.castShadow=true);g.mat=mat;return g}
+function makeArm(side){const sh=new R.Group();sh.position.set(side*.36,1.52,0);opp.add(sh);
+ const delt=blob(.1,skin,1.1,1,1);sh.add(delt);
+ const up=new R.Mesh(new R.CylinderGeometry(.07,.06,1,20),skin);up.castShadow=true;sh.add(up);
+ const bic=blob(.06,skin,1,1,1);sh.add(bic);
+ const elbow=blob(.06,skin,1,1,1);sh.add(elbow);
+ const lo=new R.Mesh(new R.CylinderGeometry(.065,.05,1,20),skin);lo.castShadow=true;sh.add(lo);
+ const fist=new R.Group();sh.add(fist);const gl=makeGlove(0xcc1111);gl.scale.set(1.05,1.05,1.05);fist.add(gl);
+ return{sh,up,lo,bic,elbow,fist,gm:gl.mat,side}}
 const oArms=[makeArm(-1),makeArm(1)];
 const UPV=new R.Vector3(0,1,0),L1=.5,L2=.5;
 function seg(m,A,B){const d=B.clone().sub(A);m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(UPV,d.clone().normalize());m.scale.y=d.length()}
@@ -99,13 +138,15 @@ function setOppArm(a,ext,high,lift){ // ext 0..1 punch extension
  pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
  const along=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-along*along));
  const e=dir.multiplyScalar(along).add(pole.multiplyScalar(h));
- a.elbow.position.copy(e);seg(a.up,new R.Vector3(),e);seg(a.lo,e,p);
+ a.elbow.position.copy(e);seg(a.up,new R.Vector3(),e);seg(a.lo,e,p);a.bic.position.copy(e).multiplyScalar(.5);a.bic.quaternion.copy(a.up.quaternion);a.bic.scale.set(1,e.length()*4,1);a.fist.lookAt(a.sh.localToWorld(e.clone()));
 }
 
-// player gloves (attached to camera)
+// player gloves + forearms (attached to camera)
 scene.add(camera);
-const pG=[-1,1].map(s=>{const g=new R.Group();const m=new R.Mesh(new R.SphereGeometry(.08,16,16),M(s<0?0x2266ee:0x2266ee));m.scale.set(1,1,1.25);g.add(m);
- const cuff=new R.Mesh(new R.CylinderGeometry(.05,.055,.07,12),M(0xffffff));cuff.rotation.x=Math.PI/2;cuff.position.z=.11;g.add(cuff);camera.add(g);return{g,s,t:0,type:null}});
+const pskin=new R.MeshPhysicalMaterial({color:0xd09a72,roughness:.5,clearcoat:.2});
+const pG=[-1,1].map(s=>{const g=new R.Group();const gl=makeGlove(0x0b3fb8,.55);gl.rotation.y=Math.PI;g.add(gl);
+ const fa=new R.Mesh(new R.CylinderGeometry(.045,.055,.45,20),pskin);fa.rotation.x=Math.PI/2;fa.position.set(s*.03,-.04,.33);g.add(fa);
+ camera.add(g);return{g,s,t:0,type:null}});
 
 // state
 const S={php:100,ohp:100,st:100,round:1,time:60,running:false,guard:false,dodge:0,dodgeT:0,combo:0,comboT:0,ko:0,oppKD:0};
@@ -201,7 +242,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  camera.position.set(dx+(Math.random()-.5)*shake*.3,1.7+bob-(S.guard?.05:0)-Math.abs(dx)*.3+(Math.random()-.5)*shake*.3,1.1);
  camera.rotation.set(0,0,-dx*.3);camera.lookAt(dx*.5,1.6,-1.4);camera.rotation.z+=-dx*.4;
  // player gloves
- pG.forEach(g=>{let x=g.s*.2,y=-.2+Math.sin(tt*3+g.s)*.01,z=-.5;
+ pG.forEach(g=>{let x=g.s*.2,y=-.2+Math.sin(tt*3+g.s)*.01,z=-.58;
   if(S.guard){x=g.s*.08;y=-.05;z=-.28}
   if(g.type){const p=PUNCH[g.type];g.t+=dt;const k=Math.sin(Math.min(1,g.t/p.dur)*Math.PI);
    if(g.type==='upper'){y+=k*.2;z-=k*.35;x-=g.s*k*.1}else{z-=k*.6;x-=g.s*k*.12;y+=k*.06}

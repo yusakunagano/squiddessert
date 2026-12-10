@@ -65,8 +65,9 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  else if(type==='town'){flat(mat.grass,1600,0);flat(mat.road,10,0,.05);town(90,6,90);
   for(let k=0;k<3;k++)bld((Math.random()<.5?-1:1)*rnd(10,40),z0-rnd(20,SEG-20),rnd(8,10),rnd(8,10),rnd(30,60))}
  else{flat(mat.road,1600,0,0);
-  for(let z=12;z<SEG;z+=26){const lanes=[-36,-18,0,18,36],open=(Math.random()*5)|0;
-   lanes.forEach((x,k)=>{if(k===open)return;if(Math.random()<.35)return;bld(x+rnd(-2,2),z0-z,rnd(8,12),rnd(8,14),rnd(25,90))});
+  for(let z=12;z<SEG;z+=40){gapX=clamp(gapX+rnd(-8,8),-24,24);// 大通りはゆるやかに曲がる
+   for(const x of[-46,-28,-10,10,28,46]){if(Math.abs(x-gapX)<20||Math.random()<.3)continue;
+    bld(x+rnd(-1,1),z0-z,rnd(7,10),rnd(8,12),Math.random()<.3?rnd(12,25):rnd(40,90))}
    for(const x of[-60,60,-80,80])bld(x,z0-z,rnd(12,18),rnd(10,16),rnd(40,140));}}
  S.add(g);segs.push({g,obs,z0,z1:z0-SEG,zone:zoneOf(i)});nextZ-=SEG}
 function hit(o,x,y,z,r){if(o.t==='b'){const yb=o.y||0;return Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r&&y>yb-r&&y<yb+o.h+r}

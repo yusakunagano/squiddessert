@@ -16,28 +16,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:syste
 <div id="menu"><h1>✈ スカイストライク</h1>
 <p>海・川の渓谷・山脈・ビルの谷間をくぐり抜けて敵機を撃墜せよ！</p>
 <p>PC：矢印/WASDで操縦・スペースで射撃<br>スマホ：画面をドラッグで操縦（自動射撃）</p>
-<p id="last"></p><button id="go">START</button></div>
+<p id="last"></p><button id="go" disabled>読み込み中…</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.prepend(R.domElement);
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.5,900);
 S.fog=new THREE.Fog(0x9fd4ff,150,700);S.background=new THREE.Color(0x9fd4ff);
-S.add(new THREE.HemisphereLight(0xffffff,0x557744,.8));const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(50,100,30);S.add(sun);
+S.add(new THREE.HemisphereLight(0xffffff,0x557744,.85));const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(50,100,30);S.add(sun);
 function resize(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 const M=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true});
 const mat={water:M(0x2a7fd4),river:M(0x3a9be0),grass:M(0x5aa64a),sand:M(0xe8d79a),rock:M(0x8a7a6a),snow:M(0xffffff),road:M(0x444444),win:M(0xffe9a0)};
 const bMats=[0x8899aa,0xaab0b8,0x6c7a89,0xc9b79c,0x556070].map(M);
 const box=new THREE.BoxGeometry(1,1,1),cone=new THREE.ConeGeometry(1,1,7),plane=new THREE.PlaneGeometry(1,1);
 
-// ---- plane model
-function makePlane(body,wing){const g=new THREE.Group();
- const f=new THREE.Mesh(new THREE.ConeGeometry(.8,5,8),M(body));f.rotation.x=-Math.PI/2;g.add(f);
- const w=new THREE.Mesh(box,M(wing));w.scale.set(7,.2,1.6);w.position.z=.5;g.add(w);
- const t=new THREE.Mesh(box,M(wing));t.scale.set(2.6,.2,.8);t.position.z=2.2;g.add(t);
- const v=new THREE.Mesh(box,M(wing));v.scale.set(.2,1.4,.8);v.position.set(0,.7,2.2);g.add(v);return g}
-const P=makePlane(0xeeeeee,0x1e88e5);S.add(P);
+// ---- Blenderで作ったモデル（models.glb）
+const MD={};const pick=n=>MD[n].clone();
+function makePlane(kind){const g=new THREE.Group(),m=pick(kind);m.scale.setScalar(.85);g.add(m);return g}
+let P=new THREE.Group();S.add(P);
 
 // ---- world segments
 const SEG=200,LIM_X=45,TOP=45;let segs=[],nextZ=0,segIdx=0;
@@ -45,15 +43,15 @@ const ZONES=[['sea','🌊 大海原'],['river','🏞 川の渓谷'],['mount','�
 function zoneOf(i){return i<2?0:Math.floor((i-2)/3)%4}
 function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=[],type=ZONES[zoneOf(i)][0];
  const flat=(m,w,x,y=0)=>{const p=new THREE.Mesh(plane,m);p.rotation.x=-Math.PI/2;p.scale.set(w,SEG,1);p.position.set(x,y,zc);g.add(p)};
- const mtn=(x,z,r,h,snow)=>{const c=new THREE.Mesh(cone,snow&&h>45?mat.snow:mat.rock);c.scale.set(r,h,r);c.position.set(x,h/2,z);g.add(c);obs.push({t:'c',x,z,r,h})};
- const bld=(x,z,w,d,h)=>{const b=new THREE.Mesh(box,bMats[(Math.random()*5)|0]);b.scale.set(w,h,d);b.position.set(x,h/2,z);g.add(b);obs.push({t:'b',x,z,w,d,h})};
+ const mtn=(x,z,r,h,snow)=>{const c=pick(snow&&h>45?'mountain':'rock');c.scale.set(r,h,r);c.position.set(x,0,z);c.rotation.y=Math.random()*6;g.add(c);obs.push({t:'c',x,z,r,h})};
+ const bld=(x,z,w,d,h)=>{const b=pick('bld_'+'abcd'[(Math.random()*4)|0]);b.scale.set(w,h,d);b.position.set(x,0,z);g.add(b);obs.push({t:'b',x,z,w,d,h})};
  const rnd=(a,b)=>a+Math.random()*(b-a);
  if(type==='sea'){flat(mat.water,1600,0);
   for(let k=0;k<4;k++)if(i>0)mtn((Math.random()<.5?-1:1)*rnd(14,42),z0-rnd(20,SEG-20),rnd(4,8),rnd(8,25));}
  else if(type==='river'){flat(mat.river,40,0,.05);flat(mat.grass,1600,0);
   for(let z=10;z<SEG;z+=22){mtn(-rnd(32,45),z0-z,rnd(14,22),rnd(40,80),1);mtn(rnd(32,45),z0-z,rnd(14,22),rnd(40,80),1);}
   if(Math.random()<.7){// bridge across the river
-   const by=rnd(10,22),bz=z0-rnd(40,160);const b=new THREE.Mesh(box,mat.road);b.scale.set(80,2,6);b.position.set(0,by,bz);g.add(b);obs.push({t:'b',x:0,z:bz,w:80,d:6,h:2,y:by-1});
+   const by=rnd(10,22),bz=z0-rnd(40,160);const b=pick('bridge');b.scale.set(1,2,1);b.position.set(0,by,bz);g.add(b);obs.push({t:'b',x:0,z:bz,w:80,d:6,h:2,y:by-1});
    for(const px of[-18,18]){bld(px,bz,3,3,by-1)}}}
  else if(type==='mount'){flat(mat.grass,1600,0);
   for(let z=15;z<SEG;z+=35){const gap=rnd(-25,25);// valley gap
@@ -71,7 +69,7 @@ function hit(o,x,y,z,r){if(o.t==='b'){const yb=o.y||0;return Math.abs(x-o.x)<o.w
 let bullets=[],eb=[],enemies=[],fx=[];
 const bGeo=new THREE.BoxGeometry(.3,.3,3),bMat=new THREE.MeshBasicMaterial({color:0xffee55}),ebMat=new THREE.MeshBasicMaterial({color:0xff3355}),sph=new THREE.SphereGeometry(1,8,6);
 function boom(p,s=1,c=0xff8822){const m=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:c,transparent:true}));m.position.copy(p);S.add(m);fx.push({m,t:0,s})}
-function spawnEnemy(){const e=makePlane(0xd32f2f,0x333333);e.rotation.y=Math.PI;
+function spawnEnemy(){const e=makePlane('enemy');e.rotation.y=Math.PI;
  e.position.set((Math.random()*2-1)*35,6+Math.random()*30,P.position.z-400);S.add(e);
  enemies.push({m:e,hp:2,ph:Math.random()*6,cd:1+Math.random()*2,vx:0})}
 
@@ -93,8 +91,9 @@ function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;setTime
 function dmg(n){if(inv>0)return;hp-=n;inv=.4;boom(P.position,1.5,0xffffff);if(hp<=0)over()}
 function over(){run=false;boom(P.position,6);P.visible=false;
  setTimeout(()=>{$('last').textContent=`SCORE ${score}　距離 ${Math.floor(-P.position.z)}m`;$('menu').style.display='flex'},900)}
-$('go').onclick=()=>{reset();P.visible=true;run=true;$('menu').style.display='none'};
-reset();
+$('go').onclick=()=>{if(!MD.player)return;reset();P.visible=true;run=true;$('menu').style.display='none'};
+new THREE.GLTFLoader().load('models.glb',gl=>{gl.scene.children.forEach(o=>MD[o.name]=o);
+ S.remove(P);P=makePlane('player');S.add(P);reset();const g=$('go');g.disabled=false;g.textContent='START'},undefined,e=>{$('go').textContent='モデルを読み込めませんでした'});
 
 let last=performance.now();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;

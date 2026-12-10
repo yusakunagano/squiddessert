@@ -324,5 +324,66 @@ def boss():
     join(parts, 'boss')
 boss()
 
+# ---------- ボス2：巨大ガンシップ（タンデムローター。機首 +Y。ゲーム内で6倍）
+def boss2():
+    mb = mat('b2_body', (.32, .36, .24), .3, .55); ma = mat('b2_accent', (.85, .6, .1), .2, .5)
+    mn = mat('nozzle', (.12, .12, .14)); mc = mat('boss_core', (1, .15, .1))
+    hull = obj_from(loft([(16, .3, .3, -.5), (14, 3, 2.8, -.3), (9, 4, 4, 0), (-9, 4, 4, .2), (-14, 3, 3.2, 1), (-16, 1.5, 1.8, 1.5)], 20), 'b2h', mb)
+    shade_smooth(hull, 35)
+    can = obj_from(loft([(15.2, .3, .3, .3), (13.5, 2.6, 2, 1), (11, 2.7, 2, 1.6), (9.5, .3, .3, 2.4)], 14), 'b2c', mat('canopy', (.25, .55, .8)))
+    parts = [hull, can]
+    for y in (11, -12):  # ローター塔
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=1.6, depth=3, location=(0, y, 4.8)); t = bpy.context.active_object; t.data.materials.append(mb); parts.append(t)
+    for s in (1, -1):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(s*6, 0, -1)); w = bpy.context.active_object; w.scale = (8, 4, .5); w.data.materials.append(mb); parts.append(w)
+        for x in (5, 9):  # ガトリング・ロケットポッド
+            bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=.9, depth=6, location=(s*x, 1, -2), rotation=(math.pi/2, 0, 0))
+            k = bpy.context.active_object; k.data.materials.append(ma); parts.append(k)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=1.2, depth=5, location=(s*4.2, -12, -2.5), rotation=(math.pi/2, 0, 0))
+        k = bpy.context.active_object; k.data.materials.append(mn); parts.append(k)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1.6, location=(0, 13, -3.2)); t = bpy.context.active_object; t.data.materials.append(ma); parts.append(t)
+    for dx in (-.5, .5):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.25, depth=4, location=(dx, 15, -3.2), rotation=(math.pi/2, 0, 0)); c = bpy.context.active_object; c.data.materials.append(mn); parts.append(c)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=2, location=(0, -2, -4.2)); c = bpy.context.active_object; c.data.materials.append(mc); parts.append(c)
+    join(parts, 'boss2')
+    bl = []
+    for a in range(3):
+        bpy.ops.mesh.primitive_cube_add(size=1); b = bpy.context.active_object; b.scale = (12, .9, .15)
+        b.location = (6*math.cos(a*2*math.pi/3), 6*math.sin(a*2*math.pi/3), 0); b.rotation_euler = (0, 0, a*2*math.pi/3); b.data.materials.append(mn); bl.append(b)
+    join(bl, 'boss2_rotor')
+boss2()
+
+# ---------- ボス3：漆黒の母艦（全翼。機首 +Y。ゲーム内で6倍）
+def boss3():
+    mb = mat('b3_body', (.08, .08, .11), .7, .3); ma = mat('b3_line', (.2, .9, 1), emit=(.2, .9, 1)); mc = mat('b3_core', (.8, .2, 1), emit=(.8, .2, 1))
+    bm = bmesh.new(); outline = [(0, 18), (9, 8), (26, -6), (22, -10), (10, -6), (6, -12), (0, -9), (-6, -12), (-10, -6), (-22, -10), (-26, -6), (-9, 8)]
+    top = [bm.verts.new((x, y, 1.2 * (1 - min(1, (abs(x) / 26) ** .7)) + .3)) for x, y in outline]
+    bot = [bm.verts.new((x, y, -1.0 * (1 - min(1, (abs(x) / 26) ** .7)) - .3)) for x, y in outline]
+    bm.faces.new(top); bm.faces.new(bot[::-1]); n = len(outline)
+    for i in range(n):
+        j = (i+1) % n; bm.faces.new((top[j], top[i], bot[i], bot[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    wingobj = obj_from(bm, 'b3w', mb)
+    parts = [wingobj]
+    hump = obj_from(loft([(14, .3, .3, .5), (8, 4.5, 2.6, 1), (-4, 5, 2.8, 1), (-9, 3, 1.8, .8), (-11, .5, .5, .6)], 20), 'b3h', mb); shade_smooth(hump, 30); parts.append(hump)
+    for s in (1, -1):  # 光るライン
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(s*13, 1, .95)); l = bpy.context.active_object; l.scale = (18, .35, .1); l.rotation_euler = (0, 0, s*math.radians(-38)); l.data.materials.append(ma); parts.append(l)
+        for x in (6, 14):
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1.2, location=(s*x, -2, -1.1)); t = bpy.context.active_object; t.scale.z = .6; t.data.materials.append(mat('b3_turret', (.25, .05, .3), .5, .4)); parts.append(t)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=1.5, depth=1, location=(s*7, -10.5, 0), rotation=(math.pi/2, 0, 0)); e = bpy.context.active_object; e.data.materials.append(ma); parts.append(e)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=2.4, location=(0, 0, -2.2)); c = bpy.context.active_object; c.data.materials.append(mc); parts.append(c)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.5, location=(0, 6, 3)); c = bpy.context.active_object; c.data.materials.append(mc); parts.append(c)
+    join(parts, 'boss3')
+boss3()
+
+# ---------- ミサイル補給アイテム（光る輪の中にミサイル）
+def pickup():
+    bpy.ops.mesh.primitive_torus_add(major_radius=1.2, minor_radius=.15, major_segments=24, minor_segments=8, rotation=(math.pi/2, 0, 0))
+    t = bpy.context.active_object; t.data.materials.append(mat('pickup_ring', (.2, 1, .4), emit=(.2, 1, .4)))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.22, depth=1.6, rotation=(0, 0, 0)); b = bpy.context.active_object; b.data.materials.append(mat('missile', (.85, .85, .85)))
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=.22, depth=.5, location=(0, 0, 1.05)); c = bpy.context.active_object; c.data.materials.append(mat('hull_red', (.6, .12, .1)))
+    join([t, b, c], 'pickup')
+pickup()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

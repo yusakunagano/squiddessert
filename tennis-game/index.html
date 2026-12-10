@@ -2706,7 +2706,7 @@ const SERVE_DRIB = {"h":[0.59,-0.57,0.59],"r":[-0.36,0.82,-1],"l":[-0.03,0.46,0.
 const SERVE_READY = { h: [0.08, 0.36, 0.95], r: [-0.2, 0.6, -0.22], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
 const SERVE_DOWN = {"h":[0.36,0.15,0.85],"r":[0.18,0.44,1],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
 const SERVE_TROPHY = {"h":[0.35,-0.67,1.11],"r":[1,0.88,1],"l":[-0.08,0.2,2.07],"yw":0.68,"tw":1.49,"bend":-0.25,"cr":0.26,"sl":-0.46,"sr":0.02,"kl":0.07,"eu":0.06}; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
-const SERVE_DROP = {"h":[0.2,-0.71,2.5],"r":[0,-0.25,1],"l":[-0.12,1,2.5],"yw":1.6,"tw":2,"bend":1.2,"cr":-0.1,"eu":1}; // ⑧⑨ラケットダウン：脚で伸び上がりながら、ラケットは背中側へ落ちる
+const SERVE_DROP = SERVE_TROPHY; // ラケットを背中に落とす形はトロフィーポーズと同じ（トロフィーを直せば両方変わる）
 const READY = {"h":[0.29,0.4,0.85],"r":[-0.24,0.42,0.42],"l":[0.06,0.45,1.05],"tw":0,"bend":0.28,"cr":0.12}; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
 const POSES = {
   // フォアハンド：ラケットを高く引く → 後ろで下に落とす（ループ）→ 前で打つ → 左肩の上に巻きつけて終わる
@@ -2942,9 +2942,8 @@ const regPose = (k, name, pose, grp) => { POSE_REG[k] = { name, pose }; POSE_GRP
 regPose('READY', '構え（後ろ）', READY, '構え');
 regPose('READY_NET', '構え（ネット前）', READY_NET, '構え');
 regPose('SERVE_DRIB', 'サーブ①ボールをつく', SERVE_DRIB, 'サーブ（順番どおり）');
-regPose('SERVE_TROPHY', 'サーブ②トロフィーポーズ', SERVE_TROPHY, 'サーブ（順番どおり）');
-regPose('SERVE_DROP', 'サーブ③ラケットを背中に落とす', SERVE_DROP, 'サーブ（順番どおり）');
-[['hit', '④打点'], ['mid', '⑤振り抜き途中'], ['fol', '⑥フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
+regPose('SERVE_TROPHY', 'サーブ②トロフィーポーズ（ラケットを背中に落とすも共通）', SERVE_TROPHY, 'サーブ（順番どおり）');
+[['hit', '③打点'], ['mid', '④振り抜き途中'], ['fol', '⑤フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
 for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && !POSE_REG[k + '.' + ph]) regPose(k + '.' + ph, (k === 'sm' ? 'スマッシュ' : POSE_GROUP[k]) + ' ' + PHASE_NAME[ph], POSES[k][ph], k === 'sm' ? 'スマッシュ（構え）' : POSE_GROUP[k]);
 // 体全体の向き（yw）の初期値：フォアは少し右向き、バックは少し左向き（打ち終わりに近いほど正面へ戻る）
 { const YW = { back1: 0.3, back2: 0.35, hit: 0.2, mid: 0.1, fol: 0.05 };

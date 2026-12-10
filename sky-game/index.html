@@ -28,7 +28,7 @@ const $=id=>document.getElementById(id);
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.prepend(R.domElement);
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.5,1000);
-const FOG=[180,800];S.fog=new THREE.Fog(0x9fd4ff,FOG[0],FOG[1]);S.background=new THREE.Color(0x9fd4ff);
+const FOG=[180,800];S.fog=new THREE.Fog(0xb8dcf8,FOG[0],FOG[1]);S.background=new THREE.Color(0xb8dcf8);
 S.add(new THREE.HemisphereLight(0xffffff,0x557744,.85));const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(50,100,30);S.add(sun);S.add(sun.target);
 function resize(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 const M=c=>new THREE.MeshLambertMaterial({color:c});
@@ -61,6 +61,32 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),
 
 // ---- 波の立つ水面（シェーダー）
 const WU={time:{value:0},fogColor:{value:S.fog.color},fogNear:{value:FOG[0]},fogFar:{value:FOG[1]},sunDir:{value:V(.25,.35,-1).normalize()}};
+// ---- 空：地平線から天頂へのグラデーション、太陽と光のにじみ、高い所の薄いすじ雲
+const sky=new THREE.Mesh(new THREE.SphereGeometry(900,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+ uniforms:{time:WU.time,sunDir:WU.sunDir,hor:{value:S.fog.color}},
+ vertexShader:`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}`,
+ fragmentShader:`uniform float time;uniform vec3 sunDir,hor;varying vec3 vD;${NOISE}
+ void main(){vec3 d=normalize(vD);float h=d.y;
+  vec3 zen=vec3(.16,.38,.78),col=mix(hor,zen,pow(clamp(h,0.,1.),.5));
+  col=mix(col,hor*vec3(.95,.97,1.),smoothstep(.0,-.1,h));
+  col=mix(col,vec3(1.,.97,.9),.25*exp(-abs(h)*14.));// 地平線のかすみ
+  float sd=max(dot(d,sunDir),0.);col+=vec3(1.,.92,.75)*(pow(sd,900.)*4.+pow(sd,60.)*.4+pow(sd,7.)*.14);
+  if(h>0.){vec2 uv=d.xz/(h+.12)*.9+vec2(time*.004,time*.002);
+   float c=fbm(uv*vec2(1.,3.5)+fbm(uv*1.7)*.8);c=smoothstep(.42,.72,c)*smoothstep(.02,.25,h);col=mix(col,vec3(1.),c*.6);}
+  gl_FragColor=vec4(col,1.);}`}));
+sky.renderOrder=-1;sky.frustumCulled=false;S.add(sky);
+// ---- 雲：ぼかした板（常にカメラを向く）を何枚も重ねる。近づくと透けて突き抜けられる
+const cloudGeo=new THREE.PlaneGeometry(1,1);
+const cloudMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:WU.time,fogColor:WU.fogColor,fogNear:WU.fogNear,fogFar:WU.fogFar,sunDir:WU.sunDir},
+ vertexShader:`varying vec2 vUv;varying float vSeed,vDepth,vY;
+ void main(){vUv=uv;vec4 c=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);vSeed=fract(sin(dot(c.xz,vec2(12.9898,78.233)))*43758.5);
+  float s=length(instanceMatrix[0].xyz);vec4 mv=viewMatrix*c;mv.xy+=position.xy*s;vDepth=-mv.z;vY=position.y;gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:`uniform vec3 fogColor;uniform float fogNear,fogFar,time;varying vec2 vUv;varying float vSeed,vDepth,vY;${NOISE}
+ void main(){vec2 p=vUv-.5;float r=length(p)*2.;float n=fbm(vUv*2.6+vSeed*17.+time*.015);
+  float a=smoothstep(1.,.15,r+(n-.5)*.9);a*=a*.62;a*=smoothstep(6.,40.,vDepth);
+  vec3 col=mix(vec3(.74,.79,.88),vec3(1.),smoothstep(-.45,.35,vY+(n-.5)*.4));
+  col=mix(col,fogColor,smoothstep(fogNear,fogFar,vDepth)*.8);
+  if(a<.004)discard;gl_FragColor=vec4(col,a);}`});
 function waterMat(amp,deep,shallow){return new THREE.ShaderMaterial({uniforms:{...WU,amp:{value:amp},deep:{value:new THREE.Color(deep)},shallow:{value:new THREE.Color(shallow)}},
  vertexShader:`uniform float time,amp;varying vec3 vW;varying vec3 vN;varying float vH;
  void W(vec2 p,vec2 d,float k,float s,float a,inout float h,inout float dx,inout float dz){d=normalize(d);float f=dot(d,p)*k+time*s;h+=a*sin(f);float c=a*k*cos(f);dx+=c*d.x;dz+=c*d.y;}
@@ -93,7 +119,7 @@ const LIM_X=120,TOP=58,BOT=4;let gapX=0,segs=[],nextZ=0,segIdx=0;
 const ZONES=[['sea','🌊 大海原'],['river','🏞 川の渓谷'],['mount','⛰ 山脈'],['city','🏙 ビルの谷間'],['town','🏘 街の上空']];
 function zoneOf(i){return i<3?0:Math.floor((i-3)/3)%5}
 const PROF={mountain:'cone',rock:'cone',mountain_r:'round',hill:'dome',mesa:'mesa',island:'dome'};
-function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=[],clouds=[],type=ZONES[zoneOf(i)][0],batch={};
+function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=[],clouds=[],cbat=[],type=ZONES[zoneOf(i)][0],batch={};
  const put=(n,x,y,z,sx,sy,sz,ry=0)=>{const L=batch[n]=batch[n]||[];L.push(new THREE.Matrix4().compose(V(x,y,z),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),ry),V(sx,sy,sz)));return L.length-1};
  const flat=(m,w,x,y=0)=>{const p=new THREE.Mesh(plane,m);p.rotation.x=-Math.PI/2;p.scale.set(w,SEG,1);p.position.set(x,y,zc);g.add(p)};
  const water=(geo,m,x)=>{const w=new THREE.Mesh(geo,m);w.position.set(x,0,zc);w.frustumCulled=false;g.add(w)};
@@ -104,7 +130,8 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  const town=(n,xa,xb,avoid)=>{for(let k=0;k<n;k++){const x=rnd(xa,xb)*(Math.random()<.5?-1:1);if(avoid&&avoid(x))continue;
   const z=z0-rnd(0,SEG);Math.random()<.65?deco(Math.random()<.5?'house_a':'house_b',x,z,rnd(3,4.5)):deco('tree',x,z,rnd(3,5))}};
  const cloud=(x,y,z,s)=>{const n=3+(Math.random()*4|0);for(let k=0;k<n;k++){const cx=x+rnd(-1.6,1.6)*s,cz=z+rnd(-1.2,1.2)*s,cy=y+rnd(-.3,.3)*s,cs=s*rnd(.7,1.2);
-  put('cloud',cx,cy,cz,cs*1.4,cs,cs*1.4,Math.random()*6);clouds.push({x:cx,y:cy,z:cz,r:cs*1.5})}};
+  for(let q=0;q<4;q++){const ps=cs*rnd(2.2,3.4);cbat.push(new THREE.Matrix4().compose(V(cx+rnd(-.6,.6)*cs,cy+rnd(-.3,.4)*cs,cz+rnd(-.6,.6)*cs),new THREE.Quaternion(),V(ps,ps,ps)))}
+  clouds.push({x:cx,y:cy,z:cz,r:cs*1.5})}};
  if(type==='sea'){water(seaGeo,seaMat,0);flat(mat.water,2400,0,-2.6);
   if(i>0){for(let k=0;k<3;k++){const r=rnd(18,45);peak('island',(Math.random()<.5?-1:1)*rnd(25,200),z0-rnd(0,SEG),r,rnd(8,26))}
    for(let k=0;k<3;k++)mtn((Math.random()<.5?-1:1)*rnd(14,120),z0-rnd(20,SEG-20),rnd(4,9),rnd(10,32));
@@ -135,6 +162,7 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  if(Math.random()<.12)for(let x=-150;x<=150;x+=40)cloud(x+rnd(-10,10),rnd(30,42),z0-rnd(60,140),rnd(12,16));// 雲の層
  const ims={};for(const n in batch){const L=batch[n];for(const part of partsOf(n)){const im=new THREE.InstancedMesh(part.geo,part.mat,L.length);
   L.forEach((m,k)=>im.setMatrixAt(k,new THREE.Matrix4().multiplyMatrices(m,part.m)));im.frustumCulled=false;g.add(im);(ims[n]=ims[n]||[]).push(im)}}
+ if(cbat.length){const cm=new THREE.InstancedMesh(cloudGeo,cloudMat,cbat.length);cbat.forEach((m,k)=>cm.setMatrixAt(k,m));cm.frustumCulled=false;cm.renderOrder=2;g.add(cm)}
  S.add(g);segs.push({g,obs,clouds,ims,z0,z1:z0-SEG,zone:zoneOf(i)});nextZ-=SEG}
 function hit(o,x,y,z,r){if(o.t==='b'){const yb=o.y||0;return Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r&&y>yb-r&&y<yb+o.h+r}
  if(y>o.h)return false;const t=y/o.h;
@@ -335,6 +363,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*f.grow));f.m.material.opacity=Math.max(0,1-f.t/f.life);if(f.t>f.life){S.remove(f.m);f.m.material.dispose();return false}return true});
  C.position.x+=(p.x-C.position.x)*Math.min(1,dt*8);C.position.y=p.y+5;C.position.z=p.z+16;C.lookAt(C.position.x*.5+p.x*.5,p.y+1,p.z-30);
  sun.position.set(p.x+50,100,p.z+30);sun.target.position.copy(p);
+ sky.position.copy(C.position);
  R.render(S,C)}
 requestAnimationFrame(loop);
 </script></body></html>

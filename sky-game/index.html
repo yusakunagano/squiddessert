@@ -38,25 +38,32 @@ function makePlane(kind){const g=new THREE.Group(),m=pick(kind);m.scale.setScala
 let P=new THREE.Group();S.add(P);
 
 // ---- world segments
-const SEG=200,LIM_X=45,TOP=45;let segs=[],nextZ=0,segIdx=0;
-const ZONES=[['sea','🌊 大海原'],['river','🏞 川の渓谷'],['mount','⛰ 山脈'],['city','🏙 ビルの谷間']];
-function zoneOf(i){return i<2?0:Math.floor((i-2)/3)%4}
+const SEG=200,LIM_X=45,TOP=55,BOT=4;let gapX=0;let segs=[],nextZ=0,segIdx=0;
+const ZONES=[['sea','🌊 大海原'],['river','🏞 川の渓谷'],['mount','⛰ 山脈'],['city','🏙 ビルの谷間'],['town','🏘 街の上空']];
+function zoneOf(i){return i<2?0:Math.floor((i-2)/3)%5}
 function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=[],type=ZONES[zoneOf(i)][0];
  const flat=(m,w,x,y=0)=>{const p=new THREE.Mesh(plane,m);p.rotation.x=-Math.PI/2;p.scale.set(w,SEG,1);p.position.set(x,y,zc);g.add(p)};
  const mtn=(x,z,r,h,snow)=>{const c=pick(snow&&h>45?'mountain':'rock');c.scale.set(r,h,r);c.position.set(x,0,z);c.rotation.y=Math.random()*6;g.add(c);obs.push({t:'c',x,z,r,h})};
  const bld=(x,z,w,d,h)=>{const b=pick('bld_'+'abcd'[(Math.random()*4)|0]);b.scale.set(w,h,d);b.position.set(x,0,z);g.add(b);obs.push({t:'b',x,z,w,d,h})};
  const rnd=(a,b)=>a+Math.random()*(b-a);
+ const deco=(n,x,z,sc)=>{const o=pick(n);o.scale.setScalar(sc);o.position.set(x,0,z);o.rotation.y=(Math.random()*4|0)*Math.PI/2;g.add(o)};
+ const town=(n,xa,xb,avoid)=>{for(let k=0;k<n;k++){const x=rnd(xa,xb)*(Math.random()<.5?-1:1);if(avoid&&avoid(x))continue;
+  const z=z0-rnd(0,SEG);Math.random()<.65?deco(Math.random()<.5?'house_a':'house_b',x,z,rnd(3,4.5)):deco('tree',x,z,rnd(3,5))}};
  if(type==='sea'){flat(mat.water,1600,0);
   for(let k=0;k<4;k++)if(i>0)mtn((Math.random()<.5?-1:1)*rnd(14,42),z0-rnd(20,SEG-20),rnd(4,8),rnd(8,25));}
  else if(type==='river'){flat(mat.river,40,0,.05);flat(mat.grass,1600,0);
-  for(let z=10;z<SEG;z+=22){mtn(-rnd(32,45),z0-z,rnd(14,22),rnd(40,80),1);mtn(rnd(32,45),z0-z,rnd(14,22),rnd(40,80),1);}
+  town(40,22,30);for(let z=10;z<SEG;z+=22){mtn(-rnd(32,45),z0-z,rnd(14,22),rnd(40,80),1);mtn(rnd(32,45),z0-z,rnd(14,22),rnd(40,80),1);}
   if(Math.random()<.7){// bridge across the river
    const by=rnd(10,22),bz=z0-rnd(40,160);const b=pick('bridge');b.scale.set(1,2,1);b.position.set(0,by,bz);g.add(b);obs.push({t:'b',x:0,z:bz,w:80,d:6,h:2,y:by-1});
    for(const px of[-18,18]){bld(px,bz,3,3,by-1)}}}
  else if(type==='mount'){flat(mat.grass,1600,0);
-  for(let z=15;z<SEG;z+=35){const gap=rnd(-25,25);// valley gap
-   for(let x=-90;x<=90;x+=26){if(Math.abs(x-gap)<20)continue;mtn(x+rnd(-4,4),z0-z-rnd(-6,6),rnd(14,20),rnd(50,110),1)}
-   mtn(gap,z0-z,rnd(6,10),rnd(10,22))}}
+  for(let z=15;z<SEG;z+=35){gapX=clamp(gapX+rnd(-10,10),-22,22);const gap=gapX;// 谷はゆるやかに曲がる
+   town(6,0,14,x=>Math.abs(x)>14);for(const o of g.children.slice(-6))o.position.x+=gap;
+   for(let x=-110;x<=110;x+=24){const dx=Math.abs(x-gap);if(dx<36)continue;
+    // 谷に近い山は低め（上を越えられる）
+    mtn(x+rnd(-3,3),z0-z-rnd(-6,6),rnd(13,18),dx<60?rnd(30,48):rnd(60,110),1)}}}
+ else if(type==='town'){flat(mat.grass,1600,0);flat(mat.road,10,0,.05);town(90,6,90);
+  for(let k=0;k<3;k++)bld((Math.random()<.5?-1:1)*rnd(10,40),z0-rnd(20,SEG-20),rnd(8,10),rnd(8,10),rnd(30,60))}
  else{flat(mat.road,1600,0,0);
   for(let z=12;z<SEG;z+=26){const lanes=[-36,-18,0,18,36],open=(Math.random()*5)|0;
    lanes.forEach((x,k)=>{if(k===open)return;if(Math.random()<.35)return;bld(x+rnd(-2,2),z0-z,rnd(8,12),rnd(8,14),rnd(25,90))});
@@ -69,16 +76,24 @@ function hit(o,x,y,z,r){if(o.t==='b'){const yb=o.y||0;return Math.abs(x-o.x)<o.w
 let bullets=[],eb=[],enemies=[],fx=[];
 const bGeo=new THREE.BoxGeometry(.3,.3,3),bMat=new THREE.MeshBasicMaterial({color:0xffee55}),ebMat=new THREE.MeshBasicMaterial({color:0xff3355}),sph=new THREE.SphereGeometry(1,8,6);
 function boom(p,s=1,c=0xff8822){const m=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:c,transparent:true}));m.position.copy(p);S.add(m);fx.push({m,t:0,s})}
-function spawnEnemy(){const e=makePlane('enemy');e.rotation.y=Math.PI;
- e.position.set((Math.random()*2-1)*35,6+Math.random()*30,P.position.z-400);S.add(e);
- enemies.push({m:e,hp:2,ph:Math.random()*6,cd:1+Math.random()*2,vx:0})}
+// 敵の種類: jet=戦闘機 / heli=攻撃ヘリ（前で止まって撃つ）/ bomber=大型爆撃機（硬い・弾幕）
+const ETYPES={jet:{hp:2,r:3.5,pts:100,scale:.85},heli:{hp:6,r:4.5,pts:300,scale:1.1},bomber:{hp:30,r:12,pts:1500,scale:1.6}};
+let bomberCd=25;
+function spawnEnemy(kind){const t=ETYPES[kind],g=new THREE.Group(),m=pick(kind);g.add(m);g.scale.setScalar(t.scale);
+ let rotor=null;if(kind==='heli'){rotor=pick('heli_rotor');rotor.position.y=1.25;g.add(rotor)}
+ g.rotation.y=Math.PI;const p=P.position;
+ g.position.set((Math.random()*2-1)*(kind==='bomber'?15:35),kind==='bomber'?35+Math.random()*12:8+Math.random()*28,p.z-(kind==='heli'?350:400));S.add(g);
+ enemies.push({m:g,kind,hp:t.hp,max:t.hp,r:t.r,pts:t.pts,rotor,ph:Math.random()*6,cd:1+Math.random()*2,dist:350,life:0})}
+function enemyShoot(from,to,spd,spread=0){const v=new THREE.Vector3().subVectors(to,from).normalize();
+ if(spread)v.applyAxisAngle(new THREE.Vector3(0,1,0),spread);v.multiplyScalar(spd);
+ const b=new THREE.Mesh(sph,ebMat);b.scale.setScalar(.7);b.position.copy(from);S.add(b);eb.push({m:b,v,t:0})}
 
 // ---- input
 const keys={};addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);
 let touch=null,auto=false;
 R.domElement.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY,px:P.position.x,py:P.position.y};auto=true});
 addEventListener('pointermove',e=>{if(!touch)return;const k=90/Math.min(innerWidth,innerHeight);
- tx=clamp(touch.px+(e.clientX-touch.x)*k,-LIM_X,LIM_X);ty=clamp(touch.py-(e.clientY-touch.y)*k,2,TOP)});
+ tx=clamp(touch.px+(e.clientX-touch.x)*k,-LIM_X,LIM_X);ty=clamp(touch.py-(e.clientY-touch.y)*k,BOT,TOP)});
 addEventListener('pointerup',()=>{touch=null});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));let tx=0,ty=12;
 
@@ -86,7 +101,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));let tx=0,ty=12;
 let run=false,score=0,hp=100,speed=70,fireCd=0,spawnCd=2,curZone=-1,inv=0;
 function reset(){for(const s of segs)S.remove(s.g);segs=[];nextZ=0;segIdx=0;
  [...bullets,...eb].forEach(b=>S.remove(b.m));enemies.forEach(e=>S.remove(e.m));bullets=[];eb=[];enemies=[];
- P.position.set(0,12,0);tx=0;ty=12;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
+ P.position.set(0,12,0);tx=0;ty=12;gapX=0;bomberCd=25;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
 function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;setTimeout(()=>z.style.opacity=0,2000)}
 function dmg(n){if(inv>0)return;hp-=n;inv=.4;boom(P.position,1.5,0xffffff);if(hp<=0)over()}
 function over(){run=false;boom(P.position,6);P.visible=false;
@@ -99,7 +114,7 @@ let last=performance.now();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
  if(run){speed=Math.min(140,speed+dt*.8);
   const ax=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),ay=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0);
-  if(ax||ay){tx=clamp(tx+ax*50*dt,-LIM_X,LIM_X);ty=clamp(ty+ay*35*dt,2,TOP)}
+  if(ax||ay){tx=clamp(tx+ax*50*dt,-LIM_X,LIM_X);ty=clamp(ty+ay*35*dt,BOT,TOP)}
   const ox=P.position.x,oy=P.position.y;
   P.position.x+=(tx-P.position.x)*Math.min(1,dt*6);P.position.y+=(ty-P.position.y)*Math.min(1,dt*6);P.position.z-=speed*dt;
   P.rotation.z=-(P.position.x-ox)/dt*.025;P.rotation.x=(P.position.y-oy)/dt*.02;
@@ -117,17 +132,24 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
    for(const sx of[-2.5,2.5]){const m=new THREE.Mesh(bGeo,bMat);m.position.set(p.x+sx,p.y,p.z-2);S.add(m);bullets.push({m,t:0})}}
   bullets=bullets.filter(b=>{b.m.position.z-=(speed+260)*dt;b.t+=dt;let dead=b.t>1.4;
    for(const s of segs)for(const o of s.obs)if(!dead&&Math.abs(o.z-b.m.position.z)<20&&hit(o,b.m.position.x,b.m.position.y,b.m.position.z,0)){dead=true;boom(b.m.position,.6,0xcccccc)}
-   for(const e of enemies)if(!dead&&e.hp>0&&e.m.position.distanceTo(b.m.position)<3.5){dead=true;e.hp--;boom(b.m.position,.8,0xffdd00);
-    if(e.hp<=0){score+=100;boom(e.m.position,4)}}
+   for(const e of enemies)if(!dead&&e.hp>0&&e.m.position.distanceTo(b.m.position)<e.r){dead=true;e.hp--;boom(b.m.position,.8,0xffdd00);
+    if(e.hp<=0){score+=e.pts;boom(e.m.position,e.kind==='bomber'?14:e.kind==='heli'?6:4)}}
    if(dead)S.remove(b.m);return!dead});
   // enemies
-  spawnCd-=dt;if(spawnCd<=0){spawnCd=Math.max(.6,2.2-speed/120);spawnEnemy()}
-  enemies=enemies.filter(e=>{const m=e.m;e.ph+=dt;m.position.z+=40*dt;
-   m.position.x+=Math.sin(e.ph*1.3)*15*dt;m.position.y=clamp(m.position.y+Math.cos(e.ph)*6*dt,4,TOP);m.rotation.z=Math.cos(e.ph*1.3)*.5;
-   e.cd-=dt;const d=p.z-m.position.z;
-   if(e.cd<=0&&d<-40&&d>-300){e.cd=1.5+Math.random()*1.5;const b=new THREE.Mesh(sph,ebMat);b.scale.setScalar(.7);b.position.copy(m.position);
-    const v=new THREE.Vector3(p.x,p.y,p.z-speed*1.2).sub(m.position).normalize().multiplyScalar(110);S.add(b);eb.push({m:b,v,t:0})}
-   if(e.hp>0&&m.position.distanceTo(p)<4){e.hp=0;boom(m.position,4);dmg(35)}
+  spawnCd-=dt;if(spawnCd<=0){spawnCd=Math.max(.6,2.2-speed/120);spawnEnemy(Math.random()<.25?'heli':'jet')}
+  bomberCd-=dt;if(bomberCd<=0&&!enemies.some(e=>e.kind==='bomber')){bomberCd=35;spawnEnemy('bomber')}
+  enemies=enemies.filter(e=>{const m=e.m;e.ph+=dt;e.life+=dt;e.cd-=dt;const aim=new THREE.Vector3(p.x,p.y,p.z-speed*1.0);
+   if(e.kind==='jet'){m.position.z+=40*dt;m.position.x+=Math.sin(e.ph*1.3)*15*dt;m.position.y=clamp(m.position.y+Math.cos(e.ph)*6*dt,BOT,TOP);m.rotation.z=Math.cos(e.ph*1.3)*.5;
+    const d=p.z-m.position.z;if(e.cd<=0&&d<-40&&d>-300){e.cd=1.5+Math.random()*1.5;enemyShoot(m.position,aim,110)}}
+   else if(e.kind==='heli'){// 自機の前方で一緒に進みながら横移動して撃つ。10秒で離脱
+    e.dist=e.life<10?Math.max(70,e.dist-90*dt):e.dist-60*dt;m.position.z=p.z-e.dist;
+    m.position.x+=(clamp(p.x+Math.sin(e.ph*.7)*25,-40,40)-m.position.x)*dt*.8;m.position.y+=(clamp(p.y+6,BOT+4,TOP)-m.position.y)*dt*.6;
+    m.rotation.z=Math.sin(e.ph*.7)*.2;m.rotation.x=-.15;e.rotor.rotation.y+=dt*25;
+    if(e.cd<=0&&e.dist<200){e.cd=1.1;enemyShoot(m.position,aim,90)}}
+   else{// 爆撃機：ゆっくり向かってきて3方向弾
+    m.position.z=p.z-Math.max(90,(e.dist-=25*dt));if(e.life>22)e.dist-=60*dt;m.position.x+=Math.sin(e.ph*.4)*6*dt;m.rotation.z=Math.sin(e.ph*.4)*.08;
+    if(e.cd<=0&&e.dist<300){e.cd=1.6;for(const a of[-.18,0,.18])enemyShoot(m.position,aim,80,a)}}
+   if(e.hp>0&&m.position.distanceTo(p)<e.r+1){if(e.kind==='bomber'){dmg(100)}else{e.hp=0;boom(m.position,4);dmg(35)}}
    const gone=e.hp<=0||m.position.z>p.z+30;if(gone)S.remove(m);return!gone});
   eb=eb.filter(b=>{b.m.position.addScaledVector(b.v,dt);b.t+=dt;let dead=b.t>4||b.m.position.z>p.z+20;
    if(!dead&&b.m.position.distanceTo(p)<2.2){dead=true;dmg(15)}if(dead)S.remove(b.m);return!dead});

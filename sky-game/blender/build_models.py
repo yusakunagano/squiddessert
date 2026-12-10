@@ -143,5 +143,75 @@ def bridge():
     return o
 bridge()
 
+# ---------- 攻撃ヘリ（機首 +Y）。メインローターは別オブジェクトで回す
+def heli():
+    mb = mat('heli_body', (.3, .36, .22), .2, .6); mg = mat('canopy', (.25, .55, .8)); md = mat('nozzle', (.12, .12, .14))
+    body = obj_from(loft([(2.6, .05, .05, -.1), (2.2, .5, .55, -.05), (1.0, .75, .85, 0), (-.6, .7, .8, .05),
+                          (-1.4, .35, .4, .2), (-5.2, .12, .14, .35)]), 'hb', mb)
+    shade_smooth(body)
+    can = obj_from(loft([(2.3, .05, .05, .1), (1.9, .45, .45, .2), (.9, .55, .55, .35), (.3, .05, .05, .55)], 12), 'hc', mg)
+    shade_smooth(can, 80)
+    parts = [body, can]
+    for s in (1, -1):  # スキッド
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=.08, depth=3.4, location=(s*.9, .1, -1.1), rotation=(math.pi/2, 0, 0))
+        k = bpy.context.active_object; k.data.materials.append(md); parts.append(k)
+        for y in (.9, -.7):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.05, depth=.7, location=(s*.75, y, -.8), rotation=(0, s*.4, 0))
+            k = bpy.context.active_object; k.data.materials.append(md); parts.append(k)
+        # スタブウイングとロケットポッド
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(s*1.2, -.1, -.1)); w = bpy.context.active_object; w.scale = (1.2, .5, .08); w.data.materials.append(mb); parts.append(w)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.2, depth=1.1, location=(s*1.6, -.1, -.35), rotation=(math.pi/2, 0, 0))
+        k = bpy.context.active_object; k.data.materials.append(md); parts.append(k)
+    v = wing(1.0, .7, .4, .5, .08, -4.6, .35, 0, mirror=False)[0]; v.rotation_euler = (0, math.radians(-90), 0); v.data.materials.append(mb); parts.append(v)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.12, depth=.5, location=(0, 0, 1.05)); k = bpy.context.active_object; k.data.materials.append(md); parts.append(k)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.55, depth=.06, location=(.2, -5.1, .6), rotation=(0, math.pi/2, 0))
+    t = bpy.context.active_object; t.data.materials.append(md); parts.append(t)
+    join(parts, 'heli')
+    bl = []
+    for a in range(4):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0)); b = bpy.context.active_object
+        b.scale = (8, .35, .05); b.location = (4*math.cos(a*math.pi/2), 4*math.sin(a*math.pi/2), 0); b.rotation_euler = (0, 0, a*math.pi/2)
+        b.data.materials.append(md); bl.append(b)
+    join(bl, 'heli_rotor')
+heli()
+
+# ---------- 大型爆撃機（全翼機に近い形。機首 +Y）
+def bomber():
+    mb = mat('bomber_body', (.28, .3, .34), .4, .5); ma = mat('bomber_accent', (.6, .1, .1), .2, .5)
+    mn = mat('nozzle', (.12, .12, .14)); mf = mat('flame', (1, .5, .1))
+    fus = obj_from(loft([(7, .05, .05, 0), (6, .9, .8, 0), (3, 1.5, 1.3, .1), (-3, 1.5, 1.2, .15), (-7, .9, .7, .4), (-8.5, .3, .3, .5)]), 'bf', mb)
+    shade_smooth(fus)
+    parts = [fus]
+    for o in wing(13, 7, 2, 7, .5, 3, 0, .02): o.data.materials.append(mb); parts.append(o)
+    for o in wing(4, 2.5, 1, 2, .2, -6.2, .4, .05): o.data.materials.append(ma); parts.append(o)
+    v = wing(3.5, 2.5, 1.2, 2, .2, -5.5, .5, 0, mirror=False)[0]; v.rotation_euler = (0, math.radians(-90), 0); v.data.materials.append(ma); parts.append(v)
+    for x in (-8, -4.5, 4.5, 8):  # 主翼下のエンジン4基
+        y = 1.0 - abs(x) * .55
+        bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=.55, depth=2.6, location=(x, y, -.7), rotation=(math.pi/2, 0, 0))
+        e = bpy.context.active_object; e.data.materials.append(mn); parts.append(e)
+        bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=.4, depth=1.4, location=(x, y-2, -.7), rotation=(-math.pi/2, 0, 0))
+        f = bpy.context.active_object; f.data.materials.append(mf); parts.append(f)
+    join(parts, 'bomber')
+bomber()
+
+# ---------- 地上の街：家2種と木（底面 y=0、幅1前後）
+def house(name, wall, roofc):
+    mw = mat(name+'_wall', wall, 0, .8); mr = mat(name+'_roof', roofc, 0, .7)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, .35)); b = bpy.context.active_object; b.scale = (1, 1.2, .7); b.data.materials.append(mw)
+    bm = bmesh.new()
+    pts = [(-.6, -.7, .7), (.6, -.7, .7), (.6, .7, .7), (-.6, .7, .7), (0, -.7, 1.15), (0, .7, 1.15)]
+    v = [bm.verts.new(p) for p in pts]
+    for f in ((v[0], v[1], v[4]), (v[3], v[5], v[2]), (v[1], v[2], v[5], v[4]), (v[0], v[4], v[5], v[3]), (v[0], v[3], v[2], v[1])): bm.faces.new(f)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    r = obj_from(bm, 'r', mr)
+    join([b, r], name)
+house('house_a', (.95, .92, .85), (.7, .2, .15))
+house('house_b', (.85, .88, .95), (.2, .3, .55))
+def tree():
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.08, depth=.5, location=(0, 0, .25)); t = bpy.context.active_object; t.data.materials.append(mat('trunk', (.4, .25, .12)))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.45, location=(0, 0, .8)); l = bpy.context.active_object; l.data.materials.append(mat('leaf', (.18, .45, .15), 0, .9))
+    join([t, l], 'tree')
+tree()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

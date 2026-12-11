@@ -521,27 +521,6 @@ def lander():
     join(parts, 'lander')
 lander()
 
-# ---------- 自由の女神（台座つき。高さ約9.5）
-def liberty():
-    cu = mat('copper', (.36, .62, .52), .3, .55); st = mat('pedestal', (.78, .74, .66), 0, .85); gd = mat('torch_gold', (1, .75, .2), .8, .3)
-    parts = [box((0, 0, .5), (4.2, 4.2, 1), st), box((0, 0, 1.6), (3, 3, 1.2), st), box((0, 0, 2.8), (2.3, 2.3, 1.2), st), box((0, 0, 3.55), (2.5, 2.5, .3), st)]
-    # 衣：loft は y 方向に積むので、x軸まわりに90度回して立てる
-    robe = obj_from(loft([(0, .95, .95, 0), (1.2, .8, .8, 0), (2.6, .62, .55, 0), (3.2, .58, .5, 0), (3.6, .45, .4, 0), (3.9, .22, .22, 0)], 14), 'robe', cu)
-    robe.rotation_euler = (math.pi/2, 0, 0); robe.location = (0, 0, 3.7); parts.append(robe)
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=10, radius=.32, location=(0, 0, 7.95)); h = bpy.context.active_object; h.data.materials.append(cu); parts.append(h)
-    for k in range(7):  # 冠のとげ
-        a = math.radians(-70 + k * 23.3)
-        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=.06, depth=.55, location=(.42*math.sin(a), -.42*math.cos(a), 8.25), rotation=(math.radians(-60)*math.cos(a), math.radians(60)*math.sin(a), 0))
-        c = bpy.context.active_object; c.data.materials.append(cu); parts.append(c)
-    parts.append(taper(.5, 0, .75, .1, 7.2, 9.0, .12, .1, cu))       # 掲げた右腕
-    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.16, depth=.4, location=(.77, .1, 9.15)); t = bpy.context.active_object; t.data.materials.append(cu); parts.append(t)
-    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=.18, depth=.45, location=(.77, .1, 9.55)); f = bpy.context.active_object; f.data.materials.append(gd); parts.append(f)
-    parts.append(taper(-.5, 0, -.6, -.25, 7.2, 6.3, .1, .09, cu))    # 左腕
-    parts.append(box((-.62, -.35, 6.4), (.12, .45, .7), cu))           # 銘板
-    for o in parts: shade_smooth(o, 45)
-    join(parts, 'liberty')
-liberty()
-
 # ---------- スフィンクス（横たわる獅子と人の頭。長さ約7・高さ約3.2、顔は +Y）
 def sphinx():
     m = mat('sphinx_stone', (.82, .68, .45), 0, .95); d = mat('sphinx_shade', (.7, .56, .36), 0, .95); parts = []
@@ -679,6 +658,213 @@ def smissile():
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.55); c = bpy.context.active_object; c.data.materials.append(g)
     join([t, c], 'pickup_s')
 smissile()
+
+# ================= 自由の女神（作り直し：星形の要塞・台座・衣のひだ・冠・松明・銘板） =================
+def fold_loft(sections, segs=32, folds=9, depth=.07, twist=.4):
+    """縦方向(z)に積む断面。半径に sin のひだを入れて衣のドレープを表現"""
+    bm = bmesh.new(); rings = []
+    for k, (z, rx, ry, ox, oy) in enumerate(sections):
+        f = depth * (1 - k / max(1, len(sections) - 1)) ** .6
+        ring = []
+        for i in range(segs):
+            th = 2 * math.pi * i / segs; m = 1 + f * math.sin(folds * th + z * twist) + f * .5 * math.sin(folds * 2.3 * th)
+            ring.append(bm.verts.new((ox + rx * m * math.cos(th), oy + ry * m * math.sin(th), z)))
+        rings.append(ring)
+    for a_, b_ in zip(rings, rings[1:]):
+        for i in range(segs): bm.faces.new((a_[i], a_[(i+1)%segs], b_[(i+1)%segs], b_[i]))
+    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
+    return bm
+def star_prism(n, r_out, r_in, h, z0, m):
+    bm = bmesh.new(); pts = []
+    for i in range(2 * n):
+        a = math.pi * i / n; r = r_out if i % 2 == 0 else r_in; pts.append((r * math.cos(a), r * math.sin(a)))
+    bot = [bm.verts.new((x, y, z0)) for x, y in pts]; top = [bm.verts.new((x, y, z0 + h)) for x, y in pts]
+    bm.faces.new(bot[::-1]); bm.faces.new(top)
+    for i in range(len(pts)): j = (i+1) % len(pts); bm.faces.new((bot[i], bot[j], top[j], top[i]))
+    return obj_from(bm, 'star', m)
+def liberty():
+    cu = mat('copper', (.38, .63, .53), .35, .5); cu2 = mat('copper_dark', (.27, .5, .42), .35, .55)
+    st = mat('pedestal', (.8, .76, .68), 0, .85); st2 = mat('pedestal_dark', (.62, .58, .52), 0, .9); gd = mat('torch_gold', (1, .78, .25), .9, .25)
+    fl = mat('flame', (1, .5, .1))
+    parts = [star_prism(11, 5.2, 3.6, .7, 0, st2), star_prism(11, 4.6, 3.2, .1, .7, st)]
+    # 台座：基部・胴・柱型・上部のコーニス
+    parts += [box((0, 0, 1.25), (3.4, 3.4, 1.1), st), box((0, 0, 1.85), (3.6, 3.6, .12), st2), box((0, 0, 2.9), (2.7, 2.7, 2.0), st)]
+    for sx in (1, -1):
+        for sy in (1, -1): parts.append(box((sx*1.25, sy*1.25, 2.9), (.3, .3, 2.0), st2))
+        for side in ((sx*1.37, 0), (0, sx*1.37)):
+            parts.append(box((side[0], side[1], 3.25), (.6 if side[0] == 0 else .08, .6 if side[1] == 0 else .08, .7), st2))
+    parts += [box((0, 0, 4.0), (3.0, 3.0, .18), st2), box((0, 0, 4.3), (2.3, 2.3, .45), st), box((0, 0, 4.55), (2.0, 2.0, .06), st2)]
+    z0 = 4.6
+    # 衣（下半身から胸まで）：ひだ入り
+    robe = obj_from(fold_loft([(z0, .78, .7, 0, 0), (z0+.6, .72, .64, 0, .03), (z0+1.5, .6, .52, 0, .05), (z0+2.3, .5, .42, 0, .04), (z0+2.75, .44, .36, 0, .02), (z0+3.1, .46, .34, 0, 0), (z0+3.4, .38, .3, 0, 0), (z0+3.6, .18, .16, 0, 0)], 36, 11, .09), 'robe', cu)
+    shade_smooth(robe, 60); parts.append(robe)
+    # 肩にかかるマント
+    cape = obj_from(fold_loft([(z0+2.2, .56, .5, -.02, -.06), (z0+2.9, .55, .46, -.02, -.05), (z0+3.35, .44, .38, 0, -.03), (z0+3.5, .2, .2, 0, 0)], 32, 7, .06), 'cape', cu2)
+    shade_smooth(cape, 60); parts.append(cape)
+    # 首と頭（顔の凹凸をすこし）
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=.12, depth=.3, location=(0, 0, z0+3.7)); n_ = bpy.context.active_object; n_.data.materials.append(cu); parts.append(n_)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=12, radius=.26, location=(0, 0, z0+4.0)); h = bpy.context.active_object; h.scale = (.9, 1, 1.15); h.data.materials.append(cu); shade_smooth(h, 80); parts.append(h)
+    bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=.05, depth=.12, location=(0, .27, z0+3.98), rotation=(-math.pi/2, 0, 0)); ns = bpy.context.active_object; ns.data.materials.append(cu); parts.append(ns)
+    bpy.ops.mesh.primitive_torus_add(major_radius=.27, minor_radius=.05, major_segments=20, minor_segments=6, location=(0, 0, z0+4.15)); cr = bpy.context.active_object; cr.data.materials.append(cu); parts.append(cr)
+    for k in range(7):  # 冠の7本の光線
+        a = math.radians(-75 + k * 25)
+        d = Vector((math.sin(a), math.cos(a), .75)).normalized()
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=.055, depth=.55, location=(0, 0, 0)); c = bpy.context.active_object
+        c.rotation_mode = 'QUATERNION'; c.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d)
+        c.location = Vector((0, 0, z0+4.2)) + d * .52; c.data.materials.append(cu); parts.append(c)
+    # 右腕：肩→肘→手を高く掲げる
+    sh, el, hd = (.38, 0, z0+3.3), (.62, .05, z0+4.15), (.66, .1, z0+5.05)
+    parts.append(taper(sh[0], sh[1], el[0], el[1], sh[2], el[2], .1, .085, cu)); parts.append(taper(el[0], el[1], hd[0], hd[1], el[2], hd[2], .085, .07, cu))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.07, depth=.5, location=(hd[0], hd[1], hd[2]+.2)); t = bpy.context.active_object; t.data.materials.append(cu); parts.append(t)
+    bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=.1, radius2=.2, depth=.22, location=(hd[0], hd[1], hd[2]+.55)); cup = bpy.context.active_object; cup.data.materials.append(cu); parts.append(cup)
+    bpy.ops.mesh.primitive_torus_add(major_radius=.24, minor_radius=.03, major_segments=16, minor_segments=4, location=(hd[0], hd[1], hd[2]+.62)); bal = bpy.context.active_object; bal.data.materials.append(cu); parts.append(bal)
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=.15, depth=.45, location=(hd[0], hd[1], hd[2]+.88)); f = bpy.context.active_object; f.data.materials.append(gd); parts.append(f)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.09, location=(hd[0], hd[1], hd[2]+1.0)); f2 = bpy.context.active_object; f2.data.materials.append(fl); parts.append(f2)
+    # 左腕と銘板（胸の前に斜めに抱える）
+    parts.append(taper(-.38, 0, -.5, .18, z0+3.25, z0+2.6, .095, .08, cu)); parts.append(taper(-.5, .18, -.3, .38, z0+2.6, z0+2.75, .08, .07, cu))
+    tab = box((-.45, .3, z0+2.95), (.12, .42, .75), cu2, rot=(math.radians(-15), math.radians(10), math.radians(20))); parts.append(tab)
+    for o in parts:
+        if o.type == 'MESH' and o not in (robe, cape, h): shade_smooth(o, 45)
+    join(parts, 'liberty')
+liberty()
+
+# ================= 日本：大仏・五重塔・城・桜 =================
+def daibutsu():
+    br = mat('bronze', (.32, .44, .38), .65, .45); br2 = mat('bronze_dark', (.24, .34, .3), .65, .5); st = mat('pedestal_dark', (.62, .58, .52))
+    parts = []
+    for k, (r, z, h) in enumerate([(6.2, .3, .6), (5.4, .85, .5), (4.8, 1.2, .3)]):  # 蓮台
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r, depth=h, location=(0, 0, z)); c = bpy.context.active_object; c.data.materials.append(st if k == 0 else br2); parts.append(c)
+    for k in range(16):  # 蓮の花びら
+        a = k * math.pi / 8
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=1, location=(4.9*math.cos(a), 4.9*math.sin(a), 1.25)); pe = bpy.context.active_object
+        pe.scale = (.5, 1.1, .35); pe.rotation_euler = (0, 0, a + math.pi/2); pe.data.materials.append(br2); parts.append(pe)
+    def ell(loc, sc, m=br, seg=24):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=seg//2, radius=1, location=loc); o = bpy.context.active_object; o.scale = sc; o.data.materials.append(m); parts.append(o); return o
+    ell((0, .4, 2.3), (4.4, 3.0, 1.3))                 # 組んだ脚
+    ell((-1.6, 1.8, 2.5), (1.4, .9, .55)); ell((1.6, 1.8, 2.5), (1.4, .9, .55))   # 膝
+    ell((0, .2, 4.9), (2.7, 1.9, 2.9))                 # 胴
+    ell((0, -.2, 6.2), (3.1, 2.0, 1.4), br2)           # 肩と衣
+    ell((0, 1.7, 3.1), (1.3, .7, .5), br2)             # 法界定印の手
+    ell((0, .3, 8.0), (1.55, 1.6, 1.85))               # 頭
+    ell((0, .2, 9.7), (.85, .85, .7))                  # 肉髻
+    for s in (1, -1): ell((s*1.55, .3, 7.6), (.3, .45, 1.1), br2)   # 長い耳
+    for zr in range(5):  # 螺髪（巻き毛）
+        z = 8.4 + zr * .32; rr = math.sqrt(max(0, 1 - ((z - 8.0) / 1.9) ** 2)) * 1.55
+        n = max(6, int(rr * 9))
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.17, location=(rr*math.cos(a), .3 + rr*1.03*math.sin(a), z)); c = bpy.context.active_object; c.data.materials.append(br2); parts.append(c)
+    ell((0, 1.85, 7.85), (.2, .3, .4))                 # 鼻
+    ell((0, 1.78, 8.55), (.09, .05, .09), mat('torch_gold', (1, .78, .25)))   # 白毫
+    for s in (1, -1): ell((s*.55, 1.65, 8.2), (.35, .08, .08), br2)  # 伏せた目
+    o = join(parts, 'daibutsu'); shade_smooth(o, 50)
+daibutsu()
+
+def jp_roof(w, z, m, lift=.35):
+    """反りのある瓦屋根（四隅が少し上がる）"""
+    bm = bmesh.new(); h = w * .22
+    e = [bm.verts.new((sx*w/2, sy*w/2, z + lift*.3)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    mid = [bm.verts.new((sx*w/2*.98, sy*w/2*.98, z)) for sx, sy in ((0, -1), (1, 0), (0, 1), (-1, 0))]
+    top = [bm.verts.new((sx*w*.18, sy*w*.18, z + h)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for i in range(4):
+        j = (i+1) % 4
+        bm.faces.new((e[i], mid[i], top[i])); bm.faces.new((mid[i], e[j], top[j])); bm.faces.new((mid[i], top[j], top[i]))
+    bm.faces.new(top); bm.faces.new([e[0], mid[3], e[3], mid[2], e[2], mid[1], e[1], mid[0]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj_from(bm, 'roof', m)
+def pagoda():
+    wood, wall, roof, gold = mat('pagoda_red', (.62, .16, .1), 0, .7), mat('pagoda_wall', (.92, .88, .78), 0, .8), mat('kawara', (.2, .22, .25), .3, .6), mat('torch_gold', (1, .78, .25))
+    parts = [box((0, 0, .25), (4.4, 4.4, .5), mat('pedestal_dark', (.62, .58, .52)))]
+    z = .5
+    for k in range(5):
+        w = 3.0 - k * .32
+        parts.append(box((0, 0, z + .55), (w, w, 1.1), wood))
+        for s in (1, -1): parts.append(box((0, s*(w/2 + .01), z + .55), (w*.5, .02, .7), wall)); parts.append(box((s*(w/2 + .01), 0, z + .55), (.02, w*.5, .7), wall))
+        parts.append(jp_roof(w + 2.0, z + 1.1, roof))
+        z += 1.55
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=.08, depth=3.2, location=(0, 0, z + 1.4)); sp = bpy.context.active_object; sp.data.materials.append(gold); parts.append(sp)
+    for k in range(9):
+        bpy.ops.mesh.primitive_torus_add(major_radius=.25, minor_radius=.05, major_segments=12, minor_segments=4, location=(0, 0, z + .5 + k * .22)); r = bpy.context.active_object; r.data.materials.append(gold); parts.append(r)
+    join(parts, 'pagoda')
+pagoda()
+
+def jcastle():
+    stn, white, roof, gold, dark = mat('ishigaki', (.55, .53, .5), 0, .95), mat('castle_white', (.96, .96, .94), 0, .7), mat('castle_roof', (.28, .36, .38), .3, .5), mat('torch_gold', (1, .78, .25)), mat('wall_window', (.1, .08, .06))
+    parts = [taper(0, 0, 0, 0, 0, 2.2, 3.4, 2.7, stn)]   # 石垣
+    z = 2.2; w = 5.0
+    for k in range(4):
+        parts.append(box((0, 0, z + .55), (w, w * .8, 1.1), white))
+        for s in (1, -1):
+            for i in range(3): parts.append(box(((i - 1) * w * .28, s * (w * .4 + .01), z + .6), (.25, .02, .3), dark))
+        parts.append(jp_roof(w + .9, z + 1.1, roof, .25))
+        if k in (1, 2):  # 千鳥破風（三角の妻）
+            for s in (1, -1):
+                bm = bmesh.new(); a_ = [bm.verts.new((x, s*(w*.45+.35), z + 1.1 + y)) for x, y in ((-.9, 0), (.9, 0), (0, .8))]
+                b_ = [bm.verts.new((x, s*(w*.25), z + 1.1 + y)) for x, y in ((-.9, 0), (.9, 0), (0, .8))]
+                bm.faces.new(a_); bm.faces.new(b_[::-1]); bm.faces.new((a_[0], a_[2], b_[2], b_[0])); bm.faces.new((a_[1], b_[1], b_[2], a_[2]))
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces); parts.append(obj_from(bm, 'gab', roof))
+        z += 1.45; w *= .78
+    for s in (1, -1):  # 鯱
+        bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=.18, depth=.6, location=(s*.9, 0, z + .3)); c = bpy.context.active_object; c.data.materials.append(gold); parts.append(c)
+    join(parts, 'jcastle')
+jcastle()
+
+def sakura():
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.1, depth=.7, location=(0, 0, .35)); t = bpy.context.active_object; t.data.materials.append(mat('trunk', (.4, .25, .12)))
+    parts = [t]
+    for k in range(5):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=random.uniform(.35, .5), location=(random.uniform(-.4, .4), random.uniform(-.4, .4), random.uniform(.85, 1.2)))
+        l = bpy.context.active_object; l.data.materials.append(mat('sakura_pink', (1, .72, .82), 0, .8)); parts.append(l)
+    join(parts, 'sakura')
+sakura()
+
+# ================= 北極：氷の山・氷山 =================
+def ice_peak():
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=False, segments=10, radius1=1, radius2=0, depth=1)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
+    for v in bm.verts:
+        v.co.z += .5; h = v.co.z
+        if .02 < h < .98:
+            r = Vector((v.co.x, v.co.y, 0))
+            if r.length > 1e-4: v.co += r.normalized() * random.uniform(-.18, .12) * (1 - h)
+            v.co.z += random.uniform(-.05, .05)
+    o = obj_from(bm, 'ice_peak')
+    for n, c in (('ice_deep', (.45, .62, .78)), ('ice_mid', (.7, .84, .95)), ('m_snow', (.95, .97, 1))): o.data.materials.append(mat(n, c, .1, .35))
+    for pl in o.data.polygons:
+        pl.material_index = 2 if pl.center.z > .55 or pl.normal.z > .55 else (1 if pl.center.z > .2 else 0)
+ice_peak()
+def iceberg():
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1)
+    for v in bm.verts:
+        v.co.x *= random.uniform(.8, 1.3); v.co.y *= random.uniform(.8, 1.3)
+        v.co.z = max(-.4, min(.55, v.co.z * .8)) + random.uniform(-.05, .05)
+    o = obj_from(bm, 'iceberg'); o.data.materials.append(mat('ice_mid', (.7, .84, .95))); o.data.materials.append(mat('m_snow', (.95, .97, 1)))
+    for pl in o.data.polygons: pl.material_index = 1 if pl.normal.z > .7 else 0
+iceberg()
+
+# ================= ラスボス：氷の巨神（エイ型の巨大機。機首 +Y、全長約46・翼幅約64） =================
+def lastboss():
+    hull, dark, ice, core = mat('lb_hull', (.78, .86, .95), .7, .25), mat('lb_dark', (.12, .16, .24), .8, .3), mat('lb_ice', (.55, .85, 1), .1, .05, emit=(.2, .5, .9)), mat('lb_core', (.3, .8, 1), emit=(.3, .8, 1))
+    parts = []
+    body = obj_from(loft([(24, .4, .4, 0), (18, 5, 2.4, 0), (6, 9, 4.2, .4), (-8, 9.5, 4.4, .6), (-18, 6, 3, .8), (-23, 2.5, 1.6, .9)], 24), 'lbb', hull); shade_smooth(body, 35); parts.append(body)
+    for o in wing(32, 22, 6, 18, 1.4, 10, 0, .05): o.data.materials.append(hull); parts.append(o)
+    for o in wing(16, 10, 3, 9, .8, -6, .6, .12): o.data.materials.append(dark); parts.append(o)
+    for s in (1, -1):  # 尾
+        parts.append(taper(s*3, -18, s*6, -36, .5, 1.5, .9, .3, dark))
+        for k in range(6):  # 翼の氷の結晶
+            x = s*(6 + k*4.2); y = 6 - k*3.2
+            bpy.ops.mesh.primitive_cone_add(vertices=5, radius1=.9, depth=4 + k*.6, location=(x, y, 2.6 + k*.25)); c = bpy.context.active_object
+            c.rotation_euler = (random.uniform(-.3, .1), s*random.uniform(.1, .4), 0); c.data.materials.append(ice); parts.append(c)
+        for y in (-14, -9):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=2, depth=4, location=(s*7, y-4, 0), rotation=(math.pi/2, 0, 0)); e = bpy.context.active_object; e.data.materials.append(dark); parts.append(e)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=1.6, depth=.4, location=(s*7, y-6.1, 0), rotation=(math.pi/2, 0, 0)); g = bpy.context.active_object; g.data.materials.append(core); parts.append(g)
+    for k in range(5):  # 背中の結晶の尾根
+        bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=1.4, depth=5 - k*.5, location=(0, 8 - k*5, 5.5)); c = bpy.context.active_object; c.data.materials.append(ice); parts.append(c)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=3.4, location=(0, 17, .2)); c = bpy.context.active_object; c.data.materials.append(core); parts.append(c)
+    for s in (1, -1):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1.5, location=(s*10, 4, -2.4)); t = bpy.context.active_object; t.scale.z = .6; t.data.materials.append(dark); parts.append(t)
+    join(parts, 'lastboss')
+lastboss()
 
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

@@ -416,7 +416,33 @@ function enemyShoot(from,to,spd,spread=0,home=0){const v=V().subVectors(to,from)
  const core=new THREE.Mesh(sph,home?orbCore:ebCore),glow=new THREE.Mesh(sph,home?orbMat:ebMat),tail=new THREE.Mesh(coneG,home?orbMat:ebMat);
  if(home){core.scale.setScalar(.8);glow.scale.setScalar(2.2);tail.scale.set(1.3,4.5,1.3)}else{core.scale.set(.32,.32,1.3);glow.scale.set(.85,.85,2);tail.scale.set(.6,4,.6)}
  tail.rotation.x=-Math.PI/2;tail.position.z=home?-2.6:-2.4;b.add(glow,tail,core);S.add(b);eb.push({m:b,v,t:0,home,glow})}
-function hurt(e,n,pos,quiet){if(e.hp<=0)return;e.hp-=n;if(!quiet||Math.random()<.15)boom(pos,.8,0xffdd00);if(e.hp<=0){score+=e.pts;boom(e.m.position,e.kind==='bomber'?14:e.kind==='heli'?6:4);if(Math.random()<DROP[e.kind])dropPickup(e.m.position);if(Math.random()<GOLD[e.kind])dropPickup(e.m.position.clone().add(V(6,0,0)),1)}}
+// ---- リアルな爆発：閃光・火の玉・黒煙・煙を引く破片・火花・衝撃波
+function blobTex(soft,noise){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+ for(let k=0;k<(noise?14:1);k++){const cx=64+(noise?rnd(-22,22):0),cy=64+(noise?rnd(-22,22):0),r=noise?rnd(26,44):62;const g=x.createRadialGradient(cx,cy,0,cx,cy,r);
+  g.addColorStop(0,`rgba(255,255,255,${noise?.5:1})`);g.addColorStop(soft,`rgba(255,255,255,${noise?.25:.5})`);g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
+ return new THREE.CanvasTexture(c)}
+const FIRET=blobTex(.35,true),SMOKET=blobTex(.5,true),SPARKT=blobTex(.15,false),debG=new THREE.BoxGeometry(1,.4,.7),debM=new THREE.MeshStandardMaterial({color:0x2a2622,roughness:.9,metalness:.3});
+const ringMatX=new THREE.MeshBasicMaterial({color:0xffe0b0,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,map:null}),ringG=new THREE.RingGeometry(.8,1,48);
+let parts=[];
+function spr(tex,col,add,pos,v,s0,s1,life,op=1,drag=1.5){const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:col,transparent:true,depthWrite:false,opacity:op,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,rotation:rnd(0,6)}));
+ m.position.copy(pos);m.scale.setScalar(s0);S.add(m);parts.push({m,v,s0,s1,life,op,t:0,drag,fire:add&&tex===FIRET});return m}
+function explode(pos,s=1,vz=0){const c=pos.clone(),base=V(0,0,vz);
+ spr(SPARKT,0xfff4d0,1,c,base.clone(),s*6,s*14,.18);// 閃光
+ for(let k=0;k<10;k++){const d=V(rnd(-1,1),rnd(-.6,1),rnd(-1,1)).normalize();spr(FIRET,0xffd27a,1,c.clone().addScaledVector(d,s*rnd(0,1.2)),d.multiplyScalar(s*rnd(4,12)).add(base),s*rnd(1.5,2.5),s*rnd(4,6.5),rnd(.45,.9))}
+ for(let k=0;k<9;k++){const d=V(rnd(-1,1),rnd(-.2,1),rnd(-1,1)).normalize();spr(SMOKET,k%3?0x2b2722:0x55504a,0,c.clone().addScaledVector(d,s*rnd(.5,1.5)),d.multiplyScalar(s*rnd(2,5)).add(V(0,s*2,vz*.6)),s*rnd(2,3),s*rnd(7,11),rnd(1.6,2.8),.75,.8)}
+ for(let k=0;k<14;k++){const d=V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize();spr(SPARKT,0xffc860,1,c.clone(),d.multiplyScalar(s*rnd(25,55)).add(base),s*.5,s*.15,rnd(.3,.6),1,.3)}
+ for(let k=0;k<Math.round(6+s*2);k++){const m=new THREE.Mesh(debG,debM);m.scale.setScalar(s*rnd(.25,.7));m.position.copy(c);S.add(m);
+  parts.push({m,deb:1,v:V(rnd(-1,1),rnd(-.3,1.2),rnd(-1,1)).normalize().multiplyScalar(s*rnd(12,28)).add(base),av:V(rnd(-9,9),rnd(-9,9),rnd(-9,9)),life:rnd(1.2,2.2),t:0,puff:0,s})}
+ const r=new THREE.Mesh(ringG,ringMatX.clone());r.position.copy(c);r.lookAt(C.position);r.scale.setScalar(s);S.add(r);parts.push({m:r,ring:1,s,life:.45,t:0,v:base.clone()})}
+function updateParts(dt){parts=parts.filter(q=>{q.t+=dt;const k=q.t/q.life,m=q.m;
+ if(q.deb){q.v.y-=30*dt;m.position.addScaledVector(q.v,dt);m.rotation.x+=q.av.x*dt;m.rotation.y+=q.av.y*dt;m.rotation.z+=q.av.z*dt;
+  q.puff-=dt;if(q.puff<=0&&k<.8){q.puff=.04;spr(SMOKET,0x3a3632,0,m.position,V(0,1,0),q.s*.6,q.s*2.2,.9,.55);if(k<.4)spr(FIRET,0xff9a40,1,m.position,V(),q.s*.6,q.s*.2,.25)}
+  if(m.position.y<0){m.position.y=0;q.v.multiplyScalar(.3);q.v.y=Math.abs(q.v.y)}}
+ else if(q.ring){m.position.addScaledVector(q.v,dt);m.scale.setScalar(q.s*(1+k*11));m.material.opacity=.3*(1-k)*(1-k)}
+ else{m.position.addScaledVector(q.v,dt);q.v.multiplyScalar(Math.max(0,1-q.drag*dt));m.scale.setScalar(q.s0+(q.s1-q.s0)*(1-Math.pow(1-k,2)));
+  m.material.opacity=q.op*(k<.1&&!q.fire?k/.1:1)*Math.pow(1-k,q.fire?1.4:1.1);if(q.fire)m.material.color.setRGB(1,.85-.5*k,.5-.45*k)}
+ if(k>=1){S.remove(m);if(!q.deb)m.material.dispose();return false}return true})}
+function hurt(e,n,pos,quiet){if(e.hp<=0)return;e.hp-=n;if(!quiet||Math.random()<.15)boom(pos,.8,0xffdd00);if(e.hp<=0){score+=e.pts;explode(e.m.position,e.kind==='bomber'?4:e.kind==='heli'||e.kind==='minisub'?1.8:1.3,e.kind==='jet'||e.kind==='shark'?-speed*.3:-speed*.8);if(Math.random()<DROP[e.kind])dropPickup(e.m.position);if(Math.random()<GOLD[e.kind])dropPickup(e.m.position.clone().add(V(6,0,0)),1)}}
 
 // ---- ボス5体（6000mごと）。巨大で画面からはみ出し、右半分→左半分→後部→前部の順にエリアごとに戦う
 // parts: [中心x,y,z, 半幅,半高,半奥行]（モデルの単位）。AREAS: エリア名と、そのとき自機に向けるボスの向き
@@ -448,7 +474,7 @@ function bossHit(x,y,z,r=0){if(!boss||boss.dying)return false;const c=areaCenter
  return Math.abs(x-c.x)<h.x+r&&Math.abs(y-c.y)<h.y+r&&Math.abs(z-c.z)<h.z+r}
 function hurtBoss(n,pos,quiet){const b=boss;if(!b||b.dying)return;b.php-=n;if(!quiet||Math.random()<.2)boom(pos,1.5,0xffdd00);
  if(b.php>0)return;
- const c=areaCenter(b),a=b.def.parts[b.area];for(let k=0;k<8;k++)boom(c.clone().add(V(rnd(-30,30),rnd(-15,15),rnd(-30,30))),rnd(8,16));
+ const c=areaCenter(b),a=b.def.parts[b.area];for(let k=0;k<6;k++)explode(c.clone().add(V(rnd(-30,30),rnd(-15,15),rnd(-30,30))),rnd(4,7),-speed);
  b.fires.push(V(a[0],a[1],a[2]));score+=5000;dropPickup(c.clone().add(V(0,0,80)));dropPickup(c.clone().add(V(20,0,90)),1);
  b.area++;
  if(b.area>=b.def.parts.length){b.area--;b.dying=3;reticle.visible=false;score+=20000*(b.idx+1);ammo=MAXAMMO;superAmmo=Math.min(MAXSUPER,superAmmo+1);hp=100;if(b.def.next)goStage(b.def.next);return}
@@ -589,7 +615,7 @@ const FWD=V(0,0,-1);
 let run=false,lives=5,deadT=0,score=0,hp=100,speed=70,fireCd=0,spawnCd=2,curZone=-1,inv=0;
 function reset(){for(const s of segs)S.remove(s.g);segs=[];nextZ=0;segIdx=0;
  [...bullets,...eb,...missiles].forEach(b=>S.remove(b.m));enemies.forEach(e=>S.remove(e.m));if(boss)S.remove(boss.m);boss=null;$('boss').hidden=true;
- [...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;seq=[{st:0,at:0,off:0}];usedSt=new Set();spaceT=aurT=laserT=0;trans=null;sea.reset();allies.forEach(a=>S.remove(a.m));allies=[];allyCd=20;earthT=bhT=0;
+ parts.forEach(q=>S.remove(q.m));parts=[];[...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;seq=[{st:0,at:0,off:0}];usedSt=new Set();spaceT=aurT=laserT=0;trans=null;sea.reset();allies.forEach(a=>S.remove(a.m));allies=[];allyCd=20;earthT=bhT=0;
  P.position.set(0,12,0);tx=0;ty=12;gapX=0;bomberCd=25;nextBoss=3000;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
 function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;clearTimeout(showZone.t);showZone.t=setTimeout(()=>z.style.opacity=0,2200)}
 function dmg(n){if(inv>0||deadT>0)return;hp-=n;inv=.4;boom(P.position,1.5,0xffffff);if(hp<=0)die()}
@@ -704,7 +730,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
    else{// 爆撃機：ゆっくり向かってきて3方向弾
     m.position.z=p.z-Math.max(90,(e.dist-=25*dt));if(e.life>22)e.dist-=60*dt;m.position.x+=Math.sin(e.ph*.4)*6*dt;m.rotation.z=Math.sin(e.ph*.4)*.08;
     if(e.cd<=0&&e.dist<300){e.cd=1.6;for(const a of[-.18,0,.18])enemyShoot(m.position,aim,80,a)}}
-   if(e.hp>0&&m.position.distanceTo(p)<e.r+1){if(e.kind==='bomber'){dmg(100)}else{e.hp=0;boom(m.position,4);dmg(35)}}
+   if(e.hp>0&&m.position.distanceTo(p)<e.r+1){if(e.kind==='bomber'){dmg(100)}else{e.hp=0;explode(m.position,1.5,-speed*.8);dmg(35)}}
    const gone=e.hp<=0||m.position.z>p.z+30;if(gone)S.remove(m);return!gone});
   // ボスの動き：いま戦うエリアが自機の前に来るよう、向きと位置を合わせる
   if(boss){const b=boss,m=b.m;b.life+=dt;b.ph+=dt;m.position.z-=speed*dt;
@@ -712,8 +738,8 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
    m.updateMatrixWorld();
    for(const f of b.fires)if(Math.random()<dt*6){const w=m.localToWorld(f.clone());boom(w.add(V(rnd(-10,10),rnd(0,8),rnd(-10,10))),rnd(4,9),Math.random()<.5?0x555555:0xff7722,3,1)}
    if(b.dying>0){b.dying-=dt;m.position.y-=14*dt;m.rotation.z+=dt*.2;
-    if(Math.random()<dt*16)boom(m.position.clone().add(V(rnd(-120,120),rnd(-20,20),rnd(-120,120))),rnd(8,18));
-    if(b.dying<=0){boom(m.position,50);S.remove(m);boss=null;$('boss').hidden=true;if(b.def.sea)seaMode=false;
+    if(Math.random()<dt*7)explode(m.position.clone().add(V(rnd(-120,120),rnd(-20,20),rnd(-120,120))),rnd(4,9),-speed);
+    if(b.dying<=0){for(let k=0;k<5;k++)explode(m.position.clone().add(V(rnd(-40,40),rnd(-10,10),rnd(-40,40))),rnd(10,16),-speed);S.remove(m);boss=null;$('boss').hidden=true;if(b.def.sea)seaMode=false;
      const last=b.idx===NBOSS-1;showZone(last?'🏆 ラスボス撃破！ゲームクリア！':`🎉 ${b.def.name} 撃破！ +${20000*(b.idx+1)}`);if(last){banner('ALL CLEAR');setTimeout(ending,3500)}}}
    else{let dr=(b.def.multi?AREAS[b.area][1]:Math.PI)-m.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));m.rotation.y+=dr*Math.min(1,dt*1.3);
     m.updateMatrixWorld();const c=areaCenter(b);
@@ -740,7 +766,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   $('hp').firstChild.style.background=hp>50?'#4f4':hp>25?'#fc3':'#f44';$('ammo').textContent=$('ammo2').textContent=ammo;$('sammo').textContent=$('sammo2').textContent=superAmmo;
   if(alive)P.visible=inv<=0||Math.floor(inv*20)%2===0;$('lives').textContent='✈×'+lives+(allies.length?'　味方×'+allies.length:'');
  }
- fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*f.grow));f.m.material.opacity=Math.max(0,1-f.t/f.life);if(f.t>f.life){S.remove(f.m);f.m.material.dispose();return false}return true});
+ updateParts(dt);fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*f.grow));f.m.material.opacity=Math.max(0,1-f.t/f.life);if(f.t>f.life){S.remove(f.m);f.m.material.dispose();return false}return true});
  if(run){if(introT>0){introT-=dt;const k=Math.min(1,dt*2.6);C.position.lerp(V(p.x,p.y+5,p.z+16),k);C.lookAt(p.x,p.y+1,p.z-30*(1-introT/1.8))}
   else{C.position.x+=(p.x-C.position.x)*Math.min(1,dt*8);C.position.y=p.y+5;C.position.z=p.z+16;C.lookAt(C.position.x*.5+p.x*.5,p.y+1,p.z-30)}}
  sun.position.set(p.x+50,100,p.z+30);sun.target.position.copy(p);

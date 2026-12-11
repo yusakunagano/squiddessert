@@ -6,15 +6,17 @@
 <title>3D ボクシング</title>
 <meta name="description" content="一人称視点で戦う3Dボクシングゲーム。">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;touch-action:none}
 body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff}
 #hud{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:flex;gap:12px;align-items:center;pointer-events:none}
 .bar{flex:1}.bar label{font-size:12px;font-weight:700}
-.bar .o{height:14px;background:#333;border:2px solid #fff;border-radius:7px;overflow:hidden;margin-top:3px}
+.bar .o{height:12px;background:#2a1208;border:2px solid #c9b9a0;overflow:hidden;margin-top:4px;box-shadow:0 0 0 1px #000}
+.bar label{font-family:'Russo One',system-ui;letter-spacing:.06em;text-shadow:0 2px 0 #000;font-size:13px}
 .bar .i{height:100%;width:100%;transition:width .15s}
-#php .i{background:#3c9}#ohp .i{background:#e44}#pst .i{background:#fc3}
-#round{font-weight:900;font-size:18px;text-align:center;min-width:80px}
+#php .i,#ohp .i{background:linear-gradient(#ff8a3a,#e8400c 60%,#b82800)}#pst .i{background:#fc3}
+#round{font-family:'Russo One',system-ui;font-size:15px;line-height:1.25;text-align:center;min-width:86px;color:#e9e2d0;text-shadow:0 2px 0 #000;border-bottom:2px solid #c9b9a0;padding-bottom:3px}
 #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(0,0,0,.6);padding:16px}
 #msg h1{font-size:44px;margin-bottom:10px}#msg p{line-height:1.7;margin-bottom:16px;max-width:460px}
 #msg button{font-size:20px;padding:12px 32px;border:0;border-radius:30px;background:#e44;color:#fff;font-weight:700;cursor:pointer}
@@ -40,8 +42,8 @@ body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff
 </head>
 <body>
 <div id="hud">
-  <div class="bar" id="php"><label>あなた</label><div class="o"><div class="i"></div></div></div>
-  <div id="round">R1<br><span id="time">60</span></div>
+  <div class="bar" id="php"><label>YOU</label><div class="o"><div class="i"></div></div></div>
+  <div id="round">ROUND1<br><span id="time">01:00</span></div>
   <div class="bar" id="ohp"><label style="float:right" id="oname">相手</label><div class="o" style="clear:both"><div class="i" style="margin-left:auto"></div></div></div>
 </div>
 <div id="hud2" style="position:fixed;top:56px;left:16px;width:30%;pointer-events:none"><div class="bar" id="pst"><label>スタミナ</label><div class="o" style="height:8px"><div class="i"></div></div></div></div>
@@ -60,7 +62,7 @@ const R=THREE;
 const renderer=new R.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=R.PCFSoftShadowMap;renderer.outputEncoding=R.sRGBEncoding;renderer.toneMapping=R.ACESFilmicToneMapping;renderer.toneMappingExposure=.75;document.body.prepend(renderer.domElement);
-const scene=new R.Scene();scene.background=new R.Color(0x030305);scene.fog=new R.Fog(0x030305,9,26);
+const scene=new R.Scene();scene.background=new R.Color(0x030305);scene.fog=new R.Fog(0x050407,6,19);
 const camera=new R.PerspectiveCamera(70,innerWidth/innerHeight,0.05,100);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
@@ -194,8 +196,8 @@ const hairG=new R.SphereGeometry(.115,20,10,0,6.28,0,1.4);
 const mk=(g,m)=>{const im=new R.InstancedMesh(g,m,g===armG?CN*2:CN);im.instanceMatrix.setUsage(R.DynamicDrawUsage);scene.add(im);return im};
 const cTorso=mk(torsoG,M(0xffffff,{roughness:.8})),cHead=mk(headG,M(0xffffff,{roughness:.6})),cHair=mk(hairG,M(0xffffff,{roughness:.9})),cArm=mk(armG,M(0xffffff,{roughness:.7}));
 const skinTones=[0xf1c9a5,0xe0ac69,0xc68642,0x8d5524,0xffdbac],shirt=[0xd03030,0x3050d0,0xeeeeee,0x222222,0xe0c030,0x30a050,0x8040b0,0xff7f30];
-crowdN.forEach((c,i)=>{const sk=new R.Color(skinTones[i%5]);cTorso.setColorAt(i,new R.Color(shirt[(i*7)%8]));cHead.setColorAt(i,sk);cHair.setColorAt(i,new R.Color([0x111111,0x3a2412,0x6b4a2a,0xb08a50,0x555555][(i*3)%5]));
- const sc=new R.Color(shirt[(i*7)%8]);cArm.setColorAt(i*2,sc);cArm.setColorAt(i*2+1,sc)});
+crowdN.forEach((c,i)=>{const sk=new R.Color(skinTones[i%5]).multiplyScalar(.6);cTorso.setColorAt(i,new R.Color(shirt[(i*7)%8]).multiplyScalar(.5));cHead.setColorAt(i,sk);cHair.setColorAt(i,new R.Color([0x111111,0x3a2412,0x6b4a2a,0xb08a50,0x555555][(i*3)%5]));
+ const sc=new R.Color(shirt[(i*7)%8]).multiplyScalar(.5);cArm.setColorAt(i*2,sc);cArm.setColorAt(i*2+1,sc)});
 const flashes=[];for(let i=0;i<14;i++){const f=new R.Mesh(new R.SphereGeometry(.06,8,8),new R.MeshBasicMaterial({color:0xffffff}));f.visible=false;scene.add(f);flashes.push(f)}
 const _m=new R.Matrix4(),_m2=new R.Matrix4(),_q=new R.Quaternion(),_v=new R.Vector3(),_s=new R.Vector3(1,1,1),_e=new R.Euler();
 let excite=0;
@@ -215,13 +217,13 @@ const crowdLight=new R.HemisphereLight(0xffeedd,0x332222,.12);scene.add(crowdLig
 // ---------- player gloves + forearms (attached to camera), orthodox: left lead ----------
 scene.add(camera);
 const pskin=new R.MeshPhysicalMaterial({color:0xb07a55,roughness:.45,clearcoat:.3,clearcoatRoughness:.4});
-const pG=[-1,1].map(s=>{const g=new R.Group();const gl=makeGlove(0x0b3fb8,.55);gl.rotation.y=Math.PI;if(s<0)gl.scale.x=-1;g.add(gl);
+const pG=[-1,1].map(s=>{const g=new R.Group();const gl=makeGlove(0x0b3fb8,.78);gl.rotation.y=Math.PI;if(s<0)gl.scale.x=-1;g.add(gl);
  const fa=new R.Mesh(armLathe([[.041,-.5],[.043,-.38],[.05,-.15],[.06,.12],[.062,.3],[.056,.5]]),pskin);camera.add(fa);
  const elb=blob(.058,pskin,1,1,1);camera.add(elb);
  camera.add(g);return{g,s,fa,elb,t:0,type:null,pos:new R.Vector3(),rot:0,ek:0}});
 // rest poses (camera space): lead left forward, rear right by chin
-const REST=[new R.Vector3(-.12,-.19,-.5),new R.Vector3(.15,-.22,-.37)];
-const GUARD=[new R.Vector3(-.06,-.04,-.32),new R.Vector3(.07,-.05,-.26)];
+const REST=[new R.Vector3(-.2,-.25,-.5),new R.Vector3(.23,-.29,-.42)];
+const GUARD=[new R.Vector3(-.09,-.08,-.36),new R.Vector3(.1,-.09,-.32)];
 
 // opponent ladder
 // fictional fighters whose styles nod to legendary boxers
@@ -243,7 +245,7 @@ let OP=null;
 const S={level:1,pz:0,wx:0,wy:0,php:100,ohp:100,st:100,round:1,time:60,running:false,guard:false,low:false,dodge:0,dodgeT:0,combo:0,comboT:0,oppKD:0,px:0,hold:0,lowAmt:0,twist:0};
 const O={bz:-.02,z:-.02,state:'idle',t:0,arm:1,next:1.5,stun:0,guard:0,gLow:false,sway:0,sx:0,x:0,hitT:0,kind:'jab',st:100,bodyHits:0,hitPart:'face'};
 const $=id=>document.getElementById(id);
-function hud(){$('php').querySelector('.i').style.width=S.php+'%';$('ohp').querySelector('.i').style.width=S.ohp+'%';$('pst').querySelector('.i').style.width=S.st+'%';$('round').firstChild.textContent='R'+S.round;$('time').textContent=Math.ceil(S.time);$('aim').textContent=S.low?'▼ ボディ狙い':'顔狙い'}
+function hud(){$('php').querySelector('.i').style.width=S.php+'%';$('ohp').querySelector('.i').style.width=S.ohp+'%';$('pst').querySelector('.i').style.width=S.st+'%';$('round').firstChild.textContent='ROUND'+S.round;{const t=Math.max(0,Math.ceil(S.time));$('time').textContent='0'+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};$('aim').textContent=S.low?'▼ ボディ狙い':'顔狙い'}
 function flash(c,a){const f=$('flash');f.style.background=c;f.style.transition='none';f.style.opacity=a;requestAnimationFrame(()=>{f.style.transition='opacity .35s';f.style.opacity=0})}
 function pop(t){const c=$('combo');c.textContent=t;c.style.opacity=1;clearTimeout(pop.h);pop.h=setTimeout(()=>c.style.opacity=0,700)}
 let shake=0;
@@ -392,12 +394,12 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  const foot=Math.abs(Math.sin(tt*4.2))*.022,fz=Math.sin(tt*1.25)*.07+Math.sin(tt*.53)*.04;
  const cx=S.px+dx+Math.sin(tt*.9)*.03,cy=1.68+(S.upY||0)+foot+bob*.5-(S.guard?.05:0)-Math.abs(dx)*.3-S.lowAmt*.28;
  camera.position.set(cx+(Math.random()-.5)*shake*.3,cy+(Math.random()-.5)*shake*.3,1.1+S.pz+fz-st*.1-(pG[0].type||pG[1].type?.05:0));
- camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.66-S.lowAmt*.5,(O.z||0)-.6);S.kY=(S.kY||0)*Math.exp(-dt*6);S.kP=(S.kP||0)*Math.exp(-dt*6);camera.rotateY(S.twist+S.kY);camera.rotateX(S.kP);camera.rotateZ(-dx*.7-S.kY*.5);
+ camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.58-S.lowAmt*.5,(O.z||0)-.6);S.kY=(S.kY||0)*Math.exp(-dt*6);S.kP=(S.kP||0)*Math.exp(-dt*6);camera.rotateY(S.twist+S.kY);camera.rotateX(S.kP);camera.rotateZ(-dx*.7-S.kY*.5);
  // player gloves (smoothed)
  pG.forEach((g,i)=>{const base=(S.guard?GUARD[i]:REST[i]).clone();base.y+=Math.sin(tt*3+i)*.008;let rz=0,rx=0;
   if(g.type){const p=PUNCH[g.type];g.t+=dt;const u=Math.min(1,g.t/p.dur),k=u<.4?1-Math.pow(1-u/.4,3):1-ease((u-.4)/.6);
-   if(g.type==='jab'){base.add(V(.07*k,.17*k,-.52*k));rz=-k*1.2}
-   else if(g.type==='straight'){base.add(V(-.19*k,.2*k,-.68*k));rz=k*1.4}
+   if(g.type==='jab'){base.add(V(.15*k,.22*k,-.5*k));rz=-k*1.2}
+   else if(g.type==='straight'){base.add(V(-.27*k,.25*k,-.64*k));rz=k*1.4}
    else if(g.type==='lhook'||g.type==='rhook'){const c=PATH[g.type+g.s]||(PATH[g.type+g.s]=new R.CatmullRomCurve3([V(0,0,0),V(g.s*.26,.05,.04),V(g.s*.2,.15,-.3),V(-g.s*.02,.19,-.48),V(-g.s*.2,.16,-.4),V(0,0,0)]));
     base.add(c.getPoint(ease(u)));const w=Math.sin(u*Math.PI);rz=-g.s*1.6*Math.min(1,w*1.6);trail(g)}
    else{ // uppercut: dip down, then drive up from below

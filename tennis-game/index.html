@@ -1611,8 +1611,22 @@ function rpStart(){
 }
 let rec = null; // { won: 自分の取った点, lost: 取られた点, tech: Set }
 function techAdd(p, k){ if (rec && p && p.isHuman && !online) rec.tech.add(k); }
+// 点が入った時の観客：1.6秒ほど、ひとりひとり少しずつずれて体を上下・左右に揺らす
+let _cm, _cq, _cv, _c1, _cy;
+function crowdCheer(){
+  if (!_cm) { _cm = new THREE.Matrix4(); _cq = new THREE.Quaternion(); _cv = new THREE.Vector3(); _c1 = new THREE.Vector3(1, 1, 1); _cy = new THREE.Vector3(0, 1, 0); }
+  const C = STAFF.crowd, B = STAFF.crowdBase; if (!C || !B || STAFF.cheerT == null) return;
+  const t = gtime - STAFF.cheerT, D = 1.6, done = t > D, f = done ? 0 : Math.sin(Math.PI * Math.min(1, t / D)) ;
+  B.bodies.forEach((b, i) => { const a = B.amp[i] * f, up = Math.max(0, Math.sin(t * 11 + B.ph[i])) * 0.13 * a, sw = Math.sin(t * 7 + B.ph[i]) * 0.12 * a;
+    _cq.setFromAxisAngle(_cy, b[3]); const rz = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sw); _cq.multiply(rz);
+    C[0].setMatrixAt(i, _cm.compose(_cv.set(b[0], b[1] + up, b[2]), _cq, _c1));
+    const h = B.heads[i]; C[1].setMatrixAt(i, _cm.compose(_cv.set(h[0] + Math.cos(b[3]) * sw * 0.25, h[1] + up, h[2] - Math.sin(b[3]) * sw * 0.25), _cq, _c1)); });
+  C[0].instanceMatrix.needsUpdate = C[1].instanceMatrix.needsUpdate = true;
+  if (done) STAFF.cheerT = null; // 元の位置に戻したら止める
+}
 function pointTo(team, reason){
   if (state === 'dead') return;
+  STAFF.cheerT = gtime; // 点が入ったら観客が少し揺れる
   const goodPt = !online && team === myTeam() && lastHitter && lastHitter.team === team && (reason === 'サービスエース' || reason === 'ツーバウンド' || reason === 'エース'); // 自分たちのウィナー（相手のミスでの得点は除く）
   if (rec && !online) { if (team === myTeam()) { rec.won++; if (reason === 'サービスエース') rec.tech.add('ace'); } else rec.lost++; }
   state = 'dead'; timer = 1.6; ball.live = false;
@@ -2133,7 +2147,7 @@ function applyProps(){
   const qy = new THREE.Quaternion(), one = new V3(1, 1, 1);
   bodies.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0])); });
   heads.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); headIM.setMatrixAt(i, mtx); headIM.setColorAt(i, col.set(skinCols[(Math.random() * skinCols.length) | 0])); });
-  scene.add(bodyIM, headIM); STAFF.crowd = [bodyIM, headIM];
+  scene.add(bodyIM, headIM); STAFF.crowd = [bodyIM, headIM]; STAFF.crowdBase = { bodies, heads, ph: bodies.map(() => Math.random() * 6.28), amp: bodies.map(() => 0.4 + Math.random() * 0.6) };
   // コートのまわりの人：線審（いすに座る）とボールパーソン（しゃがむ）
   { const skinC = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
     const person = (x, z, kind) => { const g = new THREE.Group(), sk = M(skinC[(Math.random() * 5) | 0]);
@@ -3059,6 +3073,7 @@ function replayCamera(){ // 打った人・相手・ボールが入るよう、�
 function loop(now){
   let dt = Math.min(0.05, (now - last) / 1000); last = now; frameDt = dt;
   const steps = 4;
+  crowdCheer();
   if (VIEWER) viewerUpdate(dt);
   else if (net.role === 'guest' && online) guestFrame(dt, now);
   else if (replay && replay.wait <= 0) replayFrame(dt);

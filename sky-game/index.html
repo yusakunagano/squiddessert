@@ -6,7 +6,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;900&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
-body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#menu[style*=flex]) #mbtn,body:has(#menu:not([style])) #mbtn,body:has(#menu[style*=flex]) #sbtn,body:has(#menu:not([style])) #sbtn{opacity:0}
+body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#menu[style*=flex]) #mbtn,body:has(#menu:not([style])) #mbtn,body:has(#menu[style*=flex]) #sbtn,body:has(#menu:not([style])) #sbtn,body:has(#menu[style*=flex]) #nbtn,body:has(#menu:not([style])) #nbtn{opacity:0}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;color:#fff;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;font-size:16px}
 #zone{position:fixed;top:40px;width:100%;text-align:center;color:#fff;font-size:22px;font-weight:800;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .6s;pointer-events:none}
 #hp{width:120px;height:10px;background:#0006;border-radius:5px;overflow:hidden;margin-top:4px}#hp>i{display:block;height:100%;background:#4f4;width:100%}
@@ -44,6 +44,7 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 #cloud,#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
 #boss{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(70vw,520px);color:#fff;font-weight:800;text-align:center;text-shadow:0 1px 3px #000;pointer-events:none}
 #boss>div{height:10px;background:#0007;border-radius:5px;overflow:hidden;margin-top:4px}#boss i{display:block;height:100%;background:linear-gradient(90deg,#ff3b30,#ff9500);width:100%}
+#nbtn{position:fixed;right:calc(max(16px,env(safe-area-inset-right,0px)) + 176px);bottom:calc(30px + env(safe-area-inset-bottom,0px));width:62px;height:62px;border-radius:50%;border:3px solid #ff8a8a;background:#8b0000cc;color:#fff;font-weight:800;font-size:13px;touch-action:none}#nbtn.empty{opacity:.35}
 #sbtn{position:fixed;right:calc(max(16px,env(safe-area-inset-right,0px)) + 96px);bottom:calc(30px + env(safe-area-inset-bottom,0px));width:70px;height:70px;border-radius:50%;border:3px solid #ffe08a;background:#b8860bcc;color:#fff;font-weight:800;font-size:13px;touch-action:none}
 #mbtn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;border:3px solid #fff;background:#d32f2fcc;color:#fff;font-weight:800;font-size:14px;touch-action:none}
 #menu button{margin:18px 0 12px;font-family:Orbitron,system-ui,sans-serif;font-size:20px;letter-spacing:.2em;padding:14px 44px;border:2px solid #fff;border-radius:4px;background:linear-gradient(#ffc53d,#ff8a00);color:#1a1000;font-weight:900;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);animation:pulse 1.6s infinite;cursor:pointer}
@@ -51,7 +52,7 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 #menu button:focus-visible{outline:3px solid #9fd8ff;outline-offset:4px}
 </style></head><body>
 <div id="hud"><div>SCORE <span id="sc">0</span><div id="hp"><i></i></div><div id="lives" style="margin-top:4px">✈×5</div></div><div style="text-align:right"><span id="dist">0</span> m<br>🚀 <span id="ammo2">6</span>　💥 <span id="sammo2">1</span></div></div>
-<div id="zone"></div><div id="cloud"></div><div id="flash"></div><div id="boss" hidden><span id="bname"></span><div><i></i></div></div><button id="mbtn">🚀<br><span id="ammo">6</span></button><button id="sbtn">💥<br><span id="sammo">1</span></button>
+<div id="zone"></div><div id="cloud"></div><div id="flash"></div><div id="boss" hidden><span id="bname"></span><div><i></i></div></div><button id="mbtn">🚀<br><span id="ammo">6</span></button><button id="sbtn">💥<br><span id="sammo">1</span></button><button id="nbtn">☢<br><span id="nammo">1</span></button>
 <div id="banner"></div>
 <div id="ending" hidden><div class="roll"><div class="eyebrow">MISSION COMPLETE</div><h2>SKY STRIKE</h2>
 <p>海をこえ、山をこえ、雲の上へ。</p><p>宇宙の果てで敵の艦隊をしずめ、</p><p>北極の空で氷の巨神をたおした。</p><p>地球に、ふたたび青い空がもどった。</p>
@@ -64,7 +65,7 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 <div class="tag">WORLD WONDERS ・ ABOVE THE CLOUDS ・ OUTER SPACE ・ ARCTIC ・ 7 BOSSES</div>
 <p id="last"></p><button id="go" disabled>LOADING…</button><button id="rkbtn" class="sub">🏆 RANKING</button>
 <p>富士山・万里の長城・ピラミッド…世界の名所を飛び抜け、ボス2体を倒したら宇宙へ！ボスは全5体</p>
-<p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル・Cで強化ミサイル<br>宇宙ではレーザービーム<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
+<p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル・Cで強化ミサイル・Bで☢核ミサイル<br>宇宙ではレーザービーム<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -259,8 +260,8 @@ let P=new THREE.Group();S.add(P);
 
 // ---- 地形セグメント（同じモデルはまとめてインスタンス描画）
 const LIM_X=120,TOP=58,BOT=4;let gapX=0,segs=[],nextZ=0,segIdx=0;
-const ZONES=[['sea','🌊 大海原'],['river','🏞 川の渓谷'],['mount','⛰ 山脈'],['canyon','🏜 グランドキャニオン'],['city','🏛 ワシントンD.C.とビルの谷間'],['town','🗼 電波塔と凱旋門の街'],['desert','🔺 ピラミッドの砂漠'],['space','🌌 小惑星帯'],['moon','🌕 月面'],['blackhole','🕳 ブラックホール'],['clouds','☁ 雲の上'],['arctic','🧊 北極の氷山'],['japan','🏯 日本'],['seabed','🐠 海底']];
-const EARTH=[0,1,2,3,4,5,12,6];
+const ZONES=[['sea','🌊 大海原'],['river','🏞 川の渓谷'],['mount','⛰ 山脈'],['canyon','🏜 グランドキャニオン'],['city','🏛 ワシントンD.C.とビルの谷間'],['town','🗼 電波塔と凱旋門の街'],['desert','🔺 ピラミッドの砂漠'],['space','🌌 小惑星帯'],['moon','🌕 月面'],['blackhole','🕳 ブラックホール'],['clouds','☁ 雲の上'],['arctic','🧊 北極の氷山'],['japan','🏯 日本'],['seabed','🐠 海底'],['europe','⛪ ヨーロッパの都']];
+const EARTH=[0,1,2,3,4,5,14,12,6];
 function seqOf(i){let e=seq[0];for(const q of seq)if(i>=q.at)e=q;return e}
 function stageOf(i){return seqOf(i).st}
 function zoneOf(i){const e=seqOf(i),st=e.st,r=i-e.at+e.off;return st===1?10:st===2?7+Math.floor(r/3)%3:st===3?11:st===4?13:r<3?0:EARTH[Math.floor((r-3)/3)%EARTH.length]}
@@ -346,6 +347,12 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
   for(let k=0;k<70;k++){const x=(Math.random()<.5?-1:1)*rnd(8,220),z=z0-rnd(0,SEG),h=rnd(14,32);put('kelp',x,0,z,h*.5,h,h*.5,rnd(0,6))}
   if(kz===1){const x=(Math.random()<.5?-1:1)*rnd(40,80),z=z0-110;put('battleship',x,-5,z,2.6,2.6,2.6,rnd(.4,1.2));obs.push({t:'b',x,z,w:30,d:30,h:18})}
   for(let k=0;k<3;k++){const r=new THREE.Mesh(plane,rayMat);r.scale.set(rnd(14,30),130,1);r.position.set(rnd(-150,150),55,z0-rnd(0,SEG));r.rotation.set(0,rnd(-.6,.6),rnd(-.25,.25));g.add(r)}}
+ else if(type==='europe'){// ベルサイユ宮殿と庭園、サグラダ・ファミリア
+  flat(mat.field,2400,0);flat(mat.road,10,0,.05);
+  if(kz===0){const z=z0-120;land('versailles',0,z,6);obs.push({t:'b',x:0,z,w:86,d:16,h:19},{t:'b',x:-78,z:z+3,w:62,d:12,h:15},{t:'b',x:78,z:z+3,w:62,d:12,h:15});town(60,140,230)}
+  else if(kz===1){const x=(Math.random()<.5?-1:1)*rnd(45,65),z=z0-110;land('sagrada',x,z,6,Math.PI/2);obs.push({t:'c',p:'cone',x,z,r:40,h:122});
+   for(let k=0;k<10;k++){const bx=(Math.random()<.5?-1:1)*rnd(100,200);bld(bx,z0-rnd(10,SEG-10),rnd(10,14),rnd(10,14),rnd(18,35))}town(60,20,220,q=>Math.abs(q-x)<50)}
+  else town(170,6,220)}
  else if(type==='japan'){// 日本：城下町、大仏、五重塔と桜
   flat(mat.field,2400,0);flat(mat.road,10,0,.05);
   if(kz===0){const x=(Math.random()<.5?-1:1)*rnd(45,70),z=z0-110;land('jcastle',x,z,9,Math.PI/2);obs.push({t:'b',x,z,w:46,d:42,h:78});town(120,8,220,q=>Math.abs(q-x)<35)}
@@ -414,7 +421,8 @@ function boom(p,s=1,c=0xff8822,grow=6,life=.5){const m=new THREE.Mesh(sph,new TH
 const ETYPES={jet:{hp:2,r:3.5,pts:100,scale:.85},heli:{hp:6,r:4.5,pts:300,scale:1.1},bomber:{hp:30,r:12,pts:1500,scale:1.6},ufo:{hp:4,r:5,pts:400,scale:1.7},shark:{hp:3,r:4.5,pts:200,scale:2.4},minisub:{hp:6,r:4.5,pts:300,scale:2.2}};
 let bomberCd=25,nextBoss=3000,bossN=0,pickups=[];
 const DROP={jet:.3,heli:.6,bomber:1,ufo:.35,shark:.35,minisub:.6};
-function dropPickup(pos,gold){const m=pick(gold?'pickup_s':'pickup');m.scale.setScalar(2.4);m.position.copy(pos);S.add(m);pickups.push({m,t:0,gold})}
+function dropPickup(pos,gold){const m=pick(gold?'pickup_s':'pickup');m.scale.setScalar(gold===2?6:2.4);
+ if(gold===2)m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.set(0xff2a2a);o.material.emissive=new THREE.Color(0x991010)}});m.position.copy(pos);S.add(m);pickups.push({m,t:0,gold})}
 const GOLD={jet:.02,heli:.08,bomber:.5,ufo:.15,shark:.04,minisub:.1};
 function spawnEnemy(kind){const t=ETYPES[kind],g=new THREE.Group(),m=pick(kind==='jet'?'enemy':kind);g.add(m);g.scale.setScalar(t.scale);
  let rotor=null;if(kind==='heli'){rotor=pick('heli_rotor');rotor.position.y=1.25;g.add(rotor)}
@@ -436,15 +444,15 @@ function blobTex(soft,noise){const c=document.createElement('canvas');c.width=c.
 const FIRET=blobTex(.35,true),SMOKET=blobTex(.5,true),SPARKT=blobTex(.15,false),debG=new THREE.BoxGeometry(1,.4,.7),debM=new THREE.MeshStandardMaterial({color:0x2a2622,roughness:.9,metalness:.3});
 const ringMatX=new THREE.MeshBasicMaterial({color:0xffe0b0,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,map:null}),ringG=new THREE.RingGeometry(.8,1,48);
 let parts=[];
-function spr(tex,col,add,pos,v,s0,s1,life,op=1,drag=1.5){if(parts.length>700)return null;const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:col,transparent:true,depthWrite:false,opacity:op,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,rotation:rnd(0,6)}));
+let partCap=700;function spr(tex,col,add,pos,v,s0,s1,life,op=1,drag=1.5){if(parts.length>partCap)return null;const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:col,transparent:true,depthWrite:false,opacity:op,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,rotation:rnd(0,6)}));
  m.position.copy(pos);m.scale.setScalar(s0);S.add(m);parts.push({m,v,s0,s1,life,op,t:0,drag,fire:add&&tex===FIRET});return m}
 function explode(pos,s=1,vz=0,force){if(parts.length>450&&!force)return;const c=pos.clone(),base=V(0,0,vz);
  spr(SPARKT,0xfff4d0,1,c,base.clone(),s*6,s*14,.18);// 閃光
  for(let k=0;k<10;k++){const d=V(rnd(-1,1),rnd(-.6,1),rnd(-1,1)).normalize();spr(FIRET,0xffd27a,1,c.clone().addScaledVector(d,s*rnd(0,1.2)),d.multiplyScalar(s*rnd(4,12)).add(base),s*rnd(1.5,2.5),s*rnd(4,6.5),rnd(.45,.9))}
  for(let k=0;k<9;k++){const d=V(rnd(-1,1),rnd(-.2,1),rnd(-1,1)).normalize();spr(SMOKET,k%3?0x2b2722:0x55504a,0,c.clone().addScaledVector(d,s*rnd(.5,1.5)),d.multiplyScalar(s*rnd(2,5)).add(V(0,s*2,vz*.6)),s*rnd(2,3),s*rnd(7,11),rnd(1.6,2.8),.75,.8)}
  for(let k=0;k<14;k++){const d=V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize();spr(SPARKT,0xffc860,1,c.clone(),d.multiplyScalar(s*rnd(25,55)).add(base),s*.5,s*.15,rnd(.3,.6),1,.3)}
- for(let k=0;k<Math.round(6+s*2);k++){const m=new THREE.Mesh(debG,debM);m.scale.setScalar(s*rnd(.25,.7));m.position.copy(c);S.add(m);
-  parts.push({m,deb:1,v:V(rnd(-1,1),rnd(-.3,1.2),rnd(-1,1)).normalize().multiplyScalar(s*rnd(12,28)).add(base),av:V(rnd(-9,9),rnd(-9,9),rnd(-9,9)),life:rnd(1.2,2.2),t:0,puff:0,s})}
+ const ds=Math.min(s,5);for(let k=0;k<Math.min(16,Math.round(6+s*2));k++){const m=new THREE.Mesh(debG,debM);m.scale.setScalar(ds*rnd(.25,.7));m.position.copy(c);S.add(m);
+  parts.push({m,deb:1,v:V(rnd(-1,1),rnd(-.3,1.2),rnd(-1,1)).normalize().multiplyScalar(Math.min(s,8)*rnd(12,28)).add(base),av:V(rnd(-9,9),rnd(-9,9),rnd(-9,9)),life:rnd(1.2,2.2),t:0,puff:0,s:ds})}
  const r=new THREE.Mesh(ringG,ringMatX.clone());r.position.copy(c);r.lookAt(C.position);r.scale.setScalar(s);S.add(r);parts.push({m:r,ring:1,s,life:.45,t:0,v:base.clone()})}
 function updateParts(dt){parts=parts.filter(q=>{q.t+=dt;const k=q.t/q.life,m=q.m;
  if(q.deb){q.v.y-=30*dt;m.position.addScaledVector(q.v,dt);m.rotation.x+=q.av.x*dt;m.rotation.y+=q.av.y*dt;m.rotation.z+=q.av.z*dt;
@@ -598,14 +606,14 @@ function updateAllies(dt,p){allies=allies.filter(a=>{const m=a.m,o=m.position.cl
   if(a.hp<=0){boom(m.position,6);boom(m.position,3,0xffdd55);S.remove(m);showZone('💥 味方機が撃墜された…');return false}return true})}
 function hitAlly(q){for(const a of allies)if(a.hp>0&&a.m.position.distanceTo(q)<2.8){a.hp--;a.flash=.4;boom(q,1,0xffaa33);return true}return false}
 // ---- 入力
-const keys={};let mReq=false,sReq=false;
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(!keys[e.code]&&(e.code==='KeyX'||e.code.startsWith('Shift')))mReq=true;if(!keys[e.code]&&e.code==='KeyC')sReq=true;keys[e.code]=1;if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);
+const keys={};let mReq=false,sReq=false,nReq=false;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(!keys[e.code]&&(e.code==='KeyX'||e.code.startsWith('Shift')))mReq=true;if(!keys[e.code]&&e.code==='KeyC')sReq=true;if(!keys[e.code]&&e.code==='KeyB')nReq=true;keys[e.code]=1;if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);
 let touch=null,auto=false;
 R.domElement.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY,px:P.position.x,py:P.position.y};auto=true});
 addEventListener('pointermove',e=>{if(!touch)return;const k=100/Math.min(innerWidth,innerHeight);
  tx=clamp(touch.px+(e.clientX-touch.x)*k*1.6,-LIM_X,LIM_X);ty=clamp(touch.py-(e.clientY-touch.y)*k,BOT,TOP)});
 addEventListener('pointerup',()=>{touch=null});
-$('mbtn').addEventListener('pointerdown',e=>{e.stopPropagation();mReq=true});$('sbtn').addEventListener('pointerdown',e=>{e.stopPropagation();sReq=true});
+$('nbtn').addEventListener('pointerdown',e=>{e.stopPropagation();nReq=true});$('mbtn').addEventListener('pointerdown',e=>{e.stopPropagation();mReq=true});$('sbtn').addEventListener('pointerdown',e=>{e.stopPropagation();sReq=true});
 let tx=0,ty=12;
 
 // ---- 追尾ミサイル
@@ -618,6 +626,42 @@ function fireMissiles(){if(ammo<1)return;const T=targets();const p=P.position;
  for(const [k,sx] of[[0,-2.5],[1,2.5]]){if(ammo<1)break;ammo--;const m=pick('hmissile');m.scale.setScalar(1.3);m.position.set(p.x+sx,p.y-.8,p.z);S.add(m);
   missiles.push({m,dir:V(sx*.03,-.05,-1).normalize(),spd:speed+60,t:0,trail:0,tg:T[k%Math.max(1,T.length)]||null,dmg:5})}}
 // 強化ミサイル：8発を一斉発射。命中すると周りもまとめて吹き飛ばす
+// ---- ☢ 核ミサイル：前方に撃ち込み、きのこ雲の大爆発。敵と弾を一掃し、ボスにも大ダメージ。最初に1発、途中で1回だけ補給
+let nukeAmmo=1,nukeGot=false,nuke=null;
+function fireNuke(){if(nukeAmmo<1||nuke)return;nukeAmmo--;const p=P.position,m=pick('smissile');m.scale.setScalar(4);m.position.set(p.x,p.y-1,p.z-3);m.rotation.x=0;S.add(m);
+ nuke={m,t:0,fly:1,trail:0};banner('☢ NUCLEAR MISSILE');}
+function nukeBlast(pos){const p=P.position;partCap=1600;flash('#ffffff',2.8);shake=3.2;
+ for(let k=0;k<6;k++)explode(pos.clone().add(V(rnd(-40,40),rnd(0,30),rnd(-40,40))),rnd(14,22),0,1);explode(pos,45,0,1);
+ const ring=new THREE.Mesh(ringG,ringMatX.clone());ring.rotation.x=-Math.PI/2;ring.position.set(pos.x,1.5,pos.z);ring.material.opacity=.9;S.add(ring);
+ nuke={blast:1,t:0,pos:pos.clone(),ring,puff:0};
+ for(const e of enemies)if(e.hp>0)hurt(e,999,e.m.position,1);eb.forEach(b=>S.remove(b.m));eb=[];bigs.forEach(b=>S.remove(b.m));bigs=[];
+ if(boss&&!boss.dying)hurtBoss(boss.pmax*.9,boss.m.position);
+ let n=0;for(const s of segs)for(const o of s.obs)if(n<30&&o.bld&&!o.broken&&Math.hypot(o.x-pos.x,o.z-pos.z)<320){breakBuilding(s,o,rnd(3,10));n++}
+ for(const s of segs)for(const o of s.obs)if(o.ast&&!o.dead&&Math.hypot(o.x-pos.x,o.z-pos.z)<300)breakAst(s,o)}
+function updateNuke(dt,p){if(!nuke)return;const N=nuke;N.t+=dt;
+ if(N.fly){const q=N.m.position;q.z-=(speed+300)*dt;q.y=Math.max(0,q.y-(curZone>=7&&curZone<=10?0:20*dt));N.trail-=dt;if(N.trail<=0){N.trail=.03;spr(SMOKET,0xdddddd,0,q,V(0,1,0),1.2,4,1.2,.6)}
+  if(N.t>1.6||q.y<=0&&N.t>1.2){S.remove(N.m);nukeBlast(V(q.x,curZone>=7&&curZone<=10?q.y:0,q.z))}return}
+ const k=N.t,h=Math.min(260,k*70),pos=N.pos;N.ring.scale.setScalar(1+k*260);N.ring.material.opacity=Math.max(0,.9-k*.25);
+ N.puff-=dt;if(N.puff<=0&&k<5){N.puff=.05;
+  spr(SMOKET,k<1.5?0xffb060:0x6a5a50,k<1.5,pos.clone().add(V(rnd(-10,10),h*rnd(.2,.9),rnd(-10,10))),V(0,8,0),14,30,3,.7);// 柱
+  for(let i=0;i<3;i++){const a=rnd(0,6.28),r=rnd(10,30+k*14);spr(k<2?FIRET:SMOKET,k<2?0xffa040:0x80706a,k<2,pos.clone().add(V(Math.cos(a)*r,h+rnd(-15,20),Math.sin(a)*r)),V(Math.cos(a)*10,6,Math.sin(a)*10),25,60,3.5,.8)}// かさ
+  spr(SMOKET,0x8a7d72,0,pos.clone().add(V(rnd(-60,60),3,rnd(-60,60))),V(rnd(-30,30),2,rnd(-30,30)),15,40,3,.6)}// 地面の煙
+ if(k<1.8)shake=Math.max(shake,1.4-k*.6);
+ if(k>7){S.remove(N.ring);nuke=null;partCap=700}}
+// ---- 大型ミサイル：ボスや爆撃機がときどき撃つ。追尾は途中まで。撃ち落とせるが基本は避ける
+let bigs=[],bigWarn=0;
+function fireBig(from){const m=pick('smissile');m.scale.setScalar(5);m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.set(0xcc2222)}});m.position.copy(from);S.add(m);
+ const dir=V().subVectors(V(P.position.x,P.position.y,P.position.z-speed*1.5),from).normalize();bigs.push({m,dir,t:0,hp:5,trail:0});
+ if(bigWarn<=0){bigWarn=4;showZone('⚠ 大型ミサイル接近！ 避けろ！')}}
+function updateBig(dt,p,alive){bigWarn-=dt;bigs=bigs.filter(b=>{b.t+=dt;const q=b.m.position;const d=q.distanceTo(p);
+  if(b.t<2.2&&d>110){const want=V(p.x,p.y,p.z-speed*.6).sub(q).normalize();b.dir.lerp(want,Math.min(1,dt*1.4)).normalize()}
+  q.addScaledVector(b.dir,130*dt);b.m.quaternion.setFromUnitVectors(FWD,b.dir);
+  b.trail-=dt;if(b.trail<=0){b.trail=.04;spr(SMOKET,0x777777,0,q,V(0,1,0),2.5,7,1.2,.55);spr(FIRET,0xff7030,1,q,V(),2.5,1,.15)}
+  for(const bl of bullets)if(bl.m.position.distanceTo(q)<4.5){b.hp--;bl.t=9;boom(q,1,0xffdd00)}
+  let dead=b.t>9||q.z>p.z+40;
+  if(b.hp<=0){explode(q,3.5,0);score+=500;dead=true}
+  else if(alive&&d<5){explode(q,4,0);dmg(50);shake=1.5;dead=true}
+  if(dead)S.remove(b.m);return!dead})}
 function fireSuper(){if(superAmmo<1)return;superAmmo--;const T=targets(),p=P.position;banner('SUPER MISSILE');
  for(let k=0;k<8;k++){const a=(k/7-.5)*2.2,m=pick('smissile');m.scale.setScalar(1.6);m.position.set(p.x+Math.sin(a)*4,p.y-1,p.z);S.add(m);
   missiles.push({m,dir:V(Math.sin(a)*.8,.25+Math.cos(a*2)*.1,-.6).normalize(),spd:speed+40,t:0,trail:0,tg:T[k%Math.max(1,T.length)]||null,sup:1,dmg:15})}}
@@ -627,7 +671,7 @@ const FWD=V(0,0,-1);
 let run=false,lives=5,deadT=0,score=0,hp=100,speed=70,fireCd=0,spawnCd=2,curZone=-1,inv=0;
 function reset(){for(const s of segs)S.remove(s.g);segs=[];nextZ=0;segIdx=0;
  [...bullets,...eb,...missiles].forEach(b=>S.remove(b.m));enemies.forEach(e=>S.remove(e.m));if(boss)S.remove(boss.m);boss=null;$('boss').hidden=true;
- parts.forEach(q=>S.remove(q.m));parts=[];[...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;seq=[{st:0,at:0,off:0}];usedSt=new Set();spaceT=aurT=laserT=0;trans=null;sea.reset();allies.forEach(a=>S.remove(a.m));allies=[];allyCd=20;earthT=bhT=0;
+ parts.forEach(q=>S.remove(q.m));parts=[];[...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;seq=[{st:0,at:0,off:0}];usedSt=new Set();spaceT=aurT=laserT=0;trans=null;nukeAmmo=1;nukeGot=false;if(nuke){if(nuke.m)S.remove(nuke.m);if(nuke.ring)S.remove(nuke.ring)}nuke=null;partCap=700;bigs.forEach(b=>S.remove(b.m));bigs=[];sea.reset();allies.forEach(a=>S.remove(a.m));allies=[];allyCd=20;earthT=bhT=0;
  P.position.set(0,12,0);tx=0;ty=12;gapX=0;bomberCd=25;nextBoss=3000;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
 function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;clearTimeout(showZone.t);showZone.t=setTimeout(()=>z.style.opacity=0,2200)}
 function dmg(n){if(inv>0||deadT>0)return;hp-=n;inv=.4;boom(P.position,1.5,0xffffff);if(hp<=0)die()}
@@ -671,7 +715,7 @@ $('go').onclick=()=>{if(!MD.player)return;const o=V().subVectors(C.position,P.po
  $('menu').style.display='none';banner('MISSION START')};
 new THREE.GLTFLoader().load('models.glb',gl=>{gl.scene.children.forEach(o=>MD[o.name]=o);
  const SANDM=/^(dune\d|sphinx_stone|sphinx_shade|pyr_stone)$/;
- const ROCK=/^(ishigaki|fuji_base|fuji_rock|wall_stone|wall_dark|m_rock|m_grass2?|m_snow|mesa\d|mesa_top|sand|moon\d|moon_dark|asteroid)$/,seen=new Set();
+ const ROCK=/^(sag_stone|sag_dark|ishigaki|fuji_base|fuji_rock|wall_stone|wall_dark|m_rock|m_grass2?|m_snow|mesa\d|mesa_top|sand|moon\d|moon_dark|asteroid)$/,seen=new Set();
  gl.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(seen.has(m))return;seen.add(m);
   if(/^(player|ally|enemy)_(body|accent)$/.test(m.name))jetSkin(m,/^(player|ally)_body$/.test(m.name));
   else if(m.name==='canopy'||m.name==='nozzle'){m.envMap=envMap();m.envMapIntensity=1.2}
@@ -734,6 +778,8 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   // ミサイル
   if(mReq){mReq=false;if(alive)fireMissiles()}
   if(sReq){sReq=false;if(alive)fireSuper()}
+  if(nReq){nReq=false;if(alive)fireNuke()}
+  updateNuke(dt,p);updateBig(dt,p,alive);
   missiles=missiles.filter(ms=>{const q=ms.m.position;ms.t+=dt;ms.spd=Math.min(speed+330,ms.spd+380*dt);
    let tg=ms.tg;if(tg&&(tg.boss?(!boss||boss.dying):tg.e.hp<=0))tg=ms.tg=targets()[0]||null;
    if(tg&&ms.t>(ms.sup?.35:.15)){const want=V().subVectors(tg.boss?areaCenter(boss):tg.pos,q).normalize();ms.dir.lerp(want,Math.min(1,dt*4)).normalize()}
@@ -763,6 +809,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
     if(e.cd<=0&&e.dist<260){e.cd=2;for(let k=0;k<8;k++){const a=k*Math.PI/4;enemyShoot(m.position,aim.clone().add(V(Math.cos(a)*20,Math.sin(a)*14,0)),85)}}}
    else{// 爆撃機：ゆっくり向かってきて3方向弾
     m.position.z=p.z-Math.max(90,(e.dist-=25*dt));if(e.life>22)e.dist-=60*dt;m.position.x+=Math.sin(e.ph*.4)*6*dt;m.rotation.z=Math.sin(e.ph*.4)*.08;
+    e.bm=(e.bm??5)-dt;if(e.bm<=0&&e.dist<320){e.bm=rnd(8,11);fireBig(m.position.clone().add(V(0,-4,4)))}
     if(e.cd<=0&&e.dist<300){e.cd=1.6;for(const a of[-.18,0,.18])enemyShoot(m.position,aim,80,a)}}
    if(e.hp>0&&m.position.distanceTo(p)<e.r+1){if(e.kind==='bomber'){dmg(100)}else{e.hp=0;explode(m.position,1.5,-speed*.8);dmg(35)}}
    const gone=e.hp<=0||m.position.z>p.z+30;if(gone)S.remove(m);return!gone});
@@ -775,6 +822,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
     if(Math.random()<dt*6)explode(m.position.clone().add(V(rnd(-120,120),rnd(-25,25),rnd(-120,120))),rnd(5,11),-speed);shake=Math.max(shake,.35);
     if(Math.random()<dt*2){const c=m.position.clone().add(V(rnd(-80,80),rnd(-10,10),rnd(-80,80)));for(let k=0;k<4;k++)explode(c.clone().add(V(rnd(-20,20),rnd(-10,10),rnd(-20,20))),rnd(7,12),-speed);shake=1;flash('#ffd9a0',.35)}
     if(b.dying<=0){for(let k=0;k<12;k++)explode(m.position.clone().add(V(rnd(-90,90),rnd(-20,20),rnd(-90,90))),rnd(10,22),-speed);explode(m.position,34,-speed,1);shake=2.2;flash('#ffffff',1.4);
+     if(!nukeGot&&b.idx===3){nukeGot=true;setTimeout(()=>{if(run)dropPickup(P.position.clone().add(V(0,0,-90)),2)},1200)}
      if(b.def.next){const nx=b.def.next;setTimeout(()=>{if(run)goStage(nx)},3500)}S.remove(m);boss=null;$('boss').hidden=true;if(b.def.sea)seaMode=false;
      const last=b.idx===NBOSS-1;showZone(last?'🏆 ラスボス撃破！ゲームクリア！':`🎉 ${b.def.name} 撃破！ +${20000*(b.idx+1)}`);if(last){banner('ALL CLEAR');setTimeout(ending,3500)}}}
    else{let dr=(b.def.multi?AREAS[b.area][1]:Math.PI)-m.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));m.rotation.y+=dr*Math.min(1,dt*1.3);
@@ -782,7 +830,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
     const lp=m.worldToLocal(p.clone());if(b.box.containsPoint(lp))b.back+=dt*260;else b.back=Math.max(0,b.back-dt*25);// 自機がボスの中に入らないよう押し下げる
     const want=V(clamp(p.x*.4+Math.sin(b.ph*.4)*22,-LIM_X+20,LIM_X-20),b.def.sea?20:clamp(p.y+4,14,TOP-4),p.z-(b.def.multi?(b.area===2?150:175)+(b.idx===NBOSS-1?90:0):b.def.parts[0][5]*b.def.scale+200)-b.back);
     m.position.add(want.sub(c).multiplyScalar(Math.min(1,dt*(b.life<4?.7:1.4))));m.updateMatrixWorld();
-    bossFire=true;bossAttack(b,dt);bossFire=false;
+    bossFire=true;bossAttack(b,dt);bossFire=false;if(b.life>5){b.bm=(b.bm??4)-dt;if(b.bm<=0){b.bm=b.idx===NBOSS-1?rnd(4,6):rnd(6,9);const c=areaCenter(b);fireBig(c.add(V(rnd(-20,20),-6,10)))}}
     const cc=areaCenter(b),h=areaHalf(b);reticle.visible=!!b.def.multi;reticle.position.copy(cc);reticle.lookAt(C.position);reticle.scale.setScalar(Math.max(h.x,h.y)*(1+.08*Math.sin(b.ph*8)))}
    $('boss').querySelector('i').style.width=Math.max(0,boss?boss.php/boss.pmax*100:0)+'%'}
   else reticle.visible=false;
@@ -792,14 +840,14 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   // ミサイル補給アイテム
   pickups=pickups.filter(k=>{const q=k.m.position;k.t+=dt;k.m.rotation.y+=dt*3;const d=q.distanceTo(p);
    if(alive&&d<40)q.lerp(p,Math.min(1,dt*3));
-   if(alive&&d<5){if(k.gold){superAmmo=Math.min(MAXSUPER,superAmmo+1);boom(q,3,0xffcc44);showZone('💥 強化ミサイル +1')}else{ammo=Math.min(MAXAMMO,ammo+2);boom(q,2,0x44ff88);showZone('🚀 ミサイル +2')}S.remove(k.m);return false}
+   if(alive&&d<(k.gold===2?9:5)){if(k.gold===2){nukeAmmo=1;boom(q,6,0xff4444);showZone('☢ 核ミサイルを獲得！（Bキー／☢ボタン）');banner('NUKE GET')}else if(k.gold){superAmmo=Math.min(MAXSUPER,superAmmo+1);boom(q,3,0xffcc44);showZone('💥 強化ミサイル +1')}else{ammo=Math.min(MAXAMMO,ammo+2);boom(q,2,0x44ff88);showZone('🚀 ミサイル +2')}S.remove(k.m);return false}
    if(q.z>p.z+30||k.t>25){S.remove(k.m);return false}return true});
   updateFalling(dt);updateShuttles(dt);updateAllies(dt,p);allyCd-=dt;if(allyCd<=0&&alive){allyCd=rnd(40,65);spawnAlly()}sea.update(dt,p,curZone===13);if(curZone===13&&alive&&Math.random()<dt*8)boom(V(p.x+rnd(-1,1),p.y,p.z+3),.25,0xe0f8ff,4,.8);if(inSpace&&Math.random()<dt/14)cruiseShuttle();
   // 雲の中にいると視界が白くなる
   let cl=0;for(const s of segs)if(Math.abs(s.z0-SEG/2-C.position.z)<SEG)for(const c of s.clouds){const d=C.position.distanceTo(V(c.x,c.y,c.z))/c.r;if(d<1.25)cl=Math.max(cl,clamp((1.25-d)/.5,0,1))}
   $('cloud').style.opacity=(cl*.85).toFixed(2);
   $('sc').textContent=score;$('dist').textContent=Math.floor(-p.z);$('hp').firstChild.style.width=Math.max(0,hp)+'%';
-  $('hp').firstChild.style.background=hp>50?'#4f4':hp>25?'#fc3':'#f44';$('ammo').textContent=$('ammo2').textContent=ammo;$('sammo').textContent=$('sammo2').textContent=superAmmo;
+  $('hp').firstChild.style.background=hp>50?'#4f4':hp>25?'#fc3':'#f44';$('ammo').textContent=$('ammo2').textContent=ammo;$('sammo').textContent=$('sammo2').textContent=superAmmo;$('nammo').textContent=nukeAmmo;$('nbtn').classList.toggle('empty',nukeAmmo<1);
   if(alive)P.visible=inv<=0||Math.floor(inv*20)%2===0;$('lives').textContent='✈×'+lives+(allies.length?'　味方×'+allies.length:'');
  }
  updateParts(dt);fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*f.grow));f.m.material.opacity=Math.max(0,1-f.t/f.life);if(f.t>f.life){S.remove(f.m);f.m.material.dispose();return false}return true});

@@ -1014,5 +1014,55 @@ def abyss():
     join(parts, 'abyss')
 abyss()
 
+# ================= ヨーロッパ：ベルサイユ宮殿・サグラダ・ファミリア =================
+def versailles():
+    wall, roof, gold, win, hedge, path, water = mat('ver_wall', (.93, .86, .72), 0, .8), mat('ver_roof', (.32, .35, .4), .4, .5), mat('torch_gold', (1, .78, .25)), mat('wall_window', (.1, .08, .06)), mat('ver_hedge', (.2, .42, .18), 0, .9), mat('ver_path', (.85, .8, .68), 0, .95), mat('ver_water', (.3, .55, .75), .3, .1)
+    parts = []
+    def wing(cx, cy, w, d, h=2.2, axis='x'):
+        parts.append(box((cx, cy, h/2), (w, d, h), wall)); parts.append(box((cx, cy, h + .1), (w + .2, d + .2, .2), wall))
+        parts.append(taper(cx - (w/2 - d/2 if axis == 'x' else 0), cy - (0 if axis == 'x' else d/2 - w/2), cx + (w/2 - d/2 if axis == 'x' else 0), cy + (0 if axis == 'x' else d/2 - w/2), h + .2, h + .9, min(w, d)/2 + .05, min(w, d)/2 - .25, roof))
+        n = int((w if axis == 'x' else d) / .5)
+        for k in range(n):
+            t = (k + .5) / n - .5
+            for side in (1, -1):
+                if axis == 'x': parts.append(box((cx + t*w, cy + side*(d/2 + .01), h*.35), (.18, .02, .5), win)); parts.append(box((cx + t*w, cy + side*(d/2 + .01), h*.75), (.18, .02, .4), win))
+                else: parts.append(box((cx + side*(w/2 + .01), cy + t*d, h*.35), (.02, .18, .5), win)); parts.append(box((cx + side*(w/2 + .01), cy + t*d, h*.75), (.02, .18, .4), win))
+    wing(0, 0, 14, 2.4)                      # 庭園側の長い正面
+    wing(-6, 3.5, 2.4, 6, axis='y'); wing(6, 3.5, 2.4, 6, axis='y')   # 前庭を囲む翼
+    wing(-13, -.5, 10, 2, 2, ); wing(13, -.5, 10, 2, 2)                # 南北の長い翼
+    parts.append(box((0, 1.4, 2.6), (3, .6, .5), gold)); parts.append(box((0, 6.6, .05), (10, 5, .1), path))
+    for x in (-2, 0, 2): parts.append(box((x, 1.22, 1.3), (.25, .25, 2.4), wall))
+    # 庭園：刈り込んだ花壇・小道・池
+    parts.append(box((0, -9, .03), (30, 14, .06), path))
+    for ix in (-3, -2, -1, 1, 2, 3):
+        for iy in (0, 1, 2):
+            parts.append(box((ix * 4.2 - (.0 if ix > 0 else 0), -4.5 - iy*4.2, .25), (3.4, 3.2, .5), hedge))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=2, depth=.12, location=(0, -8.7, .1)); c = bpy.context.active_object; c.data.materials.append(water); parts.append(c)
+    parts.append(box((0, -18, .08), (2.2, 6, .1), water))
+    join(parts, 'versailles')
+versailles()
+
+def sagrada():
+    st, st2, col, green = mat('sag_stone', (.78, .7, .56), 0, .9), mat('sag_dark', (.55, .48, .38), 0, .95), mat('sag_color', (.9, .35, .2), .1, .5), mat('sag_green', (.3, .6, .3), .1, .5)
+    parts = [box((0, 0, 1.8), (5, 11, 3.6), st), box((0, 0, 3.7), (5.4, 11.4, .3), st2), box((0, 0, 4.4), (8, 3.2, 2.8), st)]
+    for y in range(-5, 6, 1): parts.append(box((2.52, y, 2.2), (.05, .4, 2.6), st2)); parts.append(box((-2.52, y, 2.2), (.05, .4, 2.6), st2))
+    def spire(x, y, h, r, cap=col):
+        parts.append(taper(x, y, x, y, 0, h, r, r*.32, st))
+        for k in range(8):  # 縦の窓の溝と輪
+            z = h * (.15 + .1*k)
+            bpy.ops.mesh.primitive_torus_add(major_radius=r*(1 - .68*z/h) + .02, minor_radius=.04, major_segments=12, minor_segments=4, location=(x, y, z)); t = bpy.context.active_object; t.data.materials.append(st2); parts.append(t)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=8, radius=r*.45, location=(x, y, h + r*.3)); b = bpy.context.active_object; b.scale.z = 1.4; b.data.materials.append(cap); parts.append(b)
+        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=r*.2, depth=r*1.2, location=(x, y, h + r*1.2)); c = bpy.context.active_object; c.data.materials.append(cap); parts.append(c)
+    for fy in (6, -6):   # 生誕と受難のファサード：4本ずつ
+        for i, x in enumerate((-2.4, -.8, .8, 2.4)): spire(x, fy, 9 + (1.5 if i in (1, 2) else 0), .55)
+        parts.append(box((0, fy*.95, 2.5), (5.6, 1.2, 5), st2))
+        for k in range(3):
+            bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=.9 - k*.2, depth=2.5, location=((k - 1) * 1.6, fy*1.05, 5.4)); c = bpy.context.active_object; c.data.materials.append(st); parts.append(c)
+    for x, y in ((-3.6, 1.5), (3.6, 1.5), (-3.6, -1.5), (3.6, -1.5)): spire(x, y, 11.5, .7, green)   # 福音書記者の塔
+    spire(0, 3.2, 13, .9, st); spire(0, 0, 17, 1.3, col)          # マリアの塔・イエスの塔
+    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=.35, depth=1.6, location=(0, 0, 19.6)); c = bpy.context.active_object; c.data.materials.append(mat('pickup_white', (1, 1, 1), 0, .3)); parts.append(c)
+    join(parts, 'sagrada')
+sagrada()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

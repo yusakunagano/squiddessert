@@ -50,7 +50,7 @@ body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff
 <div id="flash"></div><div id="combo"></div>
 <div id="help">J/←クリック:左ジャブ K/右クリック:右ストレート I:アッパー スペース:ガード A/D:スウェー</div>
 <div id="pad">
-  <div id="joy"><i class="jl t">ガード</i><i class="jl b">ボディ</i><i class="jl l">◀</i><i class="jl r">▶</i><div id="knob"></div></div>
+  <div id="joy"><i class="jl t">ガード</i><i class="jl b">しゃがむ</i><i class="jl l">◀</i><i class="jl r">▶</i><div id="knob"></div></div>
   <div id="joy2"><i class="jl t">前へ</i><i class="jl b">後ろへ</i><i class="jl l">◀</i><i class="jl r">▶</i><div id="knob2"></div></div>
   <div class="acts"><button data-k="jab">ジャブ</button><button data-k="straight">スト<br>レート</button><button data-k="lhook">左<br>フック</button><button data-k="rhook">右<br>フック</button><button data-k="lupper">左<br>アッパー</button><button data-k="rupper">右<br>アッパー</button></div>
 </div>
@@ -83,7 +83,7 @@ const ropeM=M(0xeeeeee);
 const opp=new R.Group();scene.add(opp);opp.position.set(0,0,-1.4);
 const STANCE=.4,rig=new R.Group();rig.rotation.y=-STANCE;opp.add(rig); // orthodox: left side forward
 const skin=new R.MeshPhysicalMaterial({color:0x7a4a30,roughness:.45,clearcoat:.35,clearcoatRoughness:.35}),black=M(0x111111),white=M(0xffffff,{roughness:.3});
-const V2=(x,y)=>new R.Vector2(x,y);
+const V2=(x,y)=>new R.Vector2(x,y);const V0=(x,y,z)=>new R.Vector3(x,y,z);
 function lathe(pts,mat,sx=1,sz=1,seg=64){const m=new R.Mesh(new R.LatheGeometry(pts.map(p=>V2(p[0],p[1])),seg),mat);m.scale.set(sx,1,sz);m.castShadow=true;return m}
 function blob(r,mat,sx,sy,sz){const m=new R.Mesh(new R.SphereGeometry(r,48,32),mat);m.scale.set(sx,sy,sz);m.castShadow=true;return m}
 function limb(r1,r2,len,mat){const g=new R.Group();const c=new R.Mesh(new R.CylinderGeometry(r1,r2,len,32),mat);c.castShadow=true;g.add(c);
@@ -113,11 +113,15 @@ const navel=blob(.009,M(0x5a2e1e),1,1.3,.4);navel.position.set(0,.13,.15);body.a
 const neck=limb(.075,.085,.12,skin);neck.position.y=.78;body.add(neck);
 // shorts + legs
 const trunkM=new R.MeshPhysicalMaterial({color:0xb01010,roughness:.25,clearcoat:.9});
-rig.add(lathe([[0,.62],[.25,.62],[.27,.72],[.29,.84],[.24,.98],[0,.98]],trunkM,1.2,.8));
+rig.add(lathe([[0,.8],[.235,.8],[.262,.86],[.272,.92],[.248,.985],[0,.985]],trunkM,1.2,.8));
+const THIGH_G=sculptLimb((t,c)=>[profile([[0,.115],[.35,.1],[.75,.077],[1,.066]])(t)+.012*gs(t-.4,.25)*Math.pow(Math.max(0,c),2),1,1]);
 const belt=new R.Mesh(new R.TorusGeometry(.245,.03,16,64),white);belt.scale.set(1.2,.8,1);belt.rotation.x=Math.PI/2;belt.position.y=.95;rig.add(belt);
-[-1,1].forEach(x=>{const st=new R.Mesh(new R.BoxGeometry(.015,.3,.02),white);st.position.set(x*.335,.78,0);st.rotation.z=x*.12;rig.add(st);
+[-1,1].forEach(x=>{
   const lz=x*.16,leg=new R.Group();leg.position.set(x*.17,0,lz);leg.rotation.y=x>0?.25:.6;rig.add(leg);
- const th=limb(.1,.075,.25,trunkM);th.position.set(0,.58,-lz*.6);th.rotation.x=lz*1.2;leg.add(th);
+ const hip=V0(x*.115,.88,0),kn=V0(x*.17,.46,lz);const th=new R.Mesh(THIGH_G,skin);th.castShadow=true;segO(th,hip,kn,V0(0,0,1));rig.add(th);
+ const shortLeg=new R.Mesh(new R.LatheGeometry([[.128,0],[.136,.06],[.14,.2],[.138,.29],[.132,.3]].map(q=>V2(q[0],q[1])),48),trunkM);shortLeg.castShadow=true;
+ const sEnd=hip.clone().lerp(kn,.52);const sTop=hip.clone().add(V0(0,.04,0));const dl=sTop.clone().sub(sEnd);shortLeg.position.copy(sEnd);shortLeg.quaternion.setFromUnitVectors(V0(0,1,0),dl.clone().normalize());shortLeg.scale.y=dl.length()/.3;rig.add(shortLeg);
+ const hem=new R.Mesh(new R.TorusGeometry(.13,.012,10,48),white);hem.position.copy(sEnd);hem.quaternion.setFromUnitVectors(V0(0,0,1),dl.clone().normalize());rig.add(hem);
  const knee=blob(.066,skin,1,1,1);knee.position.set(0,.46,0);leg.add(knee);
  const calf=new R.Mesh(new R.LatheGeometry([[.001,.1],[.055,.11],[.052,.17],[.066,.29],[.071,.35],[.064,.42],[.064,.46],[.001,.47]].map(q=>V2(q[0],q[1])),48),skin);calf.castShadow=true;leg.add(calf);
  const shoe=blob(.08,M(0xeeeeee,{roughness:.4}),.9,.6,1.5);shoe.position.set(0,.06,.04);leg.add(shoe);
@@ -246,11 +250,11 @@ const crowdLight=new R.HemisphereLight(0xffeedd,0x332222,.12);scene.add(crowdLig
 
 // ---------- player gloves + forearms (attached to camera), orthodox: left lead ----------
 scene.add(camera);
-const pskin=new R.MeshPhysicalMaterial({color:0xb07a55,roughness:.45,clearcoat:.3,clearcoatRoughness:.4});
+const pskin=new R.MeshPhysicalMaterial({color:0x8e5a3a,roughness:.45,clearcoat:.35,clearcoatRoughness:.35});
 const pG=[-1,1].map(s=>{const g=new R.Group();const gl=makeGlove(0x0b3fb8,.78);gl.rotation.y=Math.PI;if(s<0)gl.scale.x=-1;g.add(gl);
- const fa=new R.Mesh(sculptLimb((t,c,sn)=>[loR(t)*1.05+.01*gs(t-.22,.16)*Math.pow(Math.max(0,c),2),1+.22*t,1-.22*t],true),pskin);camera.add(fa);
- const elb=blob(.058,pskin,1,1,1);camera.add(elb);
- camera.add(g);return{g,s,fa,elb,t:0,type:null,pos:new R.Vector3(),rot:0,ek:0}});
+ const fa=new R.Mesh(FORE_G,pskin);camera.add(fa);const up=new R.Mesh(UPPER_G,pskin);camera.add(up);
+ const elb=blob(.05,pskin,1,1,1);camera.add(elb);
+ camera.add(g);return{g,s,fa,up,elb,t:0,type:null,pos:new R.Vector3(),rot:0,ek:0}});
 // rest poses (camera space): lead left forward, rear right by chin
 const REST=[new R.Vector3(-.2,-.25,-.5),new R.Vector3(.23,-.29,-.42)];
 const GUARD=[new R.Vector3(-.09,-.08,-.36),new R.Vector3(.1,-.09,-.32)];
@@ -292,9 +296,14 @@ function bell(){[0,.5,1].forEach(t=>setTimeout(()=>snd(1200,.6,'sine',.25),t*300
 
 // player actions
 const PUNCH={lhook:{g:0,dmg:8,st:12,dur:.5,hit:.5,name:'LEFT HOOK!',jp:'左フック'},rhook:{g:1,dmg:10,st:14,dur:.52,hit:.5,name:'RIGHT HOOK!',jp:'右フック'},jab:{g:0,dmg:3,st:7,dur:.22},straight:{g:1,dmg:6,st:14,dur:.38},rupper:{g:1,dmg:11,st:22,dur:.6,hit:.58,name:'RIGHT UPPER!',jp:'右アッパー'},lupper:{g:0,dmg:9,st:18,dur:.55,hit:.56,name:'LEFT UPPER!',jp:'左アッパー'}};
-function punch(type){if(!S.running||S.guard)return;const p=PUNCH[type],g=pG[p.g];if(g.type||S.st<p.st*.5)return;
+function predicted(h){if(!h||h.length<4)return null;const c={};h.slice(-5).forEach(x=>c[x]=(c[x]||0)+1);let b=null;for(const k in c)if(c[k]>=3&&(!b||c[k]>c[b]))b=k;return b}
+function punch(type){if(!S.running||S.guard||S.corner||S.ret>0||O.state==='down')return;const p=PUNCH[type],g=pG[p.g];if(g.type||S.st<p.st*.5)return;
+ const pr=predicted(S.hist);(S.hist=S.hist||[]).push(type);if(S.hist.length>8)S.hist.shift();
+ if(pr===type&&O.state==='idle'&&O.stun<=0&&Math.random()<.6+.05*(S.level-1)){pop('読まれている！');
+  if(Math.random()<.5){O.sway=Math.random()<.5?-1:1;O.swayT=.45}else{O.guard=.7;O.gLow=S.low}
+  O.kind=Math.random()<.5?'straight':'hook';O.arm=O.kind==='straight'?0:(Math.random()<.5?0:1);O.state='windup';O.t=KINDS[O.kind].wind*.75}
  if(O.state==='idle'&&O.stun<=0&&Math.random()<.16+.05*(S.level-1)){O.sway=Math.random()<.5?-1:1;O.swayT=.4;if(Math.random()<.4)O.svx=O.sway*2}
- S.st=Math.max(0,S.st-p.st);if(p.jp)pop(p.jp+'!');g.type=type;g.t=0;g.hit=false;g.low=S.low;snd(200,.05,'sawtooth',.06)}
+ S.st=Math.max(0,S.st-p.st);if(p.jp)pop(p.jp+'!');g.type=type;g.t=0;g.hit=false;g.low=S.low&&!type.endsWith('upper');g.crouchUp=S.low&&type.endsWith('upper');snd(200,.05,'sawtooth',.06)}
 const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
 function counterNow(){return O.state==='windup'||(O.state==='punch'&&!O.resolved)}
 function resolvePunch(type,low){const isC=counterNow();const p=PUNCH[type];
@@ -304,7 +313,7 @@ function resolvePunch(type,low){const isC=counterNow();const p=PUNCH[type];
  if(type==='jab'&&!isC&&O.stun<=0&&Math.random()<.45+.06*(S.level-1)){thud(.12);pop(Math.random()<.5?'PARRY':'SLIP');O.sx+=(Math.random()<.5?-1:1)*.12;return}
  const blocked=O.guard>0&&(O.gLow===low)&&!(type.endsWith('upper')&&!low&&Math.random()<.6);
  if(blocked){thud(.15);O.guard-=.15;pop(low?'BODY BLOCK':'BLOCK');return}
- const afterDodge=tt-(S.dodgeAt||-9)<.9;let d=p.dmg*(isC?2.2:1)*(afterDodge?1.7:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.8:1);
+ const afterDodge=tt-(S.dodgeAt||-9)<.9;let d=p.dmg*(S.cUp?1.4:1)*(isC?2.2:1)*(afterDodge?1.7:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.8:1);
  if(isC){O.state='recover';O.t=0;O.resolved=true}
  S.combo++;S.comboT=1;if(isC)pop('💥 COUNTER!!');else if(afterDodge)pop('⚡ '+(p.name||'NICE SHOT!'));else if(p.name)pop(p.name);else if(S.combo>=3)pop(S.combo+' HIT COMBO!');else if(low)pop('BODY!');
  if(low){O.st=Math.max(0,O.st-p.dmg*3);O.bodyHits++}
@@ -313,10 +322,10 @@ function resolvePunch(type,low){const isC=counterNow();const p=PUNCH[type];
  if(isC){O.stun=1;S.hitStop=.22;flash('#fff',.55);excite+=1;cheer(.12);shake=.25}else if(Math.random()<.12||low&&O.st<25)O.stun=.6;
  if(S.ohp<=0)knockdown();
 }
-function knockdown(){O.state='down';O.t=0;S.oppKD++;bell();excite=2.5;cheer(.2);pop('DOWN!');}
+function knockdown(){O.state='down';O.t=0;S.corner=1;S.cx=O.x>0?-2.1:2.1;S.cz=1.45;S.cnt=0;S.oppKD++;bell();excite=2.5;cheer(.2);pop('DOWN!');}
 
 // input: d-pad (tap ◀▶ = sway, hold = move), ▲ guard, ▼ body
-function dodge(d){if(!S.running||S.dodgeT>0||S.st<10)return;S.dodge=d;S.dodgeT=.45;S.dodgeAt=tt;S.st-=10;snd(400,.05,'sine',.05)}
+function dodge(d){if(!S.running||S.corner||S.dodgeT>0||S.st<10)return;(S.dh=S.dh||[]).push(d);if(S.dh.length>4)S.dh.shift();S.dodge=d;S.dodgeT=.45;S.dodgeAt=tt;S.st-=10;snd(400,.05,'sine',.05)}
 const dir={left:false,right:false};
 function dpad(k,on){if(k==='up')S.guard=on;else if(k==='down')S.low=on;
  else{if(on&&!dir[k]){dir[k]=true;dodge(k==='left'?-1:1)}else if(!on)dir[k]=false}}
@@ -357,7 +366,7 @@ const OPATH={};function opath(K,sd){return OPATH[K+sd]||(OPATH[K+sd]=new R.Catmu
 function oppAI(dt){
  const tired=.6+.4*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1);
  O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(100,O.st+dt*3);
- if(O.state==='down'){if(O.t>2.5){if(S.oppKD>=2||Math.random()<.3+S.oppKD*.2){endScreen('🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=40;O.state='idle';O.t=0;O.next=1.5;pop('立ち上がった！')}}return}
+ if(O.state==='down'){const c=Math.floor((O.t-.8)/.8)+1;if(O.t>.8&&c!==S.cnt&&c<=9){S.cnt=c;pop(c+'');snd(500,.08,'square',.06)}if(O.t>4.2){S.corner=0;S.ret=1.3;if(S.oppKD>=2||Math.random()<.3+S.oppKD*.2){endScreen('🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=40;O.state='idle';O.t=0;O.next=2.2;O.fd*=.7;pop('ファイト！')}}return}
  // follow the player sideways
  if(O.state!=='punch'&&Math.abs(O.svx||0)<.3){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.1*tired*(OP?Math.sqrt(OP.spd):1))}
  if(O.stun>0){O.guard=0;O.sway=0;return}
@@ -365,18 +374,20 @@ function oppAI(dt){
   O.next-=dt*diff;O.guard=Math.max(0,O.guard-dt);
   if(O.guard<=0&&Math.random()<dt*(1.5+S.combo*.8)*(OP?OP.grd:1)){O.guard=.6+Math.random();O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
   if(O.sway===0&&Math.random()<dt*.25*diff){O.sway=Math.random()<.5?-1:1;O.swayT=.4}
-  if(Math.abs(O.svz||0)<.15&&Math.random()<dt*1.1*(OP?OP.agg:1)){const gap=1.1+S.pz-O.bz;O.svz=(gap>1.25?1:gap<.9?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*.7);O.stepT=tt}
+  if(Math.abs(O.svz||0)<.15&&Math.random()<dt*1.7*(OP?OP.agg:1)){const gap=1.1+S.pz-O.bz,r=Math.random();O.svz=r<.12?-3.2:r<.22?3:(gap>1.25?1:gap<.9?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*1.1);O.stepT=tt}
   if(Math.abs(O.svx||0)<.2&&Math.random()<dt*.45*(OP?OP.agg:1)){O.svx=(Math.random()<.5?-1:1)*(1.6+Math.random()*.8)}
   if(O.next<=0&&Math.abs(S.px-O.x)<.6&&1.1+S.pz-O.z<1.35){const W=OP?OP.w:{jab:.34,straight:.26,hook:.22,upper:.18};let r=Math.random(),k='jab';for(const q in W){r-=W[q];if(r<0){k=q;break}}O.kind=k;if(KINDS[k].jp)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));O.state='windup';O.t=0;O.guard=0;if(Math.random()<.6){O.svz=1.6;O.stepT=tt}}
  }else if(O.state==='windup'){if(O.t>KINDS[O.kind].wind/diff){O.state='punch';O.t=0;O.resolved=false}}
- else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0}}
+ else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0;if(O.kind==='jab'&&Math.random()<.6){O.svz=-2.4;O.stepT=tt}}}
  else if(O.state==='recover'){if(O.t>.5/(OP?OP.spd:1)){O.state='idle';O.t=0;O.next=Math.random()<(OP?OP.combo:.3)?.05:(.6+Math.random()*1.6)/(OP?OP.agg:1)}}
  if(O.sway){O.swayT-=dt;if(O.swayT<=0)O.sway=0}
 }
 function oppHit(){const k=KINDS[O.kind];
+ if(S.lowAmt>.55&&O.kind!=='upper'){pop('DUCK!');snd(700,.08,'sine',.08);excite+=.3;if(Math.random()<.5)O.stun=.5;return}
+ if(S.dodgeT>0&&S.dh&&S.dh.length>=3&&S.dh.slice(-3).every(v=>v===S.dodge)&&Math.random()<.55){pop('よける方向を読まれた！');S.dodgeT=0}
  if(S.dodgeT>0||Math.abs(S.px-O.x)>.45||1.1+S.pz-O.z>1.4){pop(S.dodgeT>0?'NICE DODGE!':'MISS');snd(800,.1,'sine',.1);if(S.dodgeT>0)O.stun=.7;excite+=.3;return}
  if(S.guard&&!(O.kind==='upper'&&Math.random()<.3)){S.php=Math.max(0,S.php-k.dmg*.15);S.st=Math.max(0,S.st-10);thud(.2);shake=.1;pop('GUARD');return}
- S.php=Math.max(0,S.php-k.dmg*(1+(S.round-1)*.15)*(OP?OP.pow:1));S.combo=0;shake=.35;if(O.kind==='hook')S.kY=(O.arm?-1:1)*.35;if(O.kind==='upper')S.kP=.4;thud(.6);flash('#f00',.45);excite+=.5;
+ S.php=Math.max(0,S.php-k.dmg*(1+(S.round-1)*.15)*(OP?OP.pow:1));S.combo=0;shake=.55;S.kP=(S.kP||0)-.12;S.kY=(S.kY||0)+(Math.random()-.5)*.25;if(O.kind==='hook')S.kY=(O.arm?-1:1)*.35;if(O.kind==='upper')S.kP=.4;thud(.6);flash('#f00',.45);excite+=.5;
  if(S.php<=0){S.running=false;flash('#000',1);setTimeout(()=>endScreen('💫 K.O. 負け…','相手のパンチに沈んだ…','リベンジ',startMatch),800)}
 }
 
@@ -413,6 +424,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
   oppAI(dt);
   // walking: holding ◀▶ after the sway moves you
   // side step: snappy burst on press, then circles around the opponent keeping distance
+  if(S.corner||S.ret>0){const tx=S.corner?S.cx:0,tz=S.corner?S.cz:0;S.px+=(tx-S.px)*lerpK(2.2,dt);S.pz+=(tz-S.pz)*lerpK(2.2,dt);S.vx=0;if(S.ret>0){S.ret-=dt;O.x+=(0-O.x)*lerpK(3,dt);O.bz+=(-.02-O.bz)*lerpK(3,dt)}}else{
   const md=(dir.right?1:0)-(dir.left?1:0);
   let ix=S.wx+(md&&S.dodgeT<.25&&!S.guard?md:0);ix=Math.max(-1,Math.min(1,ix));const sg=Math.abs(ix)>.3?Math.sign(ix):0;
   S.vx=S.vx||0;if(sg&&sg!==S.lastSg){S.vx+=sg*2.2;S.stepT=tt;snd(300,.04,'sine',.04)}S.lastSg=sg;
@@ -421,7 +433,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
    S.px=Math.max(-2.4,Math.min(2.4,S.px+S.vx*dt));const rx=Math.max(-.85*d,Math.min(.85*d,S.px-O.x));S.px=O.x+rx;
    S.pz=O.z+Math.sqrt(Math.max(0,d*d-rx*rx))-1.1}
   if(S.wy){S.pz=Math.min(1.8,S.pz+S.wy*dt*2.6)}
-  S.pz=Math.max(S.pz,O.z-1.1+.62,-1.5);
+  S.pz=Math.max(S.pz,O.z-1.1+.62,-1.5);}
   S.st=Math.min(100,S.st+dt*(S.guard?6:14));S.dodgeT=Math.max(0,S.dodgeT-dt);if(S.dodgeT<=0)S.dodge=0;
   S.comboT-=dt;if(S.comboT<=0)S.combo=0;
   hud();
@@ -438,8 +450,8 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  S.upY=upY;S.twist+=((st*-.09+(pG[0].type==='jab'?.02:0)+(hkT?hkT.s*.18*hw:0))-S.twist)*lerpK(20,dt);
  const foot=Math.abs(Math.sin(tt*4.2))*.022,fz=Math.sin(tt*1.25)*.07+Math.sin(tt*.53)*.04;
  const cx=S.px+dx+Math.sin(tt*.9)*.03,cy=1.68+(S.upY||0)+foot+bob*.5-(S.guard?.05:0)-Math.abs(dx)*.3-S.lowAmt*.28;
- camera.position.set(cx+(Math.random()-.5)*shake*.3,cy+(Math.random()-.5)*shake*.3,1.1+S.pz+fz-st*.1-(pG[0].type||pG[1].type?.05:0));
- camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.58-S.lowAmt*.5,(O.z||0)-.6);S.kY=(S.kY||0)*Math.exp(-dt*6);S.kP=(S.kP||0)*Math.exp(-dt*6);camera.rotateY(S.twist+S.kY);camera.rotateX(S.kP);camera.rotateZ(-dx*.7-S.kY*.5-(S.vx||0)*.035);{const sp=tt-(S.stepT||-9);if(sp<.25)camera.position.y-=Math.sin(sp/.25*Math.PI)*.035}
+ camera.position.set(cx+(Math.random()-.5)*shake*.7,cy+(Math.random()-.5)*shake*.7,1.1+S.pz+fz-st*.1-(pG[0].type||pG[1].type?.05:0));
+ camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.58-S.lowAmt*.5,(O.z||0)-.6);S.kY=(S.kY||0)*Math.exp(-dt*6);S.kP=(S.kP||0)*Math.exp(-dt*6);camera.rotateY(S.twist+S.kY);camera.rotateX(S.kP);camera.rotateZ(-dx*.7-S.kY*.5+(Math.random()-.5)*shake*.15-(S.vx||0)*.035);{const sp=tt-(S.stepT||-9);if(sp<.25)camera.position.y-=Math.sin(sp/.25*Math.PI)*.035}
  // player gloves (smoothed)
  pG.forEach((g,i)=>{const base=(S.guard?GUARD[i]:REST[i]).clone();base.y+=Math.sin(tt*3+i)*.008;let rz=0,rx=0;
   if(g.type){const p=PUNCH[g.type];g.t+=dt;const u=Math.min(1,g.t/p.dur),k=u<.4?1-Math.pow(1-u/.4,3):1-ease((u-.4)/.6);
@@ -450,13 +462,17 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
    else{ // uppercut: dip down, then drive up from below
     const c=PATH['up'+g.s]||(PATH['up'+g.s]=new R.CatmullRomCurve3([V(0,0,0),V(.02,-.12,.06),V(-.03,-.2,-.05),V(-.1,.02,-.3),V(-.13,.26,-.42),V(-.05,.1,-.2),V(0,0,0)].map(q=>(q.x*=g.s,q))));
     base.add(c.getPoint(u));const rise=u>.35&&u<.85?Math.sin((u-.35)/.5*Math.PI):0;rx=-rise*1.5+(u<.35?.5*Math.sin(u/.35*Math.PI):0);trail(g)}
-   if(!g.hit&&u>(p.hit||.38)){g.hit=true;S.hitG=g;resolvePunch(g.type,g.low)}
+   if(!g.hit&&u>(p.hit||.38)){g.hit=true;S.hitG=g;S.cUp=g.crouchUp;resolvePunch(g.type,g.low)}
    if(g.t>=p.dur)g.type=null}
   g.pos.lerp(base,g.type?lerpK(45,dt):lerpK(14,dt));g.g.position.copy(g.pos);
   g.ek+=((g.type?1:0)-g.ek)*lerpK(20,dt);
   const hk=(g.type==='lhook'||g.type==='rhook')?Math.sin(Math.min(1,g.t/PUNCH[g.type].dur)*Math.PI):0;
   const E=g.s<0?V(-.2-hk*.12,-.46+hk*.2,-.22-g.ek*.15):V(.3+hk*.1,-.5+hk*.2+(g.type==='rupper'?-.05:0),.02-g.ek*.22);
-  segO(g.fa,g.pos.clone().add(V(0,-.01,.07)),E,V(0,1,0));g.elb.position.copy(E);
+  {const SH=g.s<0?V(-.27-hk*.05,-.44,.16):V(.3+hk*.05,-.47+(g.type==='rupper'?-.04:0),.22),W=g.pos.clone().add(V(0,-.01,.08));
+   const L1=.33,L2=.33,d0=W.clone().sub(SH);let d=d0.length();const dirv=d0.clone().normalize();if(d>L1+L2-.01)d=L1+L2-.01;
+   const pole=V(g.s*.7,-1,.25);pole.sub(dirv.clone().multiplyScalar(pole.dot(dirv))).normalize();
+   const al=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-al*al)),Eb=SH.clone().add(dirv.clone().multiplyScalar(al)).add(pole.multiplyScalar(h));
+   segO(g.up,SH,Eb,W.clone().sub(Eb).add(V(0,.05,-.1)));segO(g.fa,Eb,W,SH.clone().sub(Eb).add(V(0,.15,0)));g.elb.position.copy(Eb)}
   g.g.rotation.z+=(rz-g.g.rotation.z)*lerpK(25,dt);g.g.rotation.x+=(rx-g.g.rotation.x)*lerpK(25,dt)});
  // opponent pose (smoothed)
  const down=O.state==='down',hit=O.hitT>0?Math.sin(O.hitT/.3*Math.PI):0;

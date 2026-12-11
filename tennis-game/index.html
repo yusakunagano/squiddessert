@@ -371,7 +371,7 @@
       <button id="tPlay" class="tPlay"><svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg> プレイ</button>
       <div class="tTap">画面をタップで音楽／プレイで試合へ</div>
       <button id="tMusic" class="tMusic">♪ 音楽 ON</button>
-      <nav class="tSub"><a href="#" id="tRank">ランキング</a><a href="#" id="tOnline">オンライン</a><a href="learn.html">動き方</a><a href="?viewer">モーション確認</a></nav>
+      <nav class="tSub"><a href="#" id="tRank">ランキング</a><a href="#" id="tOnline">オンライン</a><a href="learn.html">動き方</a><a href="?editor">モーション確認</a></nav>
     </div>
   </div>
   <div id="wipe"><i></i><i></i><i></i></div>
@@ -411,7 +411,7 @@
         <div class="mcard">
           <h3>🕺 選手の動きを見る</h3>
           <p>各動作をボタンで再生して、360度回して確認。ポーズをパーツごとに直すこともできます。</p>
-          <div class="mrow"><a class="mbtn" href="?viewer">モーション確認</a><a class="mbtn ghost" href="?editor">ポーズを直す</a></div>
+          <div class="mrow"><a class="mbtn" href="?editor">モーション確認・ポーズを直す</a></div>
         </div>
       </section>
       <details class="help">
@@ -1968,7 +1968,7 @@ const scene = new THREE.Scene();
   new THREE.TextureLoader().load('img/sky.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = renderer.outputEncoding; scene.background = t; }); // 本物の空の写真（360度パノラマ）
 }
 scene.fog = new THREE.Fog('#cfe3f2', 70, 140);
-const camera = new THREE.PerspectiveCamera(45, 1, 0.5, 300);
+const camera = new THREE.PerspectiveCamera(45, 1, EDITOR ? 0.05 : 0.5, 300);
 
 // 自分の後ろの目線に近いカメラ。自分の左右の動きに少しついていく
 function viewSign(){ return human && human.team === 1 ? -1 : 1; }
@@ -2399,7 +2399,7 @@ function computePose(p){
     if (ft > 0.7 && ft < FALL_T) {
       const dir = p.lungeDir || 1, k = Math.max(0, Math.min(1, (ft - 1.35) / (FALL_T - 1.35))); // k：0=しゃがんで手をつく、1=立った
       const hand = [0.32, 0.45, 0.08 + 0.9 * k], other = [0.25, 0.35, 0.9];
-      const pose = dir > 0 ? { h: hand, r: [0.1, 0.35, -0.2], l: [-other[0], other[1], other[2]] } : { h: [other[0], other[1], other[2]], r: [0.1, 0.3, -0.35], l: [-hand[0], hand[1], hand[2]] };
+      const pose = dir > 0 ? { h: hand, l: [-other[0], other[1], other[2]] } : { h: [other[0], other[1], other[2]], l: [-hand[0], hand[1], hand[2]] };
       Object.assign(pose, { bend: 0.95 * (1 - k), cr: 0.34 * (1 - k) + 0.03, tw: 0 });
       return { pose, yaw: 0, ph: 0, mv: 0, sprint: 0, sideStep: false };
     } }
@@ -2435,7 +2435,7 @@ function computePose(p){
     // ボールつきの構え：大きく前かがみ。右手は頭の横で肘を上げ、ラケットは背中側へ垂らす。左手は体の前の低い所でつく
     // ボールつき：腰から深く前にかがみ、右手のラケットは体の前で下に垂らし、左手で足の前にボールをつく（間をあけるときは少し体を起こす）
     const pz = dribblePause(timer);
-    { const D = SERVE_DRIB; pose = { ...D, h: D.h.slice(), r: D.r.slice(), l: [D.l[0], D.l[1], D.l[2] + 0.18 * q], bend: (D.bend || 0) - (pz ? 0.3 : 0.08 * q) }; } // ボールをつく：右腕は伸ばして後ろ、ラケットは上向き、前かがみ
+    { const D = SERVE_DRIB; pose = { ...D, h: D.h.slice(), l: [D.l[0], D.l[1], D.l[2] + 0.18 * q], bend: (D.bend || 0) - (pz ? 0.3 : 0.08 * q) }; } // ボールをつく：右腕は伸ばして後ろ、ラケットは上向き、前かがみ
   } else if (state === 'serve' && p === servingPlayer() && tossing) {
     // トス：両腕をいっしょに下ろす → 左手を上へ伸ばしひざを深く曲げ背中を反らす（トロフィー）→ ラケットを背中に落とす
     // 高いトスの間、トロフィーポーズでしっかり止まってから、打つ直前にラケットを背中に落とす
@@ -2454,7 +2454,7 @@ function computePose(p){
     const side0 = Math.abs(latV) > 0.4 ? (latV * (p.lefty ? -1 : 1) > 0 ? 'fs' : 'bs') : (state === 'rally' && p.prepType && POSES[p.prepType] && p.prepType[1] === 's' ? p.prepType : 'fs');
     const side = shotKey(p, side0);
     const base = lerpPose(READY, POSES[side].back1, 0.6);
-    pose = { h: [base.h[0], base.h[1] + a * (0.06 + 0.22 * hustle), base.h[2] + Math.abs(a) * (0.03 + 0.12 * hustle)], r: base.r, l: base.l === 'grip' ? 'grip' : [base.l[0], base.l[1] - a * (0.08 + 0.3 * hustle), base.l[2] + Math.abs(a) * 0.1 * hustle], tw: (base.tw || 0) * 0.8 * (1 - 0.5 * hustle), bend: 0.12 + 0.15 * sprint + 0.25 * hustle, cr: 0.04 + 0.04 * sprint + 0.04 * hustle };
+    pose = { h: [base.h[0], base.h[1] + a * (0.06 + 0.22 * hustle), base.h[2] + Math.abs(a) * (0.03 + 0.12 * hustle)], l: base.l === 'grip' ? 'grip' : [base.l[0], base.l[1] - a * (0.08 + 0.3 * hustle), base.l[2] + Math.abs(a) * 0.1 * hustle], tw: (base.tw || 0) * 0.8 * (1 - 0.5 * hustle), bend: 0.12 + 0.15 * sprint + 0.25 * hustle, cr: 0.04 + 0.04 * sprint + 0.04 * hustle };
   } else pose = netPos && state === 'rally' ? READY_NET : READY;
   return { pose, yaw, ph, mv, sprint, sideStep, hustle };
 }
@@ -2465,13 +2465,13 @@ function updateRig(R){
   const tgt = cp.pose, inSwing = (p.st ?? 9) < 0.5;
   const kk = 1 - Math.exp(-frameDt * (inSwing ? 26 : 14)); // 毎フレーム少しずつ追いかけて、角をまるめる
   const tl = tgt.l === 'grip' ? null : tgt.l;
-  if (!R.sm) R.sm = { h: tgt.h.slice(), r: tgt.r.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, hy: 0, hp: 0, yaw: cp.yaw };
+  if (!R.sm) R.sm = { h: tgt.h.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, hy: 0, hp: 0, wr: 0, wl: 0, er: 0, el: 0, wf: 0, yaw: cp.yaw };
   const sm = R.sm, ap = (a, b) => { for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * kk; };
-  ap(sm.h, tgt.h); ap(sm.r, tgt.r);
+  ap(sm.h, tgt.h);
   ap(sm.l, tl || [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1]);
-  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
+  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr', 'wl', 'er', 'el', 'wf']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
   sm.yaw += (cp.yaw - sm.yaw) * (1 - Math.exp(-frameDt * 12));
-  const pose = { h: sm.h, r: sm.r, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp };
+  const pose = { h: sm.h, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp, wr: sm.wr, wl: sm.wl, er: sm.er, el: sm.el, wf: sm.wf };
   if (!tl) sm.l = [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1];
   const hand = p.lefty ? -1 : 1, hsc = (p.char ? p.char.h : 1.8) / 1.8; // 左利きは左右反転、身長で大きさを変える
   const yaw = sm.yaw + hand * (pose.yw || 0); // 体全体（足ごと）の向き：フォアは右向き、バックは左向き
@@ -2545,12 +2545,14 @@ function updateRig(R){
     const s = [sa * twc, -sa * tws, 1.17];
     const S0 = W(...s), Ht = W(...hand); if (i === 0 && R.hitOff && R.hitW > 0) Ht.addScaledVector(R.hitOff, R.hitW); // 打った瞬間はラケット面がボールに来るよう手を寄せる
     const dir = new V3().subVectors(Ht, S0); let d = dir.length(); dir.normalize();
-    d = Math.min(d, L1 + L2 - 0.002); d = Math.max(d, 0.12);
+    const ekA = (i === 0 ? pose.er : pose.el) || 0, maxD = L1 + L2 - (ekA > 0.97 ? 1e-5 : 0.002); // 伸ばし切るときは完全にまっすぐ
+    if (ekA > 0) d += (L1 + L2 - d) * Math.min(1, ekA / 0.97); else if (ekA < 0) d *= 1 + 0.75 * ekA; // ひじを伸ばす／たたむ（肩と手の距離を変える）
+    d = Math.min(d, maxD); d = Math.max(d, 0.12);
     let H = S0.clone().addScaledVector(dir, d);
     { // 体の反対側へ手を伸ばすときは、胸の前を通す（腕が背中に回らないように）
       const C0 = W(0, 0, 1.0), fW = W(tws, twc, 1.0).sub(C0).normalize(), rW = W(twc, -tws, 1.0).sub(C0).normalize();
       const rel = H.clone().sub(C0), cross = Math.max(0, -rel.dot(rW) * Math.sign(sa)), minF = 0.2 + 0.35 * cross, f0 = rel.dot(fW);
-      if (i === 0 && f0 < minF) { H.addScaledVector(fW, (minF - f0) * 0.5); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), L1 + L2 - 0.002); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
+      if (i === 0 && f0 < minF) { H.addScaledVector(fW, (minF - f0) * 0.5); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), maxD); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
     const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
     // 肘の向き：ふだんは外・後ろ・下。サーブ／スマッシュの右腕は肘を高く上げて曲げる（外・上）
     const eu = i === 0 ? (pose.eu || 0) : 0;
@@ -2566,26 +2568,23 @@ function updateRig(R){
     handsW.push(H);
   });
   if (handsW[1]) p.lhW = [handsW[1].x, handsW[1].z, handsW[1].y]; // 左手の位置（ボールつきでボールを手の真下に置く）
-  // ラケット（手首から先。向きはポーズの r に従うので、前腕とは別に手首が曲がる）
-  const h = pose.h, rv = pose.r;
-  const base = W(...h), Hp = handsW[0].clone();
-  const off = (k) => new V3().subVectors(W(h[0] + rv[0] * k, h[1] + rv[1] * k, h[2] + rv[2] * k), base).add(Hp);
-  const Np = off(0.42), Cp = off(0.75);
-
-  const yAx = new V3().subVectors(Cp, Np).normalize();
-  { // 手首をグラグラさせない：柄と前腕の角度は60〜165度の範囲に収める（握手の形の手首）
-    const f0 = R.fists[0].userData.fd; if (f0) { const c = f0.dot(yAx), cmax = Math.cos(60 * Math.PI / 180), cmin = Math.cos(165 * Math.PI / 180);
-      if (c > cmax || c < cmin) { const nc = Math.min(cmax, Math.max(cmin, c)); let pp = yAx.clone().addScaledVector(f0, -c); if (pp.lengthSq() < 1e-6) pp = new V3(0, 1, 0).addScaledVector(f0, -f0.y); pp.normalize();
-        yAx.copy(f0).multiplyScalar(nc).addScaledVector(pp, Math.sqrt(1 - nc * nc)).normalize(); } } }
+  // ラケット（手首から先）：向きは前腕から決まる。手首を上下に曲げる（wf）・手首を回す（wr）で変える
+  const Hp = handsW[0].clone(), Cp = new V3();
+  const fdR = (R.fists[0].userData.fd || new V3(0, 1, 0)).clone().normalize();
+  let upR = new V3(0, 1, 0).addScaledVector(fdR, -fdR.y); if (upR.lengthSq() < 1e-3) { const fw0 = new V3(0, 0, fz); upR = fw0.addScaledVector(fdR, -fdR.dot(fw0)); } upR.normalize();
+  const wAng = 1.15 + (pose.wf || 0); // 前腕からラケットまでの角度（＋で手首を上げてラケットの先を起こす）
+  const yAx = fdR.clone().multiplyScalar(Math.cos(wAng)).addScaledVector(upR, Math.sin(wAng)).normalize();
   let hint = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint)) > 0.9) hint = new V3(0, 1, 0);
+  const fa0 = R.fists[0].userData.fd || yAx, wrQ = new THREE.Quaternion().setFromAxisAngle(fa0, hand * (pose.wr || 0)), yAx0 = yAx.clone(); yAx.applyQuaternion(wrQ); hint.applyQuaternion(wrQ); // 手首を回す：前腕を軸に手のひらを上向き⇔下向きへ。ラケットも一緒に回る
   const xAx = new V3().crossVectors(yAx, hint).normalize(), zAx = new V3().crossVectors(xAx, yAx);
   R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
   { // 手は柄に合わせて向け（イースタングリップ：手のひらがラケット面と平行）、柄が指の輪の中心を通るようにする
-    const f0 = R.fists[0].userData.fd; let hint0 = new V3(0, 0, fz); if (Math.abs(yAx.dot(hint0)) > 0.9) hint0 = new V3(0, 1, 0);
-    let gy = new V3().crossVectors(yAx, hint0).normalize(); if (gy.dot(f0) < 0) gy.negate(); // ラケットの横方向（面に沿う）を指の付け根の向きに
-    const gp = f0.clone().addScaledVector(yAx, -f0.dot(yAx)); if (gp.lengthSq() > 1e-4) gy.lerp(gp.normalize(), 0.25).normalize(); // 手首が無理に曲がらないよう少しだけ前腕へ寄せる
+    const f0 = R.fists[0].userData.fd; let hint0 = new V3(0, 0, fz); if (Math.abs(yAx0.dot(hint0)) > 0.9) hint0 = new V3(0, 1, 0);
+    let gy = new V3().crossVectors(yAx0, hint0).normalize(); if (gy.dot(f0) < 0) gy.negate(); // ラケットの横方向（面に沿う）を指の付け根の向きに
+    const gp = f0.clone().addScaledVector(yAx0, -f0.dot(yAx0)); if (gp.lengthSq() > 1e-4) gy.lerp(gp.normalize(), 0.25).normalize(); // 手首が無理に曲がらないよう少しだけ前腕へ寄せる
+    gy.applyQuaternion(wrQ); // 手首を回した分だけ手も回す（一周しても途中で裏返らない）
     const gz = new V3().crossVectors(yAx, gy);
-    R.fists[0].userData.basis = [yAx.clone(), gy, gz];
+    R.fists[0].userData.basis = [yAx.clone(), gy, gz]; // 親指の側にラケットの先が来る
     const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, 0.012); // 右手にするため手を鏡写しにしている（親指が柄の左側へ回る）
     Cp.copy(loopC).addScaledVector(yAx, 0.48); Hp.copy(loopC).addScaledVector(yAx, -0.04); } // 全長およそ68cm（グリップエンドは小指のすぐ下）
   R.racket.position.copy(Cp);
@@ -2596,7 +2595,8 @@ function updateRig(R){
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
   for (const [i, fs] of R.fists.entries()) { // 手の向き：前腕の先に、柄を横切るように握る
     if (i === 0 && fs.userData.basis) { const [bx, by, bz] = fs.userData.basis; fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz)); fs.scale.set(1, 1, -1); continue; }
-    const fy = fs.userData.fd; let fx = yAx.clone().addScaledVector(fy, -yAx.dot(fy)); if (fx.lengthSq() < 1e-4) fx = new V3(1, 0, 0); fx.normalize(); if (i === 1) fx.negate();
+    const fy = fs.userData.fd, ref = pose.l === 'grip' ? yAx : new V3(0, 1, 0); let fx = ref.clone().addScaledVector(fy, -ref.dot(fy)); /* 両手で持つ時だけラケットに合わせる。片手の時は右手首と連動しない */ if (fx.lengthSq() < 1e-4) fx = new V3(1, 0, 0); fx.normalize(); // 左手も親指の側をラケットの先へ向ける（逆手には持たない）
+    if (i === 1 && pose.wl) fx.applyAxisAngle(fy, hand * pose.wl); // 左手首を回す（前腕を軸に一周できる）
     fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, fy, new V3().crossVectors(fx, fy))); }
   if (p.throwT !== undefined && p.throwT > 0.12) { // 振り下ろした手からラケットが離れ、地面にたたきつけられて曲がる
     if (!R.thr) { const fwd = new V3(0, 0, -sideSign(p.team)); R.thr = { a: R.racket.position.clone(), q: R.racket.quaternion.clone(), b: new V3(p.x + sideSign(p.team) * (p.lefty ? 1.0 : -1.0), 0.09, p.y).addScaledVector(fwd, 1.9) }; }
@@ -2723,90 +2723,90 @@ function render3d(){
 
 // 体ローカル座標 [a=右, f=ネット方向, u=高さ]。tw=上半身のひねり, cr=ひざの曲げ, sl/sr=左/右足の前後, kr=右足の蹴り上げ
 // ネット前（ボレーの位置）の構え：ラケットを顔の前に立て、左手はラケットの首に添える
-const READY_NET = {"h":[0.07,0.46,0.78],"r":[0.1,1,1],"l":[0.05,0.42,0.68],"yw":0.45,"tw":0.12,"bend":0.84,"cr":0.16};
-const SERVE_DRIB = {"h":[0.59,-0.57,0.59],"r":[-0.36,0.82,-1],"l":[-0.03,0.46,0.7],"yw":1.1,"tw":-0.47,"bend":0.77,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.92,"hy":-0.82,"hp":-0.25}; // サーブ前にボールをつく（左手は一番下の位置）
-const SERVE_READY = { h: [0.08, 0.36, 0.95], r: [-0.2, 0.6, -0.22], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
-const SERVE_DOWN = {"h":[0.36,0.15,0.85],"r":[0.18,0.44,1],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
-const SERVE_TROPHY = {"h":[0.35,-0.67,0.98],"r":[1,0.88,0.45],"l":[-0.08,0.2,2.07],"yw":0.68,"tw":1.49,"bend":-0.25,"cr":0.26,"sl":-0.46,"sr":0.02,"kl":0.07,"eu":0.06,"hp":0.8}; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
+const READY_NET = {"h":[0.07,0.46,0.78],"l":[0.05,0.42,0.68],"yw":0.45,"tw":0.12,"bend":0.84,"cr":0.16};
+const SERVE_DRIB = {"h":[0.53,-0.21,0.52],"l":[-0.03,0.46,0.7],"yw":1.1,"tw":-0.47,"bend":0.77,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.69,"hy":-0.82,"hp":-0.25,"wr":-3.14,"er":1,"wf":-1.5}; // サーブ前にボールをつく（左手は一番下の位置）
+const SERVE_READY = { h: [0.08, 0.36, 0.95], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
+const SERVE_DOWN = {"h":[0.36,0.15,0.85],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
+const SERVE_TROPHY = {"h":[0.35,-0.67,0.98],"l":[-0.08,0.2,2.07],"yw":0.68,"tw":1.49,"bend":-0.25,"cr":0.26,"sl":-0.46,"sr":0.02,"kl":0.07,"eu":0.06,"hp":0.8}; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
 const SERVE_DROP = SERVE_TROPHY; // ラケットを背中に落とす形はトロフィーポーズと同じ（トロフィーを直せば両方変わる）
-const READY = {"h":[0.29,0.4,0.85],"r":[-0.24,0.42,0.42],"l":[0.06,0.45,1.05],"tw":0,"bend":0.28,"cr":0.12}; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
+const READY = {"h":[0.29,0.4,0.85],"l":[0.06,0.45,1.05],"tw":0,"bend":0.28,"cr":0.12}; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
 const POSES = {
   // フォアハンド：ラケットを高く引く → 後ろで下に落とす（ループ）→ 前で打つ → 左肩の上に巻きつけて終わる
-  fs: { back1: { tw: 1.29, h: [0.76, -0.11, 1.23], r: [0.04, 0.04, 0.86], l: [0.32, 0.79, 1.45], bend: 0.27, cr: 0.12, sl: 0.45, sr: -0.04, kl: 0.13, kr: 0, eu: 0.86 }, // 教えてもらったテイクバック
-        back2: { tw: 0.63, h: [0.7, -0.78, 0.9], r: [0.46, -0.25, 0.52], l: [0.26, 0.48, 1.2], cr: 0.14, sl: 0.3 }, // 教えてもらったテイクバック（落とす）
-        hit:   { tw: 0.1, h: [0.5, 0.4, 0.95], r: [0.65, 0.15, 0.1], l: [-0.35, 0.25, 1.1], cr: 0.08, sl: 0.3 },
-        mid:   { tw: -0.55, h: [0.05, 0.5, 1.4], r: [-0.4, 0.2, 0.45], l: [-0.35, 0.1, 1.15], cr: 0.04, sl: 0.3, sr: 0.2 },
-        fol:   { tw: -1, h: [-0.95, -0.25, 1.85], r: [-0.32, -0.45, -0.12], l: [-0.1, -0.19, 1.33], cr: 0.02, sl: -0.05, sr: 0.38, kl: 0, kr: 0 } }, // 教えてもらったフィニッシュ
+  fs: { back1: { tw: 1.29, h: [0.76, -0.11, 1.23], l: [0.32, 0.79, 1.45], bend: 0.27, cr: 0.12, sl: 0.45, sr: -0.04, kl: 0.13, kr: 0, eu: 0.86 }, // 教えてもらったテイクバック
+        back2: { tw: 0.63, h: [0.7, -0.78, 0.9], l: [0.26, 0.48, 1.2], cr: 0.14, sl: 0.3 }, // 教えてもらったテイクバック（落とす）
+        hit:   { tw: 0.1, h: [0.5, 0.4, 0.95], l: [-0.35, 0.25, 1.1], cr: 0.08, sl: 0.3 },
+        mid:   { tw: -0.55, h: [0.05, 0.5, 1.4], l: [-0.35, 0.1, 1.15], cr: 0.04, sl: 0.3, sr: 0.2 },
+        fol:   { tw: -1, h: [-0.95, -0.25, 1.85], l: [-0.1, -0.19, 1.33], cr: 0.02, sl: -0.05, sr: 0.38, kl: 0, kr: 0 } }, // 教えてもらったフィニッシュ
   // バックハンド（両手打ち）：左肩の上に大きく引く → 低く落とす → 前で打つ → 両手で右肩の上へ振り抜く
-  bs: { back1: { tw: -1.6, h: [-0.55, -0.55, 1.4], r: [-0.05, -0.25, 0.62], l: 'grip', cr: 0.1, sr: 0.3 },
-        back2: { tw: -1.75, h: [-0.68, -0.8, 0.9], r: [-0.2, -0.5, -0.4], l: 'grip', cr: 0.14, sr: 0.35 },
-        hit:   {"h":[-0.18,0.5,0.95],"r":[-0.6,0.25,0.05],"l":"grip","yw":-0.2,"tw":-0.3,"cr":0.08,"sr":0.35},
-        mid:   {"h":[0.25,0.45,1.35],"r":[0.35,0.1,0.48],"l":"grip","tw":0.45,"cr":0.04,"sl":0.2,"sr":0.3},
-        fol:   { tw: 1.15, h: [0.5, -0.3, 1.78], r: [0.25, -0.55, -0.3], l: 'grip', cr: 0.02, sr: 0.25, sl: 0.4 } }, // 打った後は左足を少し前へ
-  fv: { back1: { tw: 0.75, h: [0.62, -0.1, 1.25], r: [0.05, 0.27, 0.6], l: [-0.1, 0.45, 1.1], bend: 0.3, cr: 0.06, sl: -0.1, sr: 0.31, kl: 0, kr: 0, eu: 0.26 }, // 教えてもらったテイクバック
-        back2: { tw: 0.7, h: [0.65, -0.18, 1.25], r: [0.05, -0.2, 0.58], l: [-0.1, 0.45, 1.1], cr: 0.12, sl: 0.15 },
-        hit:   { tw: 0.1, h: [0.5, 0.5, 1.15], r: [0.25, 0.35, 0.45], l: [-0.3, 0.3, 1.0], cr: 0.14, sl: 0.4 }, // 打つときに左足を出す
-        mid:   { tw: 0.05, h: [0.45, 0.58, 1.1], r: [0.22, 0.4, 0.42], l: [-0.33, 0.25, 0.98], cr: 0.12, sl: 0.42 },
-        fol:   { tw: 0.0, h: [0.42, 0.6, 1.05], r: [0.2, 0.4, 0.4], l: [-0.35, 0.2, 0.95], cr: 0.1, sl: 0.42 } },
+  bs: { back1: { tw: -1.6, h: [-0.55, -0.55, 1.4], l: 'grip', cr: 0.1, sr: 0.3 },
+        back2: { tw: -1.75, h: [-0.68, -0.8, 0.9], l: 'grip', cr: 0.14, sr: 0.35 },
+        hit:   {"h":[-0.18,0.5,0.95],"l":"grip","yw":-0.2,"tw":-0.3,"cr":0.08,"sr":0.35},
+        mid:   {"h":[0.25,0.45,1.35],"l":"grip","tw":0.45,"cr":0.04,"sl":0.2,"sr":0.3},
+        fol:   { tw: 1.15, h: [0.5, -0.3, 1.78], l: 'grip', cr: 0.02, sr: 0.25, sl: 0.4 } }, // 打った後は左足を少し前へ
+  fv: { back1: { tw: 0.75, h: [0.62, -0.1, 1.25], l: [-0.1, 0.45, 1.1], bend: 0.3, cr: 0.06, sl: -0.1, sr: 0.31, kl: 0, kr: 0, eu: 0.26 }, // 教えてもらったテイクバック
+        back2: { tw: 0.7, h: [0.65, -0.18, 1.25], l: [-0.1, 0.45, 1.1], cr: 0.12, sl: 0.15 },
+        hit:   { tw: 0.1, h: [0.5, 0.5, 1.15], l: [-0.3, 0.3, 1.0], cr: 0.14, sl: 0.4 }, // 打つときに左足を出す
+        mid:   { tw: 0.05, h: [0.45, 0.58, 1.1], l: [-0.33, 0.25, 0.98], cr: 0.12, sl: 0.42 },
+        fol:   { tw: 0.0, h: [0.42, 0.6, 1.05], l: [-0.35, 0.2, 0.95], cr: 0.1, sl: 0.42 } },
   // バックボレー：体を斜め（横向き寄り）にして、ラケットを左肩の前に立て左手を添える → 右足を踏み込み、左手は後ろへ開いてバランスをとる。打ち終わりも体は正面を向かない
-  bv: { back1: { tw: -1.0, h: [-0.5, -0.05, 1.4], r: [0.0, 0.0, 0.6], l: [-0.38, 0.1, 1.45], cr: 0.14 },
-        back2: { tw: -1.15, h: [-0.55, -0.15, 1.4], r: [0.0, -0.1, 0.6], l: [-0.4, 0.05, 1.45], cr: 0.16, sr: 0.15 },
-        hit:   { tw: -0.6, h: [-0.35, 0.55, 1.25], r: [-0.25, 0.35, 0.5], l: [-0.3, -0.45, 1.2], cr: 0.18, sr: 0.4 },
-        mid:   { tw: -0.55, h: [-0.3, 0.62, 1.2], r: [-0.22, 0.4, 0.45], l: [-0.32, -0.5, 1.18], cr: 0.16, sr: 0.42 },
-        fol:   { tw: -1.05, h: [-0.2, 0.62, 1.15], r: [-0.2, 0.4, 0.45], l: [-0.42, -0.59, 1.38], bend: 0.21, cr: 0.06, sl: -0.24, sr: 0.19, kr: 0.03, eu: 0.31 } }, // 教えてもらったフィニッシュ
+  bv: { back1: { tw: -1.0, h: [-0.5, -0.05, 1.4], l: [-0.38, 0.1, 1.45], cr: 0.14 },
+        back2: { tw: -1.15, h: [-0.55, -0.15, 1.4], l: [-0.4, 0.05, 1.45], cr: 0.16, sr: 0.15 },
+        hit:   { tw: -0.6, h: [-0.35, 0.55, 1.25], l: [-0.3, -0.45, 1.2], cr: 0.18, sr: 0.4 },
+        mid:   { tw: -0.55, h: [-0.3, 0.62, 1.2], l: [-0.32, -0.5, 1.18], cr: 0.16, sr: 0.42 },
+        fol:   { tw: -1.05, h: [-0.2, 0.62, 1.15], l: [-0.42, -0.59, 1.38], bend: 0.21, cr: 0.06, sl: -0.24, sr: 0.19, kr: 0.03, eu: 0.31 } }, // 教えてもらったフィニッシュ
   // サーブ／スマッシュ：トロフィーポーズ → ラケットを背中に落とす → 伸び上がって打つ → 右足を後ろに蹴り上げ、体の左下へ振り抜く
   // エアK：跳び上がり、肩の高さで叩き、空中で脚を入れ替える（シザーズ）
   // フォアのエアK：左足で踏み切り左足で着地（右足は後ろに上げる）
-  jk: { back1: { tw: 1.3, h: [0.6, -0.55, 1.6], r: [0.1, -0.3, 0.55], l: [0.0, 0.55, 1.5], cr: 0.1, kr: 0.25 },
-        back2: { tw: 1.4, h: [0.68, -0.6, 1.25], r: [0.25, -0.5, -0.2], l: [0.05, 0.5, 1.45], cr: 0.08, kr: 0.35, sr: -0.2 },
-        hit:   { tw: 0.0, h: [0.5, 0.45, 1.45], r: [0.65, 0.2, 0.15], l: [-0.4, 0.2, 1.3], sl: 0.05, sr: -0.35, kr: 0.5 },
-        mid:   { tw: -0.7, h: [0.0, 0.5, 1.75], r: [-0.45, 0.15, 0.35], l: [-0.4, 0.0, 1.2], sl: 0.25, sr: 0.0, kr: 0.15 },
-        fol:   { tw: -1.15, h: [-0.3, 0.1, 1.7], r: [-0.15, -0.45, -0.3], l: [-0.15, 0.3, 1.4], sl: 0.1, sr: -0.1, kr: 0.25 } },
+  jk: { back1: { tw: 1.3, h: [0.6, -0.55, 1.6], l: [0.0, 0.55, 1.5], cr: 0.1, kr: 0.25 },
+        back2: { tw: 1.4, h: [0.68, -0.6, 1.25], l: [0.05, 0.5, 1.45], cr: 0.08, kr: 0.35, sr: -0.2 },
+        hit:   { tw: 0.0, h: [0.5, 0.45, 1.45], l: [-0.4, 0.2, 1.3], sl: 0.05, sr: -0.35, kr: 0.5 },
+        mid:   { tw: -0.7, h: [0.0, 0.5, 1.75], l: [-0.4, 0.0, 1.2], sl: 0.25, sr: 0.0, kr: 0.15 },
+        fol:   { tw: -1.15, h: [-0.3, 0.1, 1.7], l: [-0.15, 0.3, 1.4], sl: 0.1, sr: -0.1, kr: 0.25 } },
   // バックのエアK（両手）：右足で踏み切り右足で着地（左足は後ろに上げる）
-  bjk: { back1: { tw: -1.5, h: [-0.55, -0.5, 1.6], r: [-0.05, -0.3, 0.55], l: 'grip', cr: 0.1, kl: 0.25 },
-        back2: { tw: -1.6, h: [-0.66, -0.6, 1.25], r: [-0.2, -0.5, -0.2], l: 'grip', cr: 0.08, kl: 0.35, sl: -0.2 },
-        hit:   { tw: -0.1, h: [-0.25, 0.5, 1.45], r: [-0.6, 0.25, 0.15], l: 'grip', sr: 0.05, sl: -0.35, kl: 0.5 },
-        mid:   { tw: 0.6, h: [0.25, 0.45, 1.75], r: [0.4, 0.1, 0.4], l: 'grip', sr: 0.2, kl: 0.4 },
-        fol:   { tw: 1.0, h: [0.32, 0.0, 1.7], r: [0.2, -0.45, -0.25], l: 'grip', sr: 0.1, sl: -0.1, kl: 0.25 } },
+  bjk: { back1: { tw: -1.5, h: [-0.55, -0.5, 1.6], l: 'grip', cr: 0.1, kl: 0.25 },
+        back2: { tw: -1.6, h: [-0.66, -0.6, 1.25], l: 'grip', cr: 0.08, kl: 0.35, sl: -0.2 },
+        hit:   { tw: -0.1, h: [-0.25, 0.5, 1.45], l: 'grip', sr: 0.05, sl: -0.35, kl: 0.5 },
+        mid:   { tw: 0.6, h: [0.25, 0.45, 1.75], l: 'grip', sr: 0.2, kl: 0.4 },
+        fol:   { tw: 1.0, h: [0.32, 0.0, 1.7], l: 'grip', sr: 0.1, sl: -0.1, kl: 0.25 } },
   // スライス：ラケットを高い位置に引き、面を少し上に向けたまま、上から下へ切るように振り下ろす
-  fsl: { back1: { tw: 0.95, h: [0.6, -0.25, 1.45], r: [0.1, -0.15, 0.6], l: [0.0, 0.5, 1.25], cr: 0.1, sl: 0.2 },
-        back2: { tw: 1.0, h: [0.65, -0.3, 1.5], r: [0.15, -0.2, 0.6], l: [0.05, 0.5, 1.25], cr: 0.12, sl: 0.3 },
-        hit:   { tw: 0.15, h: [0.5, 0.45, 1.05], r: [0.45, 0.35, 0.3], l: [-0.3, 0.25, 1.05], cr: 0.15, sl: 0.4 },
-        mid:   { tw: -0.05, h: [0.3, 0.68, 0.88], r: [0.3, 0.5, 0.15], l: [-0.38, 0.1, 1.05], cr: 0.14, sl: 0.42 },
-        fol:   { tw: -0.2, h: [0.1, 0.7, 0.85], r: [0.15, 0.55, 0.15], l: [-0.42, 0.0, 1.05], cr: 0.12, sl: 0.42 } },
-  bsl: { back1: { tw: -1.05, h: [-0.5, -0.2, 1.45], r: [-0.1, -0.15, 0.6], l: [-0.32, -0.08, 1.38], cr: 0.1, sr: 0.2 }, // 片手：左手はラケットの首に添えて引く
-        back2: { tw: -1.1, h: [-0.55, -0.25, 1.5], r: [-0.15, -0.2, 0.6], l: [-0.38, -0.12, 1.42], cr: 0.12, sr: 0.3 },
-        hit:   { tw: -0.35, h: [-0.3, 0.45, 1.05], r: [-0.45, 0.35, 0.3], l: [-0.55, -0.35, 1.15], cr: 0.15, sr: 0.4 }, // 左手は後ろへ開いてバランス
-        mid:   { tw: -0.25, h: [-0.05, 0.68, 0.9], r: [-0.3, 0.5, 0.15], l: [-0.6, -0.45, 1.15], cr: 0.14, sr: 0.42 },
-        fol:   { tw: -0.2, h: [0.12, 0.68, 0.88], r: [-0.15, 0.55, 0.15], l: [-0.62, -0.48, 1.15], cr: 0.12, sr: 0.42 } },
+  fsl: { back1: { tw: 0.95, h: [0.6, -0.25, 1.45], l: [0.0, 0.5, 1.25], cr: 0.1, sl: 0.2 },
+        back2: { tw: 1.0, h: [0.65, -0.3, 1.5], l: [0.05, 0.5, 1.25], cr: 0.12, sl: 0.3 },
+        hit:   { tw: 0.15, h: [0.5, 0.45, 1.05], l: [-0.3, 0.25, 1.05], cr: 0.15, sl: 0.4 },
+        mid:   { tw: -0.05, h: [0.3, 0.68, 0.88], l: [-0.38, 0.1, 1.05], cr: 0.14, sl: 0.42 },
+        fol:   { tw: -0.2, h: [0.1, 0.7, 0.85], l: [-0.42, 0.0, 1.05], cr: 0.12, sl: 0.42 } },
+  bsl: { back1: { tw: -1.05, h: [-0.5, -0.2, 1.45], l: [-0.32, -0.08, 1.38], cr: 0.1, sr: 0.2 }, // 片手：左手はラケットの首に添えて引く
+        back2: { tw: -1.1, h: [-0.55, -0.25, 1.5], l: [-0.38, -0.12, 1.42], cr: 0.12, sr: 0.3 },
+        hit:   { tw: -0.35, h: [-0.3, 0.45, 1.05], l: [-0.55, -0.35, 1.15], cr: 0.15, sr: 0.4 }, // 左手は後ろへ開いてバランス
+        mid:   { tw: -0.25, h: [-0.05, 0.68, 0.9], l: [-0.6, -0.45, 1.15], cr: 0.14, sr: 0.42 },
+        fol:   { tw: -0.2, h: [0.12, 0.68, 0.88], l: [-0.62, -0.48, 1.15], cr: 0.12, sr: 0.42 } },
   // ギリギリのボレー：横へ大きく踏み出し、腕を伸ばしきって何とか当てる
-  fvs: { back1: { tw: 0.6, h: [0.9, 0.0, 1.0], r: [0.3, 0.3, 0.3], l: [-0.35, 0.2, 1.1], bend: 0.21, cr: 0.14, sl: 0.1, sr: 0.5 },
-        back2: { tw: 0.6, h: [0.95, 0.0, 0.95], r: [0.35, 0.3, 0.25], l: [-0.4, 0.15, 1.1], bend: 0.02, cr: 0.01, sr: 0.55 },
-        hit:   {"h":[0.01,0.35,1.81],"r":[0.55,0.3,0.1],"l":[-0.55,-0.1,1.2],"yw":0.2,"tw":0.35,"bend":0.03,"cr":0.17,"sr":0.6},
-        mid:   { tw: 0.3, h: [1.0, 0.4, 0.8], r: [0.5, 0.35, 0.1], l: [-0.55, -0.15, 1.2], bend: 0.03, cr: 0.17, sr: 0.6 },
-        fol:   { tw: 0.2, h: [0.9, 0.45, 0.85], r: [0.4, 0.4, 0.15], l: [-0.5, -0.1, 1.15], bend: 0.02, cr: 0.01, sr: 0.55 } },
-  bvs: { back1: { tw: -0.7, h: [-0.9, 0.0, 1.0], r: [-0.3, 0.3, 0.3], l: [-0.47, -0.07, 1.05], bend: 0.21, cr: 0.14, sr: 0.1, sl: 0.5 },
-        back2: { tw: -0.7, h: [-0.95, 0.0, 0.95], r: [-0.35, 0.3, 0.25], l: [0.35, 0.05, 1.1], bend: 0.02, cr: 0.01, sl: 0.55 },
-        hit:   { tw: -0.45, h: [-1.05, 0.35, 0.8], r: [-0.55, 0.3, 0.1], l: [0.5, -0.15, 1.2], bend: 0.03, cr: 0.17, sl: 0.6 },
-        mid:   { tw: -0.4, h: [-1.0, 0.4, 0.8], r: [-0.5, 0.35, 0.1], l: [0.5, -0.2, 1.2], bend: 0.03, cr: 0.17, sl: 0.6 },
-        fol:   { tw: -0.3, h: [-0.9, 0.45, 0.85], r: [-0.4, 0.4, 0.15], l: [0.45, -0.15, 1.15], bend: 0.02, cr: 0.01, sl: 0.55 } },
+  fvs: { back1: { tw: 0.6, h: [0.9, 0.0, 1.0], l: [-0.35, 0.2, 1.1], bend: 0.21, cr: 0.14, sl: 0.1, sr: 0.5 },
+        back2: { tw: 0.6, h: [0.95, 0.0, 0.95], l: [-0.4, 0.15, 1.1], bend: 0.02, cr: 0.01, sr: 0.55 },
+        hit:   {"h":[0.01,0.35,1.81],"l":[-0.55,-0.1,1.2],"yw":0.2,"tw":0.35,"bend":0.03,"cr":0.17,"sr":0.6},
+        mid:   { tw: 0.3, h: [1.0, 0.4, 0.8], l: [-0.55, -0.15, 1.2], bend: 0.03, cr: 0.17, sr: 0.6 },
+        fol:   { tw: 0.2, h: [0.9, 0.45, 0.85], l: [-0.5, -0.1, 1.15], bend: 0.02, cr: 0.01, sr: 0.55 } },
+  bvs: { back1: { tw: -0.7, h: [-0.9, 0.0, 1.0], l: [-0.47, -0.07, 1.05], bend: 0.21, cr: 0.14, sr: 0.1, sl: 0.5 },
+        back2: { tw: -0.7, h: [-0.95, 0.0, 0.95], l: [0.35, 0.05, 1.1], bend: 0.02, cr: 0.01, sl: 0.55 },
+        hit:   { tw: -0.45, h: [-1.05, 0.35, 0.8], l: [0.5, -0.15, 1.2], bend: 0.03, cr: 0.17, sl: 0.6 },
+        mid:   { tw: -0.4, h: [-1.0, 0.4, 0.8], l: [0.5, -0.2, 1.2], bend: 0.03, cr: 0.17, sl: 0.6 },
+        fol:   { tw: -0.3, h: [-0.9, 0.45, 0.85], l: [0.45, -0.15, 1.15], bend: 0.02, cr: 0.01, sl: 0.55 } },
   // 片手バックハンド（メデロなど）：左肩の上に高く引き、右足の前で打って、両腕を大きく開く
-  bs1: { back1: { tw: -1.3, h: [-0.35, -0.15, 1.45], r: [-0.05, -0.15, 0.65], l: 'grip', cr: 0.08, sr: 0.3 },
-        back2: { tw: -1.35, h: [-0.5, -0.4, 0.9], r: [-0.15, -0.45, -0.4], l: [-0.35, -0.25, 0.95], cr: 0.12, sr: 0.35 },
-        hit:   { tw: -0.4, h: [0.05, 0.5, 0.95], r: [-0.6, 0.2, 0.05], l: [-0.45, -0.35, 1.0], cr: 0.08, sr: 0.35 },
-        mid:   { tw: -0.1, h: [0.45, 0.4, 1.35], r: [0.1, 0.2, 0.6], l: [-0.55, -0.4, 1.1], cr: 0.04, sr: 0.35 },
-        fol:   { tw: 0.1, h: [0.65, 0.1, 1.7], r: [0.15, -0.25, 0.6], l: [-0.65, -0.35, 1.25], cr: 0.02, sr: 0.25, sl: 0.4 } },
+  bs1: { back1: { tw: -1.3, h: [-0.35, -0.15, 1.45], l: 'grip', cr: 0.08, sr: 0.3 },
+        back2: { tw: -1.35, h: [-0.5, -0.4, 0.9], l: [-0.35, -0.25, 0.95], cr: 0.12, sr: 0.35 },
+        hit:   { tw: -0.4, h: [0.05, 0.5, 0.95], l: [-0.45, -0.35, 1.0], cr: 0.08, sr: 0.35 },
+        mid:   { tw: -0.1, h: [0.45, 0.4, 1.35], l: [-0.55, -0.4, 1.1], cr: 0.04, sr: 0.35 },
+        fol:   { tw: 0.1, h: [0.65, 0.1, 1.7], l: [-0.65, -0.35, 1.25], cr: 0.02, sr: 0.25, sl: 0.4 } },
   // 正面のバックボレー：体は正面のまま、ひじを横に張ってラケットを体の前（左寄り）に構え、前へ押し出す
-  bvc: { back1: { tw: -0.35, h: [-0.05, 0.25, 1.15], r: [-0.55, 0.3, 0.25], l: [-0.25, 0.45, 1.3], cr: 0.15, eu: 0.6 },
-        back2: { tw: -0.45, h: [-0.1, 0.2, 1.15], r: [-0.55, 0.2, 0.3], l: [-0.25, 0.45, 1.3], cr: 0.16, eu: 0.65 },
-        hit:   { tw: -0.2, h: [0.0, 0.5, 1.12], r: [-0.5, 0.45, 0.2], l: [-0.35, 0.3, 1.25], cr: 0.16, eu: 0.5 },
-        mid:   { tw: -0.15, h: [0.05, 0.55, 1.1], r: [-0.45, 0.5, 0.2], l: [-0.35, 0.28, 1.22], cr: 0.15, eu: 0.45 },
-        fol:   { tw: -0.1, h: [0.08, 0.58, 1.08], r: [-0.4, 0.5, 0.2], l: [-0.35, 0.25, 1.2], cr: 0.14, eu: 0.4 } },
-  sm: { back1: { eu: 1, tw: 1.1, h: [0.45, -0.25, 1.55], r: [0.05, -0.2, 0.6], l: [-0.05, 0.25, 2.15], cr: 0.07 },
-        back2: { eu: 1, tw: 0.9, h: [0.22, -0.15, 1.5], r: [0.0, -0.25, -0.6], l: [-0.1, 0.3, 1.95], cr: 0.1 },
-        hit:   { eu: 0.6, tw: 0.2, h: [0.2, 0.3, 2.3], r: [0.0, 0.25, 0.62], l: [-0.12, 0.25, 1.15], cr: -0.03, bend: -0.4 }, // 打点：腕を伸ばしきり、左手は胸にたたむ
-        mid:   { tw: -0.4, h: [0.0, 0.6, 1.3], r: [-0.1, 0.5, -0.3], l: [-0.35, 0.1, 1.0], cr: 0.05, sl: 0.3, sr: -0.35, kr: 0.32, bend: 0.25 },
-        fol:   {"h":[-0.11,0.48,1.38],"r":[-0.53,-0.29,-0.69],"l":[-0.67,0.12,1],"yw":0.2,"tw":-0.42,"bend":0.3,"cr":0.1,"sl":0.33,"sr":-0.24,"kl":0.1,"kr":0.17,"eu":0.38,"hy":0.06} },
+  bvc: { back1: { tw: -0.35, h: [-0.05, 0.25, 1.15], l: [-0.25, 0.45, 1.3], cr: 0.15, eu: 0.6 },
+        back2: { tw: -0.45, h: [-0.1, 0.2, 1.15], l: [-0.25, 0.45, 1.3], cr: 0.16, eu: 0.65 },
+        hit:   { tw: -0.2, h: [0.0, 0.5, 1.12], l: [-0.35, 0.3, 1.25], cr: 0.16, eu: 0.5 },
+        mid:   { tw: -0.15, h: [0.05, 0.55, 1.1], l: [-0.35, 0.28, 1.22], cr: 0.15, eu: 0.45 },
+        fol:   { tw: -0.1, h: [0.08, 0.58, 1.08], l: [-0.35, 0.25, 1.2], cr: 0.14, eu: 0.4 } },
+  sm: { back1: {"h":[-1,-1,0.2],"l":[1,0.95,2.15],"tw":1.1,"bend":0.57,"cr":0.07,"eu":1},
+        back2: { eu: 1, tw: 0.9, h: [0.22, -0.15, 1.5], l: [-0.1, 0.3, 1.95], cr: 0.1 },
+        hit:   {"h":[0.2,0.3,2.3],"l":[-0.12,0.25,1.15],"tw":0.26,"bend":-0.04,"cr":-0.03,"sr":-0.27,"kl":0,"kr":0.14,"eu":0.6}, // 打点：腕を伸ばしきり、左手は胸にたたむ
+        mid:   {"h":[0,0.6,1.3],"l":[-0.35,0.1,1],"tw":-0.4,"bend":0.25,"cr":0.05,"sl":0.3,"sr":-0.35,"kr":0.32,"eu":0.4,"er":0.86},
+        fol:   {"h":[-0.11,0.48,1.38],"l":[-0.67,0.12,1],"yw":0.2,"tw":-0.42,"bend":0.3,"cr":0.1,"sl":0.33,"sr":-0.24,"kl":0.1,"kr":0.17,"eu":0.38,"hy":0.06} },
 };
 const SHOT_NAME = { fvs: 'フォアボレー', bvs: 'バックボレー', fsl: 'フォアスライス', bsl: 'バックスライス', bs1: 'バックストローク（片手）', bvc: 'バックボレー（正面）', jk: 'エアK！', bjk: 'ジャンプバック！', fs: 'フォアストローク', bs: 'バックストローク', fv: 'フォアボレー', bv: 'バックボレー', sm: 'スマッシュ' };
 function lerp3(a, b, t){ return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
@@ -2814,8 +2814,8 @@ function lerpPose(A, B, t, lin){
   t = Math.max(0, Math.min(1, t)); if (!lin) t = t * t * (3 - 2 * t);
   const gl = (P0) => P0.l === 'grip' ? [P0.h[0] - 0.02, P0.h[1] - 0.04, P0.h[2] - 0.1] : P0.l;
   const l = (A.l === 'grip' && B.l === 'grip') ? 'grip' : lerp3(gl(A), gl(B), t);
-  const o = { h: lerp3(A.h, B.h, t), r: lerp3(A.r, B.r, t), l };
-  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp']) o[k] = (A[k] || 0) + ((B[k] || 0) - (A[k] || 0)) * t;
+  const o = { h: lerp3(A.h, B.h, t), l };
+  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr', 'wl', 'er', 'el', 'wf']) o[k] = (A[k] || 0) + ((B[k] || 0) - (A[k] || 0)) * t;
   return o;
 }
 // 準備動作：構え → 高く引く(back1) → ラケットを落とす(back2)
@@ -2864,12 +2864,12 @@ function viewerSetup(){
   cv.addEventListener('pointermove', e => {
     const q = pts.get(e.pointerId); if (!q) return;
     if (pts.size === 1) { vw.az -= (e.clientX - q.x) * 0.008; vw.el = Math.max(-0.1, Math.min(1.35, vw.el + (e.clientY - q.y) * 0.006)); }
-    else if (pts.size === 2) { const o = [...pts.entries()].find(([k]) => k !== e.pointerId)[1]; const d0 = Math.hypot(q.x - o.x, q.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y); if (d0 > 0) vw.dist = Math.max(2, Math.min(14, vw.dist * d0 / d1)); }
+    else if (pts.size === 2) { const o = [...pts.entries()].find(([k]) => k !== e.pointerId)[1]; const d0 = Math.hypot(q.x - o.x, q.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y); if (d0 > 0) vw.dist = Math.max(0.8, Math.min(14, vw.dist * d0 / d1)); }
     q.x = e.clientX; q.y = e.clientY;
   });
   const up = e => pts.delete(e.pointerId);
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', e => { e.preventDefault(); vw.dist = Math.max(2, Math.min(14, vw.dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
+  cv.addEventListener('wheel', e => { e.preventDefault(); vw.dist = Math.max(0.8, Math.min(14, vw.dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
   vwStart('ready');
   if (EDITOR) editorSetup();
   window.__vwReady = true;
@@ -2947,7 +2947,7 @@ function viewerUpdate(dt){
   if (!a.startsWith('run') && a !== 'side') { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
 }
 function viewerCamera(){
-  const p = human || { x: 0, y: HL - 2 }, cx = p.x, cz = p.y, cy = 1.0;
+  const p = human || { x: 0, y: HL - 2 }, cx = p.x, cz = p.y, cy = vw.ly ?? 1.0;
   camera.position.set(cx + Math.sin(vw.az) * Math.cos(vw.el) * vw.dist, cy + Math.sin(vw.el) * vw.dist, cz + Math.cos(vw.az) * Math.cos(vw.el) * vw.dist);
   camera.lookAt(cx, cy, cz);
 }
@@ -2965,13 +2965,14 @@ regPose('READY', '構え（後ろ）', READY, '構え');
 regPose('READY_NET', '構え（ネット前）', READY_NET, '構え');
 regPose('SERVE_DRIB', 'サーブ①ボールをつく', SERVE_DRIB, 'サーブ（順番どおり）');
 regPose('SERVE_TROPHY', 'サーブ②トロフィーポーズ（ラケットを背中に落とすも共通）', SERVE_TROPHY, 'サーブ（順番どおり）');
-[['hit', '③打点'], ['mid', '④振り抜き途中'], ['fol', '⑤フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
-for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && !POSE_REG[k + '.' + ph]) regPose(k + '.' + ph, (k === 'sm' ? 'スマッシュ' : POSE_GROUP[k]) + ' ' + PHASE_NAME[ph], POSES[k][ph], k === 'sm' ? 'スマッシュ（構え）' : POSE_GROUP[k]);
+POSES.sm.fol = POSES.sm.mid; // 振り抜き途中とフィニッシュは同じポーズ（④を直せば両方変わる）
+[['hit', '③打点'], ['mid', '④振り抜き〜フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
+for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && !POSE_REG[k + '.' + ph] && !(k === 'sm' && ph === 'fol')) regPose(k + '.' + ph, (k === 'sm' ? 'スマッシュ' : POSE_GROUP[k]) + ' ' + PHASE_NAME[ph], POSES[k][ph], k === 'sm' ? 'スマッシュ（構え）' : POSE_GROUP[k]);
 // 体全体の向き（yw）の初期値：フォアは少し右向き、バックは少し左向き（打ち終わりに近いほど正面へ戻る）
 { const YW = { back1: 0.3, back2: 0.35, hit: 0.2, mid: 0.1, fol: 0.05 };
   for (const [k, sg] of [['fs', 1], ['fsl', 1], ['bsl', -1], ['fvs', 1], ['bvs', -1], ['fv', 1], ['jk', 1], ['bs', -1], ['bs1', -1], ['bv', -1], ['bjk', -1]])
     for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && POSES[k][ph].yw === undefined) POSES[k][ph].yw = sg * YW[ph]; }
-const POSE_KEYS_ALL = ['h', 'r', 'l', 'yw', 'tw', 'bend', 'cr', 'sl', 'sr', 'kl', 'kr', 'eu', 'hy', 'hp'];
+const POSE_KEYS_ALL = ['h', 'l', 'yw', 'tw', 'bend', 'cr', 'sl', 'sr', 'kl', 'kr', 'eu', 'hy', 'hp', 'wr', 'wl', 'er', 'el', 'wf'];
 const clonePose = (o) => JSON.parse(JSON.stringify(o));
 const POSE_DEFAULT = {}; for (const k in POSE_REG) POSE_DEFAULT[k] = clonePose(POSE_REG[k].pose);
 function applyPoseData(target, data){ for (const key of POSE_KEYS_ALL) { if (key in data) target[key] = Array.isArray(data[key]) ? data[key].slice() : data[key]; else if (!['h', 'r', 'l'].includes(key)) delete target[key]; } }
@@ -2987,13 +2988,15 @@ function poseEditsText(){
 function savePoseEdits(){ try { localStorage.setItem('tennisPoseEdits', JSON.stringify(poseEdits)); } catch (e) {} }
 
 let edPose = null, edKey = 'READY';
-const ED_SLIDERS = [
-  ['h', 0, '右手：左右（＋が右）', -1, 1], ['h', 1, '右手：前後（＋が前）', -1, 1], ['h', 2, '右手：高さ', 0.2, 2.5],
-  ['r', 0, 'ラケットの向き：左右', -1, 1], ['r', 1, 'ラケットの向き：前後', -1, 1], ['r', 2, 'ラケットの向き：上下', -1, 1],
-  ['l', 0, '左手：左右', -1, 1], ['l', 1, '左手：前後', -1, 1], ['l', 2, '左手：高さ', 0.2, 2.5],
-  ['yw', -1, '体全体の向き（足ごと、＋で右向き）', -1.6, 1.6], ['tw', -1, '上半身のひねり（＋で右を向く）', -2, 2], ['bend', -1, '前かがみ（＋）／反り（−）', -1.2, 1.2], ['cr', -1, 'ひざの曲げ（腰を落とす）', -0.1, 0.4],
-  ['sl', -1, '左足の前後', -0.6, 0.6], ['sr', -1, '右足の前後', -0.6, 0.6], ['kl', -1, '左足を上げる', 0, 0.7], ['kr', -1, '右足を上げる', 0, 0.7], ['eu', -1, '右ひじを上げる', 0, 1],
-  ['hy', -1, '顔の左右（＋で右を向く）', -1.2, 1.2], ['hp', -1, '顔の上下（＋で下を向く）', -0.8, 0.8],
+const ED_SLIDERS = [ // 並び：右手 → 左手 → 右足 → 左足 → 体（6番目はまとまりの見出し）
+  ['h', 0, '右手：左右（＋が右）', -1, 1, '右手・ラケット'], ['h', 1, '右手：前後（＋が前）', -1, 1, '右手・ラケット'], ['h', 2, '右手：高さ', 0.2, 2.5, '右手・ラケット'],
+  ['eu', -1, '右ひじを上げる', 0, 1, '右手・ラケット'], ['er', -1, '右ひじを伸ばす（＋）／たたむ（−）', -1, 1, '右手・ラケット'], ['wr', -1, '右手首を回す（手のひら上⇔下、一周できる）', -3.14, 3.14, '右手・ラケット'],
+  ['wf', -1, '右手首を上下に曲げる（＋で上げる＝ラケットの先が起きる）', -1.5, 1.5, '右手・ラケット'],
+  ['l', 0, '左手：左右', -1, 1, '左手'], ['l', 1, '左手：前後', -1, 1, '左手'], ['l', 2, '左手：高さ', 0.2, 2.5, '左手'], ['wl', -1, '左手首を回す（手のひら上⇔下、一周できる）', -3.14, 3.14, '左手'], ['el', -1, '左ひじを伸ばす（＋）／たたむ（−）', -1, 1, '左手'],
+  ['sr', -1, '右足の前後', -0.6, 0.6, '右足'], ['kr', -1, '右足を上げる', 0, 0.7, '右足'],
+  ['sl', -1, '左足の前後', -0.6, 0.6, '左足'], ['kl', -1, '左足を上げる', 0, 0.7, '左足'],
+  ['yw', -1, '体全体の向き（足ごと、＋で右向き）', -1.6, 1.6, '体'], ['tw', -1, '上半身のひねり（＋で右を向く）', -2, 2, '体'], ['bend', -1, '前かがみ（＋）／反り（−）', -1.2, 1.2, '体'], ['cr', -1, 'ひざの曲げ（腰を落とす）', -0.1, 0.4, '体'],
+  ['hy', -1, '顔の左右（＋で右を向く）', -1.2, 1.2, '体'], ['hp', -1, '顔の上下（＋で下を向く）', -0.8, 0.8, '体'],
 ];
 // 一連の流れの確認：選んでいるポーズのグループ（サーブなら①〜⑤）を順番になめらかにつないで再生する
 let edPlay = null; // { keys, t0, seg, loop }
@@ -3013,6 +3016,7 @@ function editorSetup(){
   box.innerHTML = `<div class="vwHead"><b>ポーズを直す</b><a href="?viewer">← モーション確認へ</a></div>
     <div class="edBody">
       <select id="edSel">${opts}</select>
+      <div class="vwBtns"><span>見る所</span><button data-cam="4.2,1.0">全身</button><button data-cam="1.5,1.25">上半身</button><button data-cam="0.95,1.45">顔・頭</button><button data-cam="1.2,1.0">腕・手元</button><button data-cam="1.5,0.4">足元</button><button data-zm="0.8">＋寄る</button><button data-zm="1.25">－離れる</button></div>
       <div id="edSliders"></div>
       <label class="edChk"><input type="checkbox" id="edGrip"> 左手をラケットに添える（両手で持つ）</label>
       <div class="vwBtns"><button id="edReset">このポーズを元に戻す</button><button id="edResetAll">全部元に戻す</button></div>
@@ -3026,7 +3030,7 @@ function editorSetup(){
     </div>`;
   document.getElementById('wrap').appendChild(box);
   const sliders = document.getElementById('edSliders');
-  sliders.innerHTML = ED_SLIDERS.map(([k, i, n, mn, mx], j) => `<label class="edRow" data-k="${k}"><span>${n}</span><input type="range" min="${mn}" max="${mx}" step="0.01" data-j="${j}"><b></b></label>`).join('');
+  sliders.innerHTML = ED_SLIDERS.map(([k, i, n, mn, mx, g], j) => (j === 0 || ED_SLIDERS[j - 1][5] !== g ? `<div class="edGrp" style="margin:8px 0 2px;font-weight:700;color:#f2d43d">${g}</div>` : '') + `<label class="edRow" data-k="${k}"><span>${n}</span><input type="range" min="${mn}" max="${mx}" step="0.01" data-j="${j}"><b></b></label>`).join('');
   const grip = document.getElementById('edGrip');
   const vecOf = (k) => { if (k === 'l' && edPose.l === 'grip') return [edPose.h[0] - 0.02, edPose.h[1] - 0.04, edPose.h[2] - 0.1]; return edPose[k]; };
   const refresh = () => {
@@ -3059,6 +3063,8 @@ function editorSetup(){
     try { await navigator.clipboard.writeText(txt); document.getElementById('edMsg').textContent = 'コピーしました'; }
     catch (e) { const t = document.getElementById('edOut'); t.select(); document.execCommand('copy'); document.getElementById('edMsg').textContent = 'コピーしました'; }
   };
+  box.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { const [d, y] = b.dataset.cam.split(',').map(Number); vw.dist = d; vw.ly = y; });
+  box.querySelectorAll('[data-zm]').forEach(b => b.onclick = () => { vw.dist = Math.max(0.8, Math.min(14, vw.dist * +b.dataset.zm)); });
   let espSeg = 0.6;
   const stopPlay = () => { edPlay = null; human.sm = null; document.getElementById('edPlayBtn').textContent = '▶ 流れを再生'; document.getElementById('edPlayNow').textContent = ''; };
   document.getElementById('edPlayBtn').onclick = () => {

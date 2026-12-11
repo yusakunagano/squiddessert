@@ -365,8 +365,9 @@ function oppAI(dt){
   O.next-=dt*diff;O.guard=Math.max(0,O.guard-dt);
   if(O.guard<=0&&Math.random()<dt*(1.5+S.combo*.8)*(OP?OP.grd:1)){O.guard=.6+Math.random();O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
   if(O.sway===0&&Math.random()<dt*.25*diff){O.sway=Math.random()<.5?-1:1;O.swayT=.4}
+  if(Math.abs(O.svz||0)<.15&&Math.random()<dt*1.1*(OP?OP.agg:1)){const gap=1.1+S.pz-O.bz;O.svz=(gap>1.25?1:gap<.9?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*.7);O.stepT=tt}
   if(Math.abs(O.svx||0)<.2&&Math.random()<dt*.45*(OP?OP.agg:1)){O.svx=(Math.random()<.5?-1:1)*(1.6+Math.random()*.8)}
-  if(O.next<=0&&Math.abs(S.px-O.x)<.6&&1.1+S.pz-O.z<1.35){const W=OP?OP.w:{jab:.34,straight:.26,hook:.22,upper:.18};let r=Math.random(),k='jab';for(const q in W){r-=W[q];if(r<0){k=q;break}}O.kind=k;if(KINDS[k].jp)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));O.state='windup';O.t=0;O.guard=0}
+  if(O.next<=0&&Math.abs(S.px-O.x)<.6&&1.1+S.pz-O.z<1.35){const W=OP?OP.w:{jab:.34,straight:.26,hook:.22,upper:.18};let r=Math.random(),k='jab';for(const q in W){r-=W[q];if(r<0){k=q;break}}O.kind=k;if(KINDS[k].jp)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));O.state='windup';O.t=0;O.guard=0;if(Math.random()<.6){O.svz=1.6;O.stepT=tt}}
  }else if(O.state==='windup'){if(O.t>KINDS[O.kind].wind/diff){O.state='punch';O.t=0;O.resolved=false}}
  else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0}}
  else if(O.state==='recover'){if(O.t>.5/(OP?OP.spd:1)){O.state='idle';O.t=0;O.next=Math.random()<(OP?OP.combo:.3)?.05:(.6+Math.random()*1.6)/(OP?OP.agg:1)}}
@@ -465,11 +466,13 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
   // waits, then stalks forward at walking pace; backs off quickly if crowded
   if(far<-.02||tt-(S.movedAt||0)>react){const spd=(far>0?.55:.9)*(OP?Math.sqrt(OP.spd):1)*(.6+.4*O.st/100);O.bz+=Math.sign(far)*Math.min(Math.abs(far),dt*spd)}}
  if(O.svx&&!down){const cz=1.1+S.pz,rx0=O.x-S.px,rz0=O.bz-cz,d=Math.hypot(rx0,rz0);O.x=Math.max(-2.4,Math.min(2.4,O.x+O.svx*dt));const rx=Math.max(-.8*d,Math.min(.8*d,O.x-S.px));O.x=S.px+rx;O.bz=cz-Math.sqrt(Math.max(0,d*d-rx*rx));O.svx*=Math.exp(-dt*3.2);if(Math.abs(O.svx)<.05)O.svx=0}
+ if(O.svz&&!down){O.bz+=O.svz*dt;O.bz=Math.min(O.bz,1.1+S.pz-.66);O.bz=Math.max(O.bz,-2.6);O.svz*=Math.exp(-dt*5);if(Math.abs(O.svz)<.05)O.svz=0}
  const tz=O.bz+(down?-.7:O.state==='windup'||O.state==='punch'?.12:O.state==='recover'?-.15:Math.sin(tt*.8)*.05);
  O.z+=(tz-O.z)*lerpK(O.state==='punch'?10:4,dt);
  opp.position.x=O.x+O.sx+Math.sin(tt*.6)*.06;rig.rotation.z=-(O.svx||0)*.04;opp.position.z=O.z;
  const upCr=O.kind==='upper'?(O.state==='windup'?-.09*Math.min(1,O.t*4):O.state==='punch'?-.09+.14*Math.min(1,O.t/.25):0):0;
- rig.position.y=down?0:Math.abs(Math.sin(tt*4.4+1))*.025*(O.stun>0?.3:1)+upCr;
+ {const sp=tt-(O.stepT||-9);O.stepDip=sp<.22?-Math.sin(sp/.22*Math.PI)*.03:0}
+ rig.position.y=(O.stepDip||0)+(down?0:Math.abs(Math.sin(tt*4.4+1))*.025*(O.stun>0?.3:1)+upCr);
  opp.rotation.y+=(Math.atan2(S.px-O.x,Math.max(.4,1.1+S.pz-O.z))-opp.rotation.y)*lerpK(6,dt);
  const tRx=down?-1.4:(O.hitPart==='body'?hit*.3:-hit*.12)+(O.st<30?.12:0);
  opp.rotation.x+=(tRx-opp.rotation.x)*lerpK(down?4:12,dt);

@@ -20,9 +20,10 @@ body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff
 #msg button{font-size:20px;padding:12px 32px;border:0;border-radius:30px;background:#e44;color:#fff;font-weight:700;cursor:pointer}
 #flash{position:fixed;inset:0;background:#f00;opacity:0;pointer-events:none;transition:opacity .25s}
 #pad{position:fixed;bottom:12px;left:0;right:0;display:flex;justify-content:space-between;padding:0 12px;pointer-events:none}
-#pad .dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);gap:4px}
+#joy{position:relative;pointer-events:auto;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.45);touch-action:none;align-self:end}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none}
+.jl{position:absolute;font-style:normal;font-size:10px;font-weight:700;opacity:.75;pointer-events:none}.jl.t{top:5px;left:50%;transform:translateX(-50%)}.jl.b{bottom:5px;left:50%;transform:translateX(-50%)}.jl.l{left:7px;top:50%;transform:translateY(-50%)}.jl.r{right:7px;top:50%;transform:translateY(-50%)}
 #pad .acts{display:grid;grid-template-columns:repeat(2,72px);gap:8px;align-content:end}
-#pad .dpad button{width:58px;height:58px;border-radius:12px;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
 #pad small{font-size:10px;margin-top:3px}
 #aim{position:fixed;top:92px;width:100%;text-align:center;font-weight:900;font-size:14px;pointer-events:none;color:#9cf;text-shadow:0 1px 3px #000}
 #pad button{pointer-events:auto;width:72px;height:72px;cursor:pointer;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(255,255,255,.15);color:#fff;font-weight:700;font-size:13px}
@@ -42,24 +43,24 @@ body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff
 <div id="flash"></div><div id="combo"></div>
 <div id="help">J/←クリック:左ジャブ K/右クリック:右ストレート I:アッパー スペース:ガード A/D:スウェー</div>
 <div id="pad">
-  <div class="dpad"><span></span><button data-d="up">▲<small>ガード</small></button><span></span><button data-d="left">◀<small>スウェー</small></button><span></span><button data-d="right">▶<small>スウェー</small></button><span></span><button data-d="down">▼<small>ボディ</small></button><span></span></div>
+  <div id="joy"><i class="jl t">ガード</i><i class="jl b">ボディ</i><i class="jl l">◀</i><i class="jl r">▶</i><div id="knob"></div></div>
   <div class="acts"><button data-k="jab">ジャブ</button><button data-k="straight">ストレート</button><button data-k="upper">アッパー</button></div>
 </div>
 <div id="aim">顔狙い</div>
-<div id="msg"><h1>🥊 3D BOXING</h1><p>相手のグローブが<b style="color:#fc3">光ったら</b>パンチが来る合図！<br>ガード（▲）かスウェー（◀▶タップ）でかわせ。<br>◀▶長押しで移動、▼を押しながら打つとボディ打ち。<br>3ラウンドで相手をKOしろ！</p><button id="start">ファイト！</button></div>
+<div id="msg"><h1>🥊 3D BOXING</h1><p>相手のグローブが<b style="color:#fc3">光ったら</b>パンチが来る合図！<br>スティック上でガード、左右にはじくとスウェーでかわせ。<br>左右に倒し続けると移動、下に倒して打つとボディ打ち。<br>3ラウンドで相手をKOしろ！</p><button id="start">ファイト！</button></div>
 
 <script>
 const R=THREE;
 const renderer=new R.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=R.PCFSoftShadowMap;renderer.outputEncoding=R.sRGBEncoding;renderer.toneMapping=R.ACESFilmicToneMapping;renderer.toneMappingExposure=.75;document.body.prepend(renderer.domElement);
-const scene=new R.Scene();scene.background=new R.Color(0x0a0a14);scene.fog=new R.Fog(0x0a0a14,14,40);
+const scene=new R.Scene();scene.background=new R.Color(0x030305);scene.fog=new R.Fog(0x030305,9,26);
 const camera=new R.PerspectiveCamera(70,innerWidth/innerHeight,0.05,100);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 // lights
-scene.add(new R.HemisphereLight(0x8899ff,0x221111,0.5));
-const spot=new R.SpotLight(0xffffff,1.4,30,0.7,0.5);spot.position.set(0,10,0);spot.castShadow=true;scene.add(spot);scene.add(spot.target);const fl=new R.DirectionalLight(0xffeedd,.6);fl.position.set(0,3,4);scene.add(fl);const rim=new R.DirectionalLight(0x88aaff,1.2);rim.position.set(-2,3,-5);scene.add(rim);const rim2=new R.DirectionalLight(0xffaa66,.6);rim2.position.set(3,2,-4);scene.add(rim2);
+scene.add(new R.HemisphereLight(0x8899ff,0x110808,0.25));
+const spot=new R.SpotLight(0xfff4e0,2.4,30,0.45,0.6);spot.position.set(0,9,0);spot.castShadow=true;scene.add(spot);scene.add(spot.target);const fl=new R.DirectionalLight(0xffeedd,.6);fl.position.set(0,3,4);scene.add(fl);const rim=new R.DirectionalLight(0x88aaff,1.2);rim.position.set(-2,3,-5);scene.add(rim);const rim2=new R.DirectionalLight(0xffaa66,.6);rim2.position.set(3,2,-4);scene.add(rim2);
 const M=(c,o={})=>new R.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o));
 
 // ring
@@ -72,7 +73,8 @@ const ropeM=M(0xeeeeee);
 
 // opponent (sculpted)
 const opp=new R.Group();scene.add(opp);opp.position.set(0,0,-1.4);
-const skin=new R.MeshStandardMaterial({color:0xb87650,roughness:.6}),black=M(0x111111),white=M(0xffffff,{roughness:.3});
+const STANCE=.4,rig=new R.Group();rig.rotation.y=-STANCE;opp.add(rig); // orthodox: left side forward
+const skin=new R.MeshPhysicalMaterial({color:0x7a4a30,roughness:.45,clearcoat:.35,clearcoatRoughness:.35}),black=M(0x111111),white=M(0xffffff,{roughness:.3});
 const V2=(x,y)=>new R.Vector2(x,y);
 function lathe(pts,mat,sx=1,sz=1,seg=64){const m=new R.Mesh(new R.LatheGeometry(pts.map(p=>V2(p[0],p[1])),seg),mat);m.scale.set(sx,1,sz);m.castShadow=true;return m}
 function blob(r,mat,sx,sy,sz){const m=new R.Mesh(new R.SphereGeometry(r,48,32),mat);m.scale.set(sx,sy,sz);m.castShadow=true;return m}
@@ -87,24 +89,32 @@ function sculpt(fn,ws=96,hs=72){const g=new R.SphereGeometry(1,ws,hs),P=g.attrib
 const gs=(x,s)=>Math.exp(-(x*x)/(s*s));
 function profile(pts){const c=new R.SplineCurve(pts.map(p=>V2(p[0],p[1]))),S=c.getPoints(400);return t=>{let i=0;while(i<S.length-1&&S[i+1].x<t)i++;const a=S[i],b=S[Math.min(i+1,S.length-1)];const k=b.x>a.x?(t-a.x)/(b.x-a.x):0;return a.y+(b.y-a.y)*Math.max(0,Math.min(1,k))}}
 // torso
-const body=new R.Group();body.position.y=.92;opp.add(body);
+const body=new R.Group();body.position.y=.92;rig.add(body);
 const tR=profile([[0,.2],[.2,.212],[.4,.24],[.6,.28],[.75,.29],[.87,.255],[.95,.17],[1,.07]]);
 const torsoMesh=new R.Mesh(sculpt(v=>{const t=(v.y+1)/2,l=Math.hypot(v.x,v.z),dx=l>1e-5?v.x/l:0,dz=l>1e-5?v.z/l:0,r=tR(t);
  let X=dx*r*1.25,Z=dz*r*.72;const h=t*.74;
  Z+=.03*gs(Math.abs(X)-.12,.11)*gs(h-.5,.1)*Math.max(0,dz); // soft chest
  Z-=.006*gs(X,.025)*gs(h-.38,.2)*Math.max(0,dz);           // faint center line
+ Z-=.008*gs(h-.43,.025)*gs(Math.abs(X)-.12,.1)*Math.max(0,dz); // under-pec crease
+ for(let k=0;k<3;k++)Z+=.006*gs(Math.abs(X)-.045,.03)*gs(h-(.33-k*.085),.03)*Math.max(0,dz); // soft abs
+ Z+=.006*gs(h-.66,.02)*gs(Math.abs(X)-.1,.08)*Math.max(0,dz);  // collarbones
+ Z+=.012*gs(h-.45,.15)*gs(Math.abs(X)-.13,.08)*Math.max(0,-dz); // shoulder blades
  v.set(X,h,Z)}),skin);torsoMesh.castShadow=true;body.add(torsoMesh);
+[-1,1].forEach(x=>{const n=blob(.008,M(0x6a3a28),1,1,.4);n.position.set(x*.13,.43,.218);body.add(n)});
+const navel=blob(.009,M(0x5a2e1e),1,1.3,.4);navel.position.set(0,.13,.15);body.add(navel);
 const neck=limb(.075,.085,.12,skin);neck.position.y=.78;body.add(neck);
 // shorts + legs
-opp.add(lathe([[0,.62],[.25,.62],[.27,.72],[.29,.84],[.24,.98],[0,.98]],M(0x1a2a99,{roughness:.35}),1.2,.8));
-const belt=new R.Mesh(new R.TorusGeometry(.245,.03,16,64),white);belt.scale.set(1.2,.8,1);belt.rotation.x=Math.PI/2;belt.position.y=.95;opp.add(belt);
-[-1,1].forEach(x=>{const st=new R.Mesh(new R.BoxGeometry(.015,.3,.02),white);st.position.set(x*.335,.78,0);st.rotation.z=x*.12;opp.add(st);
- const th=limb(.1,.075,.25,M(0x1a2a99,{roughness:.35}));th.position.set(x*.13,.58,0);opp.add(th);
- const calf=limb(.07,.05,.3,skin);calf.position.set(x*.14,.27,0);opp.add(calf);
- const shoe=blob(.08,M(0xeeeeee,{roughness:.4}),.9,.6,1.5);shoe.position.set(x*.14,.06,.04);opp.add(shoe);
- const sock=new R.Mesh(new R.CylinderGeometry(.058,.062,.08,32),white);sock.position.set(x*.14,.12,0);opp.add(sock)});
+rig.add(lathe([[0,.62],[.25,.62],[.27,.72],[.29,.84],[.24,.98],[0,.98]],new R.MeshPhysicalMaterial({color:0xb01010,roughness:.25,clearcoat:.9,sheen:new R.Color(0xff6060)}),1.2,.8));
+const belt=new R.Mesh(new R.TorusGeometry(.245,.03,16,64),white);belt.scale.set(1.2,.8,1);belt.rotation.x=Math.PI/2;belt.position.y=.95;rig.add(belt);
+[-1,1].forEach(x=>{const st=new R.Mesh(new R.BoxGeometry(.015,.3,.02),white);st.position.set(x*.335,.78,0);st.rotation.z=x*.12;rig.add(st);
+  const lz=x*.16,leg=new R.Group();leg.position.set(x*.17,0,lz);leg.rotation.y=x>0?.25:.6;rig.add(leg);
+ const th=limb(.1,.075,.25,new R.MeshPhysicalMaterial({color:0xb01010,roughness:.25,clearcoat:.9,sheen:new R.Color(0xff6060)}));th.position.set(0,.58,-lz*.6);th.rotation.x=lz*1.2;leg.add(th);
+ const knee=blob(.066,skin,1,1,1);knee.position.set(0,.46,0);leg.add(knee);
+ const calf=new R.Mesh(new R.LatheGeometry([[.001,.1],[.055,.11],[.052,.17],[.066,.29],[.071,.35],[.064,.42],[.064,.46],[.001,.47]].map(q=>V2(q[0],q[1])),48),skin);calf.castShadow=true;leg.add(calf);
+ const shoe=blob(.08,M(0xeeeeee,{roughness:.4}),.9,.6,1.5);shoe.position.set(0,.06,.04);leg.add(shoe);
+ const sock=new R.Mesh(new R.CylinderGeometry(.058,.062,.08,32),white);sock.position.set(0,.12,0);leg.add(sock)});
 // head (single sculpted surface)
-const head=new R.Group();head.position.y=1.82;opp.add(head);
+const head=new R.Group();head.position.y=1.82;head.rotation.y=STANCE*.85;rig.add(head);
 const headMesh=new R.Mesh(sculpt(v=>{let {x,y,z}=v;const fz=Math.max(0,z);
  let X=.15*x,Y=.19*y,Z=.168*z;
  if(y<0)X*=1-.24*Math.pow(-y,1.6);                                   // jaw taper
@@ -115,27 +125,31 @@ const headMesh=new R.Mesh(sculpt(v=>{let {x,y,z}=v;const fz=Math.max(0,z);
  X+=Math.sign(x)*.006*gs(y+.25,.3)*gs(z-.5,.3);                       // cheekbones
  v.set(X,Y,Z)}),skin);headMesh.castShadow=true;head.add(headMesh);
 [-1,1].forEach(x=>{const ear=blob(.032,skin,.45,1.1,.85);ear.position.set(x*.148,.0,-.01);head.add(ear);
- const eye=blob(.014,black,1,1,.6);eye.position.set(x*.054,.024,.149);head.add(eye)});
-const mouth=new R.Mesh(new R.TorusGeometry(.028,.006,12,24,Math.PI),M(0x5a2020));mouth.rotation.z=Math.PI;mouth.position.set(0,-.08,.156);head.add(mouth);
+ const ew=blob(.017,white,1.3,.8,.5);ew.position.set(x*.054,.024,.145);head.add(ew);
+ const iris=blob(.009,M(0x2a1a10,{roughness:.2}),1,1,.5);iris.position.set(x*.052,.024,.152);head.add(iris);
+ const lid=blob(.02,skin,1.25,.55,.6);lid.position.set(x*.054,.036,.146);head.add(lid);
+ const brow=blob(.03,M(0x1a120c,{roughness:.9}),1.4,.22,.35);brow.position.set(x*.056,.057,.152);brow.rotation.z=-x*.12;head.add(brow);
+ const nos=blob(.006,M(0x3a1a10),1.3,.7,.6);nos.position.set(x*.012,-.033,.178);head.add(nos)});
+const lipM=M(0x8a4a3a,{roughness:.5});const lipU=blob(.024,lipM,1.2,.28,.4);lipU.position.set(0,-.072,.16);head.add(lipU);const lipL=blob(.022,lipM,1.1,.33,.42);lipL.position.set(0,-.087,.157);head.add(lipL);
 const hgM=new R.MeshPhysicalMaterial({color:0xbb1111,roughness:.35,clearcoat:.8});
-const hg=blob(.168,hgM,1,1.2,1.15);hg.geometry=new R.SphereGeometry(.168,56,32,0,Math.PI*2,0,1.35);hg.position.y=.01;head.add(hg);
-[-1,1].forEach(x=>{const pad=blob(.06,hgM,.5,1.3,1.1);pad.position.set(x*.135,-.04,.04);head.add(pad)});
-const band=new R.Mesh(new R.TorusGeometry(.165,.02,16,64),hgM);band.scale.set(1,1.1,1);band.rotation.x=Math.PI/2;band.position.y=.06;head.add(band);
+const hair=new R.Mesh(new R.SphereGeometry(1,64,32,0,Math.PI*2,0,1.25),M(0x0d0907,{roughness:1}));hair.scale.set(.153,.193,.171);hair.position.set(0,.004,-.004);head.add(hair);
 // glove builder
 function makeGlove(color,s=1){const g=new R.Group();const mat=new R.MeshPhysicalMaterial({color,roughness:.3,clearcoat:1,clearcoatRoughness:.15,emissive:0});
  const main=blob(.12*s,mat,1,1,1.25);main.position.z=.02*s;g.add(main);
  const knuckle=blob(.11*s,mat,1.05,.8,.8);knuckle.position.set(0,.04*s,-.07*s);g.add(knuckle);
  const th=blob(.045*s,mat,1,1,1.8);th.position.set(.09*s,-.03*s,-.02*s);th.rotation.y=-.4;g.add(th);
  const cuff=new R.Mesh(new R.CylinderGeometry(.08*s,.085*s,.14*s,48),mat);cuff.rotation.x=Math.PI/2;cuff.position.z=.17*s;g.add(cuff);
+ const tape=new R.Mesh(new R.CylinderGeometry(.07*s,.072*s,.12*s,40),M(0xf2f0ea,{roughness:.85}));tape.rotation.x=Math.PI/2;tape.position.z=.29*s;g.add(tape);
  const strip=new R.Mesh(new R.TorusGeometry(.083*s,.012*s,16,48),white);strip.position.z=.13*s;g.add(strip);
  const lace=blob(.02*s,white,1,.5,3);lace.position.set(0,.085*s,.17*s);g.add(lace);
  g.traverse(o=>o.castShadow=true);g.mat=mat;return g}
-function makeArm(side){const sh=new R.Group();sh.position.set(side*.36,1.52,0);opp.add(sh);
+function armLathe(pts){const c=new R.SplineCurve(pts.map(q=>V2(q[0],q[1])));return smoothNormals(new R.LatheGeometry(c.getPoints(40),48))}
+function makeArm(side){const sh=new R.Group();sh.position.set(side*.36,1.52,0);rig.add(sh);
  const delt=blob(.082,skin,1.05,1,.95);delt.position.x=-side*.015;sh.add(delt);
- const up=new R.Mesh(new R.CylinderGeometry(.07,.06,1,32),skin);up.castShadow=true;sh.add(up);
+ const up=new R.Mesh(armLathe([[.078,-.5],[.075,-.3],[.072,-.08],[.062,.22],[.054,.5]]),skin);up.castShadow=true;sh.add(up);
  const elbow=blob(.06,skin,1,1,1);sh.add(elbow);
- const lo=new R.Mesh(new R.CylinderGeometry(.065,.05,1,32),skin);lo.castShadow=true;sh.add(lo);
- const fist=new R.Group();sh.add(fist);const gl=makeGlove(0xcc1111);gl.scale.setScalar(1.05);fist.add(gl);
+ const lo=new R.Mesh(armLathe([[.056,-.5],[.064,-.3],[.058,-.05],[.047,.3],[.043,.5]]),skin);lo.castShadow=true;sh.add(lo);
+ const fist=new R.Group();sh.add(fist);const gl=makeGlove(0xcc1111);gl.scale.set(side<0?-.9:.9,.9,.9);fist.add(gl);
  return{sh,up,lo,elbow,fist,gm:gl.mat,side,cur:new R.Vector3(side*.18,.2,.4)}}
 // oArms[0]=right hand(x-), oArms[1]=left hand(x+, lead)
 const oArms=[makeArm(-1),makeArm(1)];
@@ -144,7 +158,7 @@ function seg(m,A,B){const d=B.clone().sub(A);m.position.copy(A).add(B).multiplyS
 function placeArm(a,p0){const p=p0.clone();
  let d=p.length();const maxd=L1+L2-.005;if(d>maxd){p.multiplyScalar(maxd/d);d=maxd}
  a.fist.position.copy(p);
- const dir=p.clone().normalize(),pole=new R.Vector3(a.side,-.8,-.2);
+ const dir=p.clone().normalize(),pole=new R.Vector3(a.side*.35,-1,-.1);
  pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
  const along=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-along*along));
  const e=dir.multiplyScalar(along).add(pole.multiplyScalar(h));
@@ -182,17 +196,17 @@ function updCrowd(t,dt){excite=Math.max(0,excite-dt*.6);
  [cTorso,cHead,cHair,cArm].forEach(m=>m.instanceMatrix.needsUpdate=true);
  flashes.forEach(f=>{f.visible=Math.random()<.004+excite*.03;if(f.visible){const c=crowdN[(Math.random()*CN)|0];f.position.set(c.x,c.y+.75,c.z)}});
 }
-const crowdLight=new R.HemisphereLight(0xffeedd,0x332222,.35);scene.add(crowdLight);
+const crowdLight=new R.HemisphereLight(0xffeedd,0x332222,.12);scene.add(crowdLight);
 
 // ---------- player gloves + forearms (attached to camera), orthodox: left lead ----------
 scene.add(camera);
 const pskin=new R.MeshPhysicalMaterial({color:0xd09a72,roughness:.5,clearcoat:.2});
-const pG=[-1,1].map(s=>{const g=new R.Group();const gl=makeGlove(0x0b3fb8,.55);gl.rotation.y=Math.PI;g.add(gl);
+const pG=[-1,1].map(s=>{const g=new R.Group();const gl=makeGlove(0x0b3fb8,.55);gl.rotation.y=Math.PI;if(s<0)gl.scale.x=-1;g.add(gl);
  const fa=new R.Mesh(new R.CylinderGeometry(.042,.055,1,32),pskin);camera.add(fa);
  camera.add(g);return{g,s,fa,t:0,type:null,pos:new R.Vector3(),rot:0,ek:0}});
 // rest poses (camera space): lead left forward, rear right by chin
-const REST=[new R.Vector3(-.13,-.13,-.6),new R.Vector3(.17,-.2,-.42)];
-const GUARD=[new R.Vector3(-.07,-.05,-.3),new R.Vector3(.08,-.06,-.27)];
+const REST=[new R.Vector3(-.12,-.19,-.5),new R.Vector3(.15,-.22,-.37)];
+const GUARD=[new R.Vector3(-.06,-.04,-.32),new R.Vector3(.07,-.05,-.26)];
 
 // state
 const S={php:100,ohp:100,st:100,round:1,time:60,running:false,guard:false,low:false,dodge:0,dodgeT:0,combo:0,comboT:0,oppKD:0,px:0,hold:0,lowAmt:0,twist:0};
@@ -245,6 +259,14 @@ addEventListener('contextmenu',e=>e.preventDefault());
 document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k,d=b.dataset.d;
  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture&&b.releasePointerCapture(e.pointerId);d?dpad(d,true):act[k]()});
  if(d){['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>dpad(d,false)))}});
+{const el=$('joy'),knob=$('knob'),RR=50;let id=null;const st={left:false,right:false,up:false,down:false};
+ const set=(k,v)=>{if(st[k]!==v){st[k]=v;dpad(k,v)}};
+ const from=e=>{const r=el.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const d=Math.hypot(dx,dy);if(d>RR){dx*=RR/d;dy*=RR/d}
+  knob.style.transform=`translate(${dx}px,${dy}px)`;const x=dx/RR,y=dy/RR;set('left',x<-.45);set('right',x>.45);set('up',y<-.5);set('down',y>.5)};
+ const end=()=>{id=null;knob.style.transform='';['left','right','up','down'].forEach(k=>set(k,false))};
+ el.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;el.setPointerCapture(e.pointerId);from(e)});
+ el.addEventListener('pointermove',e=>{if(e.pointerId===id)from(e)});
+ el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);}
 
 $('start').onclick=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();startMatch()};
 function startMatch(){Object.assign(S,{php:100,ohp:100,st:100,round:1,time:60,combo:0,oppKD:0,px:0});O.x=0;O.st=100;startRound()}
@@ -280,19 +302,19 @@ function oppHit(){const k=KINDS[O.kind];
 // opponent arm targets (shoulder-local)
 const V=(x,y,z)=>new R.Vector3(x,y,z);
 function oppArmTarget(a,i){const sd=a.side,lead=sd>0;
- let p=lead?V(sd*.14,.2,.5):V(sd*.18,.22,.3);
- if(O.guard>0&&O.state==='idle')p=O.gLow?V(sd*.12,-.25,.38):V(sd*.1,.33,.38);
- if(O.stun>0)p=V(sd*.25,-.15,.3);
+ let p=lead?V(-sd*.2,.09,.44):V(-sd*.21,.07,.3);p.y+=Math.sin(tt*3+sd)*.015;
+ if(O.guard>0&&O.state==='idle')p=O.gLow?V(-sd*.22,-.18,.3):V(-sd*.29,.3,.3);
+ if(O.stun>0)p=V(-sd*.1,-.12,.3);
  if(i===O.arm&&(O.state==='windup'||O.state==='punch')){const K=O.kind;
   if(O.state==='windup'){const w=Math.min(1,O.t*3);
-   p=K==='upper'?V(sd*.15,-.32,.32):K==='hook'?V(sd*.42,.12,.05):p.clone().add(V(0,.02,-.15*w));
+   p=K==='upper'?V(-sd*.18,-.22,.3):K==='hook'?V(sd*.12,.14,.1):p.clone().add(V(0,.02,-.15*w));
    const f=.5+.5*Math.sin(O.t*30);a.gm.emissive.setRGB(f*.9,f*.7,0)}
   else{const k=Math.sin(Math.min(1,O.t/.28)*Math.PI);
-   if(K==='upper'){p=V(sd*.12,-.32+k*.75,.32+k*.5)}
-   else if(K==='hook'){const ang=k*1.5;p=V(sd*(.42*Math.cos(ang)-.1*k),.2,.05+.9*Math.sin(ang))}
-   else p=p.clone().lerp(V(sd*.04,.3,1.05),k)}}
+   if(K==='upper'){p=V(-sd*.22,-.22+k*.6,.3+k*.5)}
+   else if(K==='hook'){const ang=k*1.5;p=V(sd*.12*Math.cos(ang)-sd*.42*k,.22,.1+.8*Math.sin(ang))}
+   else p=p.clone().lerp(V(-sd*.32,.3,.98),k)}}
  if(O.state==='down')p=V(sd*.3,-.5,.1);
- return p}
+ return p.applyAxisAngle(UPV,STANCE)}
 
 // animate
 const clock=new R.Clock();let tt=0;
@@ -329,12 +351,12 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
    else{ // uppercut: dip down, then drive up from below
     const dip=Math.sin(Math.min(1,u/.35)*Math.PI/2)*(u<.35?1:Math.max(0,1-(u-.35)/.2));
     const rise=u<.35?0:Math.sin(((u-.35)/.65)*Math.PI);
-    base.add(V(-.1*rise,-.16*dip+.22*rise,.04*dip-.2*rise));rx=-rise*1.1+dip*.4}
+    base.add(V(-.1*rise,-.1*dip+.15*rise,.04*dip-.22*rise));rx=-rise*1.1+dip*.4}
    if(!g.hit&&u>.5){g.hit=true;resolvePunch(g.type,g.low)}
    if(g.t>=p.dur)g.type=null}
   g.pos.lerp(base,g.type?lerpK(45,dt):lerpK(14,dt));g.g.position.copy(g.pos);
   g.ek+=((g.type?1:0)-g.ek)*lerpK(20,dt);
-  seg(g.fa,g.pos.clone().add(V(0,-.01,.07)),V(g.s*.3,-.48+(g.type==='upper'?-.05:0),.02-g.ek*.22));
+  seg(g.fa,g.pos.clone().add(V(0,-.01,.07)),g.s<0?V(-.2,-.46,-.22-g.ek*.15):V(.3,-.5+(g.type==='upper'?-.05:0),.02-g.ek*.22));
   g.g.rotation.z+=(rz-g.g.rotation.z)*lerpK(25,dt);g.g.rotation.x+=(rx-g.g.rotation.x)*lerpK(25,dt)});
  // opponent pose (smoothed)
  const down=O.state==='down',hit=O.hitT>0?Math.sin(O.hitT/.3*Math.PI):0;

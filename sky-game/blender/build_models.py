@@ -1147,5 +1147,49 @@ def circus():
     join([o, w, f], 'circus')
 circus()
 
+# ================= 工場地帯（夜に映える照明つき） =================
+FAC_L = mat('fac_light', (1, .75, .4), emit=(1, .7, .35)); FAC_W = mat('fac_win', (1, .85, .55), emit=(1, .8, .45))
+def fac_hall():
+    wall, roof = mat('fac_wall', (.55, .57, .6), .3, .7), mat('fac_roof', (.35, .38, .42), .4, .6)
+    parts = [box((0, 0, 1.5), (8, 5, 3), wall)]
+    for k in range(5):  # のこぎり屋根
+        y = -2 + k
+        bm = bmesh.new(); v = [bm.verts.new(c) for c in ((-4, y - .5, 3), (4, y - .5, 3), (4, y + .5, 3), (-4, y + .5, 3), (-4, y + .5, 3.9), (4, y + .5, 3.9))]
+        bm.faces.new((v[0], v[1], v[5], v[4])); bm.faces.new((v[3], v[4], v[5], v[2])); bm.faces.new((v[0], v[4], v[3])); bm.faces.new((v[1], v[2], v[5]))
+        parts.append(obj_from(bm, 'saw', roof)); parts.append(box((0, y + .49, 3.45), (7.8, .02, .7), FAC_W))
+    for k in range(7):
+        parts.append(box((-3 + k, 2.51, 1.9), (.6, .02, .5), FAC_W)); parts.append(box((-3 + k, -2.51, 1.9), (.6, .02, .5), FAC_W))
+    join(parts, 'fac_hall')
+fac_hall()
+def chimney():
+    red, wht = mat('park_red', (.9, .15, .15)), mat('park_wht', (.97, .97, .97))
+    parts = []
+    for k in range(8): parts.append(taper(0, 0, 0, 0, k*1.5, k*1.5 + 1.5, .9 - k*.06, .9 - (k+1)*.06, red if k % 2 else wht))
+    bpy.ops.mesh.primitive_torus_add(major_radius=.5, minor_radius=.08, location=(0, 0, 8)); t = bpy.context.active_object; t.data.materials.append(FAC_L); parts.append(t)
+    join(parts, 'chimney')
+chimney()
+def gas_tank():
+    st = mat('fac_tank', (.85, .86, .8), .5, .4)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=2, location=(0, 0, 3)); o = bpy.context.active_object; o.data.materials.append(st); shade_smooth(o, 80)
+    parts = [o]
+    for k in range(8):
+        a = k * math.pi / 4; parts.append(taper(math.cos(a)*1.9, math.sin(a)*1.9, math.cos(a)*1.9, math.sin(a)*1.9, 0, 3, .08, .08, mat('park_steel', (.85, .87, .9), .6, .35)))
+    bpy.ops.mesh.primitive_torus_add(major_radius=2.02, minor_radius=.05, location=(0, 0, 3)); t = bpy.context.active_object; t.data.materials.append(FAC_L); parts.append(t)
+    join(parts, 'gas_tank')
+gas_tank()
+def distill():
+    st, dk = mat('park_steel', (.85, .87, .9), .6, .35), mat('lb_dark', (.12, .16, .24))
+    parts = [taper(0, 0, 0, 0, 0, 12, .7, .6, st), taper(1.8, 0, 1.8, 0, 0, 8, .5, .5, st)]
+    for k in range(6):
+        z = 1.5 + k*1.8
+        parts.append(box((.9, 0, z), (3.6, 2, .08), dk))
+        for sx in (-1, 1):
+            for sy in (-1, 1): parts.append(box((.9 + sx*1.75, sy*.95, z - .9), (.05, .05, 1.8), dk))
+        bpy.ops.mesh.primitive_torus_add(major_radius=.75, minor_radius=.05, location=(0, 0, z + .3)); t = bpy.context.active_object; t.data.materials.append(FAC_L); parts.append(t)
+        parts.append(box((.9, .99, z + .1), (3.4, .03, .08), FAC_L))
+    parts.append(taper(-.2, 0, 3, 0, 10, 10.5, .15, .15, dk))
+    join(parts, 'distill')
+distill()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

@@ -82,6 +82,7 @@ def jet(name, body, accent, glass):
     return join(parts, name)
 jet('player', (.88, .9, .93), (.1, .45, .9), (.25, .55, .8))
 jet('enemy', (.35, .08, .08), (.12, .12, .12), (.9, .6, .1))
+jet('ally', (.72, .76, .7), (.15, .55, .25), (.25, .55, .8))
 
 # ---------- ビル（底面 y=0、幅・奥行・高さ 1 の単位サイズ。窓の帯つき）
 def building(name, wall, kind):
@@ -890,6 +891,128 @@ def battleship():
         for y in (-26, -24): parts.append(box((s*2.2, y, 2.4), (1.4, 1.4, 1.2), red))
     join(parts, 'battleship')
 battleship()
+
+# ================= 海底：魚・クジラ・エイ・サメ・潜水艇・サンゴ・海藻・深海ボス（機首 +Y） =================
+def fin(pts, m, th=.04):
+    """平らなひれ：(x,y,z) の多角形を少し厚みをつけて作る"""
+    bm = bmesh.new(); a = [bm.verts.new((x - th, y, z)) for x, y, z in pts]; b = [bm.verts.new((x + th, y, z)) for x, y, z in pts]
+    bm.faces.new(a); bm.faces.new(b[::-1])
+    for i in range(len(pts)): j = (i+1) % len(pts); bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return obj_from(bm, 'fin', m)
+def two_tone(o, top, bottom, cut=0.0):
+    o.data.materials.append(top); o.data.materials.append(bottom)
+    for pl in o.data.polygons: pl.material_index = 0 if pl.center.z > cut else 1
+def fish():
+    top, belly, finm = mat('fish_back', (.15, .32, .5), .5, .3), mat('fish_belly', (.85, .88, .9), .7, .25), mat('fish_fin', (.9, .7, .2), .2, .5)
+    b = obj_from(loft([(1, .02, .02, 0), (.75, .14, .22, 0), (.3, .18, .3, 0), (-.3, .12, .2, 0), (-.7, .04, .07, 0)], 12), 'fb'); two_tone(b, top, belly); shade_smooth(b, 60)
+    t = fin([(0, -.65, 0), (0, -1.05, .35), (0, -.95, 0), (0, -1.05, -.35)], finm, .015)
+    d = fin([(0, .3, .28), (0, -.2, .45), (0, -.3, .2)], finm, .015)
+    for o in (b,): pass
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=.05, location=(.11, .72, .05)); e1 = bpy.context.active_object; e1.data.materials.append(mat('lb_dark', (.12, .16, .24)))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=.05, location=(-.11, .72, .05)); e2 = bpy.context.active_object; e2.data.materials.append(mat('lb_dark', (.12, .16, .24)))
+    join([b, t, d, e1, e2], 'fish')
+fish()
+def whale():
+    top, belly = mat('fishw_back', (.2, .25, .32), .1, .55), mat('fishw_belly', (.75, .76, .78), .1, .6)
+    b = obj_from(loft([(5, .1, .1, -.3), (4.6, .9, .8, -.2), (3.5, 1.5, 1.4, 0), (1, 1.7, 1.6, .1), (-1.5, 1.3, 1.2, .1), (-3.5, .6, .55, .1), (-5, .2, .2, .1)], 20), 'wb'); two_tone(b, top, belly, -.3); shade_smooth(b, 50)
+    f = fin([(0, -4.9, .1), (0, -6.2, .1), (0, -5.9, .1)], top)
+    fl = obj_from(loft([(0, .01, .01, 0)], 3), 'x') if False else None
+    tail = fin([(-.1, -4.8, .1), (-2.2, -6.3, .1), (-1.6, -5.4, .1), (0, -5.3, .1), (1.6, -5.4, .1), (2.2, -6.3, .1), (.1, -4.8, .1)], top)
+    bpy.ops.object.select_all(action='DESELECT'); tail.rotation_euler = (0, math.pi/2, 0); tail.rotation_euler = (0, 0, 0)
+    # 尾びれは水平：z を潰す
+    for v in tail.data.vertices: x = v.co.x; v.co.x = x * 1; v.co.z = .1 + (v.co.z - .1) * .2
+    fins = []
+    for s in (1, -1): fins.append(fin([(s*1.4, 2.4, -.7), (s*3.4, .8, -1.3), (s*1.4, 1.2, -.9)], top, .08))
+    for o in fins:
+        for v in o.data.vertices: pass
+    d = fin([(0, -2.2, 1.0), (0, -3.2, 1.4), (0, -3.4, .8)], top, .08)
+    join([b, tail, d] + fins + [f], 'whale')
+whale()
+def manta():
+    top, belly = mat('ray_back', (.12, .14, .18), .1, .5), mat('ray_belly', (.85, .85, .82), .1, .6)
+    bm = bmesh.new(); pts = []
+    for i in range(24):
+        a = 2 * math.pi * i / 24; x = math.cos(a); y = math.sin(a)
+        r = 1 if abs(x) < .2 else 1
+        pts.append((x * 2.6 * (1 - .25 * abs(y)), y * 1.2 + (.6 if abs(x) > .6 else 0) * (-.5 if y < 0 else .2), 0))
+    top_v = [bm.verts.new((x, y, .08 + .3 * (1 - min(1, abs(x) / 2.6)) ** 2)) for x, y, _ in pts]
+    bot_v = [bm.verts.new((x, y, -.1 * (1 - min(1, abs(x) / 2.6)))) for x, y, _ in pts]
+    c1 = bm.verts.new((0, 0, .45)); c2 = bm.verts.new((0, 0, -.15))
+    for i in range(24): j = (i+1) % 24; bm.faces.new((top_v[i], top_v[j], c1)); bm.faces.new((bot_v[j], bot_v[i], c2)); bm.faces.new((top_v[j], top_v[i], bot_v[i], bot_v[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); o = obj_from(bm, 'mb'); two_tone(o, top, belly, 0); shade_smooth(o, 70)
+    tail = taper(0, -1.1, 0, -4, 0, 0, .06, .01, top)
+    horns = [fin([(s*.35, 1.1, .05), (s*.55, 1.6, .05), (s*.2, 1.25, .05)], top, .05) for s in (1, -1)]
+    join([o, tail] + horns, 'manta')
+manta()
+def shark():
+    top, belly = mat('fishs_back', (.38, .42, .48), .2, .45), mat('fishs_belly', (.88, .88, .86), .1, .5)
+    b = obj_from(loft([(2.2, .03, .03, -.05), (1.9, .25, .25, -.05), (1.2, .45, .5, 0), (0, .5, .55, 0), (-1.2, .3, .32, .05), (-2, .1, .12, .1)], 16), 'sb'); two_tone(b, top, belly, -.1); shade_smooth(b, 50)
+    d = fin([(0, .4, .45), (0, -.4, 1.3), (0, -.5, .4)], top, .04)
+    t = fin([(0, -1.9, .1), (0, -2.8, 1.0), (0, -2.4, .1), (0, -2.6, -.5)], top, .03)
+    pf = [fin([(s*.4, .9, -.25), (s*1.4, .1, -.6), (s*.4, .4, -.3)], top, .04) for s in (1, -1)]
+    join([b, d, t] + pf, 'shark')
+shark()
+def minisub():
+    body, glass, red = mat('sub_body', (.85, .7, .15), .5, .4), mat('sub_glass', (.2, .5, .7), .2, .1), mat('bs_red', (.55, .12, .1))
+    b = obj_from(loft([(1.6, .1, .1, 0), (1.3, .6, .6, 0), (0, .75, .75, 0), (-1.2, .6, .6, 0), (-1.8, .2, .2, 0)], 16), 'sub', body); shade_smooth(b, 50)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=.45, location=(0, 1.2, .2)); g = bpy.context.active_object; g.data.materials.append(glass)
+    parts = [b, g, box((0, -.2, .8), (.4, .9, .5), body), fin([(0, -1.4, 0), (0, -2.1, .7), (0, -2.1, -.7)], red, .05)]
+    for s in (1, -1): parts.append(box((s*.85, -1.5, 0), (.6, .3, .06), red))
+    bpy.ops.mesh.primitive_torus_add(major_radius=.3, minor_radius=.05, location=(0, -1.9, 0), rotation=(math.pi/2, 0, 0)); parts.append(bpy.context.active_object); parts[-1].data.materials.append(mat('bs_gun', (.3, .32, .36)))
+    join(parts, 'minisub')
+minisub()
+def coral(name, col):
+    m = mat(name, col, 0, .8); parts = []
+    def branch(x, y, z, dx, dy, dz, r, d):
+        L = .55 * (.8 ** d); ex, ey, ez = x + dx*L, y + dy*L, z + dz*L
+        parts.append(taper(x, y, ex, ey, z, ez, r, r*.75, m))
+        if d < 4:
+            for k in range(2 if d else 4):
+                a = random.uniform(0, 6.28); sp = random.uniform(.3, .7)
+                nd = Vector((dx + math.cos(a)*sp, dy + math.sin(a)*sp, dz)).normalized()
+                branch(ex, ey, ez, nd.x, nd.y, nd.z, r*.75, d+1)
+    branch(0, 0, 0, 0, 0, 1, .12, 0)
+    join(parts, name)
+coral('coral_a', (.95, .4, .35)); coral('coral_b', (.95, .75, .3))
+def coral_brain():
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1, location=(0, 0, .2)); o = bpy.context.active_object; o.scale.z = .6
+    for v in o.data.vertices: v.co *= 1 + .06 * math.sin(v.co.x * 14) * math.sin(v.co.y * 14)
+    o.data.materials.append(mat('coral_c', (.6, .45, .75), 0, .9)); o.name = 'coral_c'
+coral_brain()
+def kelp():
+    m = mat('kelp', (.25, .45, .15), 0, .7); parts = []
+    for k in range(3):
+        x0, y0 = random.uniform(-.3, .3), random.uniform(-.3, .3); h = random.uniform(.8, 1.0)
+        bm = bmesh.new(); n = 10; L = []; R_ = []
+        for i in range(n + 1):
+            t = i / n; z = t * h; x = x0 + .06 * math.sin(t * 7 + k); w = .05 * math.sin(t * math.pi) + .01
+            L.append(bm.verts.new((x - w, y0, z))); R_.append(bm.verts.new((x + w, y0, z)))
+        for i in range(n): bm.faces.new((L[i], R_[i], R_[i+1], L[i+1]))
+        parts.append(obj_from(bm, 'kp', m))
+    o = join(parts, 'kelp')
+kelp()
+def abyss():
+    """深海の巨大要塞：機械じかけのチョウチンアンコウ"""
+    hull, dark, glow, tooth = mat('ab_hull', (.18, .22, .26), .8, .35), mat('lb_dark', (.12, .16, .24)), mat('ab_glow', (.3, 1, .9), emit=(.3, 1, .9)), mat('ab_tooth', (.85, .85, .8), .3, .3)
+    parts = []
+    b = obj_from(loft([(12, 2, 3, -1), (10, 7, 6, 0), (5, 9, 8, .5), (-2, 8, 7, .5), (-8, 5, 4.5, .3), (-13, 2, 2, .2)], 24), 'abb', hull); shade_smooth(b, 35); parts.append(b)
+    parts.append(box((0, 11, -3.5), (12, 3, 1.6), dark))   # 下あご
+    for k in range(9):
+        x = (k - 4) * 1.3
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=.45, depth=2.2, location=(x, 11.6, -2.2)); t = bpy.context.active_object; t.data.materials.append(tooth); parts.append(t)
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=.45, depth=2, location=(x, 11.4, 1.0), rotation=(math.pi, 0, 0)); t = bpy.context.active_object; t.data.materials.append(tooth); parts.append(t)
+    parts.append(taper(0, 7, 0, 14, 6, 11, .35, .2, dark)); parts.append(taper(0, 14, 0, 18, 11, 9, .2, .15, dark))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.4, location=(0, 18, 8.6)); l = bpy.context.active_object; l.data.materials.append(glow); parts.append(l)
+    for s in (1, -1):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=1.3, location=(s*6, 8, 3)); e = bpy.context.active_object; e.data.materials.append(glow); parts.append(e)
+        parts.append(fin([(s*8, 2, 0), (s*15, -4, 2), (s*14, -8, -1), (s*8, -4, 0)], dark, .3))
+        for y in (2, -3):  # 魚雷発射管
+            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=1, depth=5, location=(s*8.2, y, -3), rotation=(math.pi/2, 0, 0)); c = bpy.context.active_object; c.data.materials.append(dark); parts.append(c)
+        for k in range(4): parts.append(box((s*9.05, 4 - k*3, 1), (.3, 1.6, .6), glow))
+    parts.append(fin([(0, -12, 1), (0, -19, 7), (0, -17, 0), (0, -19, -6)], dark, .3))
+    parts.append(fin([(0, 4, 7), (0, -6, 11), (0, -9, 5)], dark, .25))
+    join(parts, 'abyss')
+abyss()
 
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

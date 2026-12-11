@@ -1657,7 +1657,7 @@ const DRIB = 1.5; // ボールつきの時間（0.5秒×3回）
 // ボールつきのリズム：3回ついて少し間をあけ（ボールを持って止まる）、また3回…をくり返す
 const DRIB_CYCLE = DRIB + 0.8;
 function dribblePause(t){ return (t % DRIB_CYCLE) >= DRIB; }
-function dribbleQ(t){ const c = t % DRIB_CYCLE; if (c >= DRIB) return 1; const f = (c % 0.5) / 0.5; return (2 * f - 1) * (2 * f - 1); } // 1=手元, 0=地面
+function dribbleQ(t){ const c = t % DRIB_CYCLE; if (c >= DRIB) return 1; const f = (c % 0.5) / 0.5; const u = 1 - Math.abs(2 * f - 1); return 1 - u * u; } // 1=手元, 0=地面。手元ではゆっくり、地面で跳ねる瞬間がいちばん速い
 
 function inCourt(x, y, team){ // does (x,y) lie in team's court half?
   const W = mode === 'doubles' ? DW : SW;
@@ -2176,7 +2176,7 @@ function applyProps(){
 
 // ボール
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), M('#dfff3a', { emissive: '#4a5a00', roughness: 0.6 }));
-ballMesh.castShadow = true; scene.add(ballMesh);
+ballMesh.castShadow = true; ballMesh.scale.setScalar(0.73); scene.add(ballMesh); // 見やすさ優先で実物より大きいが、少し小さめに
 const ballBlob = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.3, depthWrite: false }));
 ballBlob.rotation.x = -Math.PI / 2; scene.add(ballBlob);
 try { if (THREE.GLTFLoader && window.PROPS_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.PROPS_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { PROPS = gl.scene; applyProps(); }); } catch (e) {}
@@ -2671,7 +2671,7 @@ function render3d(){
     el.innerHTML = html; el.style.left = sx + 'px'; el.style.top = sy + 'px';
   }
   if (ball) {
-    ballMesh.position.set(ball.x, Math.max(0, ball.z) + 0.075, ball.y);
+    ballMesh.position.set(ball.x, Math.max(0, ball.z) + 0.055, ball.y);
     ballBlob.position.set(ball.x, 0.05, ball.y);
     ballBlob.material.opacity = Math.max(0.08, 0.35 - ball.z * 0.05);
   }
@@ -2702,10 +2702,10 @@ function render3d(){
 // 体ローカル座標 [a=右, f=ネット方向, u=高さ]。tw=上半身のひねり, cr=ひざの曲げ, sl/sr=左/右足の前後, kr=右足の蹴り上げ
 // ネット前（ボレーの位置）の構え：ラケットを顔の前に立て、左手はラケットの首に添える
 const READY_NET = {"h":[0.07,0.46,0.78],"r":[0.1,1,1],"l":[0.05,0.42,0.68],"yw":0.45,"tw":0.12,"bend":0.84,"cr":0.16};
-const SERVE_DRIB = {"h":[0.59,-0.57,0.59],"r":[-0.36,0.82,-1],"l":[-0.03,0.46,0.96],"yw":1.1,"tw":-0.47,"bend":0.77,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.92,"hy":-0.82,"hp":-0.25}; // サーブ前にボールをつく（左手は一番下の位置）
+const SERVE_DRIB = {"h":[0.59,-0.57,0.59],"r":[-0.36,0.82,-1],"l":[-0.03,0.46,0.7],"yw":1.1,"tw":-0.47,"bend":0.77,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.92,"hy":-0.82,"hp":-0.25}; // サーブ前にボールをつく（左手は一番下の位置）
 const SERVE_READY = { h: [0.08, 0.36, 0.95], r: [-0.2, 0.6, -0.22], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
 const SERVE_DOWN = {"h":[0.36,0.15,0.85],"r":[0.18,0.44,1],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
-const SERVE_TROPHY = {"h":[0.35,-0.67,1.11],"r":[1,0.88,1],"l":[-0.08,0.2,2.07],"yw":0.68,"tw":1.49,"bend":-0.25,"cr":0.26,"sl":-0.46,"sr":0.02,"kl":0.07,"eu":0.06}; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
+const SERVE_TROPHY = {"h":[0.35,-0.67,0.98],"r":[1,0.88,0.45],"l":[-0.08,0.2,2.07],"yw":0.68,"tw":1.49,"bend":-0.25,"cr":0.26,"sl":-0.46,"sr":0.02,"kl":0.07,"eu":0.06}; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
 const SERVE_DROP = SERVE_TROPHY; // ラケットを背中に落とす形はトロフィーポーズと同じ（トロフィーを直せば両方変わる）
 const READY = {"h":[0.29,0.4,0.85],"r":[-0.24,0.42,0.42],"l":[0.06,0.45,1.05],"tw":0,"bend":0.28,"cr":0.12}; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
 const POSES = {

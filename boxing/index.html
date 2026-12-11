@@ -340,7 +340,7 @@ function oppAI(dt){
  O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(100,O.st+dt*3);
  if(O.state==='down'){if(O.t>2.5){if(S.oppKD>=2||Math.random()<.3+S.oppKD*.2){endScreen('🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=40;O.state='idle';O.t=0;O.next=1.5;pop('立ち上がった！')}}return}
  // follow the player sideways
- if(O.state!=='punch'){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.9*tired)}
+ if(O.state!=='punch'){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.1*tired*(OP?Math.sqrt(OP.spd):1))}
  if(O.stun>0){O.guard=0;O.sway=0;return}
  if(O.state==='idle'){
   O.next-=dt*diff;O.guard=Math.max(0,O.guard-dt);
@@ -391,16 +391,23 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
    else endScreen(`ラウンド${S.round} 終了`,'少し休憩。体力が少し回復します。','次のラウンドへ',()=>{S.round++;S.php=Math.min(100,S.php+20);S.ohp=Math.min(100,S.ohp+15);S.st=100;startRound()})}
   oppAI(dt);
   // walking: holding ◀▶ after the sway moves you
-  if(S.wx||S.wy){S.px=Math.max(-2.4,Math.min(2.4,S.px+S.wx*dt*2.8));S.pz=Math.min(1.8,S.pz+S.wy*dt*2.6);S.pz=Math.max(S.pz,O.z-1.1+.62,-1.5)}
+  // side step: snappy burst on press, then circles around the opponent keeping distance
   const md=(dir.right?1:0)-(dir.left?1:0);
-  if(md&&S.dodgeT<.2&&!S.guard)S.px=Math.max(-2.4,Math.min(2.4,S.px+md*dt*2.8));
+  let ix=S.wx+(md&&S.dodgeT<.25&&!S.guard?md:0);ix=Math.max(-1,Math.min(1,ix));const sg=Math.abs(ix)>.3?Math.sign(ix):0;
+  S.vx=S.vx||0;if(sg&&sg!==S.lastSg){S.vx+=sg*2.2;S.stepT=tt;snd(300,.04,'sine',.04)}S.lastSg=sg;
+  S.vx+=(ix*2.4-S.vx)*lerpK(ix?8:14,dt);
+  if(Math.abs(S.vx)>.01){const rx0=S.px-O.x,rz0=1.1+S.pz-O.z,d=Math.hypot(rx0,rz0);
+   S.px=Math.max(-2.4,Math.min(2.4,S.px+S.vx*dt));const rx=Math.max(-.85*d,Math.min(.85*d,S.px-O.x));S.px=O.x+rx;
+   S.pz=O.z+Math.sqrt(Math.max(0,d*d-rx*rx))-1.1}
+  if(S.wy){S.pz=Math.min(1.8,S.pz+S.wy*dt*2.6)}
+  S.pz=Math.max(S.pz,O.z-1.1+.62,-1.5);
   S.st=Math.min(100,S.st+dt*(S.guard?6:14));S.dodgeT=Math.max(0,S.dodgeT-dt);if(S.dodgeT<=0)S.dodge=0;
   S.comboT-=dt;if(S.comboT<=0)S.combo=0;
   hud();
  }
  updCrowd(tt,dt);
  // camera
- const walking=((dir.left||dir.right)&&S.dodgeT<.2)||Math.hypot(S.wx,S.wy)>.2;
+ const walking=Math.abs(S.vx||0)>.3||Math.abs(S.wy)>.2;
  const bob=Math.sin(tt*(walking?9:3))*(walking?.03:.015);shake=Math.max(0,shake-dt);
  const dx=S.dodge*Math.sin(Math.min(1,S.dodgeT/.45)*Math.PI)*.45;
  S.lowAmt+=((S.low?1:0)-S.lowAmt)*lerpK(12,dt);
@@ -411,7 +418,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  const foot=Math.abs(Math.sin(tt*4.2))*.022,fz=Math.sin(tt*1.25)*.07+Math.sin(tt*.53)*.04;
  const cx=S.px+dx+Math.sin(tt*.9)*.03,cy=1.68+(S.upY||0)+foot+bob*.5-(S.guard?.05:0)-Math.abs(dx)*.3-S.lowAmt*.28;
  camera.position.set(cx+(Math.random()-.5)*shake*.3,cy+(Math.random()-.5)*shake*.3,1.1+S.pz+fz-st*.1-(pG[0].type||pG[1].type?.05:0));
- camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.58-S.lowAmt*.5,(O.z||0)-.6);S.kY=(S.kY||0)*Math.exp(-dt*6);S.kP=(S.kP||0)*Math.exp(-dt*6);camera.rotateY(S.twist+S.kY);camera.rotateX(S.kP);camera.rotateZ(-dx*.7-S.kY*.5);
+ camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.58-S.lowAmt*.5,(O.z||0)-.6);S.kY=(S.kY||0)*Math.exp(-dt*6);S.kP=(S.kP||0)*Math.exp(-dt*6);camera.rotateY(S.twist+S.kY);camera.rotateX(S.kP);camera.rotateZ(-dx*.7-S.kY*.5-(S.vx||0)*.035);{const sp=tt-(S.stepT||-9);if(sp<.25)camera.position.y-=Math.sin(sp/.25*Math.PI)*.035}
  // player gloves (smoothed)
  pG.forEach((g,i)=>{const base=(S.guard?GUARD[i]:REST[i]).clone();base.y+=Math.sin(tt*3+i)*.008;let rz=0,rx=0;
   if(g.type){const p=PUNCH[g.type];g.t+=dt;const u=Math.min(1,g.t/p.dur),k=u<.4?1-Math.pow(1-u/.4,3):1-ease((u-.4)/.6);

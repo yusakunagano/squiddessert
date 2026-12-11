@@ -275,7 +275,8 @@ function startRound(){S.running=true;S.time=60;Object.assign(O,{state:'idle',t:0
 function endScreen(title,txt,btn,fn){S.running=false;const m=$('msg');m.style.display='flex';m.innerHTML=`<h1>${title}</h1><p>${txt}</p><button>${btn}</button>`;m.querySelector('button').onclick=fn}
 
 // opponent AI
-const KINDS={jab:{wind:.5,dmg:8},straight:{wind:.7,dmg:11},hook:{wind:.8,dmg:13},upper:{wind:1,dmg:18}};
+const KINDS={jab:{wind:.5,dmg:8,dur:.28,at:.12,w:.34},straight:{wind:.7,dmg:11,dur:.3,at:.13,w:.26},hook:{wind:.75,dmg:13,dur:.42,at:.22,w:.22,jp:'フックが来る！'},upper:{wind:.85,dmg:16,dur:.45,at:.25,w:.18,jp:'アッパーが来る！'}};
+const OPATH={};function opath(K,sd){return OPATH[K+sd]||(OPATH[K+sd]=new R.CatmullRomCurve3(K==='hook'?[V(sd*.2,.12,-.04),V(sd*.18,.22,.38),V(-sd*.1,.27,.8),V(-sd*.36,.25,.9)]:[V(-sd*.16,-.34,.24),V(-sd*.2,-.2,.55),V(-sd*.27,.16,.8),V(-sd*.3,.42,.84)]))}
 function oppAI(dt){
  const tired=.6+.4*O.st/100,diff=(1+(S.round-1)*.25)*tired;
  O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(100,O.st+dt*3);
@@ -287,16 +288,16 @@ function oppAI(dt){
   O.next-=dt*diff;O.guard=Math.max(0,O.guard-dt);
   if(O.guard<=0&&Math.random()<dt*(1.5+S.combo*.8)){O.guard=.6+Math.random();O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
   if(O.sway===0&&Math.random()<dt*.25*diff){O.sway=Math.random()<.5?-1:1;O.swayT=.4}
-  if(O.next<=0&&Math.abs(S.px-O.x)<.6){const ks=Object.keys(KINDS),k=ks[Math.floor(Math.random()*(S.round>1?4:3))];O.kind=k;O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));O.state='windup';O.t=0;O.guard=0}
+  if(O.next<=0&&Math.abs(S.px-O.x)<.6){let r=Math.random()*(S.round>1?1:.9),k='jab';for(const q in KINDS){r-=KINDS[q].w;if(r<0){k=q;break}}O.kind=k;if(KINDS[k].jp)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));O.state='windup';O.t=0;O.guard=0}
  }else if(O.state==='windup'){if(O.t>KINDS[O.kind].wind/diff){O.state='punch';O.t=0;O.resolved=false}}
- else if(O.state==='punch'){if(!O.resolved&&O.t>.12){O.resolved=true;oppHit()}if(O.t>.28){O.state='recover';O.t=0}}
+ else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0}}
  else if(O.state==='recover'){if(O.t>.5){O.state='idle';O.t=0;O.next=(.6+Math.random()*1.6)}}
  if(O.sway){O.swayT-=dt;if(O.swayT<=0)O.sway=0}
 }
 function oppHit(){const k=KINDS[O.kind];
  if(S.dodgeT>0||Math.abs(S.px-O.x)>.45){pop(S.dodgeT>0?'NICE DODGE!':'MISS');snd(800,.1,'sine',.1);if(S.dodgeT>0)O.stun=.7;excite+=.3;return}
  if(S.guard&&!(O.kind==='upper'&&Math.random()<.3)){S.php=Math.max(0,S.php-k.dmg*.15);S.st=Math.max(0,S.st-10);thud(.2);shake=.1;pop('GUARD');return}
- S.php=Math.max(0,S.php-k.dmg*(1+(S.round-1)*.15));S.combo=0;shake=.35;thud(.6);flash('#f00',.45);excite+=.5;
+ S.php=Math.max(0,S.php-k.dmg*(1+(S.round-1)*.15));S.combo=0;shake=.35;if(O.kind==='hook')S.kY=(O.arm?-1:1)*.35;if(O.kind==='upper')S.kP=.4;thud(.6);flash('#f00',.45);excite+=.5;
  if(S.php<=0){S.running=false;flash('#000',1);setTimeout(()=>endScreen('💫 K.O. 負け…','相手のパンチに沈んだ…','リベンジ',startMatch),800)}
 }
 
@@ -308,11 +309,10 @@ function oppArmTarget(a,i){const sd=a.side,lead=sd>0;
  if(O.stun>0)p=V(-sd*.1,-.12,.3);
  if(i===O.arm&&(O.state==='windup'||O.state==='punch')){const K=O.kind;
   if(O.state==='windup'){const w=Math.min(1,O.t*3);
-   p=K==='upper'?V(-sd*.18,-.22,.3):K==='hook'?V(sd*.12,.14,.1):p.clone().add(V(0,.02,-.15*w));
+   p=K==='upper'||K==='hook'?opath(K,sd).getPoint(0):p.clone().add(V(0,.02,-.15*w));
    const f=.5+.5*Math.sin(O.t*30);a.gm.emissive.setRGB(f*.9,f*.7,0)}
-  else{const k=Math.sin(Math.min(1,O.t/.28)*Math.PI);
-   if(K==='upper'){p=V(-sd*.22,-.22+k*.6,.3+k*.5)}
-   else if(K==='hook'){const ang=k*1.5;p=V(sd*.12*Math.cos(ang)-sd*.42*k,.22,.1+.8*Math.sin(ang))}
+  else{const u=Math.min(1,O.t/KINDS[K].dur),k=Math.sin(u*Math.PI);
+   if(K==='upper'||K==='hook'){p=opath(K,sd).getPoint(Math.min(1,u*1.8))}
    else p=p.clone().lerp(V(-sd*.32,.3,.98),k)}}
  if(O.state==='down')p=V(sd*.3,-.5,.1);
  return p.applyAxisAngle(UPV,STANCE)}
@@ -352,7 +352,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  const foot=Math.abs(Math.sin(tt*4.2))*.022,fz=Math.sin(tt*1.25)*.07+Math.sin(tt*.53)*.04;
  const cx=S.px+dx+Math.sin(tt*.9)*.03,cy=1.68+(S.upY||0)+foot+bob*.5-(S.guard?.05:0)-Math.abs(dx)*.3-S.lowAmt*.28;
  camera.position.set(cx+(Math.random()-.5)*shake*.3,cy+(Math.random()-.5)*shake*.3,1.1+fz-st*.1-(pG[0].type||pG[1].type?.05:0));
- camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.66-S.lowAmt*.5,(O.z||0)-.6);camera.rotateY(S.twist);camera.rotateZ(-dx*.7);
+ camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.66-S.lowAmt*.5,(O.z||0)-.6);S.kY=(S.kY||0)*Math.exp(-dt*6);S.kP=(S.kP||0)*Math.exp(-dt*6);camera.rotateY(S.twist+S.kY);camera.rotateX(S.kP);camera.rotateZ(-dx*.7-S.kY*.5);
  // player gloves (smoothed)
  pG.forEach((g,i)=>{const base=(S.guard?GUARD[i]:REST[i]).clone();base.y+=Math.sin(tt*3+i)*.008;let rz=0,rx=0;
   if(g.type){const p=PUNCH[g.type];g.t+=dt;const u=Math.min(1,g.t/p.dur),k=u<.4?1-Math.pow(1-u/.4,3):1-ease((u-.4)/.6);
@@ -377,11 +377,12 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  const tz=down?-.7:O.state==='windup'||O.state==='punch'?.1:O.state==='recover'?-.15:-.02+Math.sin(tt*.8)*.05;
  O.z=(O.z===undefined?.14:O.z);O.z+=(tz-O.z)*lerpK(O.state==='punch'?10:4,dt);
  opp.position.x=O.x+O.sx+Math.sin(tt*.6)*.12;opp.position.z=O.z;
- rig.position.y=down?0:Math.abs(Math.sin(tt*4.4+1))*.025*(O.stun>0?.3:1);
+ const upCr=O.kind==='upper'?(O.state==='windup'?-.09*Math.min(1,O.t*4):O.state==='punch'?-.09+.14*Math.min(1,O.t/.25):0):0;
+ rig.position.y=down?0:Math.abs(Math.sin(tt*4.4+1))*.025*(O.stun>0?.3:1)+upCr;
  opp.rotation.y+=(Math.atan2(S.px-O.x,1)-opp.rotation.y)*lerpK(6,dt);
  const tRx=down?-1.4:(O.hitPart==='body'?hit*.3:-hit*.12)+(O.st<30?.12:0);
  opp.rotation.x+=(tRx-opp.rotation.x)*lerpK(down?4:12,dt);
- body.rotation.y=Math.sin(tt*2.2)*.08+(O.state==='punch'?(O.arm?-.25:.25):0);
+ O.tw=O.tw||0;const twT=O.kind==='hook'&&O.state==='windup'?(O.arm?.3:-.3):O.state==='punch'?(O.arm?-1:1)*(O.kind==='hook'?.55:.25):0;O.tw+=(twT-O.tw)*lerpK(14,dt);body.rotation.y=Math.sin(tt*2.2)*.08+O.tw;
  const hx=O.hitPart==='face'?(O.hitType==='upper'?-.7:-.3)*hit:.25*hit, hz=O.hitPart==='face'&&O.hitType!=='upper'?(O.hitType==='jab'?.35:O.hitType==='lhook'?.6:O.hitType==='rhook'?-.65:-.45)*hit:0;
  head.rotation.x+=(hx-head.rotation.x)*lerpK(18,dt);head.rotation.z+=(hz+Math.sin(tt*1.5)*.04-head.rotation.z)*lerpK(18,dt);
  oArms.forEach((a,i)=>{a.gm.emissive.setHex(0);const tgt=oppArmTarget(a,i);

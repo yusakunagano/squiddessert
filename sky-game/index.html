@@ -387,13 +387,13 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  S.add(g);segs.push({i,g,obs,clouds,ims,z0,z1:z0-SEG,zone:zi});nextZ-=SEG}
 // ---- 高速道路のジャンクション：高さの違う高架がループしながら交差する
 let hwDone=0;const deckM=new THREE.MeshStandardMaterial({color:0x8a8a88,roughness:.85}),wallM=new THREE.MeshStandardMaterial({color:0xd8d6d0,roughness:.7}),pillarG=new THREE.CylinderGeometry(1.6,2,1,10).translate(0,.5,0);
-addDetail(deckM,'road');
+addDetail(deckM,'road');deckM.side=THREE.DoubleSide;const underM=new THREE.MeshStandardMaterial({color:0xc4c1b8,emissive:0x5c5a55,roughness:.9,side:THREE.DoubleSide});
 function ribbon(pts,w,y0){const curve=new THREE.CatmullRomCurve3(pts),N=Math.max(20,pts.length*14),pos=[],idx=[],up=V(0,1,0);
  for(let i=0;i<=N;i++){const c=curve.getPoint(i/N),t=curve.getTangent(i/N),sd=V().crossVectors(t,up).normalize();
   for(const [ox,oy] of[[-w/2,0],[w/2,0],[w/2,-1.6],[-w/2,-1.6]]){const q=c.clone().addScaledVector(sd,ox);q.y+=oy;pos.push(q.x,q.y,q.z)}}
- for(let i=0;i<N;i++)for(let k=0;k<4;k++){const a=i*4+k,b=i*4+(k+1)%4,c2=a+4,d=b+4;idx.push(a,c2,b,b,c2,d)}
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();return{geo,curve}}
-function interchange(g,zc){const roads=[],add=(pts,w=16)=>{const r=ribbon(pts,w);const m=new THREE.Mesh(r.geo,deckM);m.material.side=THREE.DoubleSide;g.add(m);roads.push(r.curve)};
+ for(const k of[0,1,2,3])for(let i=0;i<N;i++){const a=i*4+k,b=i*4+(k+1)%4,c2=a+4,d=b+4;idx.push(a,c2,b,b,c2,d)}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.addGroup(0,N*6,0);geo.addGroup(N*6,N*18,1);geo.computeVertexNormals();return{geo,curve}}
+function interchange(g,zc){const roads=[],add=(pts,w=16)=>{const r=ribbon(pts,w);const m=new THREE.Mesh(r.geo,[deckM,underM]);g.add(m);roads.push(r.curve)};
  add([V(-300,16,zc),V(-120,16,zc),V(0,16,zc),V(120,16,zc),V(300,16,zc)],22);// 東西の本線
  add([V(-60,28,zc+100),V(-60,28,zc),V(-60,28,zc-100)],20);add([V(60,40,zc+100),V(60,40,zc),V(60,40,zc-100)],20);// 南北の高架
  for(const [sx,sz] of[[1,1],[-1,1],[1,-1],[-1,-1]]){const cx=sx*120,cz=zc+sz*55,pts=[];for(let k=0;k<=12;k++){const a=k/12*Math.PI*1.5;pts.push(V(cx+Math.cos(a)*sx*38,16+k*2,cz+Math.sin(a)*sz*38))}add(pts,12)}// ループ

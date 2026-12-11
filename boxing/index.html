@@ -361,7 +361,7 @@ function startRound(){if(S.round===1&&!S.introShown){S.introShown=true;endScreen
 function endScreen(title,txt,btn,fn){S.running=false;const m=$('msg');m.style.display='flex';m.innerHTML=`<h1>${title}</h1><p>${txt}</p><button>${btn}</button>`;m.querySelector('button').onclick=fn}
 
 // opponent AI
-const KINDS={jab:{wind:.42,dmg:8,dur:.28,at:.12,w:.34},straight:{wind:.7,dmg:11,dur:.3,at:.13,w:.26},hook:{wind:.6,dmg:13,dur:.42,at:.22,w:.22},upper:{wind:.68,dmg:16,dur:.45,at:.25,w:.18}};
+const KINDS={jab:{wind:.3,dmg:8,dur:.18,at:.07,w:.34},straight:{wind:.45,dmg:11,dur:.21,at:.085,w:.26},hook:{wind:.42,dmg:13,dur:.28,at:.14,w:.22},upper:{wind:.48,dmg:16,dur:.3,at:.16,w:.18}};
 const OPATH={};function opath(K,sd){return OPATH[K+sd]||(OPATH[K+sd]=new R.CatmullRomCurve3(K==='hook'?[V(sd*.2,.12,-.04),V(sd*.18,.22,.38),V(-sd*.1,.27,.8),V(-sd*.36,.25,.9)]:[V(-sd*.16,-.34,.24),V(-sd*.2,-.2,.55),V(-sd*.27,.16,.8),V(-sd*.3,.42,.84)]))}
 function oppAI(dt){
  const tired=.6+.4*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1);
@@ -496,7 +496,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  const hx=O.hitPart==='face'?((O.hitType||'').endsWith('upper')?-.7:-.3)*hit:.25*hit, hz=O.hitPart==='face'&&!(O.hitType||'').endsWith('upper')?(O.hitType==='jab'?.35:O.hitType==='lhook'?.6:O.hitType==='rhook'?-.65:-.45)*hit:0;
  head.rotation.x+=(hx-head.rotation.x)*lerpK(18,dt);head.position.x=Math.sin(tt*2.1+.9)*.05;head.rotation.z+=(hz+Math.sin(tt*2.1)*.09-head.rotation.z)*lerpK(18,dt);
  oArms.forEach((a,i)=>{a.gm.emissive.setHex(0);const tgt=oppArmTarget(a,i);
-  a.cur.lerp(tgt,lerpK(O.state==='punch'?40:13,dt));placeArm(a,a.cur)});
+  a.cur.lerp(tgt,lerpK(O.state==='punch'?70:16,dt));placeArm(a,a.cur)});
  renderer.render(scene,camera)}
 loop();hud();
 </script>

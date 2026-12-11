@@ -497,5 +497,29 @@ def station():
     join(parts, 'station')
 station()
 
+# ---------- 月面：灰色の丘・クレーター・着陸船
+dome('moon_hill', [('moon1', (.42, .42, .44)), ('moon2', (.5, .5, .52)), ('moon3', (.58, .58, .6))], noise=.1)
+def crater():
+    bm = bmesh.new(); seg = 28; prof = [(0, -.12), (.6, -.1), (.85, .05), (1, .14), (1.15, .06), (1.4, 0)]  # 半径1の窪み＋縁
+    rings = [[bm.verts.new((r*math.cos(2*math.pi*i/seg), r*math.sin(2*math.pi*i/seg), z + (random.uniform(-.02, .02) if 0 < r < 1.4 else 0))) for i in range(seg)] for r, z in prof]
+    for a, b in zip(rings, rings[1:]):
+        for i in range(seg): bm.faces.new((a[i], a[(i+1)%seg], b[(i+1)%seg], b[i]))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.001)
+    o = obj_from(bm, 'crater'); o.data.materials.append(mat('moon_dark', (.3, .3, .32), 0, 1)); o.data.materials.append(mat('moon3', (.58, .58, .6)))
+    for pl in o.data.polygons: pl.material_index = 0 if pl.center.z < 0 else 1
+    shade_smooth(o, 60)
+crater()
+def lander():
+    gold, silver = mat('foil', (.85, .65, .2), .9, .35), mat('st_hull', (.85, .86, .9), .6, .35); parts = []
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.2, depth=1, location=(0, 0, 1.4)); b = bpy.context.active_object; b.data.materials.append(gold); parts.append(b)
+    parts.append(box((0, 0, 2.4), (1.6, 1.4, 1), silver))
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        parts.append(taper(math.cos(a), math.sin(a), 2*math.cos(a), 2*math.sin(a), 1.2, 0.05, .06, .05, silver))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.3, depth=.08, location=(2*math.cos(a), 2*math.sin(a), .04)); f = bpy.context.active_object; f.data.materials.append(silver); parts.append(f)
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=.15, depth=.6, location=(.6, .3, 3.2)); c = bpy.context.active_object; c.data.materials.append(silver); parts.append(c)
+    join(parts, 'lander')
+lander()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

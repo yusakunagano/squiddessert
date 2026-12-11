@@ -1191,5 +1191,22 @@ def distill():
     join(parts, 'distill')
 distill()
 
+# ================= 敵の戦車（車体と砲塔は別。砲身は +Y 向き） =================
+def tank():
+    hull, dark, trk = mat('tank_hull', (.32, .36, .26), .3, .6), mat('lb_dark', (.12, .16, .24)), mat('tank_track', (.15, .15, .14), .4, .8)
+    parts = [box((0, 0, .75), (2.6, 4.6, .8), hull), box((0, 1.9, .55), (2.4, 1, .5), hull, rot=(.5, 0, 0))]
+    for sx in (1, -1):
+        parts.append(box((sx*1.45, 0, .45), (.7, 5, .9), trk))
+        for k in range(5):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.32, depth=.72, location=(sx*1.45, -1.8 + k*.9, .35), rotation=(0, math.pi/2, 0)); w = bpy.context.active_object; w.data.materials.append(dark); parts.append(w)
+    parts.append(box((0, -2.1, 1.0), (1.6, .5, .5), dark))
+    join(parts, 'tank_body')
+    parts = []
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=1.05, depth=.7, location=(0, -.2, 0)); t = bpy.context.active_object; t.scale.y = 1.25; t.data.materials.append(hull); parts.append(t)
+    parts.append(taper(0, .8, 0, 4.2, .05, .05, .16, .13, dark)); parts.append(box((0, 4.2, .05), (.38, .5, .38), dark))
+    parts.append(box((.45, -.6, .5), (.4, .4, .3), dark))
+    join(parts, 'tank_turret')
+tank()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

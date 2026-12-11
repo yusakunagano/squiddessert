@@ -311,8 +311,9 @@ function resolvePunch(type,low){const isC=counterNow();const p=PUNCH[type];
  const gap=1.1+S.pz-O.z;if(gap>1.42){pop('届かない！');return}
  if(Math.abs(S.px-(O.x+O.sx))>.5||O.sway!==0&&!low&&!counterNow()){pop('MISS');return}
  if(type==='jab'&&!isC&&O.stun<=0&&Math.random()<.45+.06*(S.level-1)){thud(.12);pop(Math.random()<.5?'PARRY':'SLIP');O.sx+=(Math.random()<.5?-1:1)*.12;return}
- const blocked=O.guard>0&&(O.gLow===low)&&!(type.endsWith('upper')&&!low&&Math.random()<.6);
- if(blocked){thud(.15);O.guard-=.15;pop(low?'BODY BLOCK':'BLOCK');return}
+ const g=OP?OP.grd:1,cover=(O.state==='idle'||O.state==='recover')&&O.stun<=0;
+ const blocked=cover&&((O.guard>0&&(O.gLow===low||Math.random()<.35)&&!(type.endsWith('upper')&&!low&&Math.random()<.35)&&!(type.endsWith('hook')&&Math.random()<.2))||(O.guard<=0&&Math.random()<Math.min(.6,.28*g)));
+ if(blocked){thud(.15);O.guard=Math.max(O.guard,.5);S.st=Math.max(0,S.st-3);pop(low?'BODY BLOCK':'BLOCK');return}
  const afterDodge=tt-(S.dodgeAt||-9)<.9;let d=p.dmg*(S.cUp?1.4:1)*(isC?2.2:1)*(afterDodge?1.7:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.8:1);
  if(isC){O.state='recover';O.t=0;O.resolved=true}
  S.combo++;S.comboT=1;if(isC)pop('💥 COUNTER!!');else if(afterDodge)pop('⚡ '+(p.name||'NICE SHOT!'));else if(p.name)pop(p.name);else if(S.combo>=3)pop(S.combo+' HIT COMBO!');else if(low)pop('BODY!');
@@ -372,7 +373,7 @@ function oppAI(dt){
  if(O.stun>0){O.guard=0;O.sway=0;return}
  if(O.state==='idle'){
   O.next-=dt*diff;O.guard=Math.max(0,O.guard-dt);
-  if(O.guard<=0&&Math.random()<dt*(1.5+S.combo*.8)*(OP?OP.grd:1)){O.guard=.6+Math.random();O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
+  if(O.guard<=0&&Math.random()<dt*(3+S.combo*1.2)*(OP?OP.grd:1)){O.guard=1+Math.random()*1.2;O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
   if(O.sway===0&&Math.random()<dt*.25*diff){O.sway=Math.random()<.5?-1:1;O.swayT=.4}
   if(Math.abs(O.svz||0)<.15&&Math.random()<dt*1.7*(OP?OP.agg:1)){const gap=1.1+S.pz-O.bz,r=Math.random();O.svz=r<.12?-3.2:r<.22?3:(gap>1.25?1:gap<.9?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*1.1);O.stepT=tt}
   if(Math.abs(O.svx||0)<.2&&Math.random()<dt*.45*(OP?OP.agg:1)){O.svx=(Math.random()<.5?-1:1)*(1.6+Math.random()*.8)}

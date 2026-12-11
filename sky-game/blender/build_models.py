@@ -1064,5 +1064,25 @@ def sagrada():
     join(parts, 'sagrada')
 sagrada()
 
+# ================= 熱気球（しま模様の球皮、バーナー、かご） =================
+def balloon():
+    cols = [mat('bal_red', (.85, .15, .12), 0, .6), mat('bal_yel', (.98, .8, .15), 0, .6), mat('bal_blu', (.15, .35, .8), 0, .6), mat('bal_wht', (.95, .95, .92), 0, .6)]
+    bm = bmesh.new(); segs = 24; prof = [(0, .5), (.2, .9), (.5, 1.9), (.9, 2.6), (1.5, 3.0), (2.2, 3.1), (2.9, 2.9), (3.5, 2.3), (3.9, 1.4), (4.1, .5), (4.15, 0)]
+    rings = []
+    for z, r in prof:
+        rings.append([bm.verts.new((r*math.cos(2*math.pi*i/segs), r*math.sin(2*math.pi*i/segs), z + 1.6)) for i in range(segs)])
+    for a_, b_ in zip(rings, rings[1:]):
+        for i in range(segs): bm.faces.new((a_[i], a_[(i+1)%segs], b_[(i+1)%segs], b_[i]))
+    o = obj_from(bm, 'env')
+    for m in cols: o.data.materials.append(m)
+    for k, pl in enumerate(o.data.polygons):
+        a = math.atan2(pl.center.y, pl.center.x); pl.material_index = int(((a + math.pi) / (2*math.pi)) * 8) % 4
+    shade_smooth(o, 60)
+    parts = [o, box((0, 0, .3), (.8, .8, .6), mat('trunk', (.4, .25, .12))), box((0, 0, 1.1), (.3, .3, .25), mat('bs_gun', (.3, .32, .36)))]
+    for sx in (1, -1):
+        for sy in (1, -1): parts.append(taper(sx*.38, sy*.38, sx*.45, sy*.45, .6, 1.7, .02, .02, mat('lb_dark', (.12, .16, .24))))
+    join(parts, 'balloon')
+balloon()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

@@ -2392,6 +2392,7 @@ function buildRig(p){
 }
 
 function computePose(p){
+  if (EDITOR && edPlay && p === human) return { pose: edPlayPose(), yaw: 0, ph: 0, mv: 0, sprint: 0, sideStep: false };
   if (EDITOR && edPose && p === human) return { pose: edPose, yaw: 0, ph: 0, mv: 0, sprint: 0, sideStep: false };
   // 転んだあと：倒れた側の手を地面について上半身を起こし、しゃがんだ姿勢から立ち上がる
   { const ft = p.fallT ?? 9;
@@ -2726,7 +2727,7 @@ const READY_NET = {"h":[0.07,0.46,0.78],"r":[0.1,1,1],"l":[0.05,0.42,0.68],"yw":
 const SERVE_DRIB = {"h":[0.59,-0.57,0.59],"r":[-0.36,0.82,-1],"l":[-0.03,0.46,0.7],"yw":1.1,"tw":-0.47,"bend":0.77,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.92,"hy":-0.82,"hp":-0.25}; // サーブ前にボールをつく（左手は一番下の位置）
 const SERVE_READY = { h: [0.08, 0.36, 0.95], r: [-0.2, 0.6, -0.22], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
 const SERVE_DOWN = {"h":[0.36,0.15,0.85],"r":[0.18,0.44,1],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
-const SERVE_TROPHY = {"h":[0.35,-0.67,0.98],"r":[1,0.88,0.45],"l":[-0.08,0.2,2.07],"yw":0.68,"tw":1.49,"bend":-0.25,"cr":0.26,"sl":-0.46,"sr":0.02,"kl":0.07,"eu":0.06}; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
+const SERVE_TROPHY = {"h":[0.35,-0.67,0.98],"r":[1,0.88,0.45],"l":[-0.08,0.2,2.07],"yw":0.68,"tw":1.49,"bend":-0.25,"cr":0.26,"sl":-0.46,"sr":0.02,"kl":0.07,"eu":0.06,"hp":0.8}; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
 const SERVE_DROP = SERVE_TROPHY; // ラケットを背中に落とす形はトロフィーポーズと同じ（トロフィーを直せば両方変わる）
 const READY = {"h":[0.29,0.4,0.85],"r":[-0.24,0.42,0.42],"l":[0.06,0.45,1.05],"tw":0,"bend":0.28,"cr":0.12}; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
 const POSES = {
@@ -2994,6 +2995,17 @@ const ED_SLIDERS = [
   ['sl', -1, '左足の前後', -0.6, 0.6], ['sr', -1, '右足の前後', -0.6, 0.6], ['kl', -1, '左足を上げる', 0, 0.7], ['kr', -1, '右足を上げる', 0, 0.7], ['eu', -1, '右ひじを上げる', 0, 1],
   ['hy', -1, '顔の左右（＋で右を向く）', -1.2, 1.2], ['hp', -1, '顔の上下（＋で下を向く）', -0.8, 0.8],
 ];
+// 一連の流れの確認：選んでいるポーズのグループ（サーブなら①〜⑤）を順番になめらかにつないで再生する
+let edPlay = null; // { keys, t0, seg, loop }
+function edPlayPose(){
+  const P = edPlay, n = P.keys.length, seg = P.seg, t = ((performance.now() / 1000) - P.t0) / seg; // 1区間 seg 秒（つなぎ 75%＋止め 25%）
+  if (n < 2) return POSE_REG[P.keys[0]].pose;
+  let i = Math.floor(t); if (i >= n - 1) { if (P.loop) { P.t0 = (performance.now() / 1000) + seg * 0.6; i = n - 1; } else return POSE_REG[P.keys[n - 1]].pose; }
+  if (i < 0) return POSE_REG[P.keys[0]].pose;
+  const f = Math.min(1, (t - i) / 0.75), a = POSE_REG[P.keys[i]].pose, b = POSE_REG[P.keys[Math.min(n - 1, i + 1)]].pose;
+  const cur = document.getElementById('edPlayNow'); if (cur) cur.textContent = '▶ ' + POSE_REG[P.keys[f >= 1 ? Math.min(n - 1, i + 1) : i]].name;
+  return lerpPose(a, b, f);
+}
 function editorSetup(){
   document.body.classList.add('editor');
   const box = document.createElement('div'); box.id = 'edPanel';
@@ -3007,6 +3019,10 @@ function editorSetup(){
       <div class="vwNote">直した内容はこのブラウザに保存され、ゲームやモーション確認にもすぐ反映されます。下の「コピー」でまとめて写し、チャットに貼り付けて教えてください。</div>
       <div class="vwBtns"><button id="edCopy">直した内容をコピー</button><span id="edMsg"></span></div>
       <textarea id="edOut" readonly rows="4"></textarea>
+      <div class="vwHead" style="margin-top:10px"><b>一連の流れを確認</b></div>
+      <div class="vwNote">選んでいるポーズのまとまり（サーブなら①〜⑤、ストロークならテイクバック〜フィニッシュ）を順番につないで動かします。</div>
+      <div class="vwBtns"><button id="edPlayBtn">▶ 流れを再生</button><button data-esp="0.6" class="on">等速</button><button data-esp="1.2">ゆっくり</button><button data-esp="2.4">とてもゆっくり</button><label class="edChk"><input type="checkbox" id="edLoop" checked> くり返し</label></div>
+      <div id="edPlayNow" class="vwNote"></div>
     </div>`;
   document.getElementById('wrap').appendChild(box);
   const sliders = document.getElementById('edSliders');
@@ -3043,6 +3059,18 @@ function editorSetup(){
     try { await navigator.clipboard.writeText(txt); document.getElementById('edMsg').textContent = 'コピーしました'; }
     catch (e) { const t = document.getElementById('edOut'); t.select(); document.execCommand('copy'); document.getElementById('edMsg').textContent = 'コピーしました'; }
   };
+  let espSeg = 0.6;
+  const stopPlay = () => { edPlay = null; human.sm = null; document.getElementById('edPlayBtn').textContent = '▶ 流れを再生'; document.getElementById('edPlayNow').textContent = ''; };
+  document.getElementById('edPlayBtn').onclick = () => {
+    if (edPlay) { stopPlay(); return; }
+    const g = POSE_GRP_OF[edKey], keys = Object.keys(POSE_REG).filter(k => POSE_GRP_OF[k] === g);
+    edPlay = { keys, t0: performance.now() / 1000 + 0.3, seg: espSeg, loop: document.getElementById('edLoop').checked }; human.sm = null;
+    document.getElementById('edPlayBtn').textContent = '■ 止める';
+  };
+  box.querySelectorAll('[data-esp]').forEach(b => b.onclick = () => { espSeg = +b.dataset.esp; if (edPlay) edPlay.seg = espSeg; box.querySelectorAll('[data-esp]').forEach(x => x.classList.toggle('on', x === b)); });
+  document.getElementById('edLoop').onchange = e => { if (edPlay) edPlay.loop = e.target.checked; };
+  document.getElementById('edSel').addEventListener('change', () => { if (edPlay) stopPlay(); });
+  sliders.addEventListener('input', () => { if (edPlay) stopPlay(); });
   select('READY');
   resize();
   vw.dist = 4.2; vw.el = 0.2;

@@ -16,6 +16,14 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 #ending h3{font-family:Orbitron,system-ui,sans-serif;letter-spacing:.3em;margin:60px 0 14px;color:#ffcf5c}#ending p{font-size:16px;margin:12px 0;opacity:.92}
 #ending button{position:absolute;right:16px;bottom:16px;font-family:Orbitron,system-ui,sans-serif;padding:10px 26px;border:2px solid #fff;background:#ff8a00;color:#1a1000;font-weight:900;cursor:pointer}
 @keyframes roll{to{transform:translateY(calc(-100% - 75vh))}}
+#rk{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:#000a;color:#fff;font-family:system-ui,sans-serif;padding:16px}#rk[hidden]{display:none}
+#rk .box{width:min(560px,100%);max-height:100%;overflow:auto;background:linear-gradient(#0d2244f0,#071226f0);border:2px solid #ffcf5c;border-radius:10px;padding:18px;text-align:center}
+#rk h2{font-family:Orbitron,system-ui,sans-serif;margin:0 0 12px;color:#ffcf5c;letter-spacing:.15em}#rk table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+#rk th{color:#9fd8ff;font-weight:600;border-bottom:1px solid #fff4;padding:6px}#rk td{padding:6px;border-bottom:1px solid #fff1}#rk td:nth-child(3){font-family:Orbitron,monospace;text-align:right}
+#rk tr.me td{background:#ffcf5c33}#rk tr:nth-child(1) td:first-child{color:#ffd700}#rk tr:nth-child(2) td:first-child{color:#d8d8e8}#rk tr:nth-child(3) td:first-child{color:#e0965a}
+#rk input{font-size:16px;padding:6px 10px;border-radius:4px;border:1px solid #fff8;background:#0008;color:#fff;width:12em}#rk form button,#rk>.box>button{margin:10px 6px;padding:8px 18px;font-weight:800;border:2px solid #fff;border-radius:4px;background:#ff8a00;color:#1a1000;cursor:pointer}
+#rk #rkskip,#rkclose{background:#334}#rk #rkskip{color:#fff}#rkclose{color:#fff}#rkres{font-family:Orbitron,system-ui;font-size:18px;color:#ffcf5c}
+#menu button.sub{animation:none;font-size:14px;padding:8px 26px;margin:0;background:#1d3a66;color:#fff}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:16px;
  background:radial-gradient(ellipse at center,#0000 35%,#000a 100%),linear-gradient(#0006,#0000 30%,#0000 70%,#0008)}
 #menu p{opacity:.9;line-height:1.6;margin:4px;font-size:13px;text-shadow:0 1px 3px #000}
@@ -49,9 +57,12 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 <p>海をこえ、山をこえ、雲の上へ。</p><p>宇宙の果てで敵の艦隊をしずめ、</p><p>北極の空で氷の巨神をたおした。</p><p>地球に、ふたたび青い空がもどった。</p>
 <h3>STAFF</h3><p>PILOT ─ YOU</p><p>3D MODELS ─ Blender</p><p>ENGINE ─ three.js</p><p>DIRECTOR ─ YOU &amp; Claude</p>
 <h3 id="escore"></h3><h2>THANK YOU FOR PLAYING</h2></div><button id="eback">TITLE</button></div>
+<div id="rk" hidden><div class="box"><h2>🏆 RANKING</h2>
+<form id="rkform" hidden><p id="rkres"></p><label>パイロット名 <input id="rkname" maxlength="12" autocomplete="off"></label><div><button type="submit" id="rksave">登録する</button><button type="button" id="rkskip">登録しない</button></div><p id="rkmsg"></p></form>
+<table><thead><tr><th>#</th><th>NAME</th><th>SCORE</th><th>到達</th></tr></thead><tbody id="rklist"></tbody></table><p id="rknote"></p><button type="button" id="rkclose">CLOSE</button></div></div>
 <div id="menu"><div class="eyebrow">ACE OF THE SKIES</div><h1>SKY STRIKE<span>FROM EARTH TO SPACE</span></h1>
 <div class="tag">WORLD WONDERS ・ ABOVE THE CLOUDS ・ OUTER SPACE ・ ARCTIC ・ 7 BOSSES</div>
-<p id="last"></p><button id="go" disabled>LOADING…</button>
+<p id="last"></p><button id="go" disabled>LOADING…</button><button id="rkbtn" class="sub">🏆 RANKING</button>
 <p>富士山・万里の長城・ピラミッド…世界の名所を飛び抜け、ボス2体を倒したら宇宙へ！ボスは全5体</p>
 <p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル・Cで強化ミサイル<br>宇宙ではレーザービーム<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
 </div>
@@ -588,7 +599,7 @@ function updateAllies(dt,p){allies=allies.filter(a=>{const m=a.m,o=m.position.cl
 function hitAlly(q){for(const a of allies)if(a.hp>0&&a.m.position.distanceTo(q)<2.8){a.hp--;a.flash=.4;boom(q,1,0xffaa33);return true}return false}
 // ---- 入力
 const keys={};let mReq=false,sReq=false;
-addEventListener('keydown',e=>{if(!keys[e.code]&&(e.code==='KeyX'||e.code.startsWith('Shift')))mReq=true;if(!keys[e.code]&&e.code==='KeyC')sReq=true;keys[e.code]=1;if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(!keys[e.code]&&(e.code==='KeyX'||e.code.startsWith('Shift')))mReq=true;if(!keys[e.code]&&e.code==='KeyC')sReq=true;keys[e.code]=1;if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=0);
 let touch=null,auto=false;
 R.domElement.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY,px:P.position.x,py:P.position.y};auto=true});
 addEventListener('pointermove',e=>{if(!touch)return;const k=100/Math.min(innerWidth,innerHeight);
@@ -627,10 +638,32 @@ function safeX(y){const p=P.position;let best=p.x,bd=1e9;
   if(ok&&Math.abs(x-p.x)<bd){bd=Math.abs(x-p.x);best=x}}return best}
 function respawn(){const p=P.position;p.y=ty=32;p.x=tx=safeX(32);hp=100;inv=3;eb.forEach(b=>S.remove(b.m));eb=[];P.visible=true}
 function over(){run=false;boom(P.position,6);P.visible=false;banner('GAME OVER');
- setTimeout(()=>{$('last').textContent=`GAME OVER ─ SCORE ${score}　${Math.floor(-P.position.z)}m`;$('menu').style.display='flex';const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);P.visible=true;demoT=0},2200)}
+ setTimeout(()=>{const rr=rkResult();if(rr.score>0)openRanking(rr);$('last').textContent=`GAME OVER ─ SCORE ${score}　${Math.floor(-P.position.z)}m`;$('menu').style.display='flex';const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);P.visible=true;demoT=0},2200)}
 function ending(){if(!run)return;run=false;P.visible=true;const e=$('ending');$('escore').textContent=`SCORE ${score}　／　飛行距離 ${Math.floor(-P.position.z)} m`;
  e.hidden=false;e.querySelector('.roll').style.animation='none';void e.offsetWidth;e.querySelector('.roll').style.animation='';}
-$('eback').addEventListener('click',()=>{$('ending').hidden=true;$('last').textContent=`ALL CLEAR ─ SCORE ${score}`;$('menu').style.display='flex';const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);demoT=0});
+$('eback').addEventListener('click',()=>{$('ending').hidden=true;openRanking({...rkResult(),stage:'🏆 ALL CLEAR'});$('last').textContent=`ALL CLEAR ─ SCORE ${score}`;$('menu').style.display='flex';const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);demoT=0});
+// ---- ランキング（みんなで共有。1人1件、自己ベストを保存）
+let rkDB=null,rkUID=null,rkUnsub=null,rkPending=null;
+const rkReady=(async()=>{try{if(!window.claude||!claude.use)return;const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);rkDB=db;rkUID=user?await user.id():null}catch(e){}})();
+function rkRender(snap){const tb=$('rklist');tb.textContent='';snap.docs.forEach((d,k)=>{const v=d.data(),tr=document.createElement('tr');if(d.id===rkUID)tr.className='me';
+  for(const t of[k+1,String(v.name||'???').slice(0,12),Number(v.score)||0,String(v.stage||'').slice(0,24)]){const td=document.createElement('td');td.textContent=t;tr.appendChild(td)}tb.appendChild(tr)});
+ $('rknote').textContent=snap.docs.length?'':'まだ記録がありません。最初のパイロットになろう！'}
+async function openRanking(result){$('rk').hidden=false;$('rkform').hidden=!result;rkPending=result||null;$('rkmsg').textContent='';
+ if(result){$('rkres').textContent=`SCORE ${result.score}　${result.stage}`;try{$('rkname').value=localStorage.getItem('skyName')||''}catch(e){}}
+ $('rknote').textContent='読み込み中…';const to=setTimeout(()=>{if($('rknote').textContent==='読み込み中…')$('rknote').textContent='ランキングを読み込めませんでした'},10000);
+ await rkReady;if(!rkDB){clearTimeout(to);$('rknote').textContent='このページではランキングを使えません（claude.aiにサインインして開いてください）';$('rksave').disabled=true;return}
+ if(!rkUnsub)rkUnsub=rkDB.collection('scores').orderBy('score','desc').limit(30).onSnapshot(sn=>{clearTimeout(to);rkRender(sn)},e=>{clearTimeout(to);$('rknote').textContent='ランキングを読み込めませんでした'})}
+$('rkbtn').addEventListener('click',()=>openRanking());
+$('rkclose').addEventListener('click',()=>{$('rk').hidden=true;if(rkUnsub){rkUnsub();rkUnsub=null}});
+$('rkskip').addEventListener('click',()=>{$('rkform').hidden=true;rkPending=null});
+$('rkform').addEventListener('submit',async e=>{e.preventDefault();const r=rkPending;if(!r||!rkDB||!rkUID)return;const name=$('rkname').value.trim().slice(0,12)||'NONAME';
+ try{localStorage.setItem('skyName',name)}catch(e){}$('rksave').disabled=true;$('rkmsg').textContent='登録中…';
+ try{const ref=rkDB.collection('scores').doc(rkUID),old=await ref.get();const best=old.exists?Number(old.data().score)||0:0;
+  if(r.score>best){await ref.set({name,score:r.score,dist:r.dist,stage:r.stage,at:Date.now()});$('rkmsg').textContent='登録しました！'}
+  else{await ref.set({...old.data(),name});$('rkmsg').textContent=`自己ベスト（${best}）は更新できませんでした`}
+  rkPending=null;setTimeout(()=>{$('rkform').hidden=true},1500)}
+ catch(err){$('rkmsg').textContent=err&&err.code==='permission_denied'?'このアカウントでは登録できません（閲覧のみ）':'登録できませんでした'}finally{$('rksave').disabled=false}});
+function rkResult(){return{score,dist:Math.floor(-P.position.z),stage:curZone>=0&&ZONES[curZone]?ZONES[curZone][1]:''}}
 function banner(t){const b=$('banner');b.textContent=t;b.classList.remove('on');void b.offsetWidth;b.classList.add('on')}
 // オープニング：タイトルの裏で機体が飛び、カメラが周りを回る。スタートでカメラが後ろへ回り込む
 let demoT=0,introT=0;

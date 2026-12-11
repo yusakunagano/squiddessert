@@ -50,7 +50,7 @@ body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff
 <div id="pad">
   <div id="joy"><i class="jl t">ガード</i><i class="jl b">ボディ</i><i class="jl l">◀</i><i class="jl r">▶</i><div id="knob"></div></div>
   <div id="joy2"><i class="jl t">前へ</i><i class="jl b">後ろへ</i><i class="jl l">◀</i><i class="jl r">▶</i><div id="knob2"></div></div>
-  <div class="acts"><button data-k="jab" class="wide">ジャブ</button><button data-k="lhook">左<br>フック</button><button data-k="rhook">右<br>フック</button><button data-k="lupper">左<br>アッパー</button><button data-k="rupper">右<br>アッパー</button></div>
+  <div class="acts"><button data-k="jab">ジャブ</button><button data-k="straight">スト<br>レート</button><button data-k="lhook">左<br>フック</button><button data-k="rhook">右<br>フック</button><button data-k="lupper">左<br>アッパー</button><button data-k="rupper">右<br>アッパー</button></div>
 </div>
 <div id="aim">顔狙い</div>
 <div id="msg"><h1>🥊 3D BOXING</h1><p>相手のグローブが<b style="color:#fc3">光ったら</b>パンチが来る合図！<br>左スティック：上でガード、左右でスウェー、下でボディ狙い。<br>真ん中のスティックで歩いて距離を調整。<br>相手が打ってくる瞬間に打ち返すと<b style="color:#fc3">カウンター</b>！<br>倒すたびにもっと強い相手が出てくる。<br>3ラウンドで相手をKOしろ！</p><button id="start">ファイト！</button></div>
@@ -122,24 +122,31 @@ const belt=new R.Mesh(new R.TorusGeometry(.245,.03,16,64),white);belt.scale.set(
  const sock=new R.Mesh(new R.CylinderGeometry(.058,.062,.08,32),white);sock.position.set(0,.12,0);leg.add(sock)});
 // head (single sculpted surface)
 const head=new R.Group();head.position.y=1.82;head.rotation.y=STANCE*.85;rig.add(head);
-const headMesh=new R.Mesh(sculpt(v=>{let {x,y,z}=v;const fz=Math.max(0,z);
- let X=.15*x,Y=.19*y,Z=.168*z;
- if(y<0)X*=1-.24*Math.pow(-y,1.6);                                   // jaw taper
- Z+=.022*gs(x,.35)*gs(y+.72,.22)*fz;                                  // chin
- Z+=.032*gs(x,.1)*gs(y+.06,.17)*Math.pow(fz,4);                       // nose
- Z+=.012*gs(y-.27,.09)*Math.pow(fz,3)*gs(x,.6);                       // brow ridge
+function headGeo(F){F=Object.assign({w:1,h:1,jaw:.24,chin:.022,nose:.032,noseW:.1,brow:.012,cheek:.006},F);
+ return sculpt(v=>{let {x,y,z}=v;const fz=Math.max(0,z);
+ let X=.15*x*F.w,Y=.19*y*F.h,Z=.168*z;
+ if(y<0)X*=1-F.jaw*Math.pow(-y,1.6);                                  // jaw taper (small = square jaw)
+ Z+=F.chin*gs(x,.35)*gs(y+.72,.22)*fz;                                // chin
+ Z+=F.nose*gs(x,F.noseW)*gs(y+.06,.17)*Math.pow(fz,4);                // nose
+ Z+=F.brow*gs(y-.27,.09)*Math.pow(fz,3)*gs(x,.6);                     // brow ridge
  Z-=.013*gs(Math.abs(x)-.36,.12)*gs(y-.13,.1)*Math.pow(fz,3);         // eye sockets
- X+=Math.sign(x)*.006*gs(y+.25,.3)*gs(z-.5,.3);                       // cheekbones
- v.set(X,Y,Z)}),skin);headMesh.castShadow=true;head.add(headMesh);
-[-1,1].forEach(x=>{const ear=blob(.032,skin,.45,1.1,.85);ear.position.set(x*.148,.0,-.01);head.add(ear);
- const ew=blob(.017,white,1.3,.8,.5);ew.position.set(x*.054,.024,.145);head.add(ew);
- const iris=blob(.009,M(0x2a1a10,{roughness:.2}),1,1,.5);iris.position.set(x*.052,.024,.152);head.add(iris);
- const lid=blob(.02,skin,1.25,.55,.6);lid.position.set(x*.054,.036,.146);head.add(lid);
- const brow=blob(.03,M(0x1a120c,{roughness:.9}),1.4,.22,.35);brow.position.set(x*.056,.057,.152);brow.rotation.z=-x*.12;head.add(brow);
- const nos=blob(.006,M(0x3a1a10),1.3,.7,.6);nos.position.set(x*.012,-.033,.178);head.add(nos)});
-const lipM=M(0x8a4a3a,{roughness:.5});const lipU=blob(.024,lipM,1.2,.28,.4);lipU.position.set(0,-.072,.16);head.add(lipU);const lipL=blob(.022,lipM,1.1,.33,.42);lipL.position.set(0,-.087,.157);head.add(lipL);
+ X+=Math.sign(x)*F.cheek*gs(y+.25,.3)*gs(z-.5,.3);                    // cheekbones
+ v.set(X,Y,Z)},72,54)}
+const headMesh=new R.Mesh(headGeo({}),skin);headMesh.castShadow=true;head.add(headMesh);
+const face=new R.Group();head.add(face);
+[-1,1].forEach(x=>{const ear=blob(.032,skin,.45,1.1,.85);ear.position.set(x*.148,.0,-.01);face.add(ear);
+ const ew=blob(.017,white,1.3,.8,.5);ew.position.set(x*.054,.024,.145);face.add(ew);
+ const iris=blob(.009,M(0x2a1a10,{roughness:.2}),1,1,.5);iris.position.set(x*.052,.024,.152);face.add(iris);
+ const lid=blob(.02,skin,1.25,.55,.6);lid.position.set(x*.054,.036,.146);face.add(lid);
+ const brow=blob(.03,M(0x1a120c,{roughness:.9}),1.4,.22,.35);brow.position.set(x*.056,.057,.152);brow.rotation.z=-x*.12;face.add(brow);
+ const nos=blob(.006,M(0x3a1a10),1.3,.7,.6);nos.position.set(x*.012,-.033,.178);face.add(nos)});
+const lipM=M(0x8a4a3a,{roughness:.5});const lipU=blob(.024,lipM,1.2,.28,.4);lipU.position.set(0,-.072,.16);face.add(lipU);const lipL=blob(.022,lipM,1.1,.33,.42);lipL.position.set(0,-.087,.157);face.add(lipL);
 const hgM=new R.MeshPhysicalMaterial({color:0xbb1111,roughness:.35,clearcoat:.8});
-const hair=new R.Mesh(new R.SphereGeometry(1,64,32,0,Math.PI*2,0,1.25),M(0x0d0907,{roughness:1}));hair.scale.set(.153,.193,.171);hair.position.set(0,.004,-.004);head.add(hair);
+const hairM=M(0x0d0907,{roughness:1});
+const must=blob(.03,hairM,1.6,.35,.5);must.position.set(0,-.056,.166);face.add(must);
+const beard=new R.Mesh(new R.SphereGeometry(1,48,24,0,Math.PI*2,1.9,Math.PI-1.9),hairM);beard.scale.set(.128,.19,.155);beard.position.set(0,-.012,.02);face.add(beard);
+const fringe=blob(.1,hairM,1.3,.35,.55);fringe.position.set(0,.13,.12);fringe.rotation.x=.5;head.add(fringe);
+const hair=new R.Mesh(new R.SphereGeometry(1,64,32,0,Math.PI*2,0,1.25),hairM);hair.scale.set(.153,.193,.171);hair.position.set(0,.004,-.004);head.add(hair);
 // glove builder
 function makeGlove(color,s=1){const g=new R.Group();const mat=new R.MeshPhysicalMaterial({color,roughness:.3,clearcoat:1,clearcoatRoughness:.15,emissive:0});
  const main=blob(.12*s,mat,1,1,1.25);main.position.z=.02*s;g.add(main);
@@ -219,15 +226,18 @@ const GUARD=[new R.Vector3(-.06,-.04,-.32),new R.Vector3(.07,-.05,-.26)];
 // opponent ladder
 // fictional fighters whose styles nod to legendary boxers
 const ROSTER=[
- {n:'猛牛 ブル・ロドリゲス',t:'荒々しく前に出る連打のファイター',sk:0xb07850,tr:0xf0f0f0,h:.97,bald:false,spd:1,pow:1.05,grd:.7,agg:1.4,combo:.45,w:{jab:.25,straight:.25,hook:.3,upper:.2}},
- {n:'鉄人 アイアン・マービン',t:'打たれ強く重いパンチの坊主頭',sk:0x4a2c1c,tr:0x7a1020,h:1,bald:true,spd:1.05,pow:1.25,grd:1.2,agg:1.1,combo:.3,w:{jab:.35,straight:.3,hook:.2,upper:.15}},
- {n:'閃光 ミスター・スウィフト',t:'速さとコンビネーションの天才',sk:0x7a4a30,tr:0xeeeeee,h:.99,bald:false,spd:1.4,pow:1.1,grd:1.4,agg:1.2,combo:.55,w:{jab:.38,straight:.3,hook:.2,upper:.12}},
- {n:'長腕 ロングアーム・トーマス',t:'長身から伸びる強烈な右',sk:0x5a3420,tr:0xc8a020,h:1.1,bald:false,spd:1.3,pow:1.4,grd:1,agg:1.1,combo:.35,w:{jab:.42,straight:.38,hook:.12,upper:.08}},
- {n:'嵐 ストーム・ダリオ',t:'小柄なサウスポー、嵐のような手数',sk:0xa47048,tr:0x1030a0,h:.92,bald:false,spd:1.7,pow:1.3,grd:1.2,agg:1.7,combo:.7,w:{jab:.3,straight:.3,hook:.25,upper:.15}},
- {n:'無敗の怪童 キリシマ',t:'精密さと一撃の破壊力、最強の王者',sk:0xd9a77e,tr:0x111111,h:.96,bald:false,spd:1.9,pow:1.7,grd:1.8,agg:1.4,combo:.6,w:{jab:.3,straight:.25,hook:.22,upper:.23}}];
+ {n:'猛牛 ブル・ロドリゲス',t:'荒々しく前に出る連打のファイター',sk:0xb07850,tr:0xf0f0f0,h:.97,face:{w:1.08,jaw:.12,chin:.03,nose:.04,noseW:.14,brow:.022,cheek:.01},hs:'curly',must:1,beard:1,bald:false,spd:1,pow:1.05,grd:.7,agg:1.4,combo:.45,w:{jab:.25,straight:.25,hook:.3,upper:.2}},
+ {n:'鉄人 アイアン・マービン',t:'打たれ強く重いパンチの坊主頭',sk:0x4a2c1c,tr:0x7a1020,h:1,face:{w:1.04,h:1.02,jaw:.16,chin:.032,nose:.034,noseW:.12,brow:.02},must:1,beard:1,bald:true,spd:1.05,pow:1.25,grd:1.2,agg:1.1,combo:.3,w:{jab:.35,straight:.3,hook:.2,upper:.15}},
+ {n:'閃光 ミスター・スウィフト',t:'速さとコンビネーションの天才',sk:0x7a4a30,tr:0xeeeeee,h:.99,face:{w:.96,h:1.02,jaw:.3,chin:.02,nose:.026,noseW:.09,brow:.01},hs:'buzz',bald:false,spd:1.4,pow:1.1,grd:1.4,agg:1.2,combo:.55,w:{jab:.38,straight:.3,hook:.2,upper:.12}},
+ {n:'長腕 ロングアーム・トーマス',t:'長身から伸びる強烈な右',sk:0x5a3420,tr:0xc8a020,h:1.1,face:{w:.9,h:1.12,jaw:.26,chin:.03,nose:.03,noseW:.09,brow:.014},hs:'tall',must:1,bald:false,spd:1.3,pow:1.4,grd:1,agg:1.1,combo:.35,w:{jab:.42,straight:.38,hook:.12,upper:.08}},
+ {n:'嵐 ストーム・ダリオ',t:'小柄なサウスポー、嵐のような手数',sk:0xa47048,tr:0x1030a0,h:.92,face:{w:1.05,h:.96,jaw:.2,chin:.016,nose:.024,noseW:.16,brow:.012,cheek:.014},hs:'spiky',bald:false,spd:1.7,pow:1.3,grd:1.2,agg:1.7,combo:.7,w:{jab:.3,straight:.3,hook:.25,upper:.15}},
+ {n:'無敗の怪童 キリシマ',t:'精密さと一撃の破壊力、最強の王者',sk:0xd9a77e,tr:0x111111,h:.96,face:{w:.95,h:.98,jaw:.32,chin:.018,nose:.022,noseW:.08,brow:.008},hs:'bangs',bald:false,spd:1.9,pow:1.7,grd:1.8,agg:1.4,combo:.6,w:{jab:.3,straight:.25,hook:.22,upper:.23}}];
 function oppInfo(){const L=S.level,i=Math.min(L-1,ROSTER.length-1),r=ROSTER[i],x=Math.max(0,L-ROSTER.length)*.15;
  return{name:L>ROSTER.length?r.n+' ('+(L-ROSTER.length+1)+'戦目)':r.n,r,spd:r.spd+x,pow:r.pow+x,def:1+(L-1)*.1,grd:r.grd+x,agg:r.agg,combo:r.combo,w:r.w}}
-function applyOpp(){const I=oppInfo();skin.color.setHex(I.r.sk);trunkM.color.setHex(I.r.tr);rig.scale.setScalar(I.r.h);hair.visible=!I.r.bald;$('oname').textContent='Lv.'+S.level+' '+I.name;OP=I}
+function applyOpp(){const I=oppInfo();skin.color.setHex(I.r.sk);trunkM.color.setHex(I.r.tr);rig.scale.setScalar(I.r.h);hair.visible=!I.r.bald;
+ const F=Object.assign({w:1,h:1},I.r.face);headMesh.geometry.dispose();headMesh.geometry=headGeo(F);face.scale.set(F.w,F.h,1);
+ const hs=I.r.hs||'buzz',hv=hs==='curly'?1.13:hs==='spiky'?1.05:1;hair.scale.set(.153*F.w*hv,.193*F.h*hv*(hs==='tall'?1.22:1),.171*hv);hair.position.y=.004+(hs==='tall'?.02:0)+(hs==='curly'?.006:0);
+ fringe.visible=hs==='bangs';fringe.scale.x=1.3*F.w;must.visible=!!I.r.must;beard.visible=!!I.r.beard;beard.scale.set(.128*F.w*(1-F.jaw*.3),.19*F.h,.155);$('oname').textContent='Lv.'+S.level+' '+I.name;OP=I}
 let OP=null;
 // state
 const S={level:1,pz:0,wx:0,wy:0,php:100,ohp:100,st:100,round:1,time:60,running:false,guard:false,low:false,dodge:0,dodgeT:0,combo:0,comboT:0,oppKD:0,px:0,hold:0,lowAmt:0,twist:0};
@@ -311,7 +321,7 @@ function oppAI(dt){
  O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(100,O.st+dt*3);
  if(O.state==='down'){if(O.t>2.5){if(S.oppKD>=2||Math.random()<.3+S.oppKD*.2){endScreen('🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=40;O.state='idle';O.t=0;O.next=1.5;pop('立ち上がった！')}}return}
  // follow the player sideways
- if(O.state!=='punch'){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.1*tired)}
+ if(O.state!=='punch'){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.9*tired)}
  if(O.stun>0){O.guard=0;O.sway=0;return}
  if(O.state==='idle'){
   O.next-=dt*diff;O.guard=Math.max(0,O.guard-dt);
@@ -362,9 +372,9 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
    else endScreen(`ラウンド${S.round} 終了`,'少し休憩。体力が少し回復します。','次のラウンドへ',()=>{S.round++;S.php=Math.min(100,S.php+20);S.ohp=Math.min(100,S.ohp+15);S.st=100;startRound()})}
   oppAI(dt);
   // walking: holding ◀▶ after the sway moves you
-  if(S.wx||S.wy){S.px=Math.max(-2.4,Math.min(2.4,S.px+S.wx*dt*1.5));S.pz=Math.min(1.8,S.pz+S.wy*dt*1.4);S.pz=Math.max(S.pz,O.z-1.1+.62,-1.5)}
+  if(S.wx||S.wy){S.px=Math.max(-2.4,Math.min(2.4,S.px+S.wx*dt*2.8));S.pz=Math.min(1.8,S.pz+S.wy*dt*2.6);S.pz=Math.max(S.pz,O.z-1.1+.62,-1.5)}
   const md=(dir.right?1:0)-(dir.left?1:0);
-  if(md&&S.dodgeT<.2&&!S.guard)S.px=Math.max(-2.4,Math.min(2.4,S.px+md*dt*1.6));
+  if(md&&S.dodgeT<.2&&!S.guard)S.px=Math.max(-2.4,Math.min(2.4,S.px+md*dt*2.8));
   S.st=Math.min(100,S.st+dt*(S.guard?6:14));S.dodgeT=Math.max(0,S.dodgeT-dt);if(S.dodgeT<=0)S.dodge=0;
   S.comboT-=dt;if(S.comboT<=0)S.combo=0;
   hud();
@@ -404,7 +414,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  // opponent pose (smoothed)
  const down=O.state==='down',hit=O.hitT>0?Math.sin(O.hitT/.3*Math.PI):0;
  O.sx+=(O.sway*.35-O.sx)*lerpK(10,dt);
- if(S.running&&!down&&O.state!=='punch'){const want=S.pz-.02,spd=.8*(OP?OP.spd:1)*(.6+.4*O.st/100);O.bz+=Math.sign(want-O.bz)*Math.min(Math.abs(want-O.bz),dt*spd)}
+ if(S.running&&!down&&O.state!=='punch'){const want=S.pz-.02,spd=1.5*(OP?OP.spd:1)*(.6+.4*O.st/100);O.bz+=Math.sign(want-O.bz)*Math.min(Math.abs(want-O.bz),dt*spd)}
  const tz=O.bz+(down?-.7:O.state==='windup'||O.state==='punch'?.12:O.state==='recover'?-.15:Math.sin(tt*.8)*.05);
  O.z+=(tz-O.z)*lerpK(O.state==='punch'?10:4,dt);
  opp.position.x=O.x+O.sx+Math.sin(tt*.6)*.12;opp.position.z=O.z;

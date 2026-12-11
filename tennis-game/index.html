@@ -736,7 +736,8 @@ function startMatch(){
   // 相手（と味方）は、あなた以外の選手からランダムに選ぶ（トーナメントでは決まった相手）
   const others = shuffle(CHARS.filter(c => c !== myChar && !c.jr));
   const opp = tour && tour.opp ? tour.opp : career && career.opp ? career.opp.char : others[0];
-  SETS_TO_WIN = 2; if (career) level = career.opp.lv; // ツアーも3セットマッチ（2セット先取） else level = tour ? Math.min(4, userLv + (tour.round || 0)) : userLv;
+  SETS_TO_WIN = 2; // ツアーも3セットマッチ（2セット先取）
+  if (career) level = career.opp.lv; else level = tour ? Math.min(4, userLv + (tour.round || 0)) : userLv; // トーナメントは勝ち進むほど相手が強くなる
   if (mode === 'singles' || career) {
     players.push(human = applyChar(mkPlayer(0, 'back', true, '#2f7cf6'), myChar));
     players.push(applyChar(mkPlayer(1, 'back', false, '#e5483b'), opp));

@@ -239,7 +239,7 @@ function resolvePunch(type,low){const p=PUNCH[type];
  S.combo++;S.comboT=1;if(p.name)pop(p.name);else if(S.combo>=3)pop(S.combo+' HIT COMBO!');else if(low)pop('BODY!');
  if(low){O.st=Math.max(0,O.st-p.dmg*3);O.bodyHits++}
  O.hitPart=low?'body':'face';O.hitType=type;
- S.ohp=Math.max(0,S.ohp-d);O.hitT=.3;thud(.5);snd(low?70:90,.1,'sine',.3);excite=Math.min(1.5,excite+.35+(S.combo>=3?.4:0));if(excite>.8)cheer(.05);
+ S.ohp=Math.max(0,S.ohp-d);O.hitT=.3;S.hitStop=low?.07:.09;O.z-=.07;shake=Math.max(shake,.12);if(S.hitG){const w=new R.Vector3();S.hitG.g.getWorldPosition(w);w.add(camera.getWorldDirection(new R.Vector3()).multiplyScalar(-.05));spark(w,d>7)}thud(.5);snd(low?70:90,.1,'sine',.3);excite=Math.min(1.5,excite+.35+(S.combo>=3?.4:0));if(excite>.8)cheer(.05);
  if(Math.random()<.12||O.state==='windup'||low&&O.st<25)O.stun=.6;
  if(S.ohp<=0)knockdown();
 }
@@ -320,7 +320,10 @@ function oppArmTarget(a,i){const sd=a.side,lead=sd>0;
 // animate
 const clock=new R.Clock();let tt=0;
 const lerpK=(r,dt)=>1-Math.exp(-r*dt);
-function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);tt+=dt;
+const sparks=[...Array(6)].map(()=>{const m=new R.Mesh(new R.RingGeometry(.02,.06,32),new R.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:0,blending:R.AdditiveBlending,depthTest:false,side:R.DoubleSide}));m.renderOrder=9;scene.add(m);m.life=0;return m});
+function spark(pos,big){const m=sparks.find(x=>x.life<=0)||sparks[0];m.position.copy(pos);m.life=big?.22:.15;m.big=big;m.lookAt(camera.position)}
+function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05);if(S.hitStop>0){S.hitStop-=dt;dt*=.1}tt+=dt;
+ sparks.forEach(m=>{if(m.life>0){m.life-=dt/ (S.hitStop>0?.1:1);const k=1-m.life/(m.big?.22:.15);m.scale.setScalar(1+k*(m.big?4:2.5));m.material.opacity=Math.max(0,1-k)}else m.material.opacity=0});
  if(S.running){
   S.time-=dt;if(S.time<=0){S.running=false;bell();
    if(S.round>=3){const w=S.php>S.ohp;endScreen(w?'🏆 判定勝ち！':S.php===S.ohp?'ドロー':'判定負け…',`あなた ${Math.round(S.php)} - 相手 ${Math.round(S.ohp)}`,'もう一度',startMatch)}
@@ -344,18 +347,18 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  const foot=Math.abs(Math.sin(tt*4.2))*.022,fz=Math.sin(tt*1.25)*.07+Math.sin(tt*.53)*.04;
  const cx=S.px+dx+Math.sin(tt*.9)*.03,cy=1.68+foot+bob*.5-(S.guard?.05:0)-Math.abs(dx)*.3-S.lowAmt*.28;
  camera.position.set(cx+(Math.random()-.5)*shake*.3,cy+(Math.random()-.5)*shake*.3,1.1+fz-st*.1-(pG[0].type||pG[1].type?.05:0));
- camera.lookAt(O.x*.6+cx*.4,1.6-S.lowAmt*.45,-1.4);camera.rotateY(S.twist);camera.rotateZ(-dx*.7);
+ camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.66-S.lowAmt*.5,(O.z||0)-.6);camera.rotateY(S.twist);camera.rotateZ(-dx*.7);
  // player gloves (smoothed)
  pG.forEach((g,i)=>{const base=(S.guard?GUARD[i]:REST[i]).clone();base.y+=Math.sin(tt*3+i)*.008;let rz=0,rx=0;
   if(g.type){const p=PUNCH[g.type];g.t+=dt;const u=Math.min(1,g.t/p.dur),k=u<.4?1-Math.pow(1-u/.4,3):1-ease((u-.4)/.6);
-   if(g.type==='jab'){base.add(V(.06*k,.05*k,-.42*k));rz=-k*1.2}
-   else if(g.type==='straight'){base.add(V(-.17*k,.07*k,-.62*k));rz=k*1.4}
+   if(g.type==='jab'){base.add(V(.07*k,.17*k,-.52*k));rz=-k*1.2}
+   else if(g.type==='straight'){base.add(V(-.19*k,.2*k,-.68*k));rz=k*1.4}
    else if(g.type==='lhook'||g.type==='rhook'){const w=Math.sin(u*Math.PI);base.add(V(g.s*.17*Math.cos(u*Math.PI*1.3)*w,.06*w,-.36*w));rz=-g.s*1.5*w}
    else{ // uppercut: dip down, then drive up from below
     const dip=Math.sin(Math.min(1,u/.35)*Math.PI/2)*(u<.35?1:Math.max(0,1-(u-.35)/.2));
     const rise=u<.35?0:Math.sin(((u-.35)/.65)*Math.PI);
     base.add(V(-.1*rise,-.1*dip+.15*rise,.04*dip-.22*rise));rx=-rise*1.1+dip*.4}
-   if(!g.hit&&u>.5){g.hit=true;resolvePunch(g.type,g.low)}
+   if(!g.hit&&u>.38){g.hit=true;S.hitG=g;resolvePunch(g.type,g.low)}
    if(g.t>=p.dur)g.type=null}
   g.pos.lerp(base,g.type?lerpK(45,dt):lerpK(14,dt));g.g.position.copy(g.pos);
   g.ek+=((g.type?1:0)-g.ek)*lerpK(20,dt);
@@ -366,11 +369,11 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  // opponent pose (smoothed)
  const down=O.state==='down',hit=O.hitT>0?Math.sin(O.hitT/.3*Math.PI):0;
  O.sx+=(O.sway*.35-O.sx)*lerpK(10,dt);
- const tz=down?-1.9:O.state==='windup'||O.state==='punch'?-1.22:O.state==='recover'?-1.6:-1.42+Math.sin(tt*.8)*.1;
- O.z=(O.z===undefined?-1.4:O.z);O.z+=(tz-O.z)*lerpK(O.state==='punch'?10:4,dt);
+ const tz=down?-.7:O.state==='windup'||O.state==='punch'?.1:O.state==='recover'?-.15:-.02+Math.sin(tt*.8)*.05;
+ O.z=(O.z===undefined?.14:O.z);O.z+=(tz-O.z)*lerpK(O.state==='punch'?10:4,dt);
  opp.position.x=O.x+O.sx+Math.sin(tt*.6)*.12;opp.position.z=O.z;
  rig.position.y=down?0:Math.abs(Math.sin(tt*4.4+1))*.025*(O.stun>0?.3:1);
- opp.rotation.y+=(Math.atan2(S.px-O.x,2.5)-opp.rotation.y)*lerpK(6,dt);
+ opp.rotation.y+=(Math.atan2(S.px-O.x,1)-opp.rotation.y)*lerpK(6,dt);
  const tRx=down?-1.4:(O.hitPart==='body'?hit*.3:-hit*.12)+(O.st<30?.12:0);
  opp.rotation.x+=(tRx-opp.rotation.x)*lerpK(down?4:12,dt);
  body.rotation.y=Math.sin(tt*2.2)*.08+(O.state==='punch'?(O.arm?-.25:.25):0);

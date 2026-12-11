@@ -92,8 +92,8 @@ function limb(r1,r2,len,mat){const g=new R.Group();const c=new R.Mesh(new R.Cyli
 function smoothNormals(g){g.computeVertexNormals();const P=g.attributes.position,N=g.attributes.normal,map={};
  for(let i=0;i<P.count;i++){const k=P.getX(i).toFixed(4)+','+P.getY(i).toFixed(4)+','+P.getZ(i).toFixed(4);(map[k]=map[k]||[]).push(i)}
  Object.values(map).forEach(ix=>{if(ix.length<2)return;let x=0,y=0,z=0;ix.forEach(i=>{x+=N.getX(i);y+=N.getY(i);z+=N.getZ(i)});const l=Math.hypot(x,y,z)||1;ix.forEach(i=>N.setXYZ(i,x/l,y/l,z/l))});N.needsUpdate=true;return g}
-function sculpt(fn,ws=96,hs=72){const g=new R.SphereGeometry(1,ws,hs),P=g.attributes.position,v=new R.Vector3();
- for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);fn(v);P.setXYZ(i,v.x,v.y,v.z)}return smoothNormals(g)}
+function sculpt(fn,ws=96,hs=72){const g=new R.SphereGeometry(1,ws,hs),P=g.attributes.position,v=new R.Vector3(),C=new Float32Array(P.count*3);
+ for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);v.userData=0;fn(v);P.setXYZ(i,v.x,v.y,v.z);const b=Math.min(1,v.userData||0);C[i*3]=1-.25*b;C[i*3+1]=1-.5*b;C[i*3+2]=1-.35*b}g.setAttribute('color',new R.BufferAttribute(C,3));return smoothNormals(g)}
 const gs=(x,s)=>Math.exp(-(x*x)/(s*s));
 function profile(pts){const c=new R.SplineCurve(pts.map(p=>V2(p[0],p[1]))),S=c.getPoints(400);return t=>{let i=0;while(i<S.length-1&&S[i+1].x<t)i++;const a=S[i],b=S[Math.min(i+1,S.length-1)];const k=b.x>a.x?(t-a.x)/(b.x-a.x):0;return a.y+(b.y-a.y)*Math.max(0,Math.min(1,k))}}
 // torso
@@ -124,7 +124,7 @@ const belt=new R.Mesh(new R.TorusGeometry(.245,.03,16,64),white);belt.scale.set(
  const sock=new R.Mesh(new R.CylinderGeometry(.058,.062,.08,32),white);sock.position.set(0,.12,0);leg.add(sock)});
 // head (single sculpted surface)
 const head=new R.Group();head.position.y=1.82;head.rotation.y=STANCE*.85;rig.add(head);
-function headGeo(F){F=Object.assign({w:1,h:1,jaw:.24,chin:.022,nose:.032,noseW:.1,brow:.012,cheek:.006,sock:.013,bridge:.004,crown:1,temple:0},F);
+function headGeo(F){F=Object.assign({swL:0,swR:0,w:1,h:1,jaw:.24,chin:.022,nose:.032,noseW:.1,brow:.012,cheek:.006,sock:.013,bridge:.004,crown:1,temple:0},F);
  return sculpt(v=>{let {x,y,z}=v;const fz=Math.max(0,z);
  let X=.15*x*F.w,Y=.19*y*F.h*(y>0?F.crown:1),Z=.168*z;
  X*=1-F.temple*gs(y-.3,.25)*gs(z-.6,.4);
@@ -135,8 +135,10 @@ function headGeo(F){F=Object.assign({w:1,h:1,jaw:.24,chin:.022,nose:.032,noseW:.
  Z-=F.sock*gs(Math.abs(x)-.36,.13)*gs(y-.12,.11)*Math.pow(fz,3);       // eye sockets (deep = western look)
  Z+=F.bridge*gs(x,.07)*gs(y-.08,.13)*Math.pow(fz,4);                   // nose bridge
  X+=Math.sign(x)*F.cheek*gs(y+.25,.3)*gs(z-.5,.3);                    // cheekbones
+ const swl=x>0?F.swL:F.swR,sw=swl*gs(Math.abs(x)-.42,.17)*gs(y+.02,.16)*fz+swl*.6*gs(Math.abs(x)-.3,.14)*gs(y-.3,.09)*fz;
+ Z+=.022*sw;X+=Math.sign(x)*.01*sw;v.userData=sw;
  v.set(X,Y,Z)},72,54)}
-const headMesh=new R.Mesh(headGeo({}),skin);headMesh.castShadow=true;head.add(headMesh);
+const headSkin=skin.clone();headSkin.vertexColors=true;const headMesh=new R.Mesh(headGeo({}),headSkin);headMesh.castShadow=true;head.add(headMesh);
 const face=new R.Group();head.add(face);
 [-1,1].forEach(x=>{const ear=blob(.032,skin,.45,1.1,.85);ear.position.set(x*.148,.0,-.01);face.add(ear);
  const ew=blob(.017,white,1.3,.8,.5);ew.position.set(x*.054,.024,.145);face.add(ew);ew.userData.t='eye';
@@ -145,6 +147,22 @@ const face=new R.Group();head.add(face);
  const brow=blob(.03,M(0x1a120c,{roughness:.9}),1.4,.22,.35);brow.position.set(x*.056,.057,.152);brow.rotation.z=-x*.12;face.add(brow);brow.userData.t='brow';
  const nos=blob(.006,M(0x3a1a10),1.3,.7,.6);nos.position.set(x*.012,-.033,.178);face.add(nos);nos.userData.t='nos'});
 const lipM=M(0x8a4a3a,{roughness:.5});const lipU=blob(.024,lipM,1.2,.28,.4);lipU.position.set(0,-.072,.16);face.add(lipU);lipU.userData.t='lip';const lipL=blob(.022,lipM,1.1,.33,.42);lipL.position.set(0,-.087,.157);face.add(lipL);lipL.userData.t='lip';
+const bruiseM=new R.MeshPhysicalMaterial({color:0x7a3040,roughness:.4,clearcoat:.4}),bloodM=new R.MeshPhysicalMaterial({color:0x6e0608,roughness:.2,clearcoat:1});
+const noseBlood=[-1,1].map(x=>{const m=blob(.006,bloodM,1,1,.5);m.position.set(x*.012,-.04,.176);face.add(m);m.visible=false;return m});
+const mouthBlood=blob(.007,bloodM,1,1,.5);mouthBlood.position.set(.028,-.1,.152);face.add(mouthBlood);mouthBlood.visible=false;
+const drops=[...Array(30)].map(()=>{const m=new R.Mesh(new R.SphereGeometry(.008,8,6),bloodM);m.visible=false;scene.add(m);m.v=new R.Vector3();return m});let dropI=0;
+function spray(n){const w=new R.Vector3();head.getWorldPosition(w);w.y-=.04;for(let i=0;i<n;i++){const m=drops[dropI++%drops.length];m.position.copy(w).add(new R.Vector3((Math.random()-.5)*.08,(Math.random()-.5)*.06,.12));m.v.set((Math.random()-.5)*1.4,Math.random()*1.2,-Math.random()*1.2);m.life=.9;m.visible=true}}
+function faceDamage(d,type){O.fd=(O.fd||0)+d;O.fdSide=(type==='jab'||type==='lhook'||type==='lupper')?1:-1;
+ if(d>5&&O.fd>18&&Math.random()<.3){noseBlood.forEach(m=>{m.visible=true});O.nb=Math.min(1,(O.nb||0)+.35);spray(8)}
+ if(d>7&&O.fd>30&&Math.random()<.22){mouthBlood.visible=true;O.mb=Math.min(1,(O.mb||0)+.4);spray(6)}
+ if(d>9&&Math.random()<.5)spray(4)}
+function resetFace(){O.fd=0;O.nb=0;O.mb=0;noseBlood.forEach(m=>{m.visible=false;m.scale.set(1,1,.5)});mouthBlood.visible=false;O.swQ=-1}
+let curFace=null;
+function updFace(dt){const f=Math.min(1,(O.fd||0)/90);
+ const q=Math.round(f*12)/12;if(q!==O.swQ&&curFace){O.swQ=q;const F=Object.assign({},curFace,{swL:q*(O.fdSide>0?1.2:.75),swR:q*(O.fdSide>0?.75:1.2)});headMesh.geometry.dispose();headMesh.geometry=headGeo(F)}
+ noseBlood.forEach(m=>{if(m.visible){m.scale.y+=(1+O.nb*9-m.scale.y)*dt*.6;m.position.y=-.04-m.scale.y*.0055}});
+ if(mouthBlood.visible){mouthBlood.scale.y+=(1+O.mb*7-mouthBlood.scale.y)*dt*.5;mouthBlood.position.y=-.1-mouthBlood.scale.y*.006}
+ drops.forEach(m=>{if(m.visible){m.life-=dt;m.v.y-=9.8*dt;m.position.addScaledVector(m.v,dt);if(m.position.y<0.01||m.life<0)m.visible=false}})}
 const hgM=new R.MeshPhysicalMaterial({color:0xbb1111,roughness:.35,clearcoat:.8});
 const hairM=M(0x0d0907,{roughness:1});
 const must=blob(.03,hairM,1.6,.35,.5);must.position.set(0,-.056,.166);face.add(must);
@@ -248,8 +266,8 @@ const ROSTER=[
  {n:'無敗の怪童 キリシマ',t:'精密さと一撃の破壊力、最強の王者',sk:0xd9a77e,tr:0x111111,h:.96,face:{w:.94,h:.98,jaw:.34,chin:.018,nose:.022,noseW:.08,brow:.006,cheek:.008,sock:.008,bridge:.003,lip:.9,eyeY:-.002},hs:'bangs',bald:false,spd:1.9,pow:1.7,grd:1.8,agg:1.4,combo:.6,w:{jab:.3,straight:.25,hook:.22,upper:.23}}];
 function oppInfo(){const L=S.level,i=Math.min(L-1,ROSTER.length-1),r=ROSTER[i],x=Math.max(0,L-ROSTER.length)*.15;
  return{name:L>ROSTER.length?r.n+' ('+(L-ROSTER.length+1)+'戦目)':r.n,r,spd:r.spd+x,pow:r.pow+x,def:1+(L-1)*.1,grd:r.grd+x,agg:r.agg,combo:r.combo,w:r.w}}
-function applyOpp(){const I=oppInfo();skin.color.setHex(I.r.sk);trunkM.color.setHex(I.r.tr);rig.scale.setScalar(I.r.h);hair.visible=!I.r.bald;
- const F=Object.assign({w:1,h:1},I.r.face);headMesh.geometry.dispose();headMesh.geometry=headGeo(F);face.scale.set(F.w,F.h,1);
+function applyOpp(){resetFace();const I=oppInfo();skin.color.setHex(I.r.sk);trunkM.color.setHex(I.r.tr);rig.scale.setScalar(I.r.h);hair.visible=!I.r.bald;
+ const F=Object.assign({w:1,h:1},I.r.face);headMesh.geometry.dispose();headMesh.geometry=headGeo(F);curFace=F;headSkin.color.copy(skin.color);face.scale.set(F.w,F.h,1);
  const Fd=Object.assign({sock:.013,brow:.012,nose:.032,bridge:.004,lip:1,eyeY:0},F);
  face.children.forEach(m=>{const t=m.userData.t;if(!t)return;if(m.userData.z0===undefined){m.userData.z0=m.position.z;m.userData.y0=m.position.y;m.userData.s0=m.scale.clone()}
   m.position.z=m.userData.z0+(t==='eye'?-(Fd.sock-.013)*.72:t==='brow'?(Fd.brow-.012)*.75-(Fd.sock-.013)*.1:t==='nos'?(Fd.nose-.032)*.85:0);
@@ -275,6 +293,7 @@ function bell(){[0,.5,1].forEach(t=>setTimeout(()=>snd(1200,.6,'sine',.25),t*300
 // player actions
 const PUNCH={lhook:{g:0,dmg:8,st:12,dur:.5,hit:.5,name:'LEFT HOOK!',jp:'左フック'},rhook:{g:1,dmg:10,st:14,dur:.52,hit:.5,name:'RIGHT HOOK!',jp:'右フック'},jab:{g:0,dmg:3,st:7,dur:.22},straight:{g:1,dmg:6,st:14,dur:.38},rupper:{g:1,dmg:11,st:22,dur:.6,hit:.58,name:'RIGHT UPPER!',jp:'右アッパー'},lupper:{g:0,dmg:9,st:18,dur:.55,hit:.56,name:'LEFT UPPER!',jp:'左アッパー'}};
 function punch(type){if(!S.running||S.guard)return;const p=PUNCH[type],g=pG[p.g];if(g.type||S.st<p.st*.5)return;
+ if(O.state==='idle'&&O.stun<=0&&Math.random()<.16+.05*(S.level-1)){O.sway=Math.random()<.5?-1:1;O.swayT=.4;if(Math.random()<.4)O.svx=O.sway*2}
  S.st=Math.max(0,S.st-p.st);if(p.jp)pop(p.jp+'!');g.type=type;g.t=0;g.hit=false;g.low=S.low;snd(200,.05,'sawtooth',.06)}
 const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
 function counterNow(){return O.state==='windup'||(O.state==='punch'&&!O.resolved)}
@@ -289,7 +308,7 @@ function resolvePunch(type,low){const isC=counterNow();const p=PUNCH[type];
  if(isC){O.state='recover';O.t=0;O.resolved=true}
  S.combo++;S.comboT=1;if(isC)pop('💥 COUNTER!!');else if(afterDodge)pop('⚡ '+(p.name||'NICE SHOT!'));else if(p.name)pop(p.name);else if(S.combo>=3)pop(S.combo+' HIT COMBO!');else if(low)pop('BODY!');
  if(low){O.st=Math.max(0,O.st-p.dmg*3);O.bodyHits++}
- O.hitPart=low?'body':'face';O.hitType=type;
+ O.hitPart=low?'body':'face';O.hitType=type;if(!low)faceDamage(d,type);
  S.ohp=Math.max(0,S.ohp-d);O.hitT=.3;S.hitStop=afterDodge?.16:low?.07:.09;O.z-=.07;shake=Math.max(shake,.12);if(S.hitG){const w=new R.Vector3();S.hitG.g.getWorldPosition(w);w.add(camera.getWorldDirection(new R.Vector3()).multiplyScalar(-.05));spark(w,d>7)}thud(.5);snd(low?70:90,.1,'sine',.3);excite=Math.min(1.5,excite+.35+(S.combo>=3?.4:0));if(excite>.8)cheer(.05);
  if(isC){O.stun=1;S.hitStop=.22;flash('#fff',.55);excite+=1;cheer(.12);shake=.25}else if(Math.random()<.12||low&&O.st<25)O.stun=.6;
  if(S.ohp<=0)knockdown();
@@ -333,19 +352,20 @@ function startRound(){if(S.round===1&&!S.introShown){S.introShown=true;endScreen
 function endScreen(title,txt,btn,fn){S.running=false;const m=$('msg');m.style.display='flex';m.innerHTML=`<h1>${title}</h1><p>${txt}</p><button>${btn}</button>`;m.querySelector('button').onclick=fn}
 
 // opponent AI
-const KINDS={jab:{wind:.5,dmg:8,dur:.28,at:.12,w:.34},straight:{wind:.7,dmg:11,dur:.3,at:.13,w:.26},hook:{wind:.75,dmg:13,dur:.42,at:.22,w:.22,jp:'フックが来る！'},upper:{wind:.85,dmg:16,dur:.45,at:.25,w:.18,jp:'アッパーが来る！'}};
+const KINDS={jab:{wind:.42,dmg:8,dur:.28,at:.12,w:.34},straight:{wind:.7,dmg:11,dur:.3,at:.13,w:.26},hook:{wind:.6,dmg:13,dur:.42,at:.22,w:.22},upper:{wind:.68,dmg:16,dur:.45,at:.25,w:.18}};
 const OPATH={};function opath(K,sd){return OPATH[K+sd]||(OPATH[K+sd]=new R.CatmullRomCurve3(K==='hook'?[V(sd*.2,.12,-.04),V(sd*.18,.22,.38),V(-sd*.1,.27,.8),V(-sd*.36,.25,.9)]:[V(-sd*.16,-.34,.24),V(-sd*.2,-.2,.55),V(-sd*.27,.16,.8),V(-sd*.3,.42,.84)]))}
 function oppAI(dt){
  const tired=.6+.4*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1);
  O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(100,O.st+dt*3);
  if(O.state==='down'){if(O.t>2.5){if(S.oppKD>=2||Math.random()<.3+S.oppKD*.2){endScreen('🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=40;O.state='idle';O.t=0;O.next=1.5;pop('立ち上がった！')}}return}
  // follow the player sideways
- if(O.state!=='punch'){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.1*tired*(OP?Math.sqrt(OP.spd):1))}
+ if(O.state!=='punch'&&Math.abs(O.svx||0)<.3){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.1*tired*(OP?Math.sqrt(OP.spd):1))}
  if(O.stun>0){O.guard=0;O.sway=0;return}
  if(O.state==='idle'){
   O.next-=dt*diff;O.guard=Math.max(0,O.guard-dt);
   if(O.guard<=0&&Math.random()<dt*(1.5+S.combo*.8)*(OP?OP.grd:1)){O.guard=.6+Math.random();O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
   if(O.sway===0&&Math.random()<dt*.25*diff){O.sway=Math.random()<.5?-1:1;O.swayT=.4}
+  if(Math.abs(O.svx||0)<.2&&Math.random()<dt*.45*(OP?OP.agg:1)){O.svx=(Math.random()<.5?-1:1)*(1.6+Math.random()*.8)}
   if(O.next<=0&&Math.abs(S.px-O.x)<.6&&1.1+S.pz-O.z<1.35){const W=OP?OP.w:{jab:.34,straight:.26,hook:.22,upper:.18};let r=Math.random(),k='jab';for(const q in W){r-=W[q];if(r<0){k=q;break}}O.kind=k;if(KINDS[k].jp)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));O.state='windup';O.t=0;O.guard=0}
  }else if(O.state==='windup'){if(O.t>KINDS[O.kind].wind/diff){O.state='punch';O.t=0;O.resolved=false}}
  else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0}}
@@ -368,7 +388,7 @@ function oppArmTarget(a,i){const sd=a.side,lead=sd>0;
  if(i===O.arm&&(O.state==='windup'||O.state==='punch')){const K=O.kind;
   if(O.state==='windup'){const w=Math.min(1,O.t*3);
    p=K==='upper'||K==='hook'?opath(K,sd).getPoint(0):p.clone().add(V(0,.02,-.15*w));
-   const f=.5+.5*Math.sin(O.t*30);a.gm.emissive.setRGB(f*.9,f*.7,0)}
+   }
   else{const u=Math.min(1,O.t/KINDS[K].dur),k=Math.sin(u*Math.PI);
    if(K==='upper'||K==='hook'){p=opath(K,sd).getPoint(Math.min(1,u*1.8))}
    else p=p.clone().lerp(V(-sd*.32,.3,.98),k)}}
@@ -405,7 +425,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
   S.comboT-=dt;if(S.comboT<=0)S.combo=0;
   hud();
  }
- updCrowd(tt,dt);
+ updCrowd(tt,dt);updFace(dt);
  // camera
  const walking=Math.abs(S.vx||0)>.3||Math.abs(S.wy)>.2;
  const bob=Math.sin(tt*(walking?9:3))*(walking?.03:.015);shake=Math.max(0,shake-dt);
@@ -444,12 +464,13 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  if(S.running&&!down&&O.state!=='punch'){const want=S.pz-.02,far=want-O.bz,react=1.1/(OP?OP.spd:1);
   // waits, then stalks forward at walking pace; backs off quickly if crowded
   if(far<-.02||tt-(S.movedAt||0)>react){const spd=(far>0?.55:.9)*(OP?Math.sqrt(OP.spd):1)*(.6+.4*O.st/100);O.bz+=Math.sign(far)*Math.min(Math.abs(far),dt*spd)}}
+ if(O.svx&&!down){const cz=1.1+S.pz,rx0=O.x-S.px,rz0=O.bz-cz,d=Math.hypot(rx0,rz0);O.x=Math.max(-2.4,Math.min(2.4,O.x+O.svx*dt));const rx=Math.max(-.8*d,Math.min(.8*d,O.x-S.px));O.x=S.px+rx;O.bz=cz-Math.sqrt(Math.max(0,d*d-rx*rx));O.svx*=Math.exp(-dt*3.2);if(Math.abs(O.svx)<.05)O.svx=0}
  const tz=O.bz+(down?-.7:O.state==='windup'||O.state==='punch'?.12:O.state==='recover'?-.15:Math.sin(tt*.8)*.05);
  O.z+=(tz-O.z)*lerpK(O.state==='punch'?10:4,dt);
- opp.position.x=O.x+O.sx+Math.sin(tt*.6)*.12;opp.position.z=O.z;
+ opp.position.x=O.x+O.sx+Math.sin(tt*.6)*.06;rig.rotation.z=-(O.svx||0)*.04;opp.position.z=O.z;
  const upCr=O.kind==='upper'?(O.state==='windup'?-.09*Math.min(1,O.t*4):O.state==='punch'?-.09+.14*Math.min(1,O.t/.25):0):0;
  rig.position.y=down?0:Math.abs(Math.sin(tt*4.4+1))*.025*(O.stun>0?.3:1)+upCr;
- opp.rotation.y+=(Math.atan2(S.px-O.x,1)-opp.rotation.y)*lerpK(6,dt);
+ opp.rotation.y+=(Math.atan2(S.px-O.x,Math.max(.4,1.1+S.pz-O.z))-opp.rotation.y)*lerpK(6,dt);
  const tRx=down?-1.4:(O.hitPart==='body'?hit*.3:-hit*.12)+(O.st<30?.12:0);
  opp.rotation.x+=(tRx-opp.rotation.x)*lerpK(down?4:12,dt);
  O.tw=O.tw||0;const twT=O.kind==='hook'&&O.state==='windup'?(O.arm?.3:-.3):O.state==='punch'?(O.arm?-1:1)*(O.kind==='hook'?.55:.25):0;O.tw+=(twT-O.tw)*lerpK(14,dt);body.rotation.y=Math.sin(tt*2.2)*.08+O.tw;

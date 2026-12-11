@@ -912,21 +912,35 @@ def fish():
     bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=.05, location=(-.11, .72, .05)); e2 = bpy.context.active_object; e2.data.materials.append(mat('lb_dark', (.12, .16, .24)))
     join([b, t, d, e1, e2], 'fish')
 fish()
+def hfin(pts, z, m, th=.08):
+    """水平なひれ：(x,y) の多角形を z の高さに、上下に厚みをつけて作る"""
+    bm = bmesh.new(); a = [bm.verts.new((x, y, z + th*(1 - min(1, abs(x)/3)))) for x, y in pts]; b = [bm.verts.new((x, y, z - th*(1 - min(1, abs(x)/3)))) for x, y in pts]
+    bm.faces.new(a); bm.faces.new(b[::-1])
+    for i in range(len(pts)): j = (i+1) % len(pts); bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return obj_from(bm, 'hfin', m)
 def whale():
+    """ザトウクジラ：流線形の胴、長い胸びれ、横に広がる尾びれ、頭のこぶ"""
     top, belly = mat('fishw_back', (.2, .25, .32), .1, .55), mat('fishw_belly', (.75, .76, .78), .1, .6)
-    b = obj_from(loft([(5, .1, .1, -.3), (4.6, .9, .8, -.2), (3.5, 1.5, 1.4, 0), (1, 1.7, 1.6, .1), (-1.5, 1.3, 1.2, .1), (-3.5, .6, .55, .1), (-5, .2, .2, .1)], 20), 'wb'); two_tone(b, top, belly, -.3); shade_smooth(b, 50)
-    f = fin([(0, -4.9, .1), (0, -6.2, .1), (0, -5.9, .1)], top)
-    fl = obj_from(loft([(0, .01, .01, 0)], 3), 'x') if False else None
-    tail = fin([(-.1, -4.8, .1), (-2.2, -6.3, .1), (-1.6, -5.4, .1), (0, -5.3, .1), (1.6, -5.4, .1), (2.2, -6.3, .1), (.1, -4.8, .1)], top)
-    bpy.ops.object.select_all(action='DESELECT'); tail.rotation_euler = (0, math.pi/2, 0); tail.rotation_euler = (0, 0, 0)
-    # 尾びれは水平：z を潰す
-    for v in tail.data.vertices: x = v.co.x; v.co.x = x * 1; v.co.z = .1 + (v.co.z - .1) * .2
-    fins = []
-    for s in (1, -1): fins.append(fin([(s*1.4, 2.4, -.7), (s*3.4, .8, -1.3), (s*1.4, 1.2, -.9)], top, .08))
-    for o in fins:
-        for v in o.data.vertices: pass
-    d = fin([(0, -2.2, 1.0), (0, -3.2, 1.4), (0, -3.4, .8)], top, .08)
-    join([b, tail, d] + fins + [f], 'whale')
+    secs = [(5.2, .15, .1, -.35), (5.0, .55, .35, -.3), (4.5, 1.0, .7, -.2), (3.6, 1.45, 1.05, -.05), (2.4, 1.7, 1.35, .05), (1.0, 1.75, 1.45, .1),
+            (-.5, 1.6, 1.35, .15), (-2.0, 1.25, 1.05, .2), (-3.2, .8, .7, .2), (-4.2, .45, .42, .2), (-5.0, .25, .28, .2), (-5.5, .15, .18, .2)]
+    b = obj_from(loft(secs, 32), 'wb'); two_tone(b, top, belly, -.25); shade_smooth(b, 70)
+    sub = b.modifiers.new('s', 'SUBSURF'); sub.levels = 1
+    parts = [b]
+    fl = hfin([(0, -5.3), (.9, -5.9), (2.4, -6.6), (2.9, -7.0), (2.0, -6.95), (.9, -6.75), (0, -6.3), (-.9, -6.75), (-2.0, -6.95), (-2.9, -7.0), (-2.4, -6.6), (-.9, -5.9)], .2, top, .1)
+    parts.append(fl)
+    for sd in (1, -1):
+        pf = hfin([(sd*1.3, 2.9), (sd*2.4, 2.2), (sd*4.4, .2), (sd*5.0, -.6), (sd*4.2, -.4), (sd*2.2, 1.4), (sd*1.3, 2.2)], -.7, belly, .07)
+        pf.rotation_euler.y = sd*.35; parts.append(pf)
+    d = fin([(0, -2.4, 1.0), (0, -3.0, 1.45), (0, -3.5, .75)], top, .1); parts.append(d)
+    for k in range(14):  # 頭のこぶ
+        x, y = random.uniform(-.5, .5), random.uniform(3.6, 5.0)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=6, ring_count=4, radius=.09, location=(x, y, .55 - (y - 3.6)*.25)); o = bpy.context.active_object; o.data.materials.append(top); parts.append(o)
+    for sd in (1, -1):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=6, radius=.08, location=(sd*1.05, 4.2, -.1)); e = bpy.context.active_object; e.data.materials.append(mat('lb_dark', (.12, .16, .24))); parts.append(e)
+    for o in parts:
+        bpy.context.view_layer.objects.active = o
+        for md in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=md.name)
+    join(parts, 'whale')
 whale()
 def manta():
     top, belly = mat('ray_back', (.12, .14, .18), .1, .5), mat('ray_belly', (.85, .85, .82), .1, .6)
@@ -1083,6 +1097,55 @@ def balloon():
         for sy in (1, -1): parts.append(taper(sx*.38, sy*.38, sx*.45, sy*.45, .6, 1.7, .02, .02, mat('lb_dark', (.12, .16, .24))))
     join(parts, 'balloon')
 balloon()
+
+# ================= 遊園地：観覧車（土台と回る輪は別）・メリーゴーラウンド・フリーフォール・サーカステント =================
+PARK = [mat('park_red', (.9, .15, .15), .1, .5), mat('park_yel', (1, .8, .1), .1, .5), mat('park_blu', (.15, .4, .95), .1, .5), mat('park_grn', (.2, .75, .35), .1, .5), mat('park_wht', (.97, .97, .97), .1, .5), mat('park_pnk', (1, .5, .75), .1, .5)]
+def ferris():
+    st = mat('park_steel', (.85, .87, .9), .6, .35)
+    parts = [box((0, 0, .15), (4, 2.6, .3), mat('pedestal_dark', (.62, .58, .52)))]
+    for sx in (1, -1):
+        for sy in (1, -1): parts.append(taper(sx*1.6, sy*1.0, 0, sy*.35, .3, 6, .12, .1, st))
+    join(parts, 'ferris_base')
+    parts = []
+    for r in (5.2, 4.9):
+        bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=.07, major_segments=64, minor_segments=6, rotation=(math.pi/2, 0, 0)); t = bpy.context.active_object; t.data.materials.append(st); parts.append(t)
+    n = 16
+    for k in range(n):
+        a = 2*math.pi*k/n; x, z = 5.05*math.cos(a), 5.05*math.sin(a)
+        parts.append(taper(0, 0, x*.97, 0, 0, z*.97, .05, .05, st))
+        g = box((x, 0, z - .45), (.6, .55, .55), PARK[k % 6]); parts.append(g)
+        parts.append(box((x, 0, z - .1), (.7, .62, .08), PARK[4]))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=.35, depth=1, rotation=(math.pi/2, 0, 0)); h = bpy.context.active_object; h.data.materials.append(PARK[0]); parts.append(h)
+    join(parts, 'ferris_wheel')
+ferris()
+def carousel():
+    parts = [taper(0, 0, 0, 0, 0, .3, 3.2, 3.2, PARK[4]), taper(0, 0, 0, 0, .3, 2.6, .25, .25, mat('torch_gold', (1, .78, .25)))]
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=3.4, radius2=0, depth=1.4); o = obj_from(bm, 'canopy')
+    for m in (PARK[0], PARK[4]): o.data.materials.append(m)
+    for i, pl in enumerate(o.data.polygons): pl.material_index = int((math.atan2(pl.center.y, pl.center.x) + math.pi) / (2*math.pi) * 16) % 2
+    o.location.z = 3.3; parts.append(o)
+    for k in range(10):
+        a = 2*math.pi*k/10; x, y = 2.3*math.cos(a), 2.3*math.sin(a)
+        parts.append(taper(x, y, x, y, .3, 2.6, .04, .04, mat('torch_gold', (1, .78, .25))))
+        parts.append(box((x, y, 1.1 + .25*(k % 2)), (.25, .7, .45), PARK[(k*2+1) % 6], rot=(0, 0, a)))
+    join(parts, 'carousel')
+carousel()
+def drop_tower():
+    st = mat('park_steel', (.85, .87, .9), .6, .35)
+    parts = [taper(0, 0, 0, 0, 0, 14, .5, .4, st), box((0, 0, .2), (2.5, 2.5, .4), mat('pedestal_dark', (.62, .58, .52)))]
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=1.1, depth=.5, location=(0, 0, 9)); r = bpy.context.active_object; r.data.materials.append(PARK[1]); parts.append(r)
+    bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=.7, depth=1.2, location=(0, 0, 14.6)); c = bpy.context.active_object; c.data.materials.append(PARK[0]); parts.append(c)
+    join(parts, 'drop_tower')
+drop_tower()
+def circus():
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=20, radius1=3.6, radius2=.15, depth=2.4); o = obj_from(bm, 'tent')
+    for m in (PARK[0], PARK[4]): o.data.materials.append(m)
+    for pl in o.data.polygons: pl.material_index = int((math.atan2(pl.center.y, pl.center.x) + math.pi) / (2*math.pi) * 20) % 2
+    o.location.z = 3.0
+    w = taper(0, 0, 0, 0, 0, 1.8, 3.6, 3.6, PARK[1])
+    bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=.3, depth=.6, location=(0, 0, 4.5)); f = bpy.context.active_object; f.data.materials.append(PARK[2])
+    join([o, w, f], 'circus')
+circus()
 
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

@@ -112,6 +112,15 @@ function jetSkin(m,mark){m.envMap=envMap();m.envMapIntensity=.9;m.metalness=Math
    diffuseColor.rgb*=.86+.2*fbm(q.xz*5.+q.y*3.);diffuseColor.rgb*=1.-.55*smoothstep(1.7,2.8,q.z);
    ${mark?`vec2 w=vec2(abs(q.x)-2.15,q.z-.75);float r=length(w);if(r<.34&&abs(vLN.y)>.5){diffuseColor.rgb=r<.12?vec3(.85,.1,.1):r<.23?vec3(.95):vec3(.08,.25,.75);}`:''}}`)};
  m.customProgramCacheKey=()=>'jet'+(mark?1:0);m.needsUpdate=true}
+// クジラの肌：まだら模様、フジツボや傷あと、のどの畝（うね）、ぬれた光沢
+function whaleSkin(m,belly){m.roughness=.35;m.metalness=.05;m.color.set(belly?0xd9dcde:0x2e3a48);m.emissive=new THREE.Color(belly?0x2a2e33:0x0a0f16);
+ m.onBeforeCompile=sh=>{sh.uniforms.time=WU.time;sh.vertexShader='uniform float time;varying vec3 vLP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.y+=sin(time*1.1-transformed.z*.35)*.035*pow(max(0.,transformed.z+1.5),1.5);vLP=position;');
+  sh.fragmentShader='varying vec3 vLP;\n'+NOISE+'\n'+sh.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  {vec3 q=vLP;float n=fbm(q.xz*1.6+q.y*.8),n2=fbm(q.xz*6.+7.);
+   ${belly?`float pleat=smoothstep(.35,.5,abs(fract(q.x*5.5)-.5))*(1.-smoothstep(-1.,1.5,q.z));diffuseColor.rgb*=1.-pleat*.45;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.35,.38,.42),smoothstep(.55,.8,n2)*.5);`
+   :`diffuseColor.rgb*=.75+.45*n;float sp=smoothstep(.7,.78,n2);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.78,.74),sp*(.4+.6*smoothstep(-1.5,-4.,q.z)));
+    float sc=smoothstep(.48,.5,fbm(q.zx*vec2(9.,.6)))*(1.-smoothstep(.5,.52,fbm(q.zx*vec2(9.,.6))));diffuseColor.rgb+=sc*.07;`}}`)};
+ m.customProgramCacheKey=()=>'whale'+(belly?1:0);m.needsUpdate=true}
 function addDetail(m,kind){m.onBeforeCompile=sh=>{
  sh.vertexShader='varying vec3 vWP;varying vec3 vWN;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',`#include <worldpos_vertex>
  vec4 wp4=vec4(transformed,1.);vec3 wn=objectNormal;
@@ -366,8 +375,9 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
   if(kz===0){const x=(Math.random()<.5?-1:1)*rnd(30,60),z=z0-110;land('radio_tower',x,z,11,.785);obs.push({t:'p',x,z,hw:19,hd:19,h:105});town(120,6,220,q=>Math.abs(q-x)<25)}
   else if(kz===1){const z=z0-110,S_=14;land('triumph_arch',0,z,S_);for(const sx of[-1,1])obs.push({t:'b',x:sx*21,z,w:21,d:31,h:45});obs.push({t:'b',x:0,z,w:63,d:31,h:25,y:45});
    town(120,40,220)}
+  else if(!parkDone){parkDone=1;amusement(g,z0,zc)}
   else town(170,6,220);
-  for(let k=0;k<(kz===2?5:2);k++)bld((Math.random()<.5?-1:1)*rnd(12,110),z0-rnd(20,SEG-20),rnd(8,10),rnd(8,10),rnd(30,60))}
+  if(!(kz===2&&g.userData.park))for(let k=0;k<(kz===2?5:2);k++)bld((Math.random()<.5?-1:1)*rnd(12,110),z0-rnd(20,SEG-20),rnd(8,10),rnd(8,10),rnd(30,60))}
  else if(type==='city'&&kz===1){// ワシントンD.C.：芝生のモール、記念塔、議事堂
   flat(mat.road,2400,0,0);flat(mat.mall,140,0,.05);
   land('obelisk',0,z0-60,12);obs.push({t:'p',x:0,z:z0-60,hw:6.6,hd:6.6,h:120});
@@ -386,10 +396,27 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  if(cbat.length){const cm=new THREE.InstancedMesh(cloudGeo,cloudMat,cbat.length);cbat.forEach((m,k)=>cm.setMatrixAt(k,m));cm.frustumCulled=false;cm.renderOrder=2;g.add(cm)}
  S.add(g);segs.push({i,g,obs,clouds,ims,z0,z1:z0-SEG,zone:zi});nextZ-=SEG}
 // ---- 高速道路のジャンクション：高さの違う高架がループしながら交差する
-let hwDone=0;const deckM=new THREE.MeshStandardMaterial({color:0x8a8a88,roughness:.85}),wallM=new THREE.MeshStandardMaterial({color:0xd8d6d0,roughness:.7}),pillarG=new THREE.CylinderGeometry(1.6,2,1,10).translate(0,.5,0);
+let hwDone=0,parkDone=0;
+// ---- 遊園地（1回だけ）：回る観覧車、メリーゴーラウンド、フリーフォール、サーカス、走るジェットコースター
+const trackM=new THREE.MeshStandardMaterial({color:0xd8202a,metalness:.3,roughness:.5,side:THREE.DoubleSide}),trackM2=new THREE.MeshStandardMaterial({color:0xe8e8ea,metalness:.4,roughness:.5,side:THREE.DoubleSide}),postM=new THREE.MeshStandardMaterial({color:0xf2c418,metalness:.3,roughness:.5}),postG=new THREE.CylinderGeometry(.5,.5,1,6).translate(0,.5,0);
+function amusement(g,z0,zc){g.userData.park=1;const A=g.userData.anims=[];flatIn(g,mat.mall,420,zc);
+ const fb=pick('ferris_base'),fw=pick('ferris_wheel');fb.scale.setScalar(8);fb.position.set(-70,0,zc-30);fw.scale.setScalar(8);fw.position.set(-70,48,zc-30);g.add(fb,fw);A.push(dt=>fw.rotation.z+=dt*.15);
+ const ca=pick('carousel');ca.scale.setScalar(5);ca.position.set(55,0,zc+40);g.add(ca);A.push(dt=>ca.rotation.y+=dt*.8);
+ const dtw=pick('drop_tower');dtw.scale.setScalar(6);dtw.position.set(110,0,zc-60);g.add(dtw);
+ const ci=pick('circus');ci.scale.setScalar(6);ci.position.set(-150,0,zc+50);g.add(ci);
+ for(let k=0;k<40;k++)put2(g,'tree',(Math.random()<.5?-1:1)*rnd(20,200),z0-rnd(0,SEG),rnd(3,5));
+ // ジェットコースター：丘と急降下のある周回コース
+ const pts=[];for(let k=0;k<22;k++){const a=k/22*Math.PI*2;pts.push(V(20+Math.cos(a)*110,10+Math.max(0,Math.sin(a*3)*30)+(k===4?28:0),zc+Math.sin(a)*70))}
+ const r=ribbon(pts,4,true);const tm=new THREE.Mesh(r.geo,[trackM,trackM2]);g.add(tm);
+ for(let k=0;k<1;k+=.02){const q=r.curve.getPoint(k);const po=new THREE.Mesh(postG,postM);po.scale.set(1,q.y-1.6,1);po.position.set(q.x,0,q.z);g.add(po)}
+ const cars=[];for(let k=0;k<5;k++){const c=new THREE.Mesh(boxGeo,new THREE.MeshStandardMaterial({color:[0x2050e0,0xf0c020,0x20b050,0xe04090,0xff7020][k],metalness:.3,roughness:.4}));c.scale.set(3,2,4);g.add(c);cars.push(c)}
+ let u=0;A.push(dt=>{const sl=r.curve.getTangent(u%1).y;u+=dt*(.035-sl*.03);cars.forEach((c,k)=>{const t=(u-k*.011+1)%1,q=r.curve.getPoint(t);c.position.copy(q);c.lookAt(r.curve.getPoint((t+.005)%1))})});
+ const drop={y:0,ph:0};A.push(dt=>{drop.ph+=dt;const ph=drop.ph%8,ring=dtw.children[0];})}
+function flatIn(g,m,w,zc){const p=new THREE.Mesh(plane,m);p.rotation.x=-Math.PI/2;p.scale.set(w,SEG,1);p.position.set(0,.06,zc);g.add(p)}
+function put2(g,n,x,z,sc){const m=pick(n);m.scale.setScalar(sc);m.position.set(x,0,z);g.add(m)}const deckM=new THREE.MeshStandardMaterial({color:0x8a8a88,roughness:.85}),wallM=new THREE.MeshStandardMaterial({color:0xd8d6d0,roughness:.7}),pillarG=new THREE.CylinderGeometry(1.6,2,1,10).translate(0,.5,0);
 addDetail(deckM,'road');deckM.side=THREE.DoubleSide;const underM=new THREE.MeshStandardMaterial({color:0xc4c1b8,emissive:0x5c5a55,roughness:.9,side:THREE.DoubleSide});
-function ribbon(pts,w,y0){const curve=new THREE.CatmullRomCurve3(pts),N=Math.max(20,pts.length*14),pos=[],idx=[],up=V(0,1,0);
- for(let i=0;i<=N;i++){const c=curve.getPoint(i/N),t=curve.getTangent(i/N),sd=V().crossVectors(t,up).normalize();
+function ribbon(pts,w,closed){const curve=new THREE.CatmullRomCurve3(pts,!!closed),N=Math.max(20,pts.length*14),pos=[],idx=[],up=V(0,1,0);
+ for(let i=0;i<=N;i++){const c=curve.getPoint(closed?i/N%1:i/N),t=curve.getTangent(closed?i/N%1:i/N),sd=V().crossVectors(t,up).normalize();
   for(const [ox,oy] of[[-w/2,0],[w/2,0],[w/2,-1.6],[-w/2,-1.6]]){const q=c.clone().addScaledVector(sd,ox);q.y+=oy;pos.push(q.x,q.y,q.z)}}
  for(const k of[0,1,2,3])for(let i=0;i<N;i++){const a=i*4+k,b=i*4+(k+1)%4,c2=a+4,d=b+4;idx.push(a,c2,b,b,c2,d)}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.addGroup(0,N*6,0);geo.addGroup(N*6,N*18,1);geo.computeVertexNormals();return{geo,curve}}
@@ -737,7 +764,7 @@ const FWD=V(0,0,-1);
 let run=false,lives=5,deadT=0,score=0,hp=100,speed=70,fireCd=0,spawnCd=2,curZone=-1,inv=0;
 function reset(){for(const s of segs)S.remove(s.g);segs=[];nextZ=0;segIdx=0;
  [...bullets,...eb,...missiles].forEach(b=>S.remove(b.m));enemies.forEach(e=>S.remove(e.m));if(boss)S.remove(boss.m);boss=null;$('boss').hidden=true;
- parts.forEach(q=>S.remove(q.m));parts=[];[...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;seq=[{st:0,at:0,off:0}];usedSt=new Set();spaceT=aurT=laserT=0;trans=null;hwDone=0;balloonDone=false;if(balloon)S.remove(balloon);balloon=null;stormT=0;nukeAmmo=1;nukeGot=false;if(nuke){if(nuke.m)S.remove(nuke.m);if(nuke.ring)S.remove(nuke.ring);if(nuke.mush)S.remove(nuke.mush.g)}nuke=null;partCap=700;bigs.forEach(b=>S.remove(b.m));bigs=[];sea.reset();allies.forEach(a=>S.remove(a.m));allies=[];allyCd=20;earthT=bhT=0;
+ parts.forEach(q=>S.remove(q.m));parts=[];[...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;seq=[{st:0,at:0,off:0}];usedSt=new Set();spaceT=aurT=laserT=0;trans=null;hwDone=0;parkDone=0;balloonDone=false;if(balloon)S.remove(balloon);balloon=null;stormT=0;nukeAmmo=1;nukeGot=false;if(nuke){if(nuke.m)S.remove(nuke.m);if(nuke.ring)S.remove(nuke.ring);if(nuke.mush)S.remove(nuke.mush.g)}nuke=null;partCap=700;bigs.forEach(b=>S.remove(b.m));bigs=[];sea.reset();allies.forEach(a=>S.remove(a.m));allies=[];allyCd=20;earthT=bhT=0;
  P.position.set(0,12,0);tx=0;ty=12;gapX=0;bomberCd=25;nextBoss=3000;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
 function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;clearTimeout(showZone.t);showZone.t=setTimeout(()=>z.style.opacity=0,2200)}
 function dmg(n){if(inv>0||deadT>0)return;hp-=n;inv=.4;boom(P.position,1.5,0xffffff);if(hp<=0)die()}
@@ -787,7 +814,7 @@ new THREE.GLTFLoader().load('models.glb',gl=>{gl.scene.children.forEach(o=>MD[o.
   else if(m.name==='canopy'||m.name==='nozzle'){m.envMap=envMap();m.envMapIntensity=1.2}
   else if(/^fish_/.test(m.name)){m.metalness=.25;swim(m,'transformed.x+=sin(time*9.+ph-transformed.z*2.5)*.13*pow(max(0.,transformed.z+.3),2.);')}
   else if(/^fishs_/.test(m.name))swim(m,'transformed.x+=sin(time*4.+ph-transformed.z*1.4)*.06*pow(max(0.,transformed.z+.5),2.);');
-  else if(/^fishw_/.test(m.name))swim(m,'transformed.y+=sin(time*1.1-transformed.z*.35)*.05*pow(max(0.,transformed.z+1.5),1.5);');
+  else if(/^fishw_/.test(m.name))whaleSkin(m,m.name==='fishw_belly');
   else if(/^ray_/.test(m.name))swim(m,'transformed.y+=sin(time*1.8-abs(transformed.x)*.5+transformed.z*.2)*.16*transformed.x*transformed.x;');
   else if(m.name==='kelp')swim(m,'transformed.x+=sin(time*1.3+ph+transformed.y*3.)*.08*transformed.y*transformed.y;');
   if(SANDM.test(m.name))addDetail(m,'sand');else if(ROCK.test(m.name))addDetail(m,'rock');else if(/^bld_._wall$/.test(m.name))addDetail(m,'facade');else if(m.name==='window')m.visible=false;
@@ -934,7 +961,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   const pv=clamp((spaceT-.5)*2,0,1);planet.visible=pv>0&&curZone!==9;pMat.uniforms.op.value=ringMat.uniforms.op.value=pv;
   if(!(trans&&trans.n===3&&!trans.done)){earthT=clamp(earthT+(curZone===8?dt:-dt)*.5,0,1);earth.visible=earthT>0;earth.material.uniforms.op.value=earthT;earth.position.set(C.position.x+260,C.position.y+170,C.position.z-700);earth.rotation.y+=dt*.02;}
   bhT=clamp(bhT+(curZone===9?dt:-dt)*.4,0,1);bh.visible=bhT>0;bhDisk.uniforms.op.value=bhT;bh.position.set(C.position.x*.3,C.position.y+75,C.position.z-700);halo.lookAt(C.position);hole.lookAt(C.position);
-  planet.position.set(C.position.x-330,C.position.y+150,C.position.z-680);for(const s of segs)if(s.g.userData.spin)s.g.userData.spin.rotation.y+=dt*.2}
+  planet.position.set(C.position.x-330,C.position.y+150,C.position.z-680);for(const s of segs){if(s.g.userData.spin)s.g.userData.spin.rotation.y+=dt*.2;if(s.g.userData.anims)s.g.userData.anims.forEach(f=>f(dt))}}
  R.render(S,C)}
 requestAnimationFrame(loop);
 </script></body></html>

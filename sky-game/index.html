@@ -1,26 +1,49 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>スカイストライク</title>
+<title>SKY STRIKE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;900&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
+body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#menu[style*=flex]) #mbtn,body:has(#menu:not([style])) #mbtn{opacity:0}
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;color:#fff;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;font-size:16px}
 #zone{position:fixed;top:40px;width:100%;text-align:center;color:#fff;font-size:22px;font-weight:800;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .6s;pointer-events:none}
 #hp{width:120px;height:10px;background:#0006;border-radius:5px;overflow:hidden;margin-top:4px}#hp>i{display:block;height:100%;background:#4f4;width:100%}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0008;color:#fff;text-align:center;padding:16px}
-#menu h1{font-size:40px;margin:0 0 8px}#menu p{opacity:.9;line-height:1.6;margin:4px}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:16px;
+ background:radial-gradient(ellipse at center,#0000 35%,#000a 100%),linear-gradient(#0006,#0000 30%,#0000 70%,#0008)}
+#menu p{opacity:.9;line-height:1.6;margin:4px;font-size:13px;text-shadow:0 1px 3px #000}
+.eyebrow{font-family:Orbitron,system-ui,sans-serif;font-weight:600;letter-spacing:.5em;font-size:12px;color:#9fd8ff;opacity:0;animation:fade .8s .2s forwards}
+#menu h1{font-family:Orbitron,system-ui,sans-serif;font-weight:900;font-size:clamp(44px,11vw,112px);line-height:1;margin:10px 0 6px;letter-spacing:.06em;position:relative;
+ background:linear-gradient(180deg,#fff 0%,#dff3ff 42%,#5fb4ff 52%,#1b5fae 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 4px 0 #0b2c55) drop-shadow(0 0 24px #4ab3ff88);animation:slam .9s cubic-bezier(.2,1.4,.4,1) both}
+#menu h1 span{display:block;font-size:.26em;letter-spacing:.55em;margin:10px 0 0 .55em;white-space:nowrap;background:linear-gradient(90deg,#ffcf5c,#ff7a2f);-webkit-background-clip:text;background-clip:text}
+#menu h1::after{content:"";position:absolute;inset:-10% -20%;background:linear-gradient(100deg,#0000 40%,#fff9 50%,#0000 60%);mix-blend-mode:overlay;animation:sweep 3.2s 1s infinite}
+.tag{font-family:Orbitron,system-ui,sans-serif;font-size:13px;letter-spacing:.25em;color:#ffd27a;opacity:0;animation:fade .8s .7s forwards;margin-bottom:10px}
+@keyframes slam{0%{transform:scale(2.4) translateY(-30px);opacity:0;filter:blur(12px)}100%{transform:none;opacity:1}}
+@keyframes fade{to{opacity:1}}@keyframes sweep{0%{transform:translateX(-60%)}60%,100%{transform:translateX(60%)}}
+@keyframes pulse{50%{box-shadow:0 0 0 10px #ffb30000,0 0 30px #ffb300aa}}
+#banner{position:fixed;left:0;right:0;top:38%;text-align:center;font-family:Orbitron,system-ui,sans-serif;font-weight:900;font-size:clamp(28px,7vw,64px);letter-spacing:.15em;color:#fff;
+ text-shadow:0 0 18px #4ab3ff,0 3px 0 #0b2c55;pointer-events:none;opacity:0}
+#banner.on{animation:ban 2s ease-out}
+@keyframes ban{0%{opacity:0;transform:scaleX(3);letter-spacing:1em}15%{opacity:1;transform:none;letter-spacing:.15em}75%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
 #cloud{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
 #boss{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(70vw,520px);color:#fff;font-weight:800;text-align:center;text-shadow:0 1px 3px #000;pointer-events:none}
 #boss>div{height:10px;background:#0007;border-radius:5px;overflow:hidden;margin-top:4px}#boss i{display:block;height:100%;background:linear-gradient(90deg,#ff3b30,#ff9500);width:100%}
 #mbtn{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:84px;height:84px;border-radius:50%;border:3px solid #fff;background:#d32f2fcc;color:#fff;font-weight:800;font-size:14px;touch-action:none}
-#menu button{margin-top:18px;font-size:20px;padding:12px 36px;border:0;border-radius:30px;background:#ffb300;color:#000;font-weight:800}
+#menu button{margin:18px 0 12px;font-family:Orbitron,system-ui,sans-serif;font-size:20px;letter-spacing:.2em;padding:14px 44px;border:2px solid #fff;border-radius:4px;background:linear-gradient(#ffc53d,#ff8a00);color:#1a1000;font-weight:900;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);animation:pulse 1.6s infinite;cursor:pointer}
+#menu button:disabled{animation:none;opacity:.7}
+#menu button:focus-visible{outline:3px solid #9fd8ff;outline-offset:4px}
 </style></head><body>
 <div id="hud"><div>SCORE <span id="sc">0</span><div id="hp"><i></i></div><div id="lives" style="margin-top:4px">✈×5</div></div><div style="text-align:right"><span id="dist">0</span> m<br>🚀 <span id="ammo2">6</span></div></div>
 <div id="zone"></div><div id="cloud"></div><div id="boss" hidden><span id="bname"></span><div><i></i></div></div><button id="mbtn">🚀<br><span id="ammo">6</span></button>
-<div id="menu"><h1>✈ スカイストライク</h1>
-<p>海・渓谷・グランドキャニオン・ピラミッド・世界の名所をくぐり抜け、ボス2体を倒したら宇宙へ！</p>
+<div id="banner"></div>
+<div id="menu"><div class="eyebrow">ACE OF THE SKIES</div><h1>SKY STRIKE<span>FROM EARTH TO SPACE</span></h1>
+<div class="tag">WORLD WONDERS ・ 3 BOSSES ・ OUTER SPACE</div>
+<p id="last"></p><button id="go" disabled>LOADING…</button>
+<p>海・グランドキャニオン・ピラミッド・世界の名所をくぐり抜け、ボス2体を倒したら宇宙へ！</p>
 <p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
-<p id="last"></p><button id="go" disabled>読み込み中…</button></div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
@@ -32,7 +55,7 @@ const FOG=[180,800];S.fog=new THREE.Fog(0xb8dcf8,FOG[0],FOG[1]);S.background=new
 const hemi=new THREE.HemisphereLight(0xffffff,0x557744,.85);S.add(hemi);const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(50,100,30);S.add(sun);S.add(sun.target);
 function resize(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 const M=c=>new THREE.MeshLambertMaterial({color:c});
-const mat={moon:M(0x77777c),sand:M(0xd8b47a),canyon:M(0xb4643a),canyonFloor:M(0xa8724a),mall:M(0x4f8f40),water:new THREE.MeshBasicMaterial({color:0x2d6d96}),grass:M(0x4a8a3c),road:M(0x555555),field:M(0x5f9a48)};
+const mat={moon:M(0x77777c),sand:M(0xc49a5e),canyon:M(0xb4643a),canyonFloor:M(0xa8724a),mall:M(0x4f8f40),water:new THREE.MeshBasicMaterial({color:0x2d6d96}),grass:M(0x4a8a3c),road:M(0x555555),field:M(0x5f9a48)};
 const plane=new THREE.PlaneGeometry(1,1);
 const NOISE=`float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
@@ -41,7 +64,10 @@ const DETAIL={
  grass:`float n=fbm(vWP.xz*.015),d=ns(vWP.xz*.45);diffuseColor.rgb*=.62+.38*n+.1*d;
   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.25,1.12,.62),smoothstep(.55,.68,fbm(vWP.xz*.006+7.)));`,
  rock:`float n=fbm(vWP.xz*.07+vWP.y*.05),d=ns(vWP.xz*.9+vWP.y*.7);float st=sin(vWP.y*.9+n*6.)*.5+.5;diffuseColor.rgb*=.66+.45*n+.1*st+.1*d;`,
- sand:`float n=fbm(vWP.xz*.02);float rip=sin(vWP.x*.09+vWP.z*.03+n*9.)*.5+.5;diffuseColor.rgb*=.82+.22*n+.08*rip;`,
+ sand:`float n=fbm(vWP.xz*.012),m=fbm(vWP.xz*.05+3.);
+  float rip=sin(vWP.x*.35+vWP.z*.12+n*14.)*.5+.5,rip2=sin(vWP.x*1.3-vWP.z*.5+m*8.)*.5+.5;float grain=hs(floor(vWP.xz*6.));
+  vec3 c=diffuseColor.rgb*(.78+.3*n)*mix(vec3(1.06,.98,.9),vec3(.9,.86,.84),smoothstep(.4,.8,m));
+  c*=.9+.1*rip+.05*rip2+.05*grain;c=mix(c,c*vec3(.82,.74,.66),smoothstep(.6,.75,fbm(vWP.xz*.004+11.))*.6);diffuseColor.rgb=c;`,
  road:`float n=ns(vWP.xz*1.7)*.4+fbm(vWP.xz*.05)*.6;diffuseColor.rgb*=.78+.35*n;`,
  facade:`vec3 an=abs(vWN);diffuseColor.rgb*=.85+.22*fbm(vWP.xy*.25+vWP.z*.2);
   if(an.y<.5){float u=an.x>an.z?vWP.z:vWP.x;vec2 c=vec2(u/3.2,vWP.y/3.6),f=fract(c),id=floor(c);
@@ -181,7 +207,8 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  if(type==='sea'){water(seaGeo,seaMat,0);flat(mat.water,2400,0,-2.6);
   if(i>0){for(let k=0;k<3;k++){const r=rnd(18,45);peak('island',(Math.random()<.5?-1:1)*rnd(25,200),z0-rnd(0,SEG),r,rnd(8,26))}
    for(let k=0;k<3;k++)mtn((Math.random()<.5?-1:1)*rnd(14,120),z0-rnd(20,SEG-20),rnd(4,9),rnd(10,32));
-   for(let k=0;k<2;k++)deco('ship',rnd(-150,150),z0-rnd(0,SEG),rnd(1,1.6))}}
+   for(let k=0;k<2;k++)deco('ship',rnd(-150,150),z0-rnd(0,SEG),rnd(1,1.6));
+   if(kz===1||i===2){const x=(Math.random()<.5?-1:1)*rnd(45,70),z=z0-110;peak('island',x,z,26,5);land('liberty',x,z,10,Math.PI*1.1);obs.push({t:'p',x,z,hw:21,hd:21,h:96})}}}
  else if(type==='river'){water(riverGeo,riverMat,0);flat(mat.grass,2400,0,-.05);
   for(let z=10;z<SEG;z+=22){for(const s of[-1,1]){mtn(s*rnd(44,54),z0-z,rnd(13,20),rnd(40,80));
    if(Math.random()<.5)peak(Math.random()<.5?'hill':'mountain_r',s*rnd(90,200),z0-z-rnd(0,20),rnd(20,40),rnd(15,60))}}
@@ -205,7 +232,9 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  else if(type==='desert'){flat(mat.sand,2400,0);
   const xs=kz===1?[-95,0,95]:[(Math.random()<.5?-1:1)*rnd(50,120)];
   xs.forEach((x,k)=>{const sc=k===1?42:rnd(30,40),z=z0-rnd(60,150)-k*20;land('pyramid',x,z,sc,.1);obs.push({t:'p',x,z,hw:sc,hd:sc,h:sc*1.3})});
-  for(let k=0;k<6;k++)peak('rock',rnd(-200,200),z0-rnd(0,SEG),rnd(3,6),rnd(5,12))}
+  if(kz===1){land('sphinx',-35,z0-25,9,Math.PI);obs.push({t:'b',x:-35,z:z0-25,w:30,d:68,h:29})}
+  for(let k=0;k<10;k++){const r=rnd(30,80);put('dune',rnd(-260,260),0,z0-rnd(0,SEG),r*1.6,rnd(5,14),r,rnd(0,6))}
+  for(let k=0;k<5;k++)peak('rock',rnd(-200,200),z0-rnd(0,SEG),rnd(3,6),rnd(5,12))}
  else if(type==='space'){// 小惑星帯。宇宙ステーションの輪はくぐれる
   for(let k=0;k<22;k++){const x=rnd(-170,170),y=rnd(4,72),z=z0-rnd(0,SEG),r=rnd(3,13);put('asteroid',x,y,z,r,r,r,Math.random()*6);obs.push({t:'s',x,y,z,r:r*.9})}
   if(kz===1){const st=pick('station');st.scale.setScalar(6);st.position.set((Math.random()<.5?-1:1)*rnd(40,110),36,z0-100);st.rotation.set(Math.PI/2,0,rnd(-.4,.4));g.add(st);g.userData.spin=st}}
@@ -343,19 +372,28 @@ function safeX(y){const p=P.position;let best=p.x,bd=1e9;
  for(let x=-LIM_X;x<=LIM_X;x+=8){let ok=true;for(let dz=0;dz<320&&ok;dz+=10){const z=p.z-dz;for(const s of segs){for(const o of s.obs)if(Math.abs(o.z-z)<60&&hit(o,x,y,z,5)){ok=false;break}if(!ok)break}}
   if(ok&&Math.abs(x-p.x)<bd){bd=Math.abs(x-p.x);best=x}}return best}
 function respawn(){const p=P.position;p.y=ty=32;p.x=tx=safeX(32);hp=100;inv=3;eb.forEach(b=>S.remove(b.m));eb=[];P.visible=true}
-function over(){run=false;boom(P.position,6);P.visible=false;
- setTimeout(()=>{$('last').textContent=`SCORE ${score}　距離 ${Math.floor(-P.position.z)}m`;$('menu').style.display='flex'},900)}
-$('go').onclick=()=>{if(!MD.player)return;reset();P.visible=true;run=true;$('menu').style.display='none'};
+function over(){run=false;boom(P.position,6);P.visible=false;banner('GAME OVER');
+ setTimeout(()=>{$('last').textContent=`GAME OVER ─ SCORE ${score}　${Math.floor(-P.position.z)}m`;$('menu').style.display='flex';const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);P.visible=true;demoT=0},2200)}
+function banner(t){const b=$('banner');b.textContent=t;b.classList.remove('on');void b.offsetWidth;b.classList.add('on')}
+// オープニング：タイトルの裏で機体が飛び、カメラが周りを回る。スタートでカメラが後ろへ回り込む
+let demoT=0,introT=0;
+$('go').onclick=()=>{if(!MD.player)return;const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);P.visible=true;run=true;introT=1.8;inv=3;
+ $('menu').style.display='none';banner('MISSION START')};
 new THREE.GLTFLoader().load('models.glb',gl=>{gl.scene.children.forEach(o=>MD[o.name]=o);
+ const SANDM=/^(dune\d|sphinx_stone|sphinx_shade|pyr_stone)$/;
  const ROCK=/^(m_rock|m_grass2?|m_snow|mesa\d|mesa_top|sand|moon\d|moon_dark|asteroid)$/,seen=new Set();
  gl.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material;if(seen.has(m))return;seen.add(m);
-  if(ROCK.test(m.name))addDetail(m,'rock');else if(/^bld_._wall$/.test(m.name))addDetail(m,'facade');else if(m.name==='window')m.visible=false;
+  if(SANDM.test(m.name))addDetail(m,'sand');else if(ROCK.test(m.name))addDetail(m,'rock');else if(/^bld_._wall$/.test(m.name))addDetail(m,'facade');else if(m.name==='window')m.visible=false;
   else if(m.name==='cloud'){m.transparent=true;m.opacity=.42;m.depthWrite=false;m.emissive=new THREE.Color(0x9aa4b0);m.roughness=1}});
- S.remove(P);P=makePlane('player');S.add(P);reset();const g=$('go');g.disabled=false;g.textContent='START'},undefined,e=>{$('go').textContent='モデルを読み込めませんでした'});
+ S.remove(P);P=makePlane('player');S.add(P);reset();const g=$('go');g.disabled=false;g.textContent='START'},undefined,e=>{$('go').textContent='LOAD ERROR'});
 
 let last=performance.now();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value=now/1000;
  const p=P.position;
+ if(!run&&MD.player&&$('menu').style.display!=='none'){demoT+=dt;// タイトル画面のデモ飛行
+  p.z-=55*dt;p.x=Math.sin(demoT*.35)*35;p.y=34+Math.sin(demoT*.5)*6;P.rotation.z=-Math.cos(demoT*.35)*.5;P.rotation.x=Math.cos(demoT*.5)*.1;
+  while(nextZ>p.z-900)addSeg();while(segs.length&&segs[0].z1>p.z+60){S.remove(segs[0].g);segs.shift()}
+  const a=demoT*.22+.6;C.position.set(p.x+Math.sin(a)*26,p.y+4+Math.sin(demoT*.3)*3,p.z+Math.cos(a)*26);C.lookAt(p.x,p.y,p.z);}
  if(run){speed=Math.min(140,speed+dt*.8);
   if(deadT>0){deadT-=dt;if(deadT<=0)respawn()}
   const alive=deadT<=0;
@@ -374,8 +412,10 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   const cs=segs.find(s=>p.z<=s.z0&&p.z>s.z1);
   if(cs&&cs.zone!==curZone){curZone=cs.zone;if(!boss)showZone(ZONES[curZone][1])}
   // 地形との衝突
-  if(alive&&p.y<1.5&&(curZone<7||curZone===8))dmg(100);
-  if(alive)for(const s of segs)if(p.z<s.z0+40&&p.z>s.z1-40)for(const o of s.obs)if(Math.abs(o.z-p.z)<60&&hit(o,p.x,p.y,p.z,1.2)){dmg(100);break}
+  // 山やビルに当たってもダメージなし。ビルは突っ込むと折れる、地面すれすれでは持ち上がる
+  if(alive&&p.y<BOT&&(curZone<7||curZone===8)){p.y=BOT;ty=Math.max(ty,BOT)}
+  if(alive)for(const s of segs)if(p.z<s.z0+40&&p.z>s.z1-40)for(const o of s.obs)if(Math.abs(o.z-p.z)<60&&hit(o,p.x,p.y,p.z,1.2)){
+   if(o.bld&&!o.broken)breakBuilding(s,o,p.y);else if(Math.random()<dt*20)boom(p.clone().add(V(rnd(-2,2),rnd(-1,1),-3)),.8,0xb0a89a,3,.6);break}
   // 機銃
   fireCd-=dt;if(alive&&(keys.Space||auto&&touch)&&fireCd<=0){fireCd=.12;
    for(const sx of[-2.5,2.5]){const m=new THREE.Mesh(bGeo,bMat);m.position.set(p.x+sx,p.y,p.z-2);S.add(m);bullets.push({m,t:0})}}
@@ -444,7 +484,8 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   if(alive)P.visible=inv<=0||Math.floor(inv*20)%2===0;$('lives').textContent='✈×'+lives;
  }
  fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*f.grow));f.m.material.opacity=Math.max(0,1-f.t/f.life);if(f.t>f.life){S.remove(f.m);f.m.material.dispose();return false}return true});
- C.position.x+=(p.x-C.position.x)*Math.min(1,dt*8);C.position.y=p.y+5;C.position.z=p.z+16;C.lookAt(C.position.x*.5+p.x*.5,p.y+1,p.z-30);
+ if(run){if(introT>0){introT-=dt;const k=Math.min(1,dt*2.6);C.position.lerp(V(p.x,p.y+5,p.z+16),k);C.lookAt(p.x,p.y+1,p.z-30*(1-introT/1.8))}
+  else{C.position.x+=(p.x-C.position.x)*Math.min(1,dt*8);C.position.y=p.y+5;C.position.z=p.z+16;C.lookAt(C.position.x*.5+p.x*.5,p.y+1,p.z-30)}}
  sun.position.set(p.x+50,100,p.z+30);sun.target.position.copy(p);
  sky.position.copy(C.position);
  if(curZone>=7&&spaceT<1)spaceT=Math.min(1,spaceT+dt*.35);

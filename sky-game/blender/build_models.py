@@ -521,5 +521,44 @@ def lander():
     join(parts, 'lander')
 lander()
 
+# ---------- 自由の女神（台座つき。高さ約9.5）
+def liberty():
+    cu = mat('copper', (.36, .62, .52), .3, .55); st = mat('pedestal', (.78, .74, .66), 0, .85); gd = mat('torch_gold', (1, .75, .2), .8, .3)
+    parts = [box((0, 0, .5), (4.2, 4.2, 1), st), box((0, 0, 1.6), (3, 3, 1.2), st), box((0, 0, 2.8), (2.3, 2.3, 1.2), st), box((0, 0, 3.55), (2.5, 2.5, .3), st)]
+    # 衣：loft は y 方向に積むので、x軸まわりに90度回して立てる
+    robe = obj_from(loft([(0, .95, .95, 0), (1.2, .8, .8, 0), (2.6, .62, .55, 0), (3.2, .58, .5, 0), (3.6, .45, .4, 0), (3.9, .22, .22, 0)], 14), 'robe', cu)
+    robe.rotation_euler = (math.pi/2, 0, 0); robe.location = (0, 0, 3.7); parts.append(robe)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=10, radius=.32, location=(0, 0, 7.95)); h = bpy.context.active_object; h.data.materials.append(cu); parts.append(h)
+    for k in range(7):  # 冠のとげ
+        a = math.radians(-70 + k * 23.3)
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=.06, depth=.55, location=(.42*math.sin(a), -.42*math.cos(a), 8.25), rotation=(math.radians(-60)*math.cos(a), math.radians(60)*math.sin(a), 0))
+        c = bpy.context.active_object; c.data.materials.append(cu); parts.append(c)
+    parts.append(taper(.5, 0, .75, .1, 7.2, 9.0, .12, .1, cu))       # 掲げた右腕
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.16, depth=.4, location=(.77, .1, 9.15)); t = bpy.context.active_object; t.data.materials.append(cu); parts.append(t)
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=.18, depth=.45, location=(.77, .1, 9.55)); f = bpy.context.active_object; f.data.materials.append(gd); parts.append(f)
+    parts.append(taper(-.5, 0, -.6, -.25, 7.2, 6.3, .1, .09, cu))    # 左腕
+    parts.append(box((-.62, -.35, 6.4), (.12, .45, .7), cu))           # 銘板
+    for o in parts: shade_smooth(o, 45)
+    join(parts, 'liberty')
+liberty()
+
+# ---------- スフィンクス（横たわる獅子と人の頭。長さ約7・高さ約3.2、顔は +Y）
+def sphinx():
+    m = mat('sphinx_stone', (.82, .68, .45), 0, .95); d = mat('sphinx_shade', (.7, .56, .36), 0, .95); parts = []
+    parts.append(box((0, -.5, .2), (3.2, 7.6, .4), d))                                   # 岩盤の台座
+    body = obj_from(loft([(-3.6, .3, .3, 1.0), (-3, 1.1, .7, 1.0), (-1, 1.3, .9, 1.1), (.8, 1.25, 1.0, 1.25), (1.6, .9, .9, 1.4)], 14), 'body', m)
+    shade_smooth(body, 50); parts.append(body)
+    for s in (1, -1):  # 前足
+        parts.append(box((s*.7, 2.6, .55), (.55, 2.6, .5), m)); parts.append(box((s*.7, -2.6, .55), (.6, 1.4, .55), m))
+    parts.append(box((0, 1.75, 2.5), (1.05, .9, 1.3), m))                                 # 頭
+    parts.append(taper(0, 1.55, 0, 1.55, 1.8, 3.25, .95, .55, d))                         # 頭巾（ネメス）
+    for s in (1, -1): parts.append(box((s*.62, 1.75, 2.05), (.25, .6, 1.1), d))
+    parts.append(box((0, 2.22, 2.15), (.25, .1, .35), d))                                 # 鼻・ひげ
+    join(parts, 'sphinx')
+sphinx()
+
+# ---------- 砂丘（なだらかな砂の丘）
+dome('dune', [('dune1', (.86, .7, .45)), ('dune2', (.9, .76, .5)), ('dune3', (.94, .82, .58))], noise=.06)
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

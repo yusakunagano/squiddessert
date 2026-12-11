@@ -255,6 +255,10 @@ const pG=[-1,1].map(s=>{const g=new R.Group();const gl=makeGlove(0x0b3fb8,.78);g
  const fa=new R.Mesh(FORE_G,pskin);camera.add(fa);const up=new R.Mesh(UPPER_G,pskin);camera.add(up);
  const elb=blob(.05,pskin,1,1,1);camera.add(elb);
  camera.add(g);return{g,s,fa,up,elb,t:0,type:null,pos:new R.Vector3(),rot:0,ek:0}});
+const selfM=new R.MeshPhysicalMaterial({color:0x8e5a3a,roughness:.5,transparent:true,opacity:.32,depthWrite:false});
+const selfBody=new R.Group();camera.add(selfBody);selfBody.position.set(0,-.86,-.44);selfBody.rotation.x=-.3;
+{const t=new R.Mesh(torsoMesh.geometry,selfM);t.scale.setScalar(.95);selfBody.add(t);[-1,1].forEach(x=>{const d=blob(.09,selfM,1.1,1,1);d.position.set(x*.33,.6,0);selfBody.add(d)});
+ const tr=new R.Mesh(new R.CylinderGeometry(.3,.29,.16,40),new R.MeshPhysicalMaterial({color:0x1030a0,roughness:.3,transparent:true,opacity:.3,depthWrite:false}));tr.scale.set(1.2,1,.8);tr.position.y=-.06;selfBody.add(tr)}
 // rest poses (camera space): lead left forward, rear right by chin
 const REST=[new R.Vector3(-.2,-.25,-.5),new R.Vector3(.23,-.29,-.42)];
 const GUARD=[new R.Vector3(-.09,-.08,-.36),new R.Vector3(.1,-.09,-.32)];
@@ -357,7 +361,7 @@ document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k,d=b.dat
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);}
 
 $('start').onclick=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();startMatch()};
-function startMatch(){Object.assign(S,{php:100,ohp:100,st:100,round:1,time:60,combo:0,oppKD:0,px:0,pz:0});applyOpp();Object.assign(O,{x:0,st:100,bz:-.02,z:-.02,bodyHits:0});startRound()}
+function startMatch(){Object.assign(S,{php:100,ohp:100,st:100,round:1,time:60,combo:0,oppKD:0,px:0,pz:0,corner:0,ret:0,hist:[],dh:[]});applyOpp();Object.assign(O,{x:0,st:100,bz:-.02,z:-.02,bodyHits:0,state:'idle',t:0,stun:0,hitT:0,svx:0,svz:0,sway:0,sx:0,guard:0});opp.rotation.set(0,0,0);opp.position.set(0,0,-.02);rig.position.y=0;head.rotation.x=0;oArms.forEach(a=>{a.cur.set(-a.side*.2,.09,.4);placeArm(a,a.cur)});startRound()}
 function startRound(){if(S.round===1&&!S.introShown){S.introShown=true;endScreen('Lv.'+S.level+' VS',`<b style="font-size:22px">${OP.name}</b><br>${OP.r.t}`,'ファイト！',startRound);return}S.introShown=false;S.running=true;S.time=60;Object.assign(O,{state:'idle',t:0,next:1.5,stun:0,st:Math.max(O.st,70)});$('msg').style.display='none';bell();excite=1;hud()}
 function endScreen(title,txt,btn,fn){S.running=false;const m=$('msg');m.style.display='flex';m.innerHTML=`<h1>${title}</h1><p>${txt}</p><button>${btn}</button>`;m.querySelector('button').onclick=fn}
 
@@ -375,8 +379,8 @@ function oppAI(dt){
   O.next-=dt*diff;O.guard=Math.max(0,O.guard-dt);
   if(O.guard<=0&&Math.random()<dt*(3+S.combo*1.2)*(OP?OP.grd:1)){O.guard=1+Math.random()*1.2;O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
   if(O.sway===0&&Math.random()<dt*.25*diff){O.sway=Math.random()<.5?-1:1;O.swayT=.4}
-  if(Math.abs(O.svz||0)<.15&&Math.random()<dt*1.7*(OP?OP.agg:1)){const gap=1.1+S.pz-O.bz,r=Math.random();O.svz=r<.12?-3.2:r<.22?3:(gap>1.25?1:gap<.9?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*1.1);O.stepT=tt}
-  if(Math.abs(O.svx||0)<.2&&Math.random()<dt*.45*(OP?OP.agg:1)){O.svx=(Math.random()<.5?-1:1)*(1.6+Math.random()*.8)}
+  if(Math.abs(O.svz||0)<.15&&Math.random()<dt*2*Math.max(1,OP?OP.agg:1)){const gap=1.1+S.pz-O.bz,r=Math.random();O.svz=r<.12?-3.2:r<.22?3:(gap>1.25?1:gap<.9?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*1.1);O.stepT=tt}
+  if(Math.abs(O.svx||0)<.2&&Math.random()<dt*.7*Math.max(1,OP?OP.agg:1)){O.svx=(Math.random()<.5?-1:1)*(1.6+Math.random()*.8)}
   if(O.next<=0&&Math.abs(S.px-O.x)<.6&&1.1+S.pz-O.z<1.35){const W=OP?OP.w:{jab:.34,straight:.26,hook:.22,upper:.18};let r=Math.random(),k='jab';for(const q in W){r-=W[q];if(r<0){k=q;break}}O.kind=k;if(KINDS[k].jp)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));O.state='windup';O.t=0;O.guard=0;if(Math.random()<.6){O.svz=1.6;O.stepT=tt}}
  }else if(O.state==='windup'){if(O.t>KINDS[O.kind].wind/diff){O.state='punch';O.t=0;O.resolved=false}}
  else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0;if(O.kind==='jab'&&Math.random()<.6){O.svz=-2.4;O.stepT=tt}}}
@@ -451,7 +455,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  S.upY=upY;S.twist+=((st*-.09+(pG[0].type==='jab'?.02:0)+(hkT?hkT.s*.18*hw:0))-S.twist)*lerpK(20,dt);
  const foot=Math.abs(Math.sin(tt*4.6))*.04,fz=Math.sin(tt*2.3)*.06+Math.sin(tt*.9)*.06,weave=Math.sin(tt*2.3+.8)*.05+Math.sin(tt*1.1)*.03;S.rock=Math.sin(tt*2.3+.8)*.03;
  const cx=S.px+dx+weave,cy=1.68+(S.upY||0)+foot+bob*.5-(S.guard?.05:0)-Math.abs(dx)*.3-S.lowAmt*.28;
- camera.position.set(cx+(Math.random()-.5)*shake*.7,cy+(Math.random()-.5)*shake*.7,1.1+S.pz+fz-st*.1-(pG[0].type||pG[1].type?.05:0));
+ camera.position.set(cx+(Math.random()-.5)*shake*.7,cy+(Math.random()-.5)*shake*.7,1.04+S.pz+fz-st*.1-(pG[0].type||pG[1].type?.05:0));
  camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.58-S.lowAmt*.5,(O.z||0)-.6);S.kY=(S.kY||0)*Math.exp(-dt*6);S.kP=(S.kP||0)*Math.exp(-dt*6);camera.rotateY(S.twist+S.kY);camera.rotateX(S.kP);camera.rotateZ((S.rock||0)-dx*.7-S.kY*.5+(Math.random()-.5)*shake*.15-(S.vx||0)*.035);{const sp=tt-(S.stepT||-9);if(sp<.25)camera.position.y-=Math.sin(sp/.25*Math.PI)*.035}
  // player gloves (smoothed)
  pG.forEach((g,i)=>{const base=(S.guard?GUARD[i]:REST[i]).clone();base.y+=Math.sin(tt*3+i)*.008;let rz=0,rx=0;

@@ -560,5 +560,125 @@ sphinx()
 # ---------- 砂丘（なだらかな砂の丘）
 dome('dune', [('dune1', (.86, .7, .45)), ('dune2', (.9, .76, .5)), ('dune3', (.94, .82, .58))], noise=.06)
 
+# ---------- 富士山（裾野の広いなだらかな円錐、雪の冠。半径1・高さ1）
+def fuji():
+    bm = bmesh.new(); seg = 40; rings = 16; verts = []
+    for j in range(rings + 1):
+        t = j / rings; z = t
+        r = (1 - t) ** 1.9 * .93 + .07 * (1 - t)   # 凹んだ稜線
+        if j == rings: r = .06; z = .985          # 火口の縁
+        ring = [bm.verts.new(((r * (1 + random.uniform(-.015, .015))) * math.cos(2*math.pi*i/seg), (r * (1 + random.uniform(-.015, .015))) * math.sin(2*math.pi*i/seg), z)) for i in range(seg)]
+        verts.append(ring)
+    for a, b in zip(verts, verts[1:]):
+        for i in range(seg): bm.faces.new((a[i], a[(i+1)%seg], b[(i+1)%seg], b[i]))
+    cr = [bm.verts.new((.045*math.cos(2*math.pi*i/seg), .045*math.sin(2*math.pi*i/seg), .95)) for i in range(seg)]
+    for i in range(seg): bm.faces.new((verts[-1][i], verts[-1][(i+1)%seg], cr[(i+1)%seg], cr[i]))
+    bm.faces.new(cr[::-1])
+    o = obj_from(bm, 'fuji')
+    for n, c in (('fuji_base', (.22, .34, .2)), ('fuji_rock', (.42, .37, .33)), ('m_snow', (.95, .97, 1))): o.data.materials.append(mat(n, c, 0, .9))
+    for pl in o.data.polygons:
+        z = pl.center.z + random.uniform(-.04, .04) * (1 if .5 < pl.center.z < .7 else 0)
+        pl.material_index = 2 if z > .58 + .05 * math.sin(math.atan2(pl.center.y, pl.center.x) * 7) else (1 if z > .2 else 0)
+    shade_smooth(o, 30)
+fuji()
+
+# ---------- 万里の長城（長さ1区間の壁と見張り台）
+def great_wall():
+    st, dk = mat('wall_stone', (.62, .58, .5), 0, .9), mat('wall_dark', (.48, .45, .4), 0, .95)
+    parts = [box((0, 0, .5), (.7, 1.02, 1), st), box((0, 0, 1.0), (.62, 1.02, .04), dk)]
+    for s in (1, -1):
+        for k in range(4): parts.append(box((s*.32, -.375 + k*.25, 1.12), (.06, .13, .2), st))   # 凸凹の胸壁
+    join(parts, 'wall_seg')
+    parts = [box((0, 0, .8), (1.3, 1.3, 1.6), st), box((0, 0, 1.62), (1.4, 1.4, .06), dk)]
+    for s in (1, -1):
+        for k in range(3):
+            parts.append(box((s*.66, -.45 + k*.45, 1.75), (.08, .22, .22), st)); parts.append(box((-.45 + k*.45, s*.66, 1.75), (.22, .08, .22), st))
+        parts.append(box((s*.66, 0, 1.15), (.04, .3, .35), mat('wall_window', (.1, .08, .06))))
+    join(parts, 'watchtower')
+great_wall()
+
+# ---------- UFO（小型。直径約4）
+def ufo():
+    hull, glow, dome_m = mat('ufo_hull', (.7, .72, .78), .85, .25), mat('ufo_glow', (.2, 1, .7), emit=(.2, 1, .7)), mat('ufo_dome', (.4, .9, 1), .2, .1)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=10, radius=2); d = bpy.context.active_object; d.scale.z = .28; d.data.materials.append(hull)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=.85, location=(0, 0, .35)); t = bpy.context.active_object; t.scale.z = .75; t.data.materials.append(dome_m)
+    bpy.ops.mesh.primitive_torus_add(major_radius=1.75, minor_radius=.1, major_segments=24, minor_segments=6); g = bpy.context.active_object; g.data.materials.append(glow)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=.6, depth=.2, location=(0, 0, -.55)); b = bpy.context.active_object; b.data.materials.append(glow)
+    o = join([d, t, g, b], 'ufo'); shade_smooth(o, 50)
+ufo()
+
+# ---------- ボス4：UFO母船（直径約44）
+def ufo_mother():
+    hull, dark, glow, core = mat('ufo_hull', (.7, .72, .78)), mat('ufom_dark', (.25, .27, .32), .8, .3), mat('ufo_glow', (.2, 1, .7)), mat('ufom_core', (1, .3, .9), emit=(1, .3, .9))
+    parts = []
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=16, radius=22); d = bpy.context.active_object; d.scale.z = .2; d.data.materials.append(hull); parts.append(d)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=16, depth=2.5, location=(0, 0, -3)); c = bpy.context.active_object; c.data.materials.append(dark); parts.append(c)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=8, location=(0, 0, 3)); t = bpy.context.active_object; t.scale.z = .7; t.data.materials.append(mat('ufo_dome', (.4, .9, 1))); parts.append(t)
+    for k in range(16):
+        a = k * math.pi * 2 / 16
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=1.1, location=(19*math.cos(a), 19*math.sin(a), -.8)); l = bpy.context.active_object; l.data.materials.append(glow); parts.append(l)
+    for k in range(4):  # 4方向の砲台
+        a = k * math.pi / 2 + math.pi / 4
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=2.4, location=(11*math.cos(a), 11*math.sin(a), -4.3)); g = bpy.context.active_object; g.scale.z = .6; g.data.materials.append(dark); parts.append(g)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=4, location=(0, 0, -4.5)); e = bpy.context.active_object; e.data.materials.append(core); parts.append(e)
+    o = join(parts, 'ufo_mother'); shade_smooth(o, 45)
+ufo_mother()
+
+# ---------- ボス5：宇宙戦艦（全長約52。機首 +Y）
+def dreadnought():
+    hull, dark, glow, red = mat('dn_hull', (.55, .58, .64), .7, .35), mat('dn_dark', (.2, .22, .26), .8, .3), mat('b3_line', (.2, .9, 1)), mat('boss_core', (1, .15, .1))
+    parts = []
+    body = obj_from(loft([(26, .3, .3, 0), (20, 3, 1.6, 0), (8, 6, 3.2, 0), (-14, 6.5, 3.5, .3), (-22, 5.5, 3, .5), (-25, 4, 2.4, .5)], 8), 'dnb', hull); parts.append(body)
+    for s in (1, -1):
+        parts.append(box((s*8, -4, -.5), (4, 26, 3), dark))                                         # 側面の張り出し
+        for y in (6, -2, -10):
+            parts.append(box((s*8, y, 1.4), (2.4, 2.4, 1), hull))
+            for dx in (-.5, .5): parts.append(box((s*8 + dx, y + 2.2, 1.6), (.3, 3.2, .3), dark))    # 砲身
+        for y in (-25.5,):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=2.2, depth=3, location=(s*5, y, 0), rotation=(math.pi/2, 0, 0)); e = bpy.context.active_object; e.data.materials.append(dark); parts.append(e)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=1.7, depth=.4, location=(s*5, y - 1.6, 0), rotation=(math.pi/2, 0, 0)); g = bpy.context.active_object; g.data.materials.append(glow); parts.append(g)
+    parts.append(box((0, -8, 5.5), (4, 7, 4), hull)); parts.append(box((0, -6.2, 7.6), (4.2, 1, .7), mat('canopy', (.25, .55, .8))))   # 艦橋
+    parts.append(box((0, -9, 9), (.4, .4, 3), dark))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=2.2, location=(0, 18, -1.2)); c = bpy.context.active_object; c.data.materials.append(red); parts.append(c)
+    join(parts, 'dreadnought')
+dreadnought()
+
+# ---------- スペースシャトル（オービター。機首 +Y、全長約4）と打ち上げ時の姿（外部タンク＋ブースター）
+def orbiter(name):
+    w, blk = mat('shuttle_white', (.95, .95, .95), .1, .5), mat('shuttle_black', (.08, .08, .09), .2, .6)
+    body = obj_from(loft([(2, .02, .02, -.05), (1.6, .3, .28, 0), (1, .42, .4, .05), (-1.6, .45, .42, .05), (-1.9, .4, .38, .05)], 12), 'ob', w); shade_smooth(body)
+    parts = [body]
+    for o in wing(1.25, 2.2, .35, 1.6, .1, .7, -.25): o.data.materials.append(w); parts.append(o)
+    v = wing(1.0, .9, .35, .55, .08, -1.0, .3, mirror=False)[0]; v.rotation_euler = (0, math.radians(-90), 0); v.data.materials.append(w); parts.append(v)
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=.06, depth=.4, location=(0, 1.85, -.04), rotation=(-math.pi/2, 0, 0)); n = bpy.context.active_object; n.data.materials.append(blk); parts.append(n)
+    parts.append(box((0, 1.4, .3), (.5, .3, .08), blk))
+    for x in (-.18, .18, 0):
+        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=.15, radius2=.08, depth=.3, location=(x, -2.0, .15 if x == 0 else -.05), rotation=(math.pi/2, 0, 0)); e = bpy.context.active_object; e.data.materials.append(blk); parts.append(e)
+    return join(parts, name)
+orbiter('shuttle')
+def shuttle_stack():
+    o = orbiter('stk_orb'); o.location = (0, 0, .95); bpy.ops.object.transform_apply(location=True)
+    tank = obj_from(loft([(2.6, .05, .05, 0), (1.9, .45, .45, 0), (1.4, .6, .6, 0), (-2.2, .6, .6, 0)], 16), 'et', mat('tank_orange', (.85, .45, .15), 0, .8)); shade_smooth(tank)
+    parts = [o, tank]
+    for s in (1, -1):
+        b = obj_from(loft([(2.2, .05, .05, 0), (1.8, .22, .22, 0), (-2.1, .22, .22, 0), (-2.4, .3, .3, 0)], 12), 'srb', mat('shuttle_white', (.95, .95, .95))); b.location = (s*.85, 0, 0); shade_smooth(b); parts.append(b)
+    j = join(parts, 'shuttle_stack')
+shuttle_stack()
+
+# ---------- 強化ミサイルと、その補給アイテム（金色）
+def smissile():
+    g, r = mat('smissile_gold', (1, .78, .2), .9, .25), mat('hull_red', (.6, .12, .1))
+    b = obj_from(loft([(1.3, .02, .02, 0), (1, .17, .17, 0), (-1.1, .17, .17, 0), (-1.25, .14, .14, 0)], 12), 'smb', g); shade_smooth(b)
+    parts = [b]
+    for a in range(4):
+        parts.append(box((0, -1, 0), (.7, .4, .04), r, rot=(0, a * math.pi / 2, 0)))
+        parts.append(box((0, .5, 0), (.4, .25, .03), r, rot=(0, a * math.pi / 2 + math.pi/4, 0)))
+    bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=.14, depth=.9, location=(0, -1.7, 0), rotation=(-math.pi/2, 0, 0)); f = bpy.context.active_object; f.data.materials.append(mat('flame', (1, .5, .1))); parts.append(f)
+    join(parts, 'smissile')
+    bpy.ops.mesh.primitive_torus_add(major_radius=1.3, minor_radius=.17, major_segments=24, minor_segments=8, rotation=(math.pi/2, 0, 0)); t = bpy.context.active_object; t.data.materials.append(mat('spick_ring', (1, .7, .1), emit=(1, .6, .1)))
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.55); c = bpy.context.active_object; c.data.materials.append(g)
+    join([t, c], 'pickup_s')
+smissile()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

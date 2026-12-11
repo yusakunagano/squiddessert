@@ -866,5 +866,30 @@ def lastboss():
     join(parts, 'lastboss')
 lastboss()
 
+# ================= 巨大戦艦ボス（海に浮かぶ。機首 +Y、全長約60） =================
+def battleship():
+    hull, deck, red, gun, dark, win = mat('bs_hull', (.42, .45, .5), .5, .45), mat('bs_deck', (.55, .45, .32), 0, .8), mat('bs_red', (.55, .12, .1), 0, .7), mat('bs_gun', (.3, .32, .36), .6, .4), mat('lb_dark', (.12, .16, .24)), mat('bs_light', (1, .8, .3), emit=(1, .7, .2))
+    parts = []
+    h = obj_from(loft([(31, .3, 2.4, .6), (26, 3.2, 2.6, .3), (14, 5.2, 2.8, 0), (-14, 5.2, 2.8, 0), (-26, 4.2, 2.6, .1), (-30, 3, 2.4, .3)], 20), 'hull', hull); shade_smooth(h, 35); parts.append(h)
+    parts.append(box((0, -1, -1.6), (9.6, 54, 1.2), red))
+    parts.append(box((0, -1, 1.6), (9.4, 52, .3), deck))
+    parts += [box((0, -2, 3.5), (6, 14, 3.6), hull), box((0, -1, 6.5), (4.4, 8, 2.6), hull), box((0, 0, 9.2), (3, 4.5, 2.8), hull), box((0, .4, 9.6), (3.1, .2, .5), win)]
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=.25, depth=6, location=(0, 0, 13.5)); m_ = bpy.context.active_object; m_.data.materials.append(dark); parts.append(m_)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=14, radius=1.6, depth=5, location=(0, -8, 7)); f = bpy.context.active_object; f.scale.y = 1.4; f.rotation_euler.x = .15; f.data.materials.append(hull); parts.append(f)
+    def turret(y, rev, n=3, sc=1.0):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=2.2*sc, depth=1.6*sc, location=(0, y, 2.6)); t = bpy.context.active_object; t.data.materials.append(gun); parts.append(t)
+        parts.append(box((0, y, 3.4*sc/1.0), (3.6*sc, 3.2*sc, 1.4*sc), gun))
+        for k in range(n):
+            x = (k - (n-1)/2) * .9*sc; d = 1 if not rev else -1
+            bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=.22*sc, depth=6*sc, location=(x, y + d*4.2*sc, 3.5), rotation=(math.pi/2 - d*.08, 0, 0)); b = bpy.context.active_object; b.data.materials.append(dark); parts.append(b)
+    turret(18, False); turret(11.5, False, 3, .9); turret(-16, True); turret(-22.5, True, 3, .85)
+    for s in (1, -1):  # 副砲・機銃・ミサイル発射筒
+        for y in (6, 1, -4, -9):
+            parts.append(box((s*4.3, y, 2.4), (1.2, 1.4, .8), gun))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.12, depth=2.4, location=(s*5.3, y, 2.5), rotation=(0, math.pi/2, 0)); b = bpy.context.active_object; b.data.materials.append(dark); parts.append(b)
+        for y in (-26, -24): parts.append(box((s*2.2, y, 2.4), (1.4, 1.4, 1.2), red))
+    join(parts, 'battleship')
+battleship()
+
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True)
 print('exported', out)

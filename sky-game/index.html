@@ -10,6 +10,12 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 #hud{position:fixed;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;color:#fff;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;font-size:16px}
 #zone{position:fixed;top:40px;width:100%;text-align:center;color:#fff;font-size:22px;font-weight:800;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .6s;pointer-events:none}
 #hp{width:120px;height:10px;background:#0006;border-radius:5px;overflow:hidden;margin-top:4px}#hp>i{display:block;height:100%;background:#4f4;width:100%}
+#ending{position:fixed;inset:0;z-index:20;overflow:hidden;color:#fff;text-align:center;background:radial-gradient(#0a1838cc,#000e);font-family:system-ui,sans-serif}
+#ending .roll{position:absolute;left:0;right:0;top:100%;padding:0 16px;animation:roll 26s linear forwards}
+#ending h2{font-family:Orbitron,system-ui,sans-serif;font-size:clamp(28px,7vw,60px);margin:30px 0;background:linear-gradient(#fff,#ffcf5c);-webkit-background-clip:text;background-clip:text;color:transparent}
+#ending h3{font-family:Orbitron,system-ui,sans-serif;letter-spacing:.3em;margin:60px 0 14px;color:#ffcf5c}#ending p{font-size:16px;margin:12px 0;opacity:.92}
+#ending button{position:absolute;right:16px;bottom:16px;font-family:Orbitron,system-ui,sans-serif;padding:10px 26px;border:2px solid #fff;background:#ff8a00;color:#1a1000;font-weight:900;cursor:pointer}
+@keyframes roll{to{transform:translateY(calc(-100% - 75vh))}}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:16px;
  background:radial-gradient(ellipse at center,#0000 35%,#000a 100%),linear-gradient(#0006,#0000 30%,#0000 70%,#0008)}
 #menu p{opacity:.9;line-height:1.6;margin:4px;font-size:13px;text-shadow:0 1px 3px #000}
@@ -39,8 +45,12 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 <div id="hud"><div>SCORE <span id="sc">0</span><div id="hp"><i></i></div><div id="lives" style="margin-top:4px">✈×5</div></div><div style="text-align:right"><span id="dist">0</span> m<br>🚀 <span id="ammo2">6</span>　💥 <span id="sammo2">1</span></div></div>
 <div id="zone"></div><div id="cloud"></div><div id="boss" hidden><span id="bname"></span><div><i></i></div></div><button id="mbtn">🚀<br><span id="ammo">6</span></button><button id="sbtn">💥<br><span id="sammo">1</span></button>
 <div id="banner"></div>
+<div id="ending" hidden><div class="roll"><div class="eyebrow">MISSION COMPLETE</div><h2>SKY STRIKE</h2>
+<p>海をこえ、山をこえ、雲の上へ。</p><p>宇宙の果てで敵の艦隊をしずめ、</p><p>北極の空で氷の巨神をたおした。</p><p>地球に、ふたたび青い空がもどった。</p>
+<h3>STAFF</h3><p>PILOT ─ YOU</p><p>3D MODELS ─ Blender</p><p>ENGINE ─ three.js</p><p>DIRECTOR ─ YOU &amp; Claude</p>
+<h3 id="escore"></h3><h2>THANK YOU FOR PLAYING</h2></div><button id="eback">TITLE</button></div>
 <div id="menu"><div class="eyebrow">ACE OF THE SKIES</div><h1>SKY STRIKE<span>FROM EARTH TO SPACE</span></h1>
-<div class="tag">WORLD WONDERS ・ ABOVE THE CLOUDS ・ OUTER SPACE ・ ARCTIC</div>
+<div class="tag">WORLD WONDERS ・ ABOVE THE CLOUDS ・ OUTER SPACE ・ ARCTIC ・ 7 BOSSES</div>
 <p id="last"></p><button id="go" disabled>LOADING…</button>
 <p>富士山・万里の長城・ピラミッド…世界の名所を飛び抜け、ボス2体を倒したら宇宙へ！ボスは全5体</p>
 <p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル・Cで強化ミサイル<br>宇宙ではレーザービーム<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
@@ -151,7 +161,7 @@ const halo=new THREE.Mesh(new THREE.RingGeometry(58,96,96),new THREE.ShaderMater
  fragmentShader:`uniform float op;varying vec2 vP;void main(){float r=length(vP);float g=exp(-pow((r-62.)/4.,2.))*1.4+exp(-(r-62.)/12.)*.35;gl_FragColor=vec4(vec3(1.,.8,.55)*g,op*clamp(g,0.,1.));}`}));
 bh.add(halo);const hole=new THREE.Mesh(new THREE.SphereGeometry(58,32,16),new THREE.MeshBasicMaterial({color:0,fog:false}));hole.renderOrder=1;bh.add(hole);
 let earthT=0,bhT=0;const TMPC=new THREE.Color();
-const SKYC=new THREE.Color(0xb8dcf8),SPC=new THREE.Color(0x03040c);let stageAt=[0,null,null,null],spaceT=0,aurT=0,laserT=0;
+const SKYC=new THREE.Color(0xb8dcf8),SPC=new THREE.Color(0x03040c);let seaMode=false,stageAt=[0,null,null,null],spaceT=0,aurT=0,laserT=0;
 // ---- 雲：ぼかした板（常にカメラを向く）を何枚も重ねる。近づくと透けて突き抜けられる
 const cloudGeo=new THREE.PlaneGeometry(1,1);
 const cloudMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:WU.time,fogColor:WU.fogColor,fogNear:WU.fogNear,fogFar:WU.fogFar,sunDir:WU.sunDir},
@@ -210,7 +220,7 @@ const EARTH=[0,1,2,3,4,5,12,6];
 function stageOf(i){let st=0;for(let k=1;k<4;k++)if(stageAt[k]!==null&&i>=stageAt[k])st=k;return st}
 function zoneOf(i){const st=stageOf(i),r=i-stageAt[st];return st===1?10:st===2?7+Math.floor(r/3)%3:st===3?11:r<3?0:EARTH[Math.floor((r-3)/3)%EARTH.length]}
 const PROF={fuji:'fuji',mountain:'cone',rock:'cone',mountain_r:'round',hill:'dome',mesa:'mesa',island:'dome',ice_peak:'cone'};
-function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=[],clouds=[],cbat=[],zi=zoneOf(i),type=ZONES[zi][0],st_=stageOf(i),kz=((i-(st_?stageAt[st_]:3))%3+3)%3,batch={};
+function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=[],clouds=[],cbat=[],zi=seaMode&&stageOf(i)===0?0:zoneOf(i),type=ZONES[zi][0],st_=stageOf(i),kz=((i-(st_?stageAt[st_]:3))%3+3)%3,batch={};
  const put=(n,x,y,z,sx,sy,sz,ry=0)=>{const L=batch[n]=batch[n]||[];L.push(new THREE.Matrix4().compose(V(x,y,z),new THREE.Quaternion().setFromAxisAngle(V(0,1,0),ry),V(sx,sy,sz)));return L.length-1};
  const flat=(m,w,x,y=0)=>{const p=new THREE.Mesh(plane,m);p.rotation.x=-Math.PI/2;p.scale.set(w,SEG,1);p.position.set(x,y,zc);g.add(p)};
  const water=(geo,m,x)=>{const w=new THREE.Mesh(geo,m);w.position.set(x,0,zc);w.frustumCulled=false;g.add(w)};
@@ -228,7 +238,7 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
   if(i>0){for(let k=0;k<3;k++){const r=rnd(18,45);peak('island',(Math.random()<.5?-1:1)*rnd(25,200),z0-rnd(0,SEG),r,rnd(8,26))}
    for(let k=0;k<3;k++)mtn((Math.random()<.5?-1:1)*rnd(14,120),z0-rnd(20,SEG-20),rnd(4,9),rnd(10,32));
    for(let k=0;k<2;k++)deco('ship',rnd(-150,150),z0-rnd(0,SEG),rnd(1,1.6));
-   if(kz===1||i===2){const x=(Math.random()<.5?-1:1)*rnd(45,70),z=z0-110;peak('island',x,z,26,5);land('liberty',x,z,10,Math.PI*1.1);obs.push({t:'p',x,z,hw:21,hd:21,h:96})}}}
+   if(kz===1&&!seaMode){const x=(Math.random()<.5?-1:1)*rnd(45,70),z=z0-110;peak('island',x,z,26,5);land('liberty',x,z,10,Math.PI*1.1);obs.push({t:'p',x,z,hw:21,hd:21,h:96})}}}
  else if(type==='river'){water(riverGeo,riverMat,0);flat(mat.grass,2400,0,-.05);
   for(let z=10;z<SEG;z+=22){for(const s of[-1,1]){mtn(s*rnd(44,54),z0-z,rnd(13,20),rnd(40,80));
    if(Math.random()<.5)peak(Math.random()<.5?'hill':'mountain_r',s*rnd(90,200),z0-z-rnd(0,20),rnd(20,40),rnd(15,60))}}
@@ -345,7 +355,7 @@ const beam=new THREE.Group();for(const a of[0,Math.PI/2]){const pl=new THREE.Mes
 beam.visible=false;S.add(beam);
 // ---- エフェクト・弾
 let bullets=[],eb=[],enemies=[],fx=[],missiles=[],boss=null;
-const bGeo=new THREE.BoxGeometry(.3,.3,3),bMat=new THREE.MeshBasicMaterial({color:0xffee55}),ebMat=new THREE.MeshBasicMaterial({color:0xff3355}),orbMat=new THREE.MeshBasicMaterial({color:0xd04cff}),sph=new THREE.SphereGeometry(1,8,6);
+const bGeo=new THREE.BoxGeometry(.3,.3,3),bMat=new THREE.MeshBasicMaterial({color:0xffee55}),ebMat=new THREE.MeshBasicMaterial({color:0xff4422,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}),orbMat=new THREE.MeshBasicMaterial({color:0xc040ff,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}),ebCore=new THREE.MeshBasicMaterial({color:0xfff2c0}),orbCore=new THREE.MeshBasicMaterial({color:0xffd8ff}),coneG=new THREE.ConeGeometry(1,1,8,1,true).translate(0,.5,0),sph=new THREE.SphereGeometry(1,8,6);
 function boom(p,s=1,c=0xff8822,grow=6,life=.5){const m=new THREE.Mesh(sph,new THREE.MeshBasicMaterial({color:c,transparent:true,depthWrite:false}));m.position.copy(p);S.add(m);fx.push({m,t:0,s,grow,life})}
 // 敵の種類: jet=戦闘機 / heli=攻撃ヘリ / bomber=大型爆撃機
 const ETYPES={jet:{hp:2,r:3.5,pts:100,scale:.85},heli:{hp:6,r:4.5,pts:300,scale:1.1},bomber:{hp:30,r:12,pts:1500,scale:1.6},ufo:{hp:4,r:5,pts:400,scale:1.7}};
@@ -360,7 +370,10 @@ function spawnEnemy(kind){const t=ETYPES[kind],g=new THREE.Group(),m=pick(kind==
  enemies.push({m:g,kind,hp:t.hp,max:t.hp,r:t.r,pts:t.pts,rotor,ph:Math.random()*6,cd:1+Math.random()*2,dist:350,life:0})}
 function enemyShoot(from,to,spd,spread=0,home=0){const v=V().subVectors(to,from).normalize();
  if(spread)v.applyAxisAngle(V(0,1,0),spread);v.multiplyScalar(spd);
- const b=new THREE.Mesh(sph,home?orbMat:ebMat);b.scale.setScalar(home?1.4:.7);b.position.copy(from);S.add(b);eb.push({m:b,v,t:0,home})}
+ const b=new THREE.Group();b.position.copy(from);b.quaternion.setFromUnitVectors(V(0,0,1),v.clone().normalize());
+ const core=new THREE.Mesh(sph,home?orbCore:ebCore),glow=new THREE.Mesh(sph,home?orbMat:ebMat),tail=new THREE.Mesh(coneG,home?orbMat:ebMat);
+ if(home){core.scale.setScalar(.8);glow.scale.setScalar(2.2);tail.scale.set(1.3,4.5,1.3)}else{core.scale.set(.32,.32,1.3);glow.scale.set(.85,.85,2);tail.scale.set(.6,4,.6)}
+ tail.rotation.x=-Math.PI/2;tail.position.z=home?-2.6:-2.4;b.add(glow,tail,core);S.add(b);eb.push({m:b,v,t:0,home,glow})}
 function hurt(e,n,pos,quiet){if(e.hp<=0)return;e.hp-=n;if(!quiet||Math.random()<.15)boom(pos,.8,0xffdd00);if(e.hp<=0){score+=e.pts;boom(e.m.position,e.kind==='bomber'?14:e.kind==='heli'?6:4);if(Math.random()<DROP[e.kind])dropPickup(e.m.position);if(Math.random()<GOLD[e.kind])dropPickup(e.m.position.clone().add(V(6,0,0)),1)}}
 
 // ---- ボス5体（6000mごと）。巨大で画面からはみ出し、右半分→左半分→後部→前部の順にエリアごとに戦う
@@ -369,11 +382,12 @@ function hurt(e,n,pos,quiet){if(e.hp<=0)return;e.hp-=n;if(!quiet||Math.random()<
 const AREAS=[['右半分',Math.PI],['左半分',Math.PI],['後部',0],['前部',Math.PI]];
 const BOSSES=[
  {model:'boss',name:'巨大空中要塞',scale:5,hp:260,atk:0,parts:[[0,0,0,22,4,20]]},
+ {model:'battleship',name:'巨大戦艦',scale:6,hp:420,atk:6,sea:1,parts:[[0,2,0,6,5,28]]},
  {model:'boss2',name:'巨大ガンシップ',scale:6,hp:320,atk:1,rotors:[[0,6.4,-11],[0,6.4,12]],parts:[[0,0,0,10,5,16]],next:1},
  {model:'boss3',name:'漆黒の母艦',scale:9,hp:800,atk:2,multi:1,parts:[[-15,0,3,9,1.8,6],[15,0,3,9,1.8,6],[0,0,10.5,9,2,2.5],[0,1,-13,5,3,5]],next:2},
  {model:'ufo_mother',name:'UFO母船',scale:6,hp:420,atk:3,spin:1,parts:[[0,-1,0,19,5,19]]},
  {model:'dreadnought',name:'宇宙戦艦',scale:5,hp:520,atk:4,parts:[[0,0,2,12,6,26]],next:3},
- {model:'lastboss',name:'氷の巨神（LAST BOSS）',scale:10,hp:1600,atk:5,multi:1,parts:[[-16,0,2,10,2,8],[16,0,2,10,2,8],[0,0,-18,8,3,5],[0,0,18,6,4,5]]}];
+ {model:'lastboss',name:'氷の巨神（LAST BOSS）',scale:10,hp:3200,atk:5,multi:1,parts:[[-16,0,2,10,2,8],[16,0,2,10,2,8],[0,0,-18,8,3,5],[0,0,18,6,4,5]]}];
 const NBOSS=BOSSES.length;
 // 今狙うエリアを示す赤い照準
 const reticle=new THREE.Mesh(new THREE.RingGeometry(.8,1,40),new THREE.MeshBasicMaterial({color:0xff3344,transparent:true,opacity:.8,depthTest:false,fog:false,side:THREE.DoubleSide}));
@@ -381,7 +395,8 @@ reticle.renderOrder=5;reticle.visible=false;S.add(reticle);
 function spawnBoss(){const def=BOSSES[bossN],g=new THREE.Group(),inner=pick(def.model);g.add(inner);const rotors=[];
  for(const [x,y,z] of def.rotors||[]){const r=pick('boss2_rotor');r.position.set(x,y,z);g.add(r);rotors.push(r)}
  g.scale.setScalar(def.scale);g.rotation.y=Math.PI;g.position.set(P.position.x,40,P.position.z-1400);S.add(g);
- const pmax=def.hp/def.parts.length;boss={def,idx:bossN,m:g,inner,rotors,area:0,php:pmax,pmax,fires:[],life:0,cd:2,cd2:5,cd3:0,burst:0,spin:0,ph:0,dying:0};bossN++;
+ const pmax=def.hp/def.parts.length;if(def.sea)seaMode=true;inner.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(inner).expandByScalar(1.5);
+ boss={box,back:0,def,idx:bossN,m:g,inner,rotors,area:0,php:pmax,pmax,fires:[],life:0,cd:2,cd2:5,cd3:0,burst:0,spin:0,ph:0,dying:0};bossN++;
  bossLabel();$('boss').hidden=false;showZone(`⚠ ${def.name} 接近！`)}
 function bossLabel(){const b=boss;$('bname').textContent=`BOSS ${b.idx+1}/${NBOSS}　${b.def.name}`+(b.def.multi?`　─　${AREAS[b.area][0]}（${b.area+1}/4）`:'')}
 function areaCenter(b){const a=b.def.parts[b.area];return b.m.localToWorld(V(a[0],a[1],a[2]))}
@@ -402,7 +417,7 @@ function goStage(n){if(stageAt[n]!==null)return;const p=P.position;const k=segs.
  if(k<0)return;stageAt[n]=segs[k].i;segIdx=stageAt[n];nextZ=segs[k].z0;segs.splice(k).forEach(s=>S.remove(s.g));gapX=0;
  if(n===2)launchShuttle();setTimeout(()=>{showZone(STAGES[n][0]);banner(STAGES[n][1])},n===2?2600:1200)}
 function bossAttack(b,dt){const rage=b.area>=2,aim=V(P.position.x,P.position.y,P.position.z-speed*1.4),c=areaCenter(b),at=(ox,oy,oz)=>c.clone().add(V(ox,oy,oz));
- b.cd-=dt;b.cd2-=dt;b.cd3-=dt;if(b.life<4)return;const A=b.def.atk,is=n=>A===n||A===5;
+ b.cd-=dt;b.cd2-=dt;b.cd3-=dt;if(b.life<4)return;const A=b.def.atk,is=n=>A===n||A===5,L=A===5;
  if(is(0)||is(4)){// 扇状の弾と追尾弾
   if(b.cd<=0){b.cd=rage?.9:1.3;for(const ox of[-30,0,30]){const f=at(ox,-4,20);for(let k=-2;k<=2;k++)enemyShoot(f,aim,95,k*.12)}}
   if(b.cd2<=0){b.cd2=rage?2.5:3.8;for(const ox of[-25,25])enemyShoot(at(ox,-8,20),aim,55,0,1)}}
@@ -414,7 +429,15 @@ function bossAttack(b,dt){const rage=b.area>=2,aim=V(P.position.x,P.position.y,P
   b.spin+=dt*(rage?3.2:2.2);if(b.cd3<=0){b.cd3=rage?.12:.18;for(let k=0;k<3;k++){const a=b.spin+k*2.094;enemyShoot(at(0,-6,20),aim.clone().add(V(Math.cos(a)*45,Math.sin(a)*22,0)),85)}}
   if(is(2)&&b.cd<=0){b.cd=rage?1.4:2;for(const ox of[-50,50]){const f=at(ox,-4,0);for(let k=-3;k<=3;k++)enemyShoot(f,aim,90,k*.1)}}
   if(is(3)&&b.cd<=0){b.cd=rage?1.5:2.2;const f=at(0,-8,15);for(let k=0;k<12;k++){const a=k*Math.PI/6;enemyShoot(f,aim.clone().add(V(Math.cos(a)*40,Math.sin(a)*25,0)),80)}}
-  if(b.cd2<=0){b.cd2=rage?2.4:3.6;for(const ox of[-30,0,30])enemyShoot(at(ox,-8,15),aim,52,0,1)}}}
+  if(b.cd2<=0){b.cd2=rage?2.4:3.6;for(const ox of[-30,0,30])enemyShoot(at(ox,-8,15),aim,52,0,1)}}
+ if(is(6)){// 戦艦：主砲の一斉射撃、副砲の連射、ミサイル、上空への弾幕
+  b.c6=(b.c6||0)-dt;b.c7=(b.c7||0)-dt;b.c8=(b.c8||0)-dt;b.c9=(b.c9||0)-dt;
+  if(b.c6<=0){b.c6=L?1.6:(rage?1.1:1.6);for(const oz of[-110,-70,95,135])for(let k=-2;k<=2;k++)enemyShoot(at(0,10,oz),aim,100,k*.09)}
+  if(b.c7<=0){b.c7=.07;b.side=((b.side||0)+1)%16;const sx=b.side%2?-32:32,oz=(b.side>>1)*12-40;enemyShoot(at(sx,8,oz),aim.clone().add(V(rnd(-8,8),rnd(-5,5),0)),125)}
+  if(b.c8<=0){b.c8=L?4:(rage?2.6:3.6);for(const oz of[-150,-145,140,145])enemyShoot(at(rnd(-14,14),12,oz),aim,48,0,1)}
+  if(b.c9<=0){b.c9=L?3:2.2;for(let k=0;k<10;k++)enemyShoot(at(rnd(-30,30),10,rnd(-100,100)),aim.clone().add(V(rnd(-40,40),rnd(-15,25),0)),70)}}
+ if(L){// ラスボス：氷の結晶の全方位弾
+  b.c10=(b.c10||0)-dt;if(b.c10<=0){b.c10=rage?2.2:3.2;const f=at(0,0,30);for(let k=0;k<24;k++){const a=k*Math.PI/12+b.ph;enemyShoot(f,f.clone().add(V(Math.cos(a)*60,Math.sin(a)*60,120)),75)}}}}
 
 // ---- スペースシャトル：宇宙へ向かうときに打ち上がり、宇宙ではときどき並んで飛ぶ
 let shuttles=[];
@@ -457,7 +480,7 @@ const FWD=V(0,0,-1);
 let run=false,lives=5,deadT=0,score=0,hp=100,speed=70,fireCd=0,spawnCd=2,curZone=-1,inv=0;
 function reset(){for(const s of segs)S.remove(s.g);segs=[];nextZ=0;segIdx=0;
  [...bullets,...eb,...missiles].forEach(b=>S.remove(b.m));enemies.forEach(e=>S.remove(e.m));if(boss)S.remove(boss.m);boss=null;$('boss').hidden=true;
- [...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;stageAt=[0,null,null,null];spaceT=aurT=laserT=0;earthT=bhT=0;
+ [...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;stageAt=[0,null,null,null];spaceT=aurT=laserT=0;earthT=bhT=0;
  P.position.set(0,12,0);tx=0;ty=12;gapX=0;bomberCd=25;nextBoss=3000;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
 function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;clearTimeout(showZone.t);showZone.t=setTimeout(()=>z.style.opacity=0,2200)}
 function dmg(n){if(inv>0||deadT>0)return;hp-=n;inv=.4;boom(P.position,1.5,0xffffff);if(hp<=0)die()}
@@ -469,6 +492,9 @@ function safeX(y){const p=P.position;let best=p.x,bd=1e9;
 function respawn(){const p=P.position;p.y=ty=32;p.x=tx=safeX(32);hp=100;inv=3;eb.forEach(b=>S.remove(b.m));eb=[];P.visible=true}
 function over(){run=false;boom(P.position,6);P.visible=false;banner('GAME OVER');
  setTimeout(()=>{$('last').textContent=`GAME OVER ─ SCORE ${score}　${Math.floor(-P.position.z)}m`;$('menu').style.display='flex';const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);P.visible=true;demoT=0},2200)}
+function ending(){if(!run)return;run=false;P.visible=true;const e=$('ending');$('escore').textContent=`SCORE ${score}　／　飛行距離 ${Math.floor(-P.position.z)} m`;
+ e.hidden=false;e.querySelector('.roll').style.animation='none';void e.offsetWidth;e.querySelector('.roll').style.animation='';}
+$('eback').addEventListener('click',()=>{$('ending').hidden=true;$('last').textContent=`ALL CLEAR ─ SCORE ${score}`;$('menu').style.display='flex';const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);demoT=0});
 function banner(t){const b=$('banner');b.textContent=t;b.classList.remove('on');void b.offsetWidth;b.classList.add('on')}
 // オープニング：タイトルの裏で機体が飛び、カメラが周りを回る。スタートでカメラが後ろへ回り込む
 let demoT=0,introT=0;
@@ -571,18 +597,19 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
    for(const f of b.fires)if(Math.random()<dt*6){const w=m.localToWorld(f.clone());boom(w.add(V(rnd(-10,10),rnd(0,8),rnd(-10,10))),rnd(4,9),Math.random()<.5?0x555555:0xff7722,3,1)}
    if(b.dying>0){b.dying-=dt;m.position.y-=14*dt;m.rotation.z+=dt*.2;
     if(Math.random()<dt*16)boom(m.position.clone().add(V(rnd(-120,120),rnd(-20,20),rnd(-120,120))),rnd(8,18));
-    if(b.dying<=0){boom(m.position,50);S.remove(m);boss=null;$('boss').hidden=true;
-     const last=b.idx===NBOSS-1;showZone(last?'🏆 ラスボス撃破！ゲームクリア！':`🎉 ${b.def.name} 撃破！ +${20000*(b.idx+1)}`);if(last)banner('ALL CLEAR')}}
+    if(b.dying<=0){boom(m.position,50);S.remove(m);boss=null;$('boss').hidden=true;if(b.def.sea)seaMode=false;
+     const last=b.idx===NBOSS-1;showZone(last?'🏆 ラスボス撃破！ゲームクリア！':`🎉 ${b.def.name} 撃破！ +${20000*(b.idx+1)}`);if(last){banner('ALL CLEAR');setTimeout(ending,3500)}}}
    else{let dr=(b.def.multi?AREAS[b.area][1]:Math.PI)-m.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));m.rotation.y+=dr*Math.min(1,dt*1.3);
     m.updateMatrixWorld();const c=areaCenter(b);
-    const want=V(clamp(p.x*.4+Math.sin(b.ph*.4)*22,-LIM_X+20,LIM_X-20),clamp(p.y+4,14,TOP-4),p.z-(b.def.multi?(b.area===2?150:175):b.def.parts[0][5]*b.def.scale+200));
+    const lp=m.worldToLocal(p.clone());if(b.box.containsPoint(lp))b.back+=dt*260;else b.back=Math.max(0,b.back-dt*25);// 自機がボスの中に入らないよう押し下げる
+    const want=V(clamp(p.x*.4+Math.sin(b.ph*.4)*22,-LIM_X+20,LIM_X-20),b.def.sea?20:clamp(p.y+4,14,TOP-4),p.z-(b.def.multi?(b.area===2?150:175)+(b.idx===NBOSS-1?90:0):b.def.parts[0][5]*b.def.scale+200)-b.back);
     m.position.add(want.sub(c).multiplyScalar(Math.min(1,dt*(b.life<4?.7:1.4))));m.updateMatrixWorld();
     bossAttack(b,dt);
     const cc=areaCenter(b),h=areaHalf(b);reticle.visible=!!b.def.multi;reticle.position.copy(cc);reticle.lookAt(C.position);reticle.scale.setScalar(Math.max(h.x,h.y)*(1+.08*Math.sin(b.ph*8)))}
    $('boss').querySelector('i').style.width=Math.max(0,boss?boss.php/boss.pmax*100:0)+'%'}
   else reticle.visible=false;
   eb=eb.filter(b=>{b.t+=dt;if(b.home&&b.t<3){const want=V(p.x,p.y,p.z).sub(b.m.position).normalize().multiplyScalar(b.v.length());b.v.lerp(want,dt*1.2)}
-   b.m.position.addScaledVector(b.v,dt);let dead=b.t>6||b.m.position.z>p.z+20;
+   b.m.position.addScaledVector(b.v,dt);if(b.home)b.m.quaternion.setFromUnitVectors(V(0,0,1),b.v.clone().normalize());let dead=b.t>6||b.m.position.z>p.z+20;
    if(!dead&&b.m.position.distanceTo(p)<(b.home?3:2.2)){dead=true;dmg(b.home?25:15)}if(dead)S.remove(b.m);return!dead});
   // ミサイル補給アイテム
   pickups=pickups.filter(k=>{const q=k.m.position;k.t+=dt;k.m.rotation.y+=dt*3;const d=q.distanceTo(p);

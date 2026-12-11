@@ -225,9 +225,9 @@ function cheer(v=.08){if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*.8,a
 function bell(){[0,.5,1].forEach(t=>setTimeout(()=>snd(1200,.6,'sine',.25),t*300))}
 
 // player actions
-const PUNCH={lhook:{g:0,dmg:8,st:12,dur:.36,name:'LEFT HOOK!'},rhook:{g:1,dmg:10,st:14,dur:.4,name:'RIGHT HOOK!'},jab:{g:0,dmg:3,st:7,dur:.22},straight:{g:1,dmg:6,st:14,dur:.38},upper:{g:1,dmg:10,st:22,dur:.5}};
+const PUNCH={lhook:{g:0,dmg:8,st:12,dur:.5,hit:.5,name:'LEFT HOOK!',jp:'左フック'},rhook:{g:1,dmg:10,st:14,dur:.52,hit:.5,name:'RIGHT HOOK!',jp:'右フック'},jab:{g:0,dmg:3,st:7,dur:.22},straight:{g:1,dmg:6,st:14,dur:.38},upper:{g:1,dmg:10,st:22,dur:.6,hit:.58,name:'UPPERCUT!',jp:'アッパー'}};
 function punch(type){if(!S.running||S.guard)return;if(type!=='upper'&&tt-(S.dodgeAt||-9)<.85)type=type==='jab'?'lhook':'rhook';const p=PUNCH[type],g=pG[p.g];if(g.type||S.st<p.st*.5)return;
- S.st=Math.max(0,S.st-p.st);g.type=type;g.t=0;g.hit=false;g.low=S.low;snd(200,.05,'sawtooth',.06)}
+ S.st=Math.max(0,S.st-p.st);if(p.jp)pop(p.jp+'!');g.type=type;g.t=0;g.hit=false;g.low=S.low;snd(200,.05,'sawtooth',.06)}
 const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
 function resolvePunch(type,low){const p=PUNCH[type];
  if(O.state==='down')return;
@@ -321,8 +321,11 @@ function oppArmTarget(a,i){const sd=a.side,lead=sd>0;
 const clock=new R.Clock();let tt=0;
 const lerpK=(r,dt)=>1-Math.exp(-r*dt);
 const sparks=[...Array(6)].map(()=>{const m=new R.Mesh(new R.RingGeometry(.02,.06,32),new R.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:0,blending:R.AdditiveBlending,depthTest:false,side:R.DoubleSide}));m.renderOrder=9;scene.add(m);m.life=0;return m});
+const PATH={},trails=[...Array(40)].map(()=>{const m=new R.Mesh(new R.SphereGeometry(.022,12,8),new R.MeshBasicMaterial({color:0x9fc8ff,transparent:true,opacity:0,blending:R.AdditiveBlending,depthWrite:false}));scene.add(m);m.life=0;return m});let trI=0;
+function trail(g){const m=trails[trI++%trails.length];g.g.getWorldPosition(m.position);m.life=.2}
 function spark(pos,big){const m=sparks.find(x=>x.life<=0)||sparks[0];m.position.copy(pos);m.life=big?.22:.15;m.big=big;m.lookAt(camera.position)}
 function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05);if(S.hitStop>0){S.hitStop-=dt;dt*=.1}tt+=dt;
+ trails.forEach(m=>{if(m.life>0){m.life-=dt;m.material.opacity=m.life*1.6;m.scale.setScalar(.5+m.life*3)}else m.material.opacity=0});
  sparks.forEach(m=>{if(m.life>0){m.life-=dt/ (S.hitStop>0?.1:1);const k=1-m.life/(m.big?.22:.15);m.scale.setScalar(1+k*(m.big?4:2.5));m.material.opacity=Math.max(0,1-k)}else m.material.opacity=0});
  if(S.running){
   S.time-=dt;if(S.time<=0){S.running=false;bell();
@@ -343,9 +346,11 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  const dx=S.dodge*Math.sin(Math.min(1,S.dodgeT/.45)*Math.PI)*.45;
  S.lowAmt+=((S.low?1:0)-S.lowAmt)*lerpK(12,dt);
  const st=pG[1].type==='straight'?Math.sin(Math.min(1,pG[1].t/PUNCH.straight.dur)*Math.PI):0;
- S.twist+=((st*-.09+(pG[0].type?.02:0))-S.twist)*lerpK(20,dt);
+ const hkT=pG.find(g=>g.type==='lhook'||g.type==='rhook'),hw=hkT?Math.sin(Math.min(1,hkT.t/PUNCH[hkT.type].dur)*Math.PI):0;
+ const upG=pG[1].type==='upper'?Math.min(1,pG[1].t/PUNCH.upper.dur):-1,upY=upG<0?0:(upG<.35?-.09*Math.sin(upG/.35*Math.PI/2):-.09+.14*Math.sin(Math.min(1,(upG-.35)/.4)*Math.PI/2)*(upG>.75?Math.max(0,1-(upG-.75)/.25):1));
+ S.upY=upY;S.twist+=((st*-.09+(pG[0].type==='jab'?.02:0)+(hkT?hkT.s*.18*hw:0))-S.twist)*lerpK(20,dt);
  const foot=Math.abs(Math.sin(tt*4.2))*.022,fz=Math.sin(tt*1.25)*.07+Math.sin(tt*.53)*.04;
- const cx=S.px+dx+Math.sin(tt*.9)*.03,cy=1.68+foot+bob*.5-(S.guard?.05:0)-Math.abs(dx)*.3-S.lowAmt*.28;
+ const cx=S.px+dx+Math.sin(tt*.9)*.03,cy=1.68+(S.upY||0)+foot+bob*.5-(S.guard?.05:0)-Math.abs(dx)*.3-S.lowAmt*.28;
  camera.position.set(cx+(Math.random()-.5)*shake*.3,cy+(Math.random()-.5)*shake*.3,1.1+fz-st*.1-(pG[0].type||pG[1].type?.05:0));
  camera.lookAt(O.x+Math.sin(tt*.6)*.12,1.66-S.lowAmt*.5,(O.z||0)-.6);camera.rotateY(S.twist);camera.rotateZ(-dx*.7);
  // player gloves (smoothed)
@@ -353,12 +358,12 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
   if(g.type){const p=PUNCH[g.type];g.t+=dt;const u=Math.min(1,g.t/p.dur),k=u<.4?1-Math.pow(1-u/.4,3):1-ease((u-.4)/.6);
    if(g.type==='jab'){base.add(V(.07*k,.17*k,-.52*k));rz=-k*1.2}
    else if(g.type==='straight'){base.add(V(-.19*k,.2*k,-.68*k));rz=k*1.4}
-   else if(g.type==='lhook'||g.type==='rhook'){const w=Math.sin(u*Math.PI);base.add(V(g.s*.17*Math.cos(u*Math.PI*1.3)*w,.06*w,-.36*w));rz=-g.s*1.5*w}
+   else if(g.type==='lhook'||g.type==='rhook'){const c=PATH[g.type+g.s]||(PATH[g.type+g.s]=new R.CatmullRomCurve3([V(0,0,0),V(g.s*.26,.05,.04),V(g.s*.2,.15,-.3),V(-g.s*.02,.19,-.48),V(-g.s*.2,.16,-.4),V(0,0,0)]));
+    base.add(c.getPoint(ease(u)));const w=Math.sin(u*Math.PI);rz=-g.s*1.6*Math.min(1,w*1.6);trail(g)}
    else{ // uppercut: dip down, then drive up from below
-    const dip=Math.sin(Math.min(1,u/.35)*Math.PI/2)*(u<.35?1:Math.max(0,1-(u-.35)/.2));
-    const rise=u<.35?0:Math.sin(((u-.35)/.65)*Math.PI);
-    base.add(V(-.1*rise,-.1*dip+.15*rise,.04*dip-.22*rise));rx=-rise*1.1+dip*.4}
-   if(!g.hit&&u>.38){g.hit=true;S.hitG=g;resolvePunch(g.type,g.low)}
+    const c=PATH.up||(PATH.up=new R.CatmullRomCurve3([V(0,0,0),V(.02,-.12,.06),V(-.03,-.2,-.05),V(-.1,.02,-.3),V(-.13,.26,-.42),V(-.05,.1,-.2),V(0,0,0)]));
+    base.add(c.getPoint(u));const rise=u>.35&&u<.85?Math.sin((u-.35)/.5*Math.PI):0;rx=-rise*1.5+(u<.35?.5*Math.sin(u/.35*Math.PI):0);trail(g)}
+   if(!g.hit&&u>(p.hit||.38)){g.hit=true;S.hitG=g;resolvePunch(g.type,g.low)}
    if(g.t>=p.dur)g.type=null}
   g.pos.lerp(base,g.type?lerpK(45,dt):lerpK(14,dt));g.g.position.copy(g.pos);
   g.ek+=((g.type?1:0)-g.ek)*lerpK(20,dt);

@@ -309,15 +309,24 @@ function punch(type){if(!S.running||S.guard||S.corner||S.ret>0||O.state==='down'
  if(O.state==='idle'&&O.stun<=0&&Math.random()<.16+.05*(S.level-1)){O.sway=Math.random()<.5?-1:1;O.swayT=.4;if(Math.random()<.4)O.svx=O.sway*2}
  S.st=Math.max(0,S.st-p.st);if(p.jp)pop(p.jp+'!');g.type=type;g.t=0;g.hit=false;g.low=S.low&&!type.endsWith('upper');g.crouchUp=S.low&&type.endsWith('upper');snd(200,.05,'sawtooth',.06)}
 const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+const _w=new R.Vector3(),_r=new R.Vector3(),_f=new R.Vector3();
+function glovesInTheWay(type,low,side){
+ const H=new R.Vector3();if(low){body.getWorldPosition(H);H.y+=.3}else{head.getWorldPosition(H);H.y-=.03}
+ camera.getWorldPosition(_w);_r.set(1,0,0).applyQuaternion(camera.quaternion);_r.y=0;_r.normalize();
+ const hook=type.endsWith('hook'),up=type.endsWith('upper');
+ const O0=_w.clone().addScaledVector(_r,side*(hook?.5:.17));O0.y-=up?.45:.12;
+ if(hook){const fw=H.clone().sub(_w).setY(0).normalize();O0.addScaledVector(fw,.45)}
+ if(up){const fw=H.clone().sub(_w).setY(0).normalize();O0.addScaledVector(fw,.5)}
+ const D=H.clone().sub(O0),L2=D.lengthSq();
+ return oArms.some(a=>{a.fist.getWorldPosition(_f);const t=Math.max(0,Math.min(1,_f.clone().sub(O0).dot(D)/L2));if(t<.35)return false;return _f.distanceTo(O0.clone().addScaledVector(D,t))<.115})}
 function counterNow(){return O.state==='windup'||(O.state==='punch'&&!O.resolved)}
 function resolvePunch(type,low){const isC=counterNow();const p=PUNCH[type];
  if(O.state==='down')return;
  const gap=1.1+S.pz-O.z;if(gap>1.42){pop('届かない！');return}
  if(Math.abs(S.px-(O.x+O.sx))>.5||O.sway!==0&&!low&&!counterNow()){pop('MISS');return}
- if(type==='jab'&&!isC&&O.stun<=0&&Math.random()<.45+.06*(S.level-1)){thud(.12);pop(Math.random()<.5?'PARRY':'SLIP');O.sx+=(Math.random()<.5?-1:1)*.12;return}
- const g=OP?OP.grd:1,cover=(O.state==='idle'||O.state==='recover')&&O.stun<=0;
- const blocked=cover&&((O.guard>0&&(O.gLow===low||Math.random()<.35)&&!(type.endsWith('upper')&&!low&&Math.random()<.35)&&!(type.endsWith('hook')&&Math.random()<.2))||(O.guard<=0&&Math.random()<Math.min(.6,.28*g)));
- if(blocked){thud(.15);O.guard=Math.max(O.guard,.5);S.st=Math.max(0,S.st-3);pop(low?'BODY BLOCK':'BLOCK');return}
+ if(type==='jab'&&!isC&&O.stun<=0&&Math.random()<.15+.04*(S.level-1)){thud(.12);pop(Math.random()<.5?'PARRY':'SLIP');O.sx+=(Math.random()<.5?-1:1)*.12;return}
+ const blocked=!isC&&O.stun<=0&&glovesInTheWay(type,low,p.g?1:-1);
+ if(blocked){thud(.15);O.guard=Math.max(O.guard,.5);S.st=Math.max(0,S.st-3);pop(low?'BODY BLOCK':'BLOCK — 角度をつけろ');return}
  const afterDodge=tt-(S.dodgeAt||-9)<.9;let d=p.dmg*(S.cUp?1.4:1)*(isC?2.2:1)*(afterDodge?1.7:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.8:1);
  if(isC){O.state='recover';O.t=0;O.resolved=true}
  S.combo++;S.comboT=1;if(isC)pop('💥 COUNTER!!');else if(afterDodge)pop('⚡ '+(p.name||'NICE SHOT!'));else if(p.name)pop(p.name);else if(S.combo>=3)pop(S.combo+' HIT COMBO!');else if(low)pop('BODY!');
@@ -399,7 +408,7 @@ function oppHit(){const k=KINDS[O.kind];
 // opponent arm targets (shoulder-local)
 const V=(x,y,z)=>new R.Vector3(x,y,z);
 function oppArmTarget(a,i){const sd=a.side,lead=sd>0;
- let p=lead?V(-sd*.2,.09,.44):V(-sd*.21,.07,.3);p.y+=Math.sin(tt*3+sd)*.015;
+ let p=lead?V(-sd*.2,.15,.44):V(-sd*.22,.13,.32);p.y+=Math.sin(tt*3+sd)*.015;
  if(O.guard>0&&O.state==='idle')p=O.gLow?V(-sd*.22,-.18,.3):V(-sd*.29,.3,.3);
  if(O.stun>0)p=V(-sd*.1,-.12,.3);
  if(i===O.arm&&(O.state==='windup'||O.state==='punch')){const K=O.kind;
@@ -494,7 +503,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  const upCr=O.kind==='upper'?(O.state==='windup'?-.09*Math.min(1,O.t*4):O.state==='punch'?-.09+.14*Math.min(1,O.t/.25):0):0;
  {const sp=tt-(O.stepT||-9);O.stepDip=sp<.22?-Math.sin(sp/.22*Math.PI)*.03:0}
  rig.position.y=(O.stepDip||0)+(down?0:Math.abs(Math.sin(tt*4.4+1))*.045*(O.stun>0?.3:1)+upCr);
- opp.rotation.y+=(Math.atan2(S.px-O.x,Math.max(.4,1.1+S.pz-O.z))-opp.rotation.y)*lerpK(6,dt);
+ opp.rotation.y+=(Math.atan2(S.px-O.x,Math.max(.4,1.1+S.pz-O.z))-opp.rotation.y)*lerpK(2.2*Math.sqrt(OP?OP.spd:1),dt);
  const tRx=down?-1.4:(O.hitPart==='body'?hit*.3:-hit*.12)+(O.st<30?.12:0);
  opp.rotation.x+=(tRx-opp.rotation.x)*lerpK(down?4:12,dt);
  O.tw=O.tw||0;const twT=O.kind==='hook'&&O.state==='windup'?(O.arm?.3:-.3):O.state==='punch'?(O.arm?-1:1)*(O.kind==='hook'?.55:.25):0;O.tw+=(twT-O.tw)*lerpK(14,dt);body.rotation.y=Math.sin(tt*2.2)*.12+O.tw;body.rotation.z=Math.sin(tt*2.1+.5)*.06;body.position.x=Math.sin(tt*2.1+.5)*.025;

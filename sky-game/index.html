@@ -26,6 +26,7 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 #menu button.sub{animation:none;font-size:14px;padding:8px 26px;margin:0;background:#1d3a66;color:#fff}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:16px;
  background:radial-gradient(ellipse at center,#0000 35%,#000a 100%),linear-gradient(#0006,#0000 30%,#0000 70%,#0008)}
+#ld{margin:6px auto 10px;width:min(320px,80vw);text-align:center}#ldbar{height:10px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.6);border-radius:6px;overflow:hidden}#ldfill{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd27a,#ff6a00);transition:width .25s}#ldtx{display:block;margin-top:5px;font-size:13px;font-weight:700;text-shadow:0 1px 3px #000}#go:disabled{background:#4a5468;color:#d8deea;animation:none;cursor:wait}
 #menu p{opacity:.9;line-height:1.6;margin:4px;font-size:13px;text-shadow:0 1px 3px #000}
 .eyebrow{font-family:Orbitron,system-ui,sans-serif;font-weight:600;letter-spacing:.5em;font-size:12px;color:#9fd8ff;opacity:0;animation:fade .8s .2s forwards}
 #menu h1{font-family:Orbitron,system-ui,sans-serif;font-weight:900;font-size:clamp(44px,11vw,112px);line-height:1;margin:10px 0 6px;letter-spacing:.06em;position:relative;
@@ -62,15 +63,15 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 <form id="rkform" hidden><p id="rkres"></p><label>パイロット名 <input id="rkname" maxlength="12" autocomplete="off"></label><div><button type="submit" id="rksave">登録する</button><button type="button" id="rkskip">登録しない</button></div><p id="rkmsg"></p></form>
 <table><thead><tr><th>#</th><th>NAME</th><th>SCORE</th><th>到達</th></tr></thead><tbody id="rklist"></tbody></table><p id="rknote"></p><button type="button" id="rkclose">CLOSE</button></div></div>
 <div id="menu"><div class="eyebrow">ACE OF THE SKIES</div><h1>SKY STRIKE<span>FROM EARTH TO SPACE</span></h1>
-<div class="tag">WORLD WONDERS ・ ABOVE THE CLOUDS ・ OUTER SPACE ・ ARCTIC ・ 7 BOSSES</div>
-<p id="last"></p><button id="go" disabled>LOADING…</button><button id="rkbtn" class="sub">🏆 RANKING</button>
-<p>富士山・万里の長城・ピラミッド…世界の名所を飛び抜け、ボス2体を倒したら宇宙へ！ボスは全5体</p>
+<div class="tag">WORLD WONDERS ・ ABOVE THE CLOUDS ・ OUTER SPACE ・ DEEP SEA ・ 8 BOSSES</div>
+<p id="last"></p><button id="go" disabled>LOADING…</button><div id="ld"><div id="ldbar"><i id="ldfill"></i></div><span id="ldtx">ゲームデータを読み込み中… 0%</span></div><button id="rkbtn" class="sub">🏆 RANKING</button>
+<p>富士山・万里の長城・ピラミッド…世界の名所を飛び抜け、雲の上、宇宙、北極、海の底へ！ボスは全8体</p>
 <p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル・Cで強化ミサイル・Bでメガボム<br>宇宙ではレーザービーム<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
-const SFX=(()=>{let A=null,bn,eng=null,M,mus,fx,rev,dly,nz,dist,on=true,mode='',step=0,nextT=0,timer=null,lastB=0,lastS=0,nb=0;
+const SFX=(()=>{let A=null,bx,bn,eng=null,M,mus,fx,rev,dly,nz,dist,on=true,mode='',step=0,nextT=0,timer=null,lastB=0,lastS=0,nb=0;
 try{on=localStorage.getItem('skyMute')!=='1'}catch(e){}
 function init(){if(A){A.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;A=new C();
  M=A.createGain();M.gain.value=on?1:0;const comp=A.createDynamicsCompressor();comp.threshold.value=-18;comp.knee.value=8;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.25;
@@ -82,7 +83,7 @@ function init(){if(A){A.resume();return}const C=window.AudioContext||window.webk
  // stereo delay for lead
  dly=A.createDelay(1);dly.delayTime.value=.34;const fb=A.createGain();fb.gain.value=.32;const df=A.createBiquadFilter();df.type='lowpass';df.frequency.value=2500;dly.connect(df);df.connect(fb);fb.connect(dly);const dg=A.createGain();dg.gain.value=.5;df.connect(dg);dg.connect(M);dg.connect(rev);
  mus=A.createGain();mus.gain.value=.3;mus.connect(M);const ms=A.createGain();ms.gain.value=.18;mus.connect(ms);ms.connect(rev);
- fx=A.createGain();fx.gain.value=.9;fx.connect(M);const fs=A.createGain();fs.gain.value=.35;fx.connect(fs);fs.connect(rev);
+ fx=A.createGain();fx.gain.value=.9;fx.connect(M);bx=A.createGain();bx.gain.value=2.2;bx.connect(fx);const fs=A.createGain();fs.gain.value=.35;fx.connect(fs);fs.connect(rev);
  dist=A.createWaveShaper();const cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/512-1;cv[i]=Math.tanh(x*3.5)}dist.curve=cv;}
 const R=(a,b)=>a+Math.random()*(b-a);
 function out(dst,pan){if(pan==null||!A.createStereoPanner)return dst;const p=A.createStereoPanner();p.pan.value=pan;p.connect(dst);return p}
@@ -94,12 +95,13 @@ function osc(t,dur,f0,f1,vol,{type='sine',dst=fx,att=.003,det=0,pan,lp,q=1,lpEnd
  const g=A.createGain();env(t,g,att,vol,dur);let n=o;if(lp){const f=A.createBiquadFilter();f.type='lowpass';f.Q.value=q;f.frequency.setValueAtTime(lp,t);if(lpEnd)f.frequency.exponentialRampToValueAtTime(lpEnd,t+att+dur);o.connect(f);n=f}
  n.connect(g);g.connect(out(dst,pan));o.start(t);o.stop(t+att+dur+.05)}
 const ok=()=>A&&A.state==='running';
-function blast(t,s,pan){const k=Math.min(1.3,.45+s*.14),d=.8+Math.min(s,7)*.35,pr=R(.85,1.15);
- noise(t,.025,9000,4000,.7*k,{type:'highpass',pan});// crack
- noise(t,.18,3000*pr,600,1*k,{pan,shape:1,q:.4});// initial burst
- noise(t,d*.9,1800*pr,80,1.4*k,{pan,shape:1,q:.3,brown:1,att:.008});// body (brown, saturated)
- osc(t,d*.7,70*pr,24,1.1*k,{pan,att:.004});// sub pressure
- noise(t+.05,d*2.4,350,30,1*k,{pan,att:.15,q:.3,brown:1});// long rumble tail
+function duck(t,s){if(s<2.5)return;const g=mus.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(.12,t+.03);g.linearRampToValueAtTime(.3,t+1.2+s*.15)}
+function blast(t,s,pan){duck(t,s);const k=Math.min(1.3,.45+s*.14),d=.8+Math.min(s,7)*.35,pr=R(.85,1.15);
+ noise(t,.025,9000,4000,.7*k,{type:'highpass',pan,dst:bx});// crack
+ noise(t,.18,3000*pr,600,1*k,{pan,shape:1,q:.4,dst:bx});// initial burst
+ noise(t,d*.9,1800*pr,80,1.4*k,{pan,shape:1,q:.3,brown:1,att:.008,dst:bx});// body (brown, saturated)
+ osc(t,d*.7,70*pr,24,1.1*k,{pan,att:.004,dst:bx});// sub pressure
+ noise(t+.05,d*2.4,350,30,1*k,{pan,att:.15,q:.3,brown:1,dst:bx});// long rumble tail
  noise(t+.12+R(0,.08),d*1.2,900,60,.25*k,{pan:-(pan||0),att:.05,brown:1});// echo off buildings
  if(s>=2)for(let i=0;i<Math.min(14,4+s*2);i++)noise(t+R(.08,d),R(.02,.06),R(2000,6000),800,R(.05,.14)*k,{type:'bandpass',q:2,pan:Math.max(-1,Math.min(1,(pan||0)+R(-.5,.5)))})}
 const S={init,
@@ -925,7 +927,7 @@ new THREE.GLTFLoader().load('models.glb',gl=>{gl.scene.children.forEach(o=>MD[o.
   else if(m.name==='kelp')swim(m,'transformed.x+=sin(time*1.3+ph+transformed.y*3.)*.08*transformed.y*transformed.y;');
   if(SANDM.test(m.name))addDetail(m,'sand');else if(ROCK.test(m.name))addDetail(m,'rock');else if(/^bld_._wall$/.test(m.name))addDetail(m,'facade');else if(m.name==='window')m.visible=false;
   else if(m.name==='cloud'){m.transparent=true;m.opacity=.42;m.depthWrite=false;m.emissive=new THREE.Color(0x9aa4b0);m.roughness=1}});
- S.remove(P);P=makePlane('player');S.add(P);reset();const g=$('go');g.disabled=false;g.textContent='START'},undefined,e=>{$('go').textContent='LOAD ERROR'});
+ S.remove(P);P=makePlane('player');S.add(P);reset();const g=$('go');g.disabled=false;g.textContent='START';$('ld').style.display='none'},xh=>{const r=Math.min(.99,xh.total?xh.loaded/xh.total:xh.loaded/6.5e6);$('ldfill').style.width=(r*100)+'%';$('ldtx').textContent=r>=.99?'準備中… もうすぐ遊べます':'ゲームデータを読み込み中… '+Math.floor(r*100)+'%'},e=>{$('go').textContent='LOAD ERROR';$('ldtx').textContent='読み込みに失敗しました。ページを再読み込みしてください'});
 
 let last=performance.now();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value=now/1000;

@@ -453,7 +453,7 @@ const glowMats={};function glow(g,x,y,z,s,col){const m=glowMats[col]||(glowMats[
 const nightWater=waterMat(.25,0x03070e,0x14202c);
 const blinkMat=new THREE.SpriteMaterial({map:null,color:0xff2020,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false});
 function factory(g,z0,zc,kz,put,obs){flatIn(g,mat.road,2400,zc);const A=g.userData.anims=[];
- const w=new THREE.Mesh(riverGeo,nightWater);w.position.set(0,.15,zc);w.frustumCulled=false;g.add(w);
+ const w=new THREE.Mesh(riverGeo,nightWater);w.position.set(0,.7,zc);w.frustumCulled=false;g.add(w);
  for(let z=0;z<SEG;z+=22)for(const sd of[-1,1]){const x=sd*36;glow(g,x,9,z0-z,7,0xffc070);const pl=new THREE.Mesh(postG,wallM);pl.scale.set(.3,9,.3);pl.position.set(x,0,z0-z);g.add(pl)}// 運河の街灯
  const stacks=[],blinks=[];
  for(let k=0;k<14;k++){const sd=Math.random()<.5?-1:1,x=sd*rnd(55,230),z=z0-rnd(10,SEG-10),r=Math.random();

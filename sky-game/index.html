@@ -52,7 +52,7 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 #menu button:focus-visible{outline:3px solid #9fd8ff;outline-offset:4px}
 </style></head><body>
 <div id="hud"><div>SCORE <span id="sc">0</span><div id="hp"><i></i></div><div id="lives" style="margin-top:4px">✈×5</div></div><div style="text-align:right"><span id="dist">0</span> m<br>🚀 <span id="ammo2">6</span>　💥 <span id="sammo2">1</span></div></div>
-<div id="zone"></div><div id="cloud"></div><div id="flash"></div><div id="boss" hidden><span id="bname"></span><div><i></i></div></div><button id="mbtn">🚀<br><span id="ammo">6</span></button><button id="sbtn">💥<br><span id="sammo">1</span></button><button id="nbtn">☢<br><span id="nammo">1</span></button>
+<div id="zone"></div><div id="cloud"></div><div id="flash"></div><div id="boss" hidden><span id="bname"></span><div><i></i></div></div><button id="mbtn">🚀<br><span id="ammo">6</span></button><button id="sbtn">💥<br><span id="sammo">1</span></button><button id="nbtn">💣<br><span id="nammo">1</span></button>
 <div id="banner"></div>
 <div id="ending" hidden><div class="roll"><div class="eyebrow">MISSION COMPLETE</div><h2>SKY STRIKE</h2>
 <p>海をこえ、山をこえ、雲の上へ。</p><p>宇宙の果てで敵の艦隊をしずめ、</p><p>北極の空で氷の巨神をたおした。</p><p>地球に、ふたたび青い空がもどった。</p>
@@ -65,7 +65,7 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 <div class="tag">WORLD WONDERS ・ ABOVE THE CLOUDS ・ OUTER SPACE ・ ARCTIC ・ 7 BOSSES</div>
 <p id="last"></p><button id="go" disabled>LOADING…</button><button id="rkbtn" class="sub">🏆 RANKING</button>
 <p>富士山・万里の長城・ピラミッド…世界の名所を飛び抜け、ボス2体を倒したら宇宙へ！ボスは全5体</p>
-<p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル・Cで強化ミサイル・Bで☢核ミサイル<br>宇宙ではレーザービーム<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
+<p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル・Cで強化ミサイル・Bでメガボム<br>宇宙ではレーザービーム<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
@@ -775,7 +775,7 @@ function fireMissiles(){if(ammo<1)return;SFX.missile();const T=targets();const p
  for(const [k,sx] of[[0,-2.5],[1,2.5]]){if(ammo<1)break;ammo--;const m=pick('hmissile');m.scale.setScalar(1.3);m.position.set(p.x+sx,p.y-.8,p.z);S.add(m);
   missiles.push({m,dir:V(sx*.03,-.05,-1).normalize(),spd:speed+60,t:0,trail:0,tg:T[k%Math.max(1,T.length)]||null,dmg:5})}}
 // 強化ミサイル：8発を一斉発射。命中すると周りもまとめて吹き飛ばす
-// ---- ☢ 核ミサイル：前方に撃ち込み、きのこ雲の大爆発。敵と弾を一掃し、ボスにも大ダメージ。最初に1発、途中で1回だけ補給
+// ---- メガボム：前方に撃ち込み、きのこ雲の大爆発。敵と弾を一掃し、ボスにも大ダメージ。最初に1発、途中で1回だけ補給
 let nukeAmmo=1,nukeGot=false,nuke=null;
 // きのこ雲：もくもく波打つ表面（頂点を雑音で押し出す）、最初は灼熱のオレンジ、冷えて灰色の煙に
 const mushMat=new THREE.ShaderMaterial({transparent:true,fog:false,depthWrite:false,uniforms:{time:WU.time,heat:{value:1},op:{value:1},roll:{value:0}},
@@ -792,7 +792,7 @@ function makeMushroom(pos){const g=new THREE.Group(),mat=mushMat.clone();mat.uni
  const cap=new THREE.Mesh(capG,mat),stem=new THREE.Mesh(stemG,mat),skirt=new THREE.Mesh(skirtG,mat),base=new THREE.Mesh(baseG,mat);skirt.rotation.x=Math.PI/2;
  g.add(stem,cap,skirt,base);g.traverse(o=>{if(o.isMesh)o.frustumCulled=false});S.add(g);return{g,cap,stem,skirt,base,mat}}
 function fireNuke(){if(nukeAmmo<1||nuke)return;nukeAmmo--;const p=P.position,m=pick('smissile');m.scale.setScalar(4);m.position.set(p.x,p.y-1,p.z-3);m.rotation.x=0;S.add(m);
- nuke={m,t:0,fly:1,trail:0};banner('☢ NUCLEAR MISSILE');}
+ nuke={m,t:0,fly:1,trail:0};banner('MEGA BOMB');}
 function nukeBlast(pos){SFX.nuke();const p=P.position;partCap=1600;flash('#ffffff',2.8);shake=3.2;
  for(let k=0;k<6;k++)explode(pos.clone().add(V(rnd(-40,40),rnd(0,30),rnd(-40,40))),rnd(14,22),0,1);explode(pos,45,0,1);
  const ring=new THREE.Mesh(ringG,ringMatX.clone());ring.rotation.x=-Math.PI/2;ring.position.set(pos.x,1.5,pos.z);ring.material.opacity=.9;S.add(ring);
@@ -1012,7 +1012,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   // ミサイル補給アイテム
   pickups=pickups.filter(k=>{const q=k.m.position;k.t+=dt;k.m.rotation.y+=dt*3;const d=q.distanceTo(p);
    if(alive&&d<40)q.lerp(p,Math.min(1,dt*3));
-   if(alive&&d<(k.gold===2?9:5)){if(k.gold===2){nukeAmmo=1;boom(q,6,0xff4444);showZone('☢ 核ミサイルを獲得！（Bキー／☢ボタン）');banner('NUKE GET')}else if(k.gold){SFX.pickup();superAmmo=Math.min(MAXSUPER,superAmmo+1);boom(q,3,0xffcc44);showZone('💥 強化ミサイル +1')}else{ammo=Math.min(MAXAMMO,ammo+2);boom(q,2,0x44ff88);showZone('🚀 ミサイル +2')}S.remove(k.m);return false}
+   if(alive&&d<(k.gold===2?9:5)){if(k.gold===2){nukeAmmo=1;boom(q,6,0xff4444);showZone('💣 メガボムを獲得！（Bキー／💣ボタン）');banner('MEGA BOMB GET')}else if(k.gold){SFX.pickup();superAmmo=Math.min(MAXSUPER,superAmmo+1);boom(q,3,0xffcc44);showZone('💥 強化ミサイル +1')}else{ammo=Math.min(MAXAMMO,ammo+2);boom(q,2,0x44ff88);showZone('🚀 ミサイル +2')}S.remove(k.m);return false}
    if(q.z>p.z+30||k.t>25){S.remove(k.m);return false}return true});
   updateFalling(dt);updateShuttles(dt);
   {const land=curZone>=0&&curZone<=6||curZone===12||curZone===14||curZone===11;farM.visible=land&&curZone!==15;farM.position.set(C.position.x*.8,0,C.position.z-960);

@@ -71,7 +71,7 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
-const SFX=(()=>{let A=null,bx,bn,eng=null,M,mus,fx,rev,dly,nz,dist,on=true,mode='',step=0,nextT=0,timer=null,lastB=0,lastS=0,nb=0;
+const SFX=(()=>{let A=null,live=0,bx,bn,eng=null,M,mus,fx,rev,dly,nz,dist,on=true,mode='',step=0,nextT=0,timer=null,lastB=0,lastS=0,nb=0;
 try{on=localStorage.getItem('skyMute')!=='1'}catch(e){}
 function init(){if(A){A.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;A=new C();
  M=A.createGain();M.gain.value=on?1:0;const comp=A.createDynamicsCompressor();comp.threshold.value=-18;comp.knee.value=8;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.25;
@@ -88,25 +88,28 @@ function init(){if(A){A.resume();return}const C=window.AudioContext||window.webk
 const R=(a,b)=>a+Math.random()*(b-a);
 function out(dst,pan){if(pan==null||!A.createStereoPanner)return dst;const p=A.createStereoPanner();p.pan.value=pan;p.connect(dst);return p}
 function env(t,g,a,peak,dur,curve){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+dur)}
-function noise(t,dur,f0,f1,vol,{type='lowpass',q=.8,dst=fx,pan,att=.002,shape,brown}={}){const s=A.createBufferSource();s.buffer=brown?bn:nz;s.loop=true;s.playbackRate.value=R(.8,1.2);const f=A.createBiquadFilter();f.type=type;f.Q.value=q;
+function noise(t,dur,f0,f1,vol,{type='lowpass',q=.8,dst=fx,pan,att=.002,shape,brown,must}={}){if(live>(must?260:150)||!(vol>0))return;const s=A.createBufferSource();s.buffer=brown?bn:nz;s.loop=true;s.playbackRate.value=R(.8,1.2);const f=A.createBiquadFilter();f.type=type;f.Q.value=q;
  f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);const g=A.createGain();env(t,g,att,vol,dur);let n=f;
- if(shape){const w=A.createWaveShaper();w.curve=dist.curve;f.connect(w);n=w}n.connect(g);g.connect(out(dst,pan));s.connect(f);s.start(t,Math.random()*1.5);s.stop(t+att+dur+.05)}
-function osc(t,dur,f0,f1,vol,{type='sine',dst=fx,att=.003,det=0,pan,lp,q=1,lpEnd}={}){const o=A.createOscillator();o.type=type;o.detune.value=det;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+ if(shape){const w=A.createWaveShaper();w.curve=dist.curve;f.connect(w);n=w}n.connect(g);g.connect(out(dst,pan));s.connect(f);live++;s.onended=()=>{live--;try{g.disconnect()}catch(e){}};s.start(t,Math.random()*1.5);s.stop(t+att+dur+.05)}
+function osc(t,dur,f0,f1,vol,{type='sine',dst=fx,att=.003,det=0,pan,lp,q=1,lpEnd,must}={}){if(live>(must?260:150)||!(vol>0)||!(f0>0))return;const o=A.createOscillator();o.type=type;o.detune.value=det;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
  const g=A.createGain();env(t,g,att,vol,dur);let n=o;if(lp){const f=A.createBiquadFilter();f.type='lowpass';f.Q.value=q;f.frequency.setValueAtTime(lp,t);if(lpEnd)f.frequency.exponentialRampToValueAtTime(lpEnd,t+att+dur);o.connect(f);n=f}
- n.connect(g);g.connect(out(dst,pan));o.start(t);o.stop(t+att+dur+.05)}
-const ok=()=>A&&A.state==='running';
+ n.connect(g);g.connect(out(dst,pan));live++;o.onended=()=>{live--;try{g.disconnect()}catch(e){}};o.start(t);o.stop(t+att+dur+.05)}
+const ok=()=>{if(!A)return false;if(A.state!=='running'){wake();return false}return true};
+let wk=0;function wake(){const n=performance.now();if(n-wk<500)return;wk=n;try{A.resume()}catch(e){}}
+['pointerdown','touchend','keydown'].forEach(ev=>addEventListener(ev,()=>{if(A&&A.state!=='running')try{A.resume()}catch(e){}},{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(A&&!document.hidden)try{A.resume()}catch(e){}});
 function duck(t,s){if(s<2.5)return;const g=mus.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(.12,t+.03);g.linearRampToValueAtTime(.3,t+1.2+s*.15)}
 function blast(t,s,pan){duck(t,s);const k=Math.min(1.3,.45+s*.14),d=.8+Math.min(s,7)*.35,pr=R(.85,1.15);
  noise(t,.025,9000,4000,.7*k,{type:'highpass',pan,dst:bx});// crack
  noise(t,.18,3000*pr,600,1*k,{pan,shape:1,q:.4,dst:bx});// initial burst
- noise(t,d*.9,1800*pr,80,1.4*k,{pan,shape:1,q:.3,brown:1,att:.008,dst:bx});// body (brown, saturated)
- osc(t,d*.7,70*pr,24,1.1*k,{pan,att:.004,dst:bx});// sub pressure
+ noise(t,d*.9,1800*pr,80,1.4*k,{pan,shape:1,q:.3,brown:1,att:.008,dst:bx,must:1});// body (brown, saturated)
+ osc(t,d*.7,70*pr,24,1.1*k,{pan,att:.004,dst:bx,must:1});// sub pressure
  noise(t+.05,d*2.4,350,30,1*k,{pan,att:.15,q:.3,brown:1,dst:bx});// long rumble tail
  noise(t+.12+R(0,.08),d*1.2,900,60,.25*k,{pan:-(pan||0),att:.05,brown:1});// echo off buildings
- if(s>=2)for(let i=0;i<Math.min(14,4+s*2);i++)noise(t+R(.08,d),R(.02,.06),R(2000,6000),800,R(.05,.14)*k,{type:'bandpass',q:2,pan:Math.max(-1,Math.min(1,(pan||0)+R(-.5,.5)))})}
+ if(s>=2&&live<120)for(let i=0;i<Math.min(10,3+s*1.5);i++)noise(t+R(.08,d),R(.02,.06),R(2000,6000),800,R(.05,.14)*k,{type:'bandpass',q:2,pan:Math.max(-1,Math.min(1,(pan||0)+R(-.5,.5)))})}
 const S={init,
 shot(){if(!ok())return;const t=A.currentTime;if(t-lastS<.1)return;lastS=t;const pn=R(-.15,.15);
- for(let j=0;j<3;j++){const u=t+j*.035;noise(u,.03,5000,1200,.32,{pan:pn,shape:1,q:.5});noise(u,.05,900,150,.35,{pan:pn,brown:1,shape:1});osc(u,.04,120,50,.3,{pan:pn})}noise(t,.25,3000,600,.05,{type:'bandpass',q:.6,pan:pn,att:.02})},
+ if(live>110)return;for(let j=0;j<2;j++){const u=t+j*.045;noise(u,.04,4000,900,.4,{pan:pn,shape:1,q:.5});osc(u,.05,120,50,.35,{pan:pn})}},
 laser(){if(!ok())return;const t=A.currentTime;if(t-lastS<.14)return;lastS=t;for(const d of[-12,12])osc(t,.2,1500,500,.06,{type:'sawtooth',det:d,lp:4000,lpEnd:800});noise(t,.15,9000,3000,.04,{type:'highpass'})},
 boom(s=1){if(!ok())return;const t=A.currentTime;if(t-lastB<.05&&s<3)return;lastB=t;blast(t,s,R(-.6,.6))},
 big(){if(!ok())return;const t=A.currentTime;for(let i=0;i<7;i++)blast(t+i*.32+R(0,.1),5+R(0,2),R(-.8,.8));osc(t+2.2,3,55,22,1,{att:.05});noise(t+2.2,5,900,30,.9,{att:.05,q:.3})},
@@ -121,7 +124,7 @@ splash(){if(!ok())return;const t=A.currentTime;noise(t,.08,9000,4000,.6,{type:'h
 engine(lvl,muff){if(!A)return;if(!eng){const s=A.createBufferSource();s.buffer=bn;s.loop=true;const f=A.createBiquadFilter();f.type='lowpass';f.frequency.value=500;const g=A.createGain();g.gain.value=0;
  const s2=A.createBufferSource();s2.buffer=nz;s2.loop=true;const f2=A.createBiquadFilter();f2.type='bandpass';f2.frequency.value=2600;f2.Q.value=6;const g2=A.createGain();g2.gain.value=0;
  s.connect(f);f.connect(g);g.connect(fx);s2.connect(f2);f2.connect(g2);g2.connect(fx);s.start();s2.start();eng={f,g,f2,g2}}const t=A.currentTime;eng.g.gain.setTargetAtTime(lvl*.28,t,.3);eng.g2.gain.setTargetAtTime(muff?0:lvl*.035,t,.3);eng.f.frequency.setTargetAtTime(muff?220:520,t,.3)},
-toggle(){on=!on;try{localStorage.setItem('skyMute',on?'0':'1')}catch(e){}if(M)M.gain.value=on?1:0;return on},isOn:()=>on,
+toggle(){on=!on;try{localStorage.setItem('skyMute',on?'0':'1')}catch(e){}if(M)M.gain.value=on?1:0;return on},isOn:()=>on,stats:()=>({state:A&&A.state,live}),
 music(m){if(!A)return;if(m===mode)return;mode=m;if(!m){clearInterval(timer);timer=null;return}step=0;nextT=A.currentTime+.08;if(!timer)timer=setInterval(sched,40)}};
 // ---- BGM ----
 const N=n=>440*Math.pow(2,(n-69)/12);
@@ -135,8 +138,8 @@ function kick(t,v){osc(t,.32,160,42,v,{dst:mus,att:.002});noise(t,.02,4000,1500,
 function snare(t,v){noise(t,.2,6000,1500,v,{type:'bandpass',q:.7,dst:mus});osc(t,.12,220,160,v*.5,{type:'triangle',dst:mus})}
 function hat(t,v,open){noise(t,open?.22:.04,11000,8000,v,{type:'highpass',q:.5,dst:mus,pan:.25})}
 function supersaw(t,dur,f,v,lp,pan){for(const d of[-14,0,14])osc(t,dur,f,0,v,{type:'sawtooth',det:d,dst:mus,att:.01,lp,q:2,lpEnd:lp*.4,pan})}
-function sched(){if(!mode||A.state!=='running'){nextT=A.currentTime+.08;return}const s=SONG[mode],sp=60/s.bpm/4;
- while(nextT<A.currentTime+.25){const t=nextT,bar=Math.floor(step/16)%4,i=step%16,r=s.root[bar],m3=s.min[bar]?3:4,calm=mode==='space'||mode==='sea'||mode==='end';
+function sched(){if(!mode||A.state!=='running'){if(A.state!=='running')wake();nextT=A.currentTime+.08;return}if(nextT<A.currentTime-.5)nextT=A.currentTime+.05;const s=SONG[mode],sp=60/s.bpm/4;
+ while(nextT<A.currentTime+.25){try{const t=nextT,bar=Math.floor(step/16)%4,i=step%16,r=s.root[bar],m3=s.min[bar]?3:4,calm=mode==='space'||mode==='sea'||mode==='end';
   if(i===0){for(const iv of[0,m3,7,12])for(const d of[-9,9])osc(t,sp*15,N(r+12+iv),0,calm?.035:.022,{type:'sawtooth',det:d,dst:mus,att:calm?sp*6:sp*3,lp:calm?1400:1100,lpEnd:900})}// pad
   if(!calm){if(i%4===0)kick(t,.9);if(i===4||i===12)snare(t,.5);hat(t,i%4===2?.12:.06,i%8===6);
    const bn=r+(i%8===7?12:0);if(i%2===0||mode==='boss'){osc(t,sp*.9,N(bn),0,.2,{type:'sawtooth',dst:mus,lp:900,q:4,lpEnd:200});osc(t,sp*.9,N(bn-12),0,.25,{dst:mus})}}
@@ -146,7 +149,7 @@ function sched(){if(!mode||A.state!=='running'){nextT=A.currentTime+.08;return}c
    // echo
    const o=A.createOscillator();o.type=calm?'sine':'triangle';o.frequency.value=f;const g=A.createGain();env(t,g,.01,calm?.05:.04,dur);o.connect(g);g.connect(dly);o.start(t);o.stop(t+dur+.1)}
   if(mode==='boss'&&i%2===1)osc(t,sp*.8,N(r+31),0,.025,{type:'square',dst:mus,lp:2500});
-  nextT+=sp;step++}}
+  }catch(e){}nextT+=sp;step++}}
 return S})();
 
 

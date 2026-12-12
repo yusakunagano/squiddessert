@@ -73,11 +73,12 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 <script>
 const SFX=(()=>{let A=null,an=null,live=0,baking=0,BUF={},irB=null,pl=0,fxo=null,bx,bn,eng=null,M,mus,fx,rev,dly,nz,dist,on=true,mode='',step=0,nextT=0,timer=null,lastB=0,lastS=0,nb=0;
 try{on=localStorage.getItem('skyMute')!=='1'}catch(e){}
-function init(){if(A){A.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;A=new C();
+function init(){try{init0()}catch(e){console.warn('audio',e)}}
+function init0(){if(A){A.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;A=new C();
  M=A.createGain();M.gain.value=on?1:0;const comp=A.createDynamicsCompressor();comp.threshold.value=-18;comp.knee.value=8;comp.ratio.value=4;comp.attack.value=.004;comp.release.value=.25;
  const lim=A.createDynamicsCompressor();lim.threshold.value=-3;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.1;M.connect(comp);comp.connect(lim);lim.connect(A.destination);an=A.createAnalyser();an.fftSize=1024;lim.connect(an);
  if(!nz)mkBufs(A);
- rev=A.createConvolver();rev.buffer=irB;const rg=A.createGain();rg.gain.value=.55;rev.connect(rg);rg.connect(M);
+ rev=A.createConvolver();try{const sr=A.sampleRate,il=Math.floor(sr*2.8),ir=A.createBuffer(2,il,sr);for(let k=0;k<2;k++){const x=ir.getChannelData(k);for(let i=0;i<il;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/il,3.2)}rev.buffer=ir}catch(e){}const rg=A.createGain();rg.gain.value=.55;rev.connect(rg);rg.connect(M);
  // stereo delay for lead
  dly=A.createDelay(1);dly.delayTime.value=.34;const fb=A.createGain();fb.gain.value=.32;const df=A.createBiquadFilter();df.type='lowpass';df.frequency.value=2500;dly.connect(df);df.connect(fb);fb.connect(dly);const dg=A.createGain();dg.gain.value=.5;df.connect(dg);dg.connect(M);dg.connect(rev);
  mus=A.createGain();mus.gain.value=.3;mus.connect(M);const ms=A.createGain();ms.gain.value=.18;mus.connect(ms);ms.connect(rev);
@@ -128,7 +129,7 @@ async function bake(){const OC=window.OfflineAudioContext||window.webkitOfflineA
   fx=off.createGain();fx.gain.value=.9;fx.connect(off.destination);bx=off.createGain();bx.gain.value=2.2;bx.connect(fx);
   const rv=off.createConvolver();rv.buffer=irB;const rs=off.createGain();rs.gain.value=.3;fx.connect(rs);rs.connect(rv);rv.connect(off.destination);
   SYN[k](0);A=sv.A;fx=sv.fx;bx=sv.bx;baking=0;
-  BUF[k].push(await off.startRendering());}catch(e){A=sv.A;fx=sv.fx;bx=sv.bx;baking=0}
+  const rb=await new Promise((res,rej)=>{off.oncomplete=e=>res(e.renderedBuffer);const r=off.startRendering();if(r&&r.then)r.then(res,rej)});if(rb)BUF[k].push(rb);}catch(e){A=sv.A;fx=sv.fx;bx=sv.bx;baking=0}
   await new Promise(r=>setTimeout(r,0))}}}
 setTimeout(()=>bake().catch(()=>{}),800);
 function play(k,vol=1,pan=0,rate=1){const a=BUF[k];if(!a||!a.length||!A)return false;if(pl>26)return true;const s=A.createBufferSource();s.buffer=a[Math.random()*a.length|0];s.playbackRate.value=rate;
@@ -941,7 +942,7 @@ function rkResult(){return{score,dist:Math.floor(-P.position.z),stage:curZone>=0
 function banner(t){const b=$('banner');b.textContent=t;b.classList.remove('on');void b.offsetWidth;b.classList.add('on')}
 // オープニング：タイトルの裏で機体が飛び、カメラが周りを回る。スタートでカメラが後ろへ回り込む
 let demoT=0,introT=0;
-$('go').onclick=()=>{SFX.init();if(!MD.player)return;const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);P.visible=true;run=true;introT=1.8;inv=3;
+$('go').onclick=()=>{try{SFX.init()}catch(e){}if(!MD.player)return;const o=V().subVectors(C.position,P.position);reset();C.position.copy(P.position).add(o);P.visible=true;run=true;introT=1.8;inv=3;
  $('menu').style.display='none';banner('MISSION START')};
 new THREE.GLTFLoader().load('models.glb',gl=>{gl.scene.children.forEach(o=>MD[o.name]=o);gl.scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial){const h=o.material.color.getHexString();if(h==='b2d6f2'||h==='f2f7ff')o.material=new THREE.MeshLambertMaterial({color:o.material.color,emissive:h==='b2d6f2'?0x0c1a28:0x101418})}});
  const SANDM=/^(dune\d|sphinx_stone|sphinx_shade|pyr_stone)$/;

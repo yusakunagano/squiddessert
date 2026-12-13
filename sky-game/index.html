@@ -374,8 +374,16 @@ const caustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:f
 const surfMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,uniforms:{time:WU.time,fogColor:WU.fogColor},
  vertexShader:`varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
  fragmentShader:`uniform float time;uniform vec3 fogColor;varying vec3 vW;${NOISE}
- void main(){vec2 q=vW.xz*.03;float n=fbm(q+vec2(time*.08,time*.05))+.5*fbm(q*3.-vec2(time*.1));vec3 c=mix(vec3(.25,.65,.75),vec3(.9,1.,1.),smoothstep(.7,1.2,n));
-  float d=length(vW.xz-cameraPosition.xz);gl_FragColor=vec4(mix(c,fogColor,smoothstep(80.,420.,d)),1.-smoothstep(300.,500.,d));}`});
+ float hw(vec2 p){return fbm(p*.045+vec2(time*.07,time*.04))*1.2+fbm(p*.13-vec2(time*.11,-time*.06))*.45+fbm(p*.4+vec2(time*.2,0.))*.12;}
+ void main(){vec2 p=vW.xz;float e=.6,h0=hw(p);vec3 n=normalize(vec3((hw(p+vec2(e,0.))-h0)/e*-9.,1.,(hw(p+vec2(0.,e))-h0)/e*-9.));// 波の法線
+  vec3 v=normalize(vW-cameraPosition);vec3 ni=-n;float ci=clamp(dot(-v,ni),0.,1.);// 水中から見上げる
+  float s2=(1.-ci*ci)*1.77;float tir=smoothstep(.85,1.05,s2);// スネルの窓：外側は全反射
+  vec3 rf=refract(v,ni,1.333);float up=clamp(rf.y,0.,1.);
+  vec3 sky=mix(vec3(.55,.8,.92),vec3(.95,1.,1.),pow(up,3.));float sun=pow(max(dot(rf,normalize(vec3(.3,1.,-.4))),0.),60.)*2.5;
+  vec3 win=sky+vec3(1.,.97,.85)*sun;vec3 refl=mix(vec3(.02,.16,.24),vec3(.05,.3,.38),fbm(p*.05+time*.05));// 全反射は海の深い色を映す
+  float rid=pow(1.-abs(fbm(p*.09+vec2(time*.09,time*.05))*2.-1.),6.)*.6;// きらめく波の稜線
+  vec3 c=mix(win,refl,tir)+vec3(.7,.95,1.)*rid*(1.-tir*.7);c*=.9+.25*smoothstep(.2,.9,ci);
+  float d=length(vW.xz-cameraPosition.xz);gl_FragColor=vec4(mix(c,fogColor,smoothstep(120.,480.,d)),1.-smoothstep(360.,540.,d));}`});
 const rayMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{time:WU.time},
  vertexShader:`varying vec2 vUv;varying float vD;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
  fragmentShader:`uniform float time;varying vec2 vUv;varying float vD;void main(){float a=smoothstep(0.,1.,vUv.y)*pow(1.-abs(vUv.x-.5)*2.,2.)*(.7+.3*sin(time*.8+vUv.x*9.));
@@ -395,7 +403,7 @@ function makePlane(kind){const g=new THREE.Group(),m=pick(kind);m.scale.setScala
 let P=new THREE.Group();S.add(P);
 
 // ---- 地形セグメント（同じモデルはまとめてインスタンス描画）
-const LIM_X=120,TOP=58,BOT=4;let gapX=0,segs=[],nextZ=0,segIdx=0;
+const LIM_X=175,TOP=82,BOT=4;let gapX=0,segs=[],nextZ=0,segIdx=0;
 const ZONES=[['sea','🌊 大海原'],['river','🏞 川の渓谷'],['mount','⛰ 山脈'],['canyon','🏜 グランドキャニオン'],['city','🏛 ワシントンD.C.とビルの谷間'],['town','🗼 電波塔と凱旋門の街'],['desert','🔺 ピラミッドの砂漠'],['space','🌌 小惑星帯'],['moon','🌕 月面'],['blackhole','🕳 ブラックホール'],['clouds','☁ 雲の上'],['arctic','🧊 北極の氷山'],['japan','🏯 日本'],['seabed','🐠 海底'],['europe','⛪ ヨーロッパの都'],['factory','🏭 夜の工場地帯']];
 const EARTH=[0,1,2,3,4,15,5,14,12,6];
 function seqOf(i){let e=seq[0];for(const q of seq)if(i>=q.at)e=q;return e}
@@ -426,8 +434,8 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
   for(let z=10;z<SEG;z+=22){for(const s of[-1,1]){mtn(s*rnd(44,54),z0-z,rnd(13,20),rnd(40,80));
    if(Math.random()<.5)peak(Math.random()<.5?'hill':'mountain_r',s*rnd(90,200),z0-z-rnd(0,20),rnd(20,40),rnd(15,60))}}
   town(50,70,190);
-  if(Math.random()<.7){const by=rnd(10,22),bz=z0-rnd(40,160);const b=pick('bridge');b.scale.set(1,2,1);b.position.set(0,by,bz);g.add(b);obs.push({t:'b',x:0,z:bz,w:80,d:6,h:2,y:by-1});
-   for(const px of[-34,34]){bld(px,bz,3,3,by-1,1)}}}
+  if(Math.random()<.7){const by=rnd(10,22),bz=z0-rnd(40,160);const b=pick('bridge');b.scale.set(1,2,1);b.position.set(0,by,bz);g.add(b);const L={mesh:b,x:0,z:bz,obs:[],hp:30};lms.push(L);L.fix=1;obs.push({t:'b',x:0,z:bz,w:80,d:6,h:2,y:by-1,lg:L,sm:1});
+   for(const px of[-34,34]){bld(px,bz,3,3,by-1,1);Object.assign(obs[obs.length-1],{lg:L,sm:1})}for(const o of obs)if(o.lg===L)L.obs.push(o)}}
  else if(type==='mount'){flat(mat.grass,2400,0);
   if(kz===1){const sd=Math.random()<.5?-1:1;peak('fuji',sd*360,z0-120,240,165)}// 富士山
   if(kz===0||kz===2){// 万里の長城：丘を越えてうねりながら横切る
@@ -482,7 +490,7 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
   for(let z=10;z<SEG;z+=30)for(const sd of[-1,1]){gapX=clamp(gapX+rnd(-4,4),-40,40);const x=gapX+sd*rnd(75,140);peak('moon_hill',x,z0-z,rnd(16,30),rnd(16,50))}
   for(let k=0;k<40;k++){const x=rnd(-200,200),z=z0-rnd(0,SEG),r=Math.random();r<.3?put('coral_a',x,0,z,rnd(3,6),rnd(3,6),rnd(3,6),rnd(0,6)):r<.55?put('coral_b',x,0,z,rnd(3,5),rnd(3,5),rnd(3,5),rnd(0,6)):r<.75?put('coral_c',x,0,z,rnd(2,5),rnd(2,4),rnd(2,5),rnd(0,6)):put('rock',x,0,z,rnd(1.5,4),rnd(1,3),rnd(1.5,4),rnd(0,6))}
   for(let k=0;k<70;k++){const x=(Math.random()<.5?-1:1)*rnd(8,220),z=z0-rnd(0,SEG),h=rnd(14,32);put('kelp',x,0,z,h*.5,h,h*.5,rnd(0,6))}
-  if(kz===1){const x=(Math.random()<.5?-1:1)*rnd(40,80),z=z0-110;put('battleship',x,-5,z,2.6,2.6,2.6,rnd(.4,1.2));obs.push({t:'b',x,z,w:30,d:30,h:18})}
+  if(kz===1){const x=(Math.random()<.5?-1:1)*rnd(40,80),z=z0-110;const L={n:'battleship',idx:put('battleship',x,-5,z,2.6,2.6,2.6,rnd(.4,1.2)),x,z,obs:[],hp:45,fix:1};lms.push(L);const o={t:'b',x,z,w:30,d:30,h:18,lg:L,sm:1};L.obs.push(o);obs.push(o)}
   for(let k=0;k<3;k++){const r=new THREE.Mesh(plane,rayMat);r.scale.set(rnd(14,30),130,1);r.position.set(rnd(-150,150),55,z0-rnd(0,SEG));r.rotation.set(0,rnd(-.6,.6),rnd(-.25,.25));g.add(r)}}
  else if(type==='factory'){factory(g,z0,zc,kz,put,obs)}
  else if(type==='europe'){// ベルサイユ宮殿と庭園、サグラダ・ファミリア
@@ -520,8 +528,8 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  const ims={};for(const n in batch){const L=batch[n];for(const part of partsOf(n)){const im=new THREE.InstancedMesh(part.geo,part.mat,L.length);
   L.forEach((m,k)=>im.setMatrixAt(k,new THREE.Matrix4().multiplyMatrices(m,part.m)));im.frustumCulled=false;g.add(im);(ims[n]=ims[n]||[]).push(im)}}
  if(cbat.length){const cm=new THREE.InstancedMesh(cloudGeo,cloudMat,cbat.length);cbat.forEach((m,k)=>cm.setMatrixAt(k,m));cm.frustumCulled=false;cm.renderOrder=2;g.add(cm)}
- for(const L of lms){L.obs=[];L.hp=0}// 名所も壊せるように：近くの当たり判定をまとめて1つの建物に
- for(const o of obs)if((o.t==='b'||o.t==='c')&&!o.bld&&!o.sm&&!o.ast){let b=null,bd=140;for(const L of lms){const d=Math.hypot(o.x-L.x,o.z-L.z);if(d<bd){bd=d;b=L}}
+ for(const L of lms)if(!L.fix){L.obs=[];L.hp=0}// 名所も壊せるように：近くの当たり判定をまとめて1つの建物に
+ for(const o of obs)if((o.t==='b'||o.t==='c')&&!o.bld&&!o.sm&&!o.ast){let b=null,bd=140;for(const L of lms){if(L.fix)continue;const d=Math.hypot(o.x-L.x,o.z-L.z);if(d<bd){bd=d;b=L}}
   if(b){o.sm=1;o.lg=b;b.obs.push(o);b.hp+=Math.min(60,Math.ceil((o.h||20)/3)+8)}}
  S.add(g);segs.push({i,g,obs,clouds,ims,z0,z1:z0-SEG,zone:zi});nextZ-=SEG}
 // ---- 高速道路のジャンクション：高さの違う高架がループしながら交差する
@@ -587,7 +595,7 @@ function hit(o,x,y,z,r){if(o.broken&&(o.sm||o.lg))return false;if(o.t==='b'){con
 
 // ---- 家・工場などの建物：壊れると崩れ落ちて爆発する
 const ZM=new THREE.Matrix4().makeScale(0,0,0);
-function smash(seg,o){if(o.lg){const L=o.lg;if(L.done)return;L.done=1;L.obs.forEach(q=>q.broken=1);(seg.ims[L.n]||[]).forEach(im=>{im.setMatrixAt(L.idx,ZM);im.instanceMatrix.needsUpdate=true});
+function smash(seg,o){if(o.lg){const L=o.lg;if(L.done)return;L.done=1;L.obs.forEach(q=>q.broken=1);if(L.mesh)L.mesh.visible=false;else (seg.ims[L.n]||[]).forEach(im=>{im.setMatrixAt(L.idx,ZM);im.instanceMatrix.needsUpdate=true});
   for(const q of L.obs)explode(V(q.x,(q.y||0)+q.h*.45,q.z),clamp(q.h/7,2,7),0);score+=1000;shake=Math.max(shake,.6);return}
  o.broken=1;(seg.ims[o.n]||[]).forEach(im=>{im.setMatrixAt(o.idx,ZM);im.instanceMatrix.needsUpdate=true});
  const c=V(o.x,(o.y||0)+o.h*.45,o.z);explode(c,clamp(o.h/7,1.6,6),0);score+=150;
@@ -828,7 +836,7 @@ let balloon=null,balloonDone=false;
 let allies=[],allyCd=20;
 function spawnAlly(){const used=allies.map(a=>a.slot),slot=[-1,1].find(s=>!used.includes(s));if(slot===undefined)return;
  const g=new THREE.Group(),m=pick('ally');m.scale.setScalar(1);g.add(m);const p=P.position;g.position.set(p.x+slot*40,p.y+12,p.z+70);S.add(g);
- allies.push({m:g,slot,hp:10,cd:1,ph:rnd(0,6),flash:0});showZone('✈ 味方機が合流！')}
+ allies.push({m:g,slot,hp:3,cd:1,ph:rnd(0,6),flash:0});showZone('✈ 味方機が合流！')}
 function updateAllies(dt,p){allies=allies.filter(a=>{const m=a.m,o=m.position.clone();a.ph+=dt;
   const want=V(clamp(p.x+a.slot*9+Math.sin(a.ph*.8)*2,-LIM_X,LIM_X),clamp(p.y+1.5+Math.sin(a.ph*1.1)*1.5,BOT,TOP),p.z-10+Math.cos(a.ph*.6)*3);
   m.position.z-=speed*dt;m.position.lerp(want,Math.min(1,dt*1.6));m.rotation.z=clamp(-(m.position.x-o.x)/Math.max(dt,1e-3)*.03,-.9,.9);

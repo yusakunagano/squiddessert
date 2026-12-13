@@ -44,6 +44,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #over .sec{background:#556;}
 #loading{position:fixed;inset:0;z-index:20;background:#0b1d33;color:#fff;display:none;align-items:center;justify-content:center;font-size:20px}
 #touch{position:fixed;inset:0;z-index:6;pointer-events:none;display:none}
+#lookBtns .tb{z-index:7;position:fixed;background:rgba(0,0,0,.25)}
 .tb{position:absolute;pointer-events:auto;border-radius:18px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.45);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
 .tb.on{background:rgba(255,255,255,.4)}
 </style>
@@ -58,6 +59,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 <div id="msg" class="hud"></div>
 <div id="bubble" class="hud"><div class="who">助手席のミナ</div><div id="bText"></div><div class="btns" id="bBtns"><button class="yes" id="bYes">食べる</button><button class="no" id="bNo">いらない</button></div></div>
 <div id="snack" class="hud">🍙</div>
+<div id="lookBtns" style="display:none"><div class="tb lk" id="lkL" style="left:8px;top:40%;width:54px;height:70px;font-size:14px">◀<br>見る</div><div class="tb lk" id="lkR" style="right:8px;top:40%;width:54px;height:70px;font-size:14px">見る<br>▶</div><div class="tb" id="viewBtn" style="right:8px;top:56px;width:64px;height:40px;font-size:14px">視点</div></div>
 <div id="touch">
   <div class="tb" id="tL" style="left:14px;bottom:18px;width:84px;height:84px">◀</div>
   <div class="tb" id="tR" style="left:108px;bottom:18px;width:84px;height:84px">▶</div>
@@ -71,7 +73,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
   <div class="sub">住宅街の細い道から、街なか、臨海道路を走って「みなと展望公園」へ。<br>車・人・犬・猫にぶつかったら終わり。</div>
   <div class="wx" id="wxBtns"></div>
   <button class="big" id="startBtn">運転をはじめる</button>
-  <div class="help">PC：↑/W アクセル　↓/S ブレーキ　R バック切替　←→/AD ハンドル　H クラクション　Q/E よそ見<br>スマホ：画面のボタンで操作（D⇄R でバック）　｜　ナビの案内にしたがって走ろう</div>
+  <div class="help">PC：↑/W アクセル　↓/S ブレーキ　R バック切替　←→/AD ハンドル　H クラクション　V 視点切替　Q/E・画面を左右になぞる で左右を見る<br>スマホ：画面のボタンで操作（D⇄R でバック）　｜　ナビの案内にしたがって走ろう</div>
 </div>
 <div id="over" class="screen"><h2 id="oTitle"></h2><p id="oText"></p><div class="row"><button class="big" id="retryBtn">もう一度</button><button class="big sec" id="menuBtn">天気を変える</button></div></div>
 <div id="loading">街をつくっています…</div>
@@ -1657,7 +1659,8 @@ function carHorn() { if (!AC) return; try { const g = AC.createGain(); g.gain.va
 // ================= input =================
 function toggleGear() { if (Math.abs(player.v) > 1) { showMsg('止まってからギアを変えてね', 1.5, '#ffdc3c'); return; } gearText = gearText === 'D' ? 'R' : 'D'; player.v = 0; showMsg(gearText === 'R' ? 'R（バック）' : 'D（ドライブ）', 1.2, '#ffffff'); if (gearKnob) gearKnob.position.z = gearText === 'R' ? -.29 : -.25; }
 $('tG').addEventListener('pointerdown', e => { e.preventDefault(); toggleGear(); });
-addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.repeat && state === 'play') toggleGear(); keys[e.code] = true; if (e.code === 'KeyH') horn(true); if (offerActive) { if (e.code === 'KeyY') answerSnack(true); if (e.code === 'KeyN') answerSnack(false); } if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
+$('viewBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); toggleView(); });
+addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && state === 'play') toggleView(); if (e.code === 'KeyR' && !e.repeat && state === 'play') toggleGear(); keys[e.code] = true; if (e.code === 'KeyH') horn(true); if (offerActive) { if (e.code === 'KeyY') answerSnack(true); if (e.code === 'KeyN') answerSnack(false); } if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyH') horn(false); });
 const touch = { L: 0, R: 0, A: 0, B: 0 };
 for (const [id, k] of [['tL', 'L'], ['tR', 'R'], ['tA', 'A'], ['tB', 'B'], ['tH', 'H']]) {
@@ -1666,15 +1669,28 @@ for (const [id, k] of [['tL', 'L'], ['tR', 'R'], ['tA', 'A'], ['tB', 'B'], ['tH'
   const off = e => { e.preventDefault(); touch[k] = 0; el.classList.remove('on'); if (k === 'H') horn(false); };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
 }
-let lookState = 0; const flick = { id: null, x: 0, t: 0 };
-addEventListener('pointerdown', e => { if (state !== 'play' || e.target.closest('.tb,button,#bubble')) return; flick.id = e.pointerId; flick.x = e.clientX; flick.t = performance.now(); });
-addEventListener('pointerup', e => { if (flick.id !== e.pointerId) return; flick.id = null; const dx = e.clientX - flick.x; if (Math.abs(dx) > 40 && performance.now() - flick.t < 700) lookState = dx > 0 ? 1 : -1; else if (Math.abs(dx) < 10) lookState = 0; });
+let lookState = 0, viewMode = 0, playerModel = null;
+function toggleView() { viewMode = 1 - viewMode; lookState = 0; if (viewMode) camera.layers.disable(1); else camera.layers.enable(1); if (playerModel) playerModel.visible = !!viewMode; showMsg(viewMode ? '後ろからの視点' : '運転席の視点', 1.2, '#fff'); } const flick = { id: null, x: 0, t: 0 };
+// look around: drag/flick right = look right, left = look left, tap = front
+flick.l0 = 0; let lookHold = 0;
+function lookStart(id, x) { if (state !== 'play') return; flick.id = id; flick.x = x; flick.t = performance.now(); flick.l0 = lookState; flick.moved = 0; }
+function lookMove(id, x) { if (flick.id !== id) return; const dx = x - flick.x; flick.moved = Math.max(flick.moved, Math.abs(dx)); lookState = clamp(flick.l0 + dx / (innerWidth * .3), -1, 1); }
+function lookEnd(id, x) { if (flick.id !== id) return; flick.id = null; const dx = x - flick.x, dtm = performance.now() - flick.t; if (Math.abs(dx) > 30 && dtm < 400) lookState = dx > 0 ? 1 : -1; else if (flick.moved < 8) lookState = 0; }
+const notUI = e => !e.target.closest('.tb,button,#bubble,.screen');
+addEventListener('pointerdown', e => { if (notUI(e)) lookStart(e.pointerId, e.clientX); });
+addEventListener('pointermove', e => lookMove(e.pointerId, e.clientX));
+addEventListener('pointerup', e => lookEnd(e.pointerId, e.clientX));
+addEventListener('pointercancel', e => lookEnd(e.pointerId, e.clientX));
+addEventListener('touchstart', e => { if (notUI(e) && flick.id === null) { const t = e.changedTouches[0]; lookStart('t' + t.identifier, t.clientX); } }, { passive: true });
+addEventListener('touchmove', e => { for (const t of e.changedTouches) lookMove('t' + t.identifier, t.clientX); }, { passive: true });
+addEventListener('touchend', e => { for (const t of e.changedTouches) lookEnd('t' + t.identifier, t.clientX); }, { passive: true });
+for (const [id, v] of [['lkL', -1], ['lkR', 1]]) { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); lookHold = v; el.classList.add('on'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { lookHold = 0; el.classList.remove('on'); }); }
 function readInput(dt) {
   const up = keys.ArrowUp || keys.KeyW || touch.A, dn = keys.ArrowDown || keys.KeyS || touch.B;
   const l = keys.ArrowLeft || keys.KeyA || touch.L, r = keys.ArrowRight || keys.KeyD || touch.R;
   input.thr = lerp(input.thr, up ? 1 : 0, 1 - Math.exp(-dt * 6)); input.brk = dn ? 1 : 0;
   input.steer = (r ? 1 : 0) - (l ? 1 : 0);
-  const lk = (keys.KeyE || keys.KeyQ) ? (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) : lookState; input.look = lerp(input.look, lk, 1 - Math.exp(-dt * 5));
+  const lk = (keys.KeyE || keys.KeyQ) ? (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) : lookHold || lookState; input.look = lerp(input.look, lk, 1 - Math.exp(-dt * 5));
 }
 
 // ================= physics =================
@@ -1714,8 +1730,9 @@ function updatePlayer(dt) {
   carGroup.position.set(player.x, 0, player.z); carGroup.rotation.y = -player.h;
   // cockpit bob
   const bob = Math.sin(gameTime * 13) * .002 * Math.min(1, Math.abs(player.v) / 10);
-  camera.position.y = 1.22 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0); camera.position.x = .37 + (shake > 0 ? rr(-1, 1) * shake * .04 : 0);
-  camera.rotation.y = -input.look * 1.15 - player.steer * .12; camera.rotation.x = -.1 - (input.brk && player.v > 2 ? .012 : 0);
+  if (viewMode) { const ly = -input.look * 1.4; camera.position.set(Math.sin(ly) * 6.8, 2.5, Math.cos(ly) * 6.8); camera.rotation.set(-.17, ly, 0); }
+  else { camera.position.set(.37 + (shake > 0 ? rr(-1, 1) * shake * .04 : 0), 1.22 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0), .12);
+  camera.rotation.y = -input.look * 1.15 - player.steer * .12; camera.rotation.x = -.1 - (input.brk && player.v > 2 ? .012 : 0); }
   wheelMesh.rotation.z = -player.steer * 7.5;
   if (shake > 0) shake -= dt;
 }
@@ -1954,10 +1971,12 @@ function startGame() {
     applyWeather(wk);
     clearDynamic(); resetPlayer(); gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0;
+    if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
+    viewMode = 1; toggleView();
     spawnTraffic(); spawnPeds(); spawnBikes(); setupEvents(); setupRules();
     $('loading').style.display = 'none';
     for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'flex'; $('info').style.display = 'block';
-    $('touch').style.display = isTouch ? 'block' : 'none';
+    $('touch').style.display = isTouch ? 'block' : 'none'; $('lookBtns').style.display = 'block'; lookState = 0;
     if (isTouch) { $('spd').style.bottom = 'auto'; $('spd').style.top = '86px'; $('spd').style.right = '12px'; $('spdNum').style.fontSize = '40px'; }
     state = 'play'; showMsg('今日の天気：' + WXc.name, 3, '#ffffff');
     if (!AC) initAudio(); else AC.resume && AC.resume();
@@ -1975,7 +1994,7 @@ function endGame(win, reason) {
   $('oTitle').style.color = win ? '#7dffb0' : '#ff6a5a';
   const vtxt = viol ? `違反：${Math.round(viol * 2) / 2} 回` : '違反：なし（すばらしい！）';
   $('oText').innerHTML = win ? `みなと展望公園に無事到着しました。<br>タイム：${Math.floor(t / 60)}分${t % 60}秒　${vtxt}<br>${viol ? '次は違反ゼロをめざそう' : '助手席のミナ「運転じょうずだね！」'}` : `${reason}<br><small>天気：${WXc.name}　走行時間：${Math.floor(t / 60)}分${t % 60}秒</small>`;
-  $('over').style.display = 'flex'; $('touch').style.display = 'none'; bubble.style.display = 'none'; $('snack').style.display = 'none';
+  $('over').style.display = 'flex'; $('touch').style.display = 'none'; $('lookBtns').style.display = 'none'; bubble.style.display = 'none'; $('snack').style.display = 'none';
   if (win) speak('目的地に到着しました。おつかれさまでした');
 }
 // menu
@@ -1997,7 +2016,7 @@ function frame(now) {
   // mirror
   if (state !== 'menu' && (mirrorFrame++ % 2 === 0)) { renderer.setRenderTarget(mirrorRT); renderer.render(scene, rearCam); renderer.setRenderTarget(null); }
   renderer.render(scene, camera);
-  if (state !== 'menu') { renderSideMirrors(); drawFx(dt); }
+  if (state !== 'menu') { if (!viewMode) renderSideMirrors(); if (viewMode) fxc.clearRect(0, 0, fx.width, fx.height); else drawFx(dt); }
 }
 function mirrorRects() { const W = innerWidth, H = innerHeight; const w = Math.max(80, Math.min(W * .11, 150)), h = w * .6, y = H * .47; return [[W * .012, y, w, h], [W - w - W * .012, y, w, h]]; }
 const sideRT = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(320, 200); t.texture.colorSpace = THREE.SRGBColorSpace; return t; });

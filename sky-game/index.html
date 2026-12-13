@@ -376,6 +376,10 @@ const cloudMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifo
  void main(){vec2 p=vUv-.5;float r=length(p)*2.;float n=fbm(vUv*2.6+vSeed*17.+time*.015);
   float a=smoothstep(1.,.15,r+(n-.5)*.9);a*=a*.62;a*=smoothstep(6.,40.,vDepth);
   vec3 col=mix(vec3(.74,.79,.88),vec3(1.),smoothstep(-.45,.35,vY+(n-.5)*.4));
+  {float n2=fbm(vUv*6.+vSeed*9.),n3=fbm(vUv*13.-vSeed*5.);vec2 g=vec2(n2-fbm(vUv*6.+vSeed*9.+vec2(.04,0.)),n2-fbm(vUv*6.+vSeed*9.+vec2(0.,.04)))*14.;
+   vec3 nrm=normalize(vec3(p*2.2+g*.6,sqrt(max(.05,1.-r*r))));vec3 L=normalize(vec3(.35,.8,.45));float dif=clamp(dot(nrm,L),0.,1.);
+   float edge=smoothstep(.55,.95,r+(n-.5)*.5);vec3 lit=mix(vec3(.55,.6,.72),vec3(1.,.99,.96),dif)*(.92+.16*n3);
+   col=mix(col,lit,.75);col+=vec3(1.,.95,.85)*edge*dif*.25;a=smoothstep(1.,.35,r+(n-.5)*.75+(n2-.5)*.35);a*=a*.75;a*=smoothstep(6.,40.,vDepth);}
   col=mix(col,fogColor,smoothstep(fogNear,fogFar,vDepth)*.8);
   if(a<.004)discard;gl_FragColor=vec4(col,a);}`});
 function waterMat(amp,deep,shallow){return new THREE.ShaderMaterial({uniforms:{...WU,amp:{value:amp},deep:{value:new THREE.Color(deep)},shallow:{value:new THREE.Color(shallow)}},
@@ -692,11 +696,27 @@ function blobTex(soft,noise){const c=document.createElement('canvas');c.width=c.
  for(let k=0;k<(noise?14:1);k++){const cx=64+(noise?rnd(-22,22):0),cy=64+(noise?rnd(-22,22):0),r=noise?rnd(26,44):62;const g=x.createRadialGradient(cx,cy,0,cx,cy,r);
   g.addColorStop(0,`rgba(255,255,255,${noise?.5:1})`);g.addColorStop(soft,`rgba(255,255,255,${noise?.25:.5})`);g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
  return new THREE.CanvasTexture(c)}
-const FIRET=blobTex(.35,true),SMOKET=blobTex(.5,true),SPARKT=blobTex(.15,false),debG=new THREE.BoxGeometry(1,.4,.7),debM=new THREE.MeshStandardMaterial({color:0x2a2622,roughness:.9,metalness:.3});
+// 立体的な煙と炎：もこもこした球の集まりを高さ場として描き、光の当たる面と影を焼き込む
+function puffTex(fire,seed){const N=128,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N),D=im.data;
+ let sd=seed*9301+49297;const R_=()=>(sd=(sd*9301+49297)%233280)/233280;const L=[];const nl=fire?9:12;
+ for(let k=0;k<nl;k++){const a=R_()*6.283,d=Math.sqrt(R_())*(fire?.38:.42);L.push([Math.cos(a)*d,Math.sin(a)*d*.85-(fire?0:.05),(fire?.22:.2)+R_()*(fire?.3:.28)])}
+ const hs2=(i,j)=>{const v=Math.sin(i*127.1+j*311.7+seed*17.3)*43758.5453;return v-Math.floor(v)};
+ const vn=(u,v)=>{const i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j,a=hs2(i,j),b=hs2(i+1,j),c2=hs2(i,j+1),d=hs2(i+1,j+1),sf=f*f*(3-2*f),sg=g*g*(3-2*g);return a+(b-a)*sf+(c2-a)*sg+(a-b-c2+d)*sf*sg};
+ const fb=(u,v)=>vn(u,v)*.5+vn(u*2.1,v*2.1)*.27+vn(u*4.3,v*4.3)*.15+vn(u*8.7,v*8.7)*.08;
+ const H=new Float32Array(N*N);for(let j=0;j<N;j++)for(let i=0;i<N;i++){const u=i/N*2-1,v=j/N*2-1;let h=0;for(const[a,b,rr]of L){const q=rr*rr-(u-a)*(u-a)-(v-b)*(v-b);if(q>0)h=Math.max(h,Math.sqrt(q))}
+  h+= (fb(u*3+seed,v*3)-.5)*(fire?.22:.16);H[j*N+i]=h}
+ const lx=-.45,ly=-.65,lz=.6;// 光は左上から
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i,h=H[k];const hx=(H[j*N+Math.min(N-1,i+1)]-H[j*N+Math.max(0,i-1)])*N*.5*.5,hy=(H[Math.min(N-1,j+1)*N+i]-H[Math.max(0,j-1)*N+i])*N*.5*.5;
+  const nl2=Math.hypot(hx,hy,1),dif=Math.max(0,(-hx*lx-hy*ly+lz)/nl2/Math.hypot(lx,ly,lz));const a=Math.max(0,Math.min(1,(h-.02)*6));
+  let r_,g_,b_;if(fire){const t=Math.min(1,h*2.4)*(.75+.5*fb(i/N*6,j/N*6+seed));r_=255*Math.min(1,.55+t*.7);g_=255*Math.min(1,.18+t*.85);b_=255*Math.min(1,t*t*.8);}
+  else{const sh=.38+.62*dif+.12*(fb(i/N*9,j/N*9+seed)-.5);r_=g_=b_=255*Math.max(0,Math.min(1,sh))}
+  D[k*4]=r_;D[k*4+1]=g_;D[k*4+2]=b_;D[k*4+3]=255*a*(fire?Math.min(1,h*3):1)}
+ x.putImageData(im,0,0);return new THREE.CanvasTexture(c)}
+const FIRES=[0,1,2,3].map(k=>puffTex(1,k+1)),SMOKES=[0,1,2,3].map(k=>puffTex(0,k+11)),FIRET=FIRES[0],SMOKET=SMOKES[0],SPARKT=blobTex(.15,false),debG=new THREE.BoxGeometry(1,.4,.7),debM=new THREE.MeshStandardMaterial({color:0x2a2622,roughness:.9,metalness:.3});
 const ringMatX=new THREE.MeshBasicMaterial({color:0xffe0b0,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,map:null}),ringG=new THREE.RingGeometry(.8,1,48);
 let parts=[];
-let partCap=380,pOld=0;function spr(tex,col,add,pos,v,s0,s1,life,op=1,drag=1.5){if(parts.length+pOld>partCap)return null;s0=Math.min(s0,90);s1=Math.min(s1,110);const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:col,transparent:true,depthWrite:false,opacity:op,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,rotation:rnd(0,6)}));
- m.position.copy(pos);m.scale.setScalar(s0);S.add(m);parts.push({m,v,s0,s1,life,op,t:0,drag,fire:add&&tex===FIRET});return m}
+let partCap=380,pOld=0;function spr(tex,col,add,pos,v,s0,s1,life,op=1,drag=1.5){if(parts.length+pOld>partCap)return null;s0=Math.min(s0,90);s1=Math.min(s1,110);const isS=tex===SMOKET;if(isS)tex=SMOKES[Math.random()*4|0];else if(tex===FIRET)tex=FIRES[Math.random()*4|0];const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,color:col,transparent:true,depthWrite:false,opacity:op,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,rotation:isS?rnd(-.3,.3):rnd(0,6)}));
+ m.position.copy(pos);m.scale.setScalar(s0);S.add(m);parts.push({m,v,s0,s1,life,op,t:0,drag,fire:add&&FIRES.includes(tex)});return m}
 function explode(pos,s=1,vz=0,force){SFX.boom(s);if(parts.length>partCap*.65&&!force)return;const c=pos.clone(),base=V(0,0,vz),Q=parts.length>partCap*.35?.5:1;
  spr(SPARKT,0xfff4d0,1,c,base.clone(),s*6,s*14,.18);// 閃光
  for(let k=0;k<10*Q;k++){const d=V(rnd(-1,1),rnd(-.6,1),rnd(-1,1)).normalize();spr(FIRET,0xffd27a,1,c.clone().addScaledVector(d,s*rnd(0,1.2)),d.multiplyScalar(s*rnd(4,12)).add(base),s*rnd(1.5,2.5),s*rnd(4,6.5),rnd(.45,.9))}

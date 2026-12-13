@@ -1695,6 +1695,7 @@ function readInput(dt) {
 
 // ================= physics =================
 function updatePlayer(dt) {
+  trackSafe(dt);
   const W = WXc, grip = W.grip;
   if (!player.crashed) {
     // longitudinal
@@ -1862,7 +1863,28 @@ function crash(reason, kind) {
   if (kind !== 'ped') { sfxNoise(1.2, .9, 1800); sfxNoise(.6, .6, 300); crackGlass(); burst(player.x + fwdOf(player.h).x * 2.3, .8, player.z + fwdOf(player.h).z * 2.3, 0xcfd8dc, 80, 3); }
   if (kind === 'ped') $('tint').style.opacity = .35;
   try { speechSynthesis && speechSynthesis.cancel(); } catch (e) { }
-  setTimeout(() => endGame(false, reason), kind === 'ped' ? 2600 : 1800);
+  misses++;
+  if (misses > MAX_MISS) { setTimeout(() => endGame(false, reason), kind === 'ped' ? 2600 : 1800); return; }
+  showMsg(`${reason}　ミス ${misses}/${MAX_MISS}`, 2.6, '#ff8a7a');
+  setTimeout(() => respawn(), kind === 'ped' ? 2600 : 1800);
+}
+const MAX_MISS = 3; let misses = 0, safeHist = [], safeT = 0;
+function trackSafe(dt) {
+  if (player.crashed) return; safeT += dt; if (safeT < .5) return; safeT = 0;
+  safeHist.push({ x: player.x, z: player.z, h: player.h }); if (safeHist.length > 30) safeHist.shift();
+}
+function respawn() {
+  if (state !== 'play') return;
+  const cx = player.x, cz = player.z;
+  const pt = safeHist[Math.max(0, safeHist.length - 10)] || { x: -1.1, z: 30, h: 0 };
+  safeHist.length = 0;
+  for (const c of [...cars]) if (!c.parked && (Math.hypot(c.x - cx, c.z - cz) < 30 || Math.hypot(c.x - pt.x, c.z - pt.z) < 30)) { if (c.oneShot || c.reckless) removeCar(c); else { c.waiting = true; c.mesh.visible = false; c.s = 0; } }
+  for (let i = peds.length - 1; i >= 0; i--) { const q = peds[i]; if (q.hit || Math.hypot(q.x - cx, q.z - cz) < 25 || Math.hypot(q.x - pt.x, q.z - pt.z) < 15) { dynGroup.remove(q.mesh); peds.splice(i, 1); } }
+  Object.assign(player, { x: pt.x, z: pt.z, h: pt.h, v: 0, vl: 0, steer: 0, crashed: false });
+  gearText = 'D'; drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; shake = 0;
+  const left = MAX_MISS - misses + 1;
+  showMsg(left > 1 ? `少し前から再開します（あと${left - 1}回ミスOK）` : '少し前から再開します（次はゲームオーバー）', 3, '#ffe08a');
+  say(left > 1 ? 'だ、大丈夫…？ 落ち着いていこう' : 'もう次はないよ…慎重にね', 4, null, 0);
 }
 // rule checks
 const stopLines = [];
@@ -1969,7 +1991,7 @@ function startGame() {
     if (!built) { await loadModels(); buildWorld(); }
     let wk = selWx === 'random' ? spickR(Object.keys(WX).filter(k => k !== lastWx)) : selWx; lastWx = wk;
     applyWeather(wk);
-    clearDynamic(); resetPlayer(); gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
+    clearDynamic(); resetPlayer(); misses = 0; safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0;
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
     viewMode = 1; toggleView();

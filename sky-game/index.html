@@ -407,7 +407,7 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  const flat=(m,w,x,y=0)=>{const p=new THREE.Mesh(plane,m);p.rotation.x=-Math.PI/2;p.scale.set(w,SEG,1);p.position.set(x,y,zc);g.add(p)};
  const water=(geo,m,x)=>{const w=new THREE.Mesh(geo,m);w.position.set(x,0,zc);w.frustumCulled=false;g.add(w)};
  const peak=(n,x,z,r,h)=>{put(n,x,0,z,r,h,r,Math.random()*6);obs.push({t:'c',p:PROF[n],x,z,r,h})};
- const land=(n,x,z,sc,ry=0)=>{put(n,x,0,z,sc,sc,sc,ry)};
+ const lms=[],land=(n,x,z,sc,ry=0)=>{lms.push({n,idx:put(n,x,0,z,sc,sc,sc,ry),x,z})};
  const mtn=(x,z,r,h)=>peak(h>45?'mountain':'rock',x,z,r,h);
  const bld=(x,z,w,d,h,solid)=>{const n='bld_'+'abcd'[(Math.random()*4)|0],idx=put(n,x,0,z,w,h,d);obs.push(solid?{t:'b',x,z,w,d,h}:{t:'b',bld:1,n,idx,x,z,w,d,h,hp:Math.ceil(h/10)+4})};
  const deco=(n,x,z,sc)=>put(n,x,0,z,sc,sc,sc,(Math.random()*4|0)*Math.PI/2);
@@ -520,6 +520,9 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new THREE.Group(),obs=
  const ims={};for(const n in batch){const L=batch[n];for(const part of partsOf(n)){const im=new THREE.InstancedMesh(part.geo,part.mat,L.length);
   L.forEach((m,k)=>im.setMatrixAt(k,new THREE.Matrix4().multiplyMatrices(m,part.m)));im.frustumCulled=false;g.add(im);(ims[n]=ims[n]||[]).push(im)}}
  if(cbat.length){const cm=new THREE.InstancedMesh(cloudGeo,cloudMat,cbat.length);cbat.forEach((m,k)=>cm.setMatrixAt(k,m));cm.frustumCulled=false;cm.renderOrder=2;g.add(cm)}
+ for(const L of lms){L.obs=[];L.hp=0}// 名所も壊せるように：近くの当たり判定をまとめて1つの建物に
+ for(const o of obs)if((o.t==='b'||o.t==='c')&&!o.bld&&!o.sm&&!o.ast){let b=null,bd=140;for(const L of lms){const d=Math.hypot(o.x-L.x,o.z-L.z);if(d<bd){bd=d;b=L}}
+  if(b){o.sm=1;o.lg=b;b.obs.push(o);b.hp+=Math.min(60,Math.ceil((o.h||20)/3)+8)}}
  S.add(g);segs.push({i,g,obs,clouds,ims,z0,z1:z0-SEG,zone:zi});nextZ-=SEG}
 // ---- 高速道路のジャンクション：高さの違う高架がループしながら交差する
 let hwDone=0,parkDone=0;
@@ -574,7 +577,7 @@ function interchange(g,zc){const roads=[],add=(pts,w=16)=>{const r=ribbon(pts,w)
  add([V(-260,6,zc+95),V(-150,22,zc+60),V(-20,52,zc+10),V(110,30,zc-50),V(260,8,zc-95)],14);// 最上段のS字
  for(const c of roads)for(let k=0;k<=1;k+=.08){const q=c.getPoint(k);if(q.y<4)continue;const pl=new THREE.Mesh(pillarG,wallM);pl.scale.set(1,q.y-1.6,1);pl.position.set(q.x,0,q.z);g.add(pl);
   if(Math.random()<.5){const car=new THREE.Mesh(boxGeo,new THREE.MeshStandardMaterial({color:[0xd03030,0xf0f0f0,0x2050b0,0x202020,0xe0c030][k*30%5|0],metalness:.4,roughness:.4}));car.scale.set(2.2,1.6,4.5);car.position.set(q.x+rnd(-4,4),q.y,q.z);car.lookAt(c.getPoint(Math.min(1,k+.01)).setY(q.y));g.add(car)}}}
-function hit(o,x,y,z,r){if(o.sm&&o.broken)return false;if(o.t==='b'){const yb=o.y||0;return Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r&&y>yb-r&&y<yb+o.h+r}
+function hit(o,x,y,z,r){if(o.broken&&(o.sm||o.lg))return false;if(o.t==='b'){const yb=o.y||0;return Math.abs(x-o.x)<o.w/2+r&&Math.abs(z-o.z)<o.d/2+r&&y>yb-r&&y<yb+o.h+r}
  if(o.dead)return false;
  if(o.t==='s'){const dx=x-o.x,dy=y-o.y,dz=z-o.z,R=o.r+r;return dx*dx+dy*dy+dz*dz<R*R}
  if(y>o.h)return false;const t=y/o.h;
@@ -584,7 +587,9 @@ function hit(o,x,y,z,r){if(o.sm&&o.broken)return false;if(o.t==='b'){const yb=o.
 
 // ---- 家・工場などの建物：壊れると崩れ落ちて爆発する
 const ZM=new THREE.Matrix4().makeScale(0,0,0);
-function smash(seg,o){o.broken=1;(seg.ims[o.n]||[]).forEach(im=>{im.setMatrixAt(o.idx,ZM);im.instanceMatrix.needsUpdate=true});
+function smash(seg,o){if(o.lg){const L=o.lg;if(L.done)return;L.done=1;L.obs.forEach(q=>q.broken=1);(seg.ims[L.n]||[]).forEach(im=>{im.setMatrixAt(L.idx,ZM);im.instanceMatrix.needsUpdate=true});
+  for(const q of L.obs)explode(V(q.x,(q.y||0)+q.h*.45,q.z),clamp(q.h/7,2,7),0);score+=1000;shake=Math.max(shake,.6);return}
+ o.broken=1;(seg.ims[o.n]||[]).forEach(im=>{im.setMatrixAt(o.idx,ZM);im.instanceMatrix.needsUpdate=true});
  const c=V(o.x,(o.y||0)+o.h*.45,o.z);explode(c,clamp(o.h/7,1.6,6),0);score+=150;
  for(let k=0;k<5;k++)boom(V(o.x+rnd(-o.w,o.w)/2,rnd(0,o.h*.6),o.z+rnd(-o.d,o.d)/2),rnd(2,4),0x8a8178,3,1.2)}
 // ---- ビルが攻撃でポキっと折れる：根元は残し、上の部分が倒れて崩れる
@@ -1017,7 +1022,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   fireCd-=dt;if(firing&&!laserOn&&fireCd<=0){fireCd=.12;SFX.shot();
    for(const sx of[-2.5,2.5]){const m=new THREE.Mesh(bGeo,bMat);m.position.set(p.x+sx,p.y,p.z-2);S.add(m);bullets.push({m,t:0})}}
   const terrainHit=(q,n=1)=>{for(const s of segs)if(q.z<s.z0+60&&q.z>s.z1-60)for(const o of s.obs)if(Math.abs(o.z-q.z)<60&&hit(o,q.x,q.y,q.z,0)){
-    if(o.bld&&!o.broken&&(o.hp-=n)<=0)breakBuilding(s,o,q.y);if(o.sm&&!o.broken&&(o.hp-=n)<=0)smash(s,o);if(o.ast&&(o.hp-=n)<=0)breakAst(s,o);return true}return q.y<0};
+    if(o.bld&&!o.broken&&(o.hp-=n)<=0)breakBuilding(s,o,q.y);if(o.sm&&!o.broken&&((o.lg||o).hp-=n)<=0)smash(s,o);if(o.ast&&(o.hp-=n)<=0)breakAst(s,o);return true}return q.y<0};
   bullets=bullets.filter(b=>{const q=b.m.position;q.z-=(speed+260)*dt;b.t+=dt;let dead=b.t>1.5;
    if(!dead&&terrainHit(q)){dead=true;boom(q,.6,0xcccccc)}
    for(const e of enemies)if(!dead&&e.hp>0&&e.m.position.distanceTo(q)<e.r){dead=true;hurt(e,1,q)}

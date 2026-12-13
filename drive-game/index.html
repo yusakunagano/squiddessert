@@ -1704,7 +1704,7 @@ function buildWorld() {
 let destMarker;
 async function loadModels() {
   try {
-    const gltf = await new GLTFLoader().loadAsync('./models.glb');
+    const ld = new GLTFLoader(); let gltf; try { gltf = await ld.loadAsync('./models.glb'); } catch (e) { gltf = await ld.loadAsync('./models.json'); }
     for (const o of [...gltf.scene.children]) MODELS[o.name] = o;
     const TM = { Leaf: M.green, Leaf2: M.green2, Bark: M.trunk, Sakura: M.sakura, Soil: M.soil, Curb: M.curb };
     for (const n of ['Tree_street', 'Tree_big', 'Tree_sakura', 'Tree_conifer', 'Shrub', 'Bush']) {

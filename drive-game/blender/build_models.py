@@ -99,6 +99,7 @@ def join(name, objs):
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     bpy.ops.object.join()
     ob = bpy.context.view_layer.objects.active; ob.name = name; ob.data.name = name
+    bpy.context.scene.cursor.location = (0, 0, 0); bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
     return ob
 
 def wheel(name, x, y, wr, tw):
@@ -295,3 +296,9 @@ bush()
 
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=False, export_apply=True, export_yup=True)
 print('exported', out)
+# アーティファクト配信用に、バッファを埋め込んだ glTF(JSON) も書き出す (models.json)
+import json, struct, base64, os
+b = open(out, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n])
+o = 20 + n; bn = struct.unpack('<I', b[o:o + 4])[0]; binc = b[o + 8:o + 8 + bn]
+j['buffers'][0]['uri'] = 'data:application/octet-stream;base64,' + base64.b64encode(binc).decode()
+open(os.path.splitext(out)[0] + '.json', 'w').write(json.dumps(j, separators=(',', ':')))

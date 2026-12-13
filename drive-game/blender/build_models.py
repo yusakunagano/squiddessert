@@ -210,20 +210,35 @@ def limb(name, pivot, segs, mats):
 
 def human():
     root = link(bpy.data.objects.new('Human', None))
-    torso = [sphere('t1', 1, (0, 0, 1.22), (.19, .12, .27), 'Top'), sphere('t2', 1, (0, 0, .98), (.17, .11, .12), 'Bottom'),
-             cyl('neck', .05, .12, (0, 0, 1.5), 'Skin', axis='Z', seg=10), sphere('sh', 1, (0, 0, 1.4), (.23, .11, .07), 'Top')]
+    # torso: pelvis, waist, ribcage, shoulders, neck, collar (a little anatomy so silhouettes read as people)
+    torso = [sphere('pelvis', 1, (0, 0, .95), (.165, .105, .11), 'Bottom'), sphere('waist', 1, (0, 0, 1.08), (.15, .095, .1), 'Top'),
+             sphere('chest', 1, (0, .005, 1.25), (.18, .115, .17), 'Top'), sphere('sh', 1, (0, 0, 1.39), (.215, .1, .075), 'Top'),
+             cyl('neck', .048, .12, (0, 0, 1.49), 'Skin', axis='Z', seg=10), sphere('collar', 1, (0, 0, 1.445), (.075, .065, .03), 'Top')]
+    for sx in (-1, 1): torso.append(sphere('butt', 1, (sx * .07, -.04, .9), (.085, .08, .09), 'Bottom'))
     t = join('Torso', torso); t.parent = root
-    head = [sphere('hd', 1, (0, 0, 1.62), (.1, .115, .125), 'Skin', 20), sphere('hair', 1, (0, -.015, 1.66), (.108, .118, .11), 'Hair', 20),
-            sphere('nose', .018, (0, .11, 1.61), (1, 1, 1), 'Skin', 8)]
-    for sx in (-1, 1): head.append(sphere('eye', .012, (sx * .038, .1, 1.64), (1, 1, 1), 'Hair', 8))
-    hd = join('Head', head); hd.parent = root
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=.25, radius2=.16, depth=.42)
+    sk = mesh_obj('Skirt', bm); add_mat(sk, 'Bottom'); sk.location = (0, 0, .78); smooth(sk); sk = join('Skirt', [sk]); sk.parent = t
+    head = [sphere('hd', 1, (0, 0, 1.62), (.095, .11, .12), 'Skin', 20), sphere('jaw', 1, (0, .025, 1.565), (.075, .08, .06), 'Skin', 14),
+            sphere('hair', 1, (0, -.018, 1.665), (.104, .118, .1), 'Hair', 20), sphere('nose', .016, (0, .108, 1.605), (1, 1.2, 1), 'Skin', 8)]
+    for sx in (-1, 1):
+        head.append(sphere('eye', .011, (sx * .036, .097, 1.635), (1, 1, 1), 'Hair', 8)); head.append(sphere('ear', 1, (sx * .095, 0, 1.615), (.015, .025, .032), 'Skin', 8))
+        head.append(sphere('brow', 1, (sx * .037, .1, 1.66), (.022, .008, .006), 'Hair', 6))
+    hd = join('Head', head); hd.parent = t
+    hl = join('HairLong', [sphere('hl', 1, (0, -.06, 1.53), (.11, .07, .15), 'Hair', 16)]); hl.parent = hd
     for side, sx in (('L', -1), ('R', 1)):
-        parts, z = limb('arm', None, [(.29, .052, .044, 'Top'), (.26, .042, .034, 'Skin')], None)
-        parts.append(sphere('hand', 1, (0, 0, z - .06), (.035, .03, .06), 'Skin', 10))
-        a = join('Arm' + side, parts); a.location = (sx * .23, 0, 1.42); a.parent = root
-        parts, z = limb('leg', None, [(.44, .075, .06, 'Bottom'), (.42, .058, .045, 'Bottom')], None)
-        parts.append(box('shoe', (.1, .24, .08), (0, .05, z - .02), 'Shoe', bevel=.03))
-        l = join('Leg' + side, parts); l.location = (sx * .095, 0, .92); l.parent = root
+        parts, z = limb('arm', None, [(.28, .05, .042, 'Top')], None)
+        parts.append(sphere('delt', 1, (0, 0, -.02), (.06, .06, .07), 'Top', 10))
+        a = join('Arm' + side, parts); a.location = (sx * .205, 0, 1.4); a.parent = t
+        parts, z2 = limb('fore', None, [(.25, .04, .032, 'Skin')], None)
+        parts.append(sphere('hand', 1, (0, .005, z2 - .065), (.028, .042, .07), 'Skin', 10))
+        parts.append(sphere('thumb', 1, (sx * -.02, .03, z2 - .04), (.012, .012, .03), 'Skin', 6))
+        f = join('ForeArm' + side, parts); f.location = (0, 0, z); f.parent = a
+        parts, z = limb('leg', None, [(.43, .078, .058, 'Bottom')], None)
+        l = join('Leg' + side, parts); l.location = (sx * .09, 0, .9); l.parent = root
+        parts, z2 = limb('shin', None, [(.41, .056, .042, 'Bottom')], None)
+        parts.append(box('shoe', (.095, .25, .075), (0, .055, z2 - .03), 'Shoe', bevel=.03))
+        parts.append(box('sole', (.1, .26, .02), (0, .055, z2 - .07), 'Black', bevel=.008))
+        sh = join('Shin' + side, parts); sh.location = (0, 0, z); sh.parent = l
 human()
 
 # ---------- bicycle ----------
@@ -293,6 +308,61 @@ shrub()
 def bush():
     join('Bush', [blob('b%d' % k, random.uniform(.4, .6), (random.uniform(-.4, .4), random.uniform(-.4, .4), .4), random.choice(['Leaf', 'Leaf2']), .25, 1) for k in range(4)])
 bush()
+
+
+# ---------- street props (自販機・カーブミラー・室外機・のぼり・看板・植木鉢・門柱) ----------
+for n, c, me, r in [('VendBody', (.92, .93, .94), .1, .35), ('VendLight', (1, 1, 1), 0, .3), ('VendRed', (.75, .06, .06), .1, .35), ('Orange', (.95, .42, .05), .1, .45),
+                    ('MirrorFace', (.9, .9, .9), 1, .03), ('Steel', (.55, .57, .6), .7, .4), ('Nobori', (.85, .1, .08), 0, .9), ('Nobori2', (.1, .3, .75), 0, .9),
+                    ('Board', (.12, .14, .13), 0, .8), ('Pot', (.55, .28, .16), 0, .8), ('Block', (.62, .6, .56), 0, .95), ('Can1', (.1, .35, .8), .3, .4), ('Can2', (.85, .75, .1), .3, .4), ('Can3', (.15, .6, .3), .3, .4)]:
+    mat(n, c, me, r)
+def vending():
+    p = [box('body', (.95, .72, 1.83), (0, 0, .915), 'VendBody', bevel=.02), box('top', (.97, .74, .1), (0, 0, 1.83), 'VendRed', bevel=.01),
+         box('win', (.8, .02, .9), (0, .36, 1.27), 'Glass'), box('back', (.78, .02, .86), (0, .3, 1.27), 'VendLight'),
+         box('slot', (.82, .03, .22), (0, .365, .58), 'Board'), box('out', (.6, .05, .2), (0, .36, .24), 'Black', bevel=.01),
+         box('coin', (.12, .02, .2), (.3, .37, .85), 'Steel'), box('btns', (.78, .015, .04), (0, .37, .76), 'VendRed')]
+    for row in range(3):
+        for k in range(8):
+            p.append(cyl('can', .03, .11, (-.33 + k * .094, .33, .93 + row * .3), ['Can1', 'Can2', 'Can3', 'VendRed'][(k + row) % 4], axis='Z', seg=8))
+    join('Vending', p)
+vending()
+def curve_mirror():
+    p = [cyl('pole', .038, 3.2, (0, 0, 1.6), 'Orange', axis='Z', seg=12)]
+    rim = cyl('rim', .42, .07, (0, .06, 3.0), 'Orange', axis='Y', seg=32); face = cyl('face', .38, .02, (0, .1, 3.0), 'MirrorFace', axis='Y', seg=32)
+    p += [rim, face, box('arm', (.06, .12, .06), (0, .02, 3.0), 'Orange'), box('hood', (.86, .14, .05), (0, .1, 3.42), 'Orange')]
+    p.append(box('plate', (.42, .02, .12), (0, .04, 2.45), 'Plate'))
+    join('CurveMirror', p)
+curve_mirror()
+def ac_unit():
+    p = [box('ac', (.8, .3, .58), (0, 0, .38), 'VendBody', bevel=.015), cyl('grill', .2, .02, (-.12, .155, .38), 'Board', axis='Y', seg=24)]
+    for k in range(5): p.append(box('bar', (.42, .01, .008), (-.12, .168, .26 + k * .06), 'Steel'))
+    p += [box('legL', (.06, .3, .09), (-.3, 0, .045), 'Steel'), box('legR', (.06, .3, .09), (.3, 0, .045), 'Steel'), tube('pipe', (.36, -.05, .45), (.36, -.12, 1.4), .02, 'VendBody', 6)]
+    join('ACUnit', p)
+ac_unit()
+def nobori(mname, nm):
+    p = [cyl('pole', .015, 2.6, (0, 0, 1.3), 'Steel', axis='Z', seg=6), box('cloth', (.45, .01, 1.75), (.24, 0, 1.55), mname),
+         tube('top', (0, 0, 2.45), (.47, 0, 2.45), .008, 'Steel', 4), box('base', (.3, .3, .22), (0, 0, .11), 'Black', bevel=.03)]
+    join(nm, p)
+nobori('Nobori', 'Nobori'); nobori('Nobori2', 'Nobori_b')
+def a_sign():
+    p = []
+    for sy in (-1, 1):
+        o = box('bd', (.5, .03, .8), (0, sy * .14, .48), 'Board'); o.rotation_euler = (sy * .2, 0, 0); p.append(o)
+        o = box('fr', (.56, .04, .86), (0, sy * .15, .48), 'Pot'); o.rotation_euler = (sy * .2, 0, 0); p.append(o)
+    join('ASign', p)
+a_sign()
+def pots():
+    p = []
+    for k, (x, r) in enumerate([(-.35, .14), (0, .18), (.35, .12)]):
+        p.append(cyl('pot', r, r * 1.6, (x, 0, r * .8), 'Pot', axis='Z', seg=14))
+        p.append(blob('pl', r * 1.5, (x, 0, r * 1.6 + r * .9), random.choice(['Leaf', 'Leaf2']), .3, 1))
+    join('Pots', p)
+pots()
+def gate():
+    p = [box('pillar', (.4, .4, 1.3), (0, 0, .65), 'Block', bevel=.01), box('cap', (.46, .46, .06), (0, 0, 1.33), 'Curb'),
+         box('post', (.3, .1, .28), (0, .23, .95), 'Board', bevel=.01), box('plate', (.24, .015, .08), (0, .205, 1.18), 'Plate'),
+         box('lamp', (.12, .06, .12), (0, .22, 1.24), 'VendLight')]
+    join('Gate', p)
+gate()
 
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=False, export_apply=True, export_yup=True)
 print('exported', out)

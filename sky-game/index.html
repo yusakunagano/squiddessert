@@ -374,8 +374,16 @@ const caustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:f
 const surfMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,uniforms:{time:WU.time,fogColor:WU.fogColor},
  vertexShader:`varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
  fragmentShader:`uniform float time;uniform vec3 fogColor;varying vec3 vW;${NOISE}
- void main(){vec2 q=vW.xz*.03;float n=fbm(q+vec2(time*.08,time*.05))+.5*fbm(q*3.-vec2(time*.1));vec3 c=mix(vec3(.25,.65,.75),vec3(.9,1.,1.),smoothstep(.7,1.2,n));
-  float d=length(vW.xz-cameraPosition.xz);gl_FragColor=vec4(mix(c,fogColor,smoothstep(80.,420.,d)),1.-smoothstep(300.,500.,d));}`});
+ float hw(vec2 p){return fbm(p*.045+vec2(time*.07,time*.04))*1.2+fbm(p*.13-vec2(time*.11,-time*.06))*.45+fbm(p*.4+vec2(time*.2,0.))*.12;}
+ void main(){vec2 p=vW.xz;float e=.6,h0=hw(p);vec3 n=normalize(vec3((hw(p+vec2(e,0.))-h0)/e*-9.,1.,(hw(p+vec2(0.,e))-h0)/e*-9.));// 波の法線
+  vec3 v=normalize(vW-cameraPosition);vec3 ni=-n;float ci=clamp(dot(-v,ni),0.,1.);// 水中から見上げる
+  float s2=(1.-ci*ci)*1.77;float tir=smoothstep(.85,1.05,s2);// スネルの窓：外側は全反射
+  vec3 rf=refract(v,ni,1.333);float up=clamp(rf.y,0.,1.);
+  vec3 sky=mix(vec3(.55,.8,.92),vec3(.95,1.,1.),pow(up,3.));float sun=pow(max(dot(rf,normalize(vec3(.3,1.,-.4))),0.),60.)*2.5;
+  vec3 win=sky+vec3(1.,.97,.85)*sun;vec3 refl=mix(vec3(.02,.16,.24),vec3(.05,.3,.38),fbm(p*.05+time*.05));// 全反射は海の深い色を映す
+  float rid=pow(1.-abs(fbm(p*.09+vec2(time*.09,time*.05))*2.-1.),6.)*.6;// きらめく波の稜線
+  vec3 c=mix(win,refl,tir)+vec3(.7,.95,1.)*rid*(1.-tir*.7);c*=.9+.25*smoothstep(.2,.9,ci);
+  float d=length(vW.xz-cameraPosition.xz);gl_FragColor=vec4(mix(c,fogColor,smoothstep(120.,480.,d)),1.-smoothstep(360.,540.,d));}`});
 const rayMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{time:WU.time},
  vertexShader:`varying vec2 vUv;varying float vD;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
  fragmentShader:`uniform float time;varying vec2 vUv;varying float vD;void main(){float a=smoothstep(0.,1.,vUv.y)*pow(1.-abs(vUv.x-.5)*2.,2.)*(.7+.3*sin(time*.8+vUv.x*9.));

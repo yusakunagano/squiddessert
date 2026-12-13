@@ -64,12 +64,18 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 <table><thead><tr><th>#</th><th>NAME</th><th>SCORE</th><th>到達</th></tr></thead><tbody id="rklist"></tbody></table><p id="rknote"></p><button type="button" id="rkclose">CLOSE</button></div></div>
 <div id="menu"><div class="eyebrow">ACE OF THE SKIES</div><h1>SKY STRIKE<span>FROM EARTH TO SPACE</span></h1>
 <div class="tag">WORLD WONDERS ・ ABOVE THE CLOUDS ・ OUTER SPACE ・ DEEP SEA ・ 8 BOSSES</div>
-<p id="last"></p><button id="go" disabled>LOADING…</button><div id="ld"><div id="ldbar"><i id="ldfill"></i></div><span id="ldtx">ゲームデータを読み込み中… 0%</span></div><button id="rkbtn" class="sub">🏆 RANKING</button>
+<p id="last"></p><button id="go" disabled>LOADING…</button><div id="ld"><div id="ldbar"><i id="ldfill"></i></div><span id="ldtx">ゲームデータを読み込み中… 0%</span></div><button id="rkbtn" class="sub">🏆 RANKING</button><button id="qbtn" class="sub"></button>
 <p>富士山・万里の長城・ピラミッド…世界の名所を飛び抜け、雲の上、宇宙、北極、海の底へ！ボスは全8体</p>
 <p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル・Cで強化ミサイル・Bでメガボム<br>宇宙ではレーザービーム<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 const SFX=(()=>{let A=null,an=null,live=0,baking=0,BUF={},irB=null,pl=0,fxo=null,bx,bn,eng=null,M,mus,fx,rev,dly,nz,dist,on=true,mode='',step=0,nextT=0,timer=null,lastB=0,lastS=0,nb=0;
 try{on=localStorage.getItem('skyMute')!=='1'}catch(e){}
@@ -192,12 +198,24 @@ return S})();
 
 
 const $=id=>document.getElementById(id);
-const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const HQ=(()=>{try{return localStorage.getItem('sky_q')!=='lo'}catch(e){return true}})();// 画質：高画質／軽量
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,HQ?2:1.5));
+if(HQ){R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap}
 document.body.prepend(R.domElement);
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(70,1,.5,1000);
 const FOG=[180,800];S.fog=new THREE.Fog(0xb8dcf8,FOG[0],FOG[1]);S.background=new THREE.Color(0xb8dcf8);
 const hemi=new THREE.HemisphereLight(0xffffff,0x557744,.85);S.add(hemi);const sun=new THREE.DirectionalLight(0xffffff,1.1);sun.position.set(50,100,30);S.add(sun);S.add(sun.target);
-function resize(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+if(HQ){sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=-140;sc.right=140;sc.top=140;sc.bottom=-140;sc.near=10;sc.far=400;sun.shadow.bias=-.0004;sun.shadow.normalBias=.6}
+// 高画質：光のにじみ（ブルーム）と映画のような色調整
+const GRADE={uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+ void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;c=mix(c,aces(c*1.15),.55);float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.1);c=(c-.5)*1.06+.5;
+  vec2 q=vUv-.5;c*=1.-dot(q,q)*.55;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`};
+let CP=null,BLM=null;
+if(HQ&&THREE.EffectComposer&&THREE.UnrealBloomPass){try{let rt;if(R.capabilities.isWebGL2&&THREE.WebGLMultisampleRenderTarget){rt=new THREE.WebGLMultisampleRenderTarget(4,4,{format:THREE.RGBAFormat});rt.samples=4}
+ CP=new THREE.EffectComposer(R,rt);CP.addPass(new THREE.RenderPass(S,C));BLM=new THREE.UnrealBloomPass(new THREE.Vector2(256,256),.2,.3,.97);CP.addPass(BLM);CP.addPass(new THREE.ShaderPass(GRADE))}catch(e){CP=null}}
+let shN=0;function shadowScan(){if(!HQ)return;S.traverse(o=>{if(!o.isMesh||o.userData.sh)return;o.userData.sh=1;const m=o.material;if(!m||Array.isArray(m)||m.isShaderMaterial||m.isMeshBasicMaterial||m.transparent||o.isSprite)return;o.castShadow=o.receiveShadow=true})}
+function resize(){R.setSize(innerWidth,innerHeight);if(CP){CP.setPixelRatio(R.getPixelRatio());CP.setSize(innerWidth,innerHeight)}C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 const M=c=>new THREE.MeshLambertMaterial({color:c});
 const mat={moon:M(0x77777c),sand:M(0xc49a5e),canyon:M(0xb4643a),canyonFloor:M(0xa8724a),mall:M(0x4f8f40),water:new THREE.MeshBasicMaterial({color:0x2d6d96}),grass:M(0x4a8a3c),seabed:M(0x8f8466),snow:M(0xe8eff8),road:M(0x555555),field:M(0x5f9a48)};
 const plane=new THREE.PlaneGeometry(1,1);
@@ -1135,6 +1153,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
   if(!(trans&&trans.n===3&&!trans.done)){earthT=clamp(earthT+(curZone===8?dt:-dt)*.5,0,1);earth.visible=earthT>0;earth.material.uniforms.op.value=earthT;earth.position.set(C.position.x+260,C.position.y+170,C.position.z-700);earth.rotation.y+=dt*.02;}
   bhT=clamp(bhT+(curZone===9?dt:-dt)*.4,0,1);bh.visible=bhT>0;bhDisk.uniforms.op.value=bhT;bh.position.set(C.position.x*.3,C.position.y+75,C.position.z-700);halo.lookAt(C.position);hole.lookAt(C.position);
   planet.position.set(C.position.x-330,C.position.y+150,C.position.z-680);for(const s of segs){if(s.g.userData.spin)s.g.userData.spin.rotation.y+=dt*.2;if(s.g.userData.anims)s.g.userData.anims.forEach(f=>f(dt))}}
- R.render(S,C)}
+ if(++shN%20===1)shadowScan();CP?CP.render():R.render(S,C)}
 requestAnimationFrame(loop);
-</script><button id="snd" style="position:fixed;top:64px;right:12px;z-index:40;font-size:20px;background:rgba(0,0,0,.4);border:1px solid #fff5;border-radius:50%;width:40px;height:40px;color:#fff;cursor:pointer">🔊</button><script>{const b=document.getElementById('snd');b.textContent=SFX.isOn()?'🔊':'🔇';b.onclick=e=>{e.stopPropagation();SFX.init();b.textContent=SFX.toggle()?'🔊':'🔇'}}</script></body></html>
+</script><button id="snd" style="position:fixed;top:64px;right:12px;z-index:40;font-size:20px;background:rgba(0,0,0,.4);border:1px solid #fff5;border-radius:50%;width:40px;height:40px;color:#fff;cursor:pointer">🔊</button><script>{const q=document.getElementById('qbtn');q.textContent=HQ?'🎨 画質：高画質（タップで軽量に）':'🎨 画質：軽量（タップで高画質に）';q.onclick=()=>{try{localStorage.setItem('sky_q',HQ?'lo':'hi')}catch(e){}location.reload()}}
+{const b=document.getElementById('snd');b.textContent=SFX.isOn()?'🔊':'🔇';b.onclick=e=>{e.stopPropagation();SFX.init();b.textContent=SFX.toggle()?'🔊':'🔇'}}</script></body></html>

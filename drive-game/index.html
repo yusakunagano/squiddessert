@@ -689,9 +689,33 @@ function addSign(x, z, faceH, tex, w, h, y, poleH) {
   m.position.set(x, y, z); m.rotation.y = faceH; scene.add(m); signMeshes.push(m);
 }
 const signMeshes = [];
+// カーブミラー: 近いものだけ実際にシーンを描画して映す (凸面鏡なので広角・左右反転)
+const CMIR = [], cmirCam = new THREE.PerspectiveCamera(105, 1, .4, 260);
+function addCurveMirror(x, z, ry) {
+  if (!addModel('CurveMirror', x, z, 1, ry)) return;
+  const nx = -Math.sin(ry), nz = -Math.cos(ry), cx = x + nx * .118, cz = z + nz * .118;
+  const rt = new THREE.WebGLRenderTarget(192, 192); rt.texture.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.CircleGeometry(.37, 40); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  const mat = new THREE.MeshBasicMaterial({ color: 0x9aa0a6 }); const m = new THREE.Mesh(g, mat); m.position.set(cx, 3.0, cz); m.rotation.y = ry + Math.PI; scene.add(m);
+  CMIR.push({ x: cx, z: cz, nx, nz, rt, mat, m, live: false });
+}
+let cmirFrame = 0;
+function renderCurveMirrors() {
+  if (!CMIR.length) return; const f = fwdOf(player.h);
+  const cand = CMIR.map(c => { const dx = c.x - player.x, dz = c.z - player.z, d = Math.hypot(dx, dz); return { c, d, ok: d < 55 && (dx * f.x + dz * f.z) > -2 && (-dx * c.nx - dz * c.nz) > 0 }; }).filter(o => o.ok).sort((a, b) => a.d - b.d).slice(0, 2);
+  for (const c of CMIR) if (c.live && !cand.some(o => o.c === c)) { c.live = false; c.mat.map = null; c.mat.color.set(0x9aa0a6); c.mat.needsUpdate = true; }
+  if (!cand.length) return; const o = cand[cmirFrame++ % cand.length], c = o.c;
+  if (!c.live) { c.live = true; c.mat.map = c.rt.texture; c.mat.color.set(0xe6e9ec); c.mat.needsUpdate = true; }
+  const ex = player.x, ez = player.z; let dx = c.x - ex, dy = 3.0 - 1.2, dz = c.z - ez; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+  const dn = dx * c.nx + dz * c.nz; const rx = dx - 2 * dn * c.nx, rz = dz - 2 * dn * c.nz; // reflect the eye ray off the mirror
+  cmirCam.position.set(c.x, 3.0, c.z); cmirCam.lookAt(c.x + rx * 10, 3.0 - dy * 10 - 1.2, c.z + rz * 10);
+  const pv = playerModel ? playerModel.visible : false; if (playerModel) playerModel.visible = true; c.m.visible = false;
+  renderer.setRenderTarget(c.rt); renderer.render(scene, cmirCam); renderer.setRenderTarget(null);
+  c.m.visible = true; if (playerModel) playerModel.visible = pv;
+}
 function buildSigns() {
   const stopT = TEX.stop;
-  for (const zc of [-70, -140]) for (const sd of [-1, 1]) { addModel('CurveMirror', sd * 3.45, zc - 3.05, 1, Math.PI - sd * .55); addModel('CurveMirror', sd * 3.45, zc + 3.05, 1, sd * .55); addColl(sd * 3.45 - .1, sd * 3.45 + .1, zc - 3.15, zc - 2.95); addColl(sd * 3.45 - .1, sd * 3.45 + .1, zc + 2.95, zc + 3.15); }
+  for (const zc of [-70, -140]) for (const sd of [-1, 1]) { addCurveMirror(sd * 3.45, zc - 3.05, Math.PI + sd * .785); addCurveMirror(sd * 3.45, zc + 3.05, -sd * .785); addColl(sd * 3.45 - .1, sd * 3.45 + .1, zc - 3.15, zc - 2.95); addColl(sd * 3.45 - .1, sd * 3.45 + .1, zc + 2.95, zc + 3.15); }
   // player stop sign at narrow -> main
   { const c = mkCanvas(256, 512), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 512); g.fillStyle = '#f2f2f2'; g.font = 'bold 150px sans-serif'; g.textAlign = 'center'; g.save(); g.scale(1, 1.6); g.fillText('まれ', 128, 120); g.fillText('止', 128, 260); g.restore(); const t = texFrom(c); const mm = std({ map: t, transparent: true, alphaMap: t, polygonOffset: true, polygonOffsetFactor: -3, roughness: .7 }); const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.4), mm); pl.rotation.x = -Math.PI / 2; pl.position.set(-1.5, .1, -58.5); scene.add(pl); }
   // stop signs for narrow cross roads
@@ -1056,6 +1080,7 @@ function carGeos(type) {
   GEO_CACHE[type] = G; return G;
 }
 const SPR_HEAD = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xfff4dc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+const SPR_IND = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff8a10, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 const SPR_TAIL = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff2010, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 const M_chrome = std({ color: 0xdddddd, metalness: 1, roughness: .12 }), M_plate = std({ color: 0xeeeeea, roughness: .5 }), M_ind = std({ color: 0xd07010, emissive: 0xff8a10, emissiveIntensity: .2 }), M_blackDS = std({ color: 0x0c0c0c, roughness: .8, side: THREE.DoubleSide });
 function makeCarMesh(type, color) {
@@ -1065,12 +1090,16 @@ function makeCarMesh(type, color) {
     const CM = { Glass: M_glass, Tire: M_tire, Rim: M_rim, Head: M_head, Black: M_blackDS, Chrome: M_chrome, Plate: M_plate, Indicator: M_ind };
     m.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Paint' ? paint(color) : (CM[n] || o.material); if (n === 'Tail') tail = o; o.castShadow = n === 'Paint' || n === 'Plate'; } });
     if (!tail) tail = new THREE.Mesh();
-    const sprites = []; const yH = type === 'truck' ? 1.25 : type === 'suv' ? .95 : .78;
+    const bd = new THREE.Group(); bd.position.y = .55; g.add(bd); g.updateMatrixWorld(true); const mv = [];
+    m.traverse(o => { if (o.isMesh && o.material !== M_tire && o.material !== M_rim) mv.push(o); }); for (const o of mv) bd.attach(o);
+    const yH = type === 'truck' ? 1.25 : type === 'suv' ? .95 : .78;
+    const ind = []; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const sp = new THREE.Sprite(SPR_IND); sp.position.set(sx * (T.wid / 2 - .06), yH - .55 + (sz > 0 ? .02 : -.05), sz * (T.len / 2 + .08)); sp.scale.set(.55, .55, 1); sp.visible = false; sp.userData.side = sx; bd.add(sp); ind.push(sp); }
+    const sprites = [];
     for (const sx of [-1, 1]) {
       const h = new THREE.Sprite(SPR_HEAD.clone()); h.position.set(sx * (T.wid / 2 - .3), yH, -T.len / 2 - .15); h.scale.set(.01, .01, 1); g.add(h); sprites.push(h);
       const t = new THREE.Sprite(SPR_TAIL); t.position.set(sx * (T.wid / 2 - .26), yH + .05, T.len / 2 + .1); t.scale.set(.01, .01, 1); g.add(t); sprites.push(t);
     }
-    g.userData = { tail, sprites }; return g;
+    g.userData = { tail, sprites, bd, ind }; return g;
   }
   const T = CAR_TYPES[type], G = carGeos(type); const g = new THREE.Group();
   const bodyM = paint(color);
@@ -1781,14 +1810,24 @@ function updatePlayer(dt) {
   } else { player.x = nx; player.z = nz; }
   carGroup.position.set(player.x, 0, player.z); carGroup.rotation.y = -player.h;
   // cockpit bob
-  const bob = Math.sin(gameTime * 13) * .002 * Math.min(1, Math.abs(player.v) / 10);
+  const sv = Math.min(1, Math.abs(player.v) / 12); const bob = Math.sin(gameTime * 13) * .002 * sv + (Math.random() - .5) * .0016 * sv + Math.sin(gameTime * 31) * .0004;
+  const pa = (player.v - (player.pv ?? player.v)) / Math.max(dt, 1e-3); player.pv = player.v; const pyr = angDiff(player.ph ?? player.h, player.h) / Math.max(dt, 1e-3); player.ph = player.h; player.sus = player.sus || {};
+  const sPitch = spring(player.sus, 'p', clamp(pa * Math.sign(player.v || 1) * .009, -.05, .025), dt, 45, 7), sRoll = spring(player.sus, 'r', clamp(pyr * player.v * .009, -.045, .045), dt, 45, 7);
+  if (playerModel && playerModel.userData.bd) { playerModel.userData.bd.rotation.x = sPitch; playerModel.userData.bd.rotation.z = sRoll; }
   if (viewMode) { const ly = -input.look * 1.4; camera.position.set(Math.sin(ly) * 6.8, 2.5, Math.cos(ly) * 6.8); camera.rotation.set(-.17, ly, 0); }
   else { camera.position.set(.37 + (shake > 0 ? rr(-1, 1) * shake * .04 : 0), 1.22 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0), .12);
-  camera.rotation.y = -input.look * 1.15 - player.steer * .12; camera.rotation.x = -.1 - (input.brk && player.v > 2 ? .012 : 0); }
+  camera.rotation.y = -input.look * 1.15 - player.steer * .12; camera.rotation.x = -.1 + sPitch * .8; camera.rotation.z = sRoll * .7; }
   wheelMesh.rotation.z = -player.steer * 7.5;
   if (shake > 0) shake -= dt;
 }
 let shake = 0;
+// sprung body: pitch from braking/accel, roll from cornering, with a little overshoot
+function spring(st, key, tgt, dt, k = 55, d = 8) { const v = key + 'v'; st[v] = (st[v] || 0) + ((tgt - (st[key] || 0)) * k - (st[v] || 0) * d) * dt; st[key] = (st[key] || 0) + st[v] * dt; return st[key]; }
+function carSuspension(c, dt) {
+  const bd = c.mesh.userData.bd; if (!bd) return; const yr = c.ph === undefined ? 0 : angDiff(c.ph, c.h) / Math.max(dt, 1e-3); c.ph = c.h; c.sus = c.sus || {};
+  bd.rotation.x = spring(c.sus, 'p', clamp(c.acc * .011, -.06, .03), dt); bd.rotation.z = spring(c.sus, 'r', clamp(yr * c.v * .011, -.05, .05), dt);
+  bd.position.y = .55 + Math.sin(c.s * 2.3) * .004 * Math.min(1, c.v / 8);
+}
 function updateCars(dt) {
   // obstacle list
   const OB = [{ x: player.x, z: player.z, r: 1.0, ent: player }];
@@ -1814,11 +1853,16 @@ function updateCars(dt) {
         if (o.ent === player && gap < 12 && c.v < 1 && Math.random() < dt * .3) carHorn();
       }
     }
-    const pv = c.v; if (c.v < target) c.v = Math.min(target, c.v + 2.6 * dt); else c.v = Math.max(target, c.v - 7.5 * dt);
-    c.mesh.userData.tail.material = (c.v < pv - .01 || c.v < .3) ? M_tailB : M_tail;
+    // driver reaction delay when pulling away, smooth (jerk-limited) acceleration and braking
+    if (c.v < .15 && target > .5) { c.react = (c.react || 0) + dt; if (c.reactT === undefined) c.reactT = rr(.4, 1.3); if (c.react < c.reactT) target = 0; } else if (target < .1) { c.react = 0; c.reactT = rr(.4, 1.3); }
+    const pv = c.v; const accMax = 2.9 * (1 - .55 * c.v / Math.max(1, c.vmax)) * (c.reckless ? 1.5 : 1);
+    let des = (target - c.v) * (target < c.v ? 1.6 : 1.1); des = clamp(des, -8.5, accMax); if (target < c.v && des > -1.2 && target - c.v > -.8) des = Math.max(des, -1.2);
+    c.acc = c.acc || 0; c.acc += clamp(des - c.acc, -14 * dt, 9 * dt); c.v = Math.max(0, c.v + c.acc * dt); if (c.v === 0 && c.acc < 0) c.acc = 0; if (target === 0 && c.v < .05) { c.v = 0; c.acc = 0; }
+    c.mesh.userData.tail.material = (c.acc < -.4 || c.v < .3) ? M_tailB : M_tail;
     c.s += c.v * dt;
+    { const U = c.mesh.userData; if (U.ind) { const qa = c.path.at(c.s + 3), qb = c.path.at(c.s + 28); const turn = angDiff(headingOf(qa.tx, qa.tz), headingOf(qb.tx, qb.tz)); const side = Math.abs(turn) > .5 ? Math.sign(turn) : 0; const on = side && (gameTime + c.s * .0) % .8 < .42; for (const sp of U.ind) sp.visible = !!on && sp.userData.side === side; } }
     if (c.s >= c.path.len - .5) { if (c.oneShot) { removeCar(c); continue; } c.waiting = true; c.mesh.visible = false; continue; }
-    placeCar(c);
+    placeCar(c); carSuspension(c, dt);
   }
 }
 function updatePeds(dt) {
@@ -2120,6 +2164,7 @@ function frame(now) {
   if (!built) return;
   update(dt);
   // mirror
+  if (state !== 'menu') renderCurveMirrors();
   if (state !== 'menu' && (mirrorFrame++ % 2 === 0)) { renderer.setRenderTarget(mirrorRT); renderer.render(scene, rearCam); renderer.setRenderTarget(null); }
   if (composer) { bloomPass.strength = WXc.night ? .55 : WXc.rain || WXc.snow ? .2 : .14; bloomPass.threshold = WXc.night ? .7 : .95; composer.render(); } else renderer.render(scene, camera);
   if (state !== 'menu') { if (!viewMode) renderSideMirrors(); if (viewMode) fxc.clearRect(0, 0, fx.width, fx.height); else drawFx(dt); }

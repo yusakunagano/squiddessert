@@ -10,6 +10,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:"Hira
 canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #fx{position:fixed;inset:0;z-index:2;pointer-events:none}
 #glare{position:fixed;inset:0;z-index:3;pointer-events:none;mix-blend-mode:screen;opacity:0}
+#vig{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.38) 100%)}
 #tint{position:fixed;inset:0;z-index:3;pointer-events:none;background:#600;opacity:0;transition:opacity 1.2s}
 .hud{position:fixed;z-index:5;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000}
 #nav{top:10px;left:50%;transform:translateX(-50%);background:rgba(8,48,30,.85);border:2px solid #3fc58a;border-radius:12px;padding:6px 16px 6px 10px;display:none;gap:12px;align-items:center;font-weight:700;min-width:220px}
@@ -52,7 +53,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 <body>
 <canvas id="fx"></canvas>
 <div id="glare"></div>
-<div id="tint"></div>
+<div id="tint"></div><div id="vig"></div>
 <div id="nav" class="hud"><svg id="navArrow" viewBox="0 0 48 48"><path id="navPath" fill="#fff" d=""/></svg><div><div id="navDist">--</div><div id="navText"></div></div></div>
 <div id="info" class="hud"></div>
 <div id="spd" class="hud"><div id="limit">30</div><div id="spdNum">0</div><div id="spdUnit">km/h</div></div>
@@ -87,6 +88,10 @@ import { Sky } from './lib/Sky.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
 import { mergeGeometries } from './lib/BufferGeometryUtils.js';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
+import { RenderPass } from './lib/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from './lib/postprocessing/OutputPass.js';
 const MODELS = {}, MODEL_PARTS = {};
 
 // ================= utils =================
@@ -1470,7 +1475,9 @@ function applyWeather(k) {
 // ================= HUD / fx =================
 const fx = $('fx'), fxc = fx.getContext('2d');
 const bloodC = mkCanvas(10, 10), bctx = bloodC.getContext('2d');
-function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 80 : 62; camera.updateProjectionMatrix(); fx.width = innerWidth; fx.height = innerHeight; bloodC.width = innerWidth; bloodC.height = innerHeight; }
+let composer = null, bloomPass = null;
+if (!isTouch) { const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }); composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera)); bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .25, .5, .9); composer.addPass(bloomPass); composer.addPass(new OutputPass()); }
+function resize() { renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 80 : 62; camera.updateProjectionMatrix(); fx.width = innerWidth; fx.height = innerHeight; bloodC.width = innerWidth; bloodC.height = innerHeight; }
 addEventListener('resize', resize);
 const drops = []; let wiperT = 0, wiperA = 0, wiperPrev = 0;
 const msgEl = $('msg'); let msgT = 0;
@@ -1513,11 +1520,42 @@ function splatBlood(intensity) {
   }
 }
 function crackGlass(cx, cy) {
-  const W = bloodC.width, H = bloodC.height; cx = cx ?? W * rr(.35, .65); cy = cy ?? H * rr(.2, .4);
-  bctx.strokeStyle = 'rgba(235,240,245,.8)'; bctx.lineWidth = 1.4;
-  for (let i = 0; i < 22; i++) { let x = cx, y = cy, a = Math.random() * 7; bctx.beginPath(); bctx.moveTo(x, y); for (let k = 0; k < 9; k++) { a += rr(-.4, .4); x += Math.cos(a) * rr(20, 60); y += Math.sin(a) * rr(20, 60); bctx.lineTo(x, y); } bctx.stroke(); }
-  for (let r = 25; r < 160; r += rr(25, 45)) { bctx.beginPath(); for (let a = 0; a < 7; a += .5) bctx.lineTo(cx + Math.cos(a) * r * rr(.8, 1.2), cy + Math.sin(a) * r * rr(.8, 1.2)); bctx.stroke(); }
-  bctx.fillStyle = 'rgba(255,255,255,.12)'; bctx.beginPath(); bctx.arc(cx, cy, 40, 0, 7); bctx.fill();
+  const W = bloodC.width, H = bloodC.height, k = W / 1200; cx = cx ?? W * rr(.3, .7); cy = cy ?? H * rr(.22, .36);
+  const g = bctx; g.save(); g.beginPath(); g.rect(0, 0, W, H * .56); g.clip(); g.lineJoin = 'round'; g.lineCap = 'round';
+  const line = (pts, w, a) => { // refracting crack: dark core + bright edge
+    g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.strokeStyle = `rgba(20,24,28,${a * .55})`; g.lineWidth = w * 1.8; g.stroke();
+    g.strokeStyle = `rgba(245,248,252,${a})`; g.lineWidth = w; g.stroke();
+    g.save(); g.translate(.8, .8); g.strokeStyle = `rgba(160,185,205,${a * .4})`; g.lineWidth = w * .6; g.stroke(); g.restore();
+  };
+  const crack = (x, y, a, len, w, depth, out) => {
+    const pts = [[x, y]]; let d = 0;
+    while (d < len) { const st = rr(6, 18) * k; a += rr(-.07, .07); x += Math.cos(a) * st; y += Math.sin(a) * st; d += st; pts.push([x, y]);
+      if (depth < 2 && Math.random() < .045) crack(x, y, a + rr(.4, .9) * (Math.random() < .5 ? -1 : 1), (len - d) * rr(.3, .7), w * .65, depth + 1); }
+    line(pts, w, depth ? .55 : .85); if (out) out.push(pts); return pts;
+  };
+  // crushed impact zone: frosted, many tiny chips
+  const rad = g.createRadialGradient(cx, cy, 0, cx, cy, 70 * k); rad.addColorStop(0, 'rgba(235,240,245,.75)'); rad.addColorStop(.35, 'rgba(220,228,236,.35)'); rad.addColorStop(1, 'rgba(220,228,236,0)');
+  g.fillStyle = rad; g.beginPath(); g.arc(cx, cy, 70 * k, 0, 7); g.fill();
+  for (let i = 0; i < 260; i++) { const r = Math.pow(Math.random(), 1.7) * 55 * k, a = Math.random() * 7, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, s2 = rr(1.5, 7) * k;
+    g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 3; j++) g.lineTo(x + rr(-s2, s2), y + rr(-s2, s2)); g.closePath();
+    g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '120,135,150'},${rr(.15, .55)})`; g.fill(); }
+  // radial cracks
+  const n = 16 + (Math.random() * 8 | 0), rays = [];
+  for (let i = 0; i < n; i++) crack(cx, cy, i / n * Math.PI * 2 + rr(-.15, .15), (Math.random() < .3 ? rr(.4, .7) : rr(.12, .35)) * W * .5, rr(1.4, 2.4) * k, 0, rays);
+  // concentric cracks: short arcs between neighbouring rays, denser near impact
+  for (let ring = 0, r = rr(14, 20) * k; ring < 8; ring++, r *= rr(1.35, 1.6)) {
+    for (let i = 0; i < n; i++) { if (Math.random() < .25 + ring * .06) continue;
+      const A = rays[i], B = rays[(i + 1) % n], pa = A.find(p => Math.hypot(p[0] - cx, p[1] - cy) > r), pb = B.find(p => Math.hypot(p[0] - cx, p[1] - cy) > r * rr(.85, 1.15)); if (!pa || !pb) continue;
+      const mx = (pa[0] + pb[0]) / 2 + (cx - (pa[0] + pb[0]) / 2) * rr(-.08, .04), my = (pa[1] + pb[1]) / 2 + (cy - (pa[1] + pb[1]) / 2) * rr(-.08, .04);
+      // tinted shard between the arcs
+      if (Math.random() < .35) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '90,110,130'},${rr(.04, .12)})`; g.beginPath(); g.moveTo(cx + (pa[0] - cx) * .8, cy + (pa[1] - cy) * .8); g.lineTo(pa[0], pa[1]); g.lineTo(mx, my); g.lineTo(pb[0], pb[1]); g.lineTo(cx + (pb[0] - cx) * .8, cy + (pb[1] - cy) * .8); g.fill(); }
+      line([pa, [mx + rr(-3, 3) * k, my + rr(-3, 3) * k], pb], rr(1, 1.7) * k, .85 - ring * .07);
+    }
+  }
+  // hairline stress cracks at the edges
+  for (let i = 0; i < 4; i++) crack(rr(0, W), rr(0, H * .5), Math.random() * 7, rr(40, 160) * k, .6 * k, 2);
+  g.restore();
 }
 function drawCluster() {
   const g = clusterCtx, W = 512, H = 200; g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
@@ -1671,26 +1709,27 @@ for (const [id, k] of [['tL', 'L'], ['tR', 'R'], ['tA', 'A'], ['tB', 'B'], ['tH'
 }
 let lookState = 0, viewMode = 0, playerModel = null;
 function toggleView() { viewMode = 1 - viewMode; lookState = 0; if (viewMode) camera.layers.disable(1); else camera.layers.enable(1); if (playerModel) playerModel.visible = !!viewMode; showMsg(viewMode ? '後ろからの視点' : '運転席の視点', 1.2, '#fff'); } const flick = { id: null, x: 0, t: 0 };
-// look around: drag/flick right = look right, left = look left, tap = front
-flick.l0 = 0; let lookHold = 0;
-function lookStart(id, x) { if (state !== 'play') return; flick.id = id; flick.x = x; flick.t = performance.now(); flick.l0 = lookState; flick.moved = 0; }
-function lookMove(id, x) { if (flick.id !== id) return; const dx = x - flick.x; flick.moved = Math.max(flick.moved, Math.abs(dx)); lookState = clamp(flick.l0 + dx / (innerWidth * .3), -1, 1); }
-function lookEnd(id, x) { if (flick.id !== id) return; flick.id = null; const dx = x - flick.x, dtm = performance.now() - flick.t; if (Math.abs(dx) > 30 && dtm < 400) lookState = dx > 0 ? 1 : -1; else if (flick.moved < 8) lookState = 0; }
+// drag/flick on screen = steering wheel (left/right); the 見る buttons look left/right
+flick.l0 = 0; let lookHold = 0, dragSteer = 0;
+function lookStart(id, x) { if (state !== 'play') return; flick.id = id; flick.x = x; flick.t = performance.now(); }
+function lookMove(id, x) { if (flick.id !== id) return; dragSteer = clamp((x - flick.x) / (Math.min(innerWidth, 900) * .28), -1, 1); }
+function lookEnd(id, x) { if (flick.id !== id) return; flick.id = null; dragSteer = 0; }
 const notUI = e => !e.target.closest('.tb,button,#bubble,.screen');
-addEventListener('pointerdown', e => { if (notUI(e)) lookStart(e.pointerId, e.clientX); });
+addEventListener('pointerdown', e => { if (notUI(e) && e.pointerType !== 'touch') lookStart(e.pointerId, e.clientX); });
 addEventListener('pointermove', e => lookMove(e.pointerId, e.clientX));
 addEventListener('pointerup', e => lookEnd(e.pointerId, e.clientX));
 addEventListener('pointercancel', e => lookEnd(e.pointerId, e.clientX));
 addEventListener('touchstart', e => { if (notUI(e) && flick.id === null) { const t = e.changedTouches[0]; lookStart('t' + t.identifier, t.clientX); } }, { passive: true });
 addEventListener('touchmove', e => { for (const t of e.changedTouches) lookMove('t' + t.identifier, t.clientX); }, { passive: true });
 addEventListener('touchend', e => { for (const t of e.changedTouches) lookEnd('t' + t.identifier, t.clientX); }, { passive: true });
+addEventListener('touchcancel', e => { for (const t of e.changedTouches) lookEnd('t' + t.identifier, t.clientX); }, { passive: true });
 for (const [id, v] of [['lkL', -1], ['lkR', 1]]) { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); lookHold = v; el.classList.add('on'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { lookHold = 0; el.classList.remove('on'); }); }
 function readInput(dt) {
   const up = keys.ArrowUp || keys.KeyW || touch.A, dn = keys.ArrowDown || keys.KeyS || touch.B;
   const l = keys.ArrowLeft || keys.KeyA || touch.L, r = keys.ArrowRight || keys.KeyD || touch.R;
   input.thr = lerp(input.thr, up ? 1 : 0, 1 - Math.exp(-dt * 6)); input.brk = dn ? 1 : 0;
-  input.steer = (r ? 1 : 0) - (l ? 1 : 0);
-  const lk = (keys.KeyE || keys.KeyQ) ? (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) : lookHold || lookState; input.look = lerp(input.look, lk, 1 - Math.exp(-dt * 5));
+  input.steer = (r || l) ? (r ? 1 : 0) - (l ? 1 : 0) : dragSteer;
+  const lk = (keys.KeyE || keys.KeyQ) ? (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) : lookHold; input.look = lerp(input.look, lk, 1 - Math.exp(-dt * 5));
 }
 
 // ================= physics =================
@@ -2037,7 +2076,7 @@ function frame(now) {
   update(dt);
   // mirror
   if (state !== 'menu' && (mirrorFrame++ % 2 === 0)) { renderer.setRenderTarget(mirrorRT); renderer.render(scene, rearCam); renderer.setRenderTarget(null); }
-  renderer.render(scene, camera);
+  if (composer) { bloomPass.strength = WXc.night ? .55 : WXc.rain || WXc.snow ? .2 : .14; bloomPass.threshold = WXc.night ? .7 : .95; composer.render(); } else renderer.render(scene, camera);
   if (state !== 'menu') { if (!viewMode) renderSideMirrors(); if (viewMode) fxc.clearRect(0, 0, fx.width, fx.height); else drawFx(dt); }
 }
 function mirrorRects() { const W = innerWidth, H = innerHeight; const w = Math.max(80, Math.min(W * .11, 150)), h = w * .6, y = H * .47; return [[W * .012, y, w, h], [W - w - W * .012, y, w, h]]; }
@@ -2077,7 +2116,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,!!MODELS.Bike]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k };
+window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,!!MODELS.Bike]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass };
 </script>
 </body>
 </html>

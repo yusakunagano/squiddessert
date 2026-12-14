@@ -62,10 +62,9 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 <div id="snack" class="hud">🍙</div>
 <div id="lookBtns" style="display:none"><div class="tb lk" id="lkL" style="left:8px;top:40%;width:54px;height:70px;font-size:14px">◀<br>見る</div><div class="tb lk" id="lkR" style="right:8px;top:40%;width:54px;height:70px;font-size:14px">見る<br>▶</div><div class="tb" id="viewBtn" style="right:8px;top:56px;width:64px;height:40px;font-size:14px">視点</div></div>
 <div id="touch">
-  <div class="tb" id="tL" style="left:14px;bottom:18px;width:84px;height:84px">◀</div>
-  <div class="tb" id="tR" style="left:108px;bottom:18px;width:84px;height:84px">▶</div>
-  <div class="tb" id="tB" style="right:112px;bottom:18px;width:84px;height:84px;background:rgba(220,60,60,.35)">ブレーキ</div>
-  <div class="tb" id="tA" style="right:14px;bottom:18px;width:86px;height:120px;background:rgba(60,190,110,.35)">アクセル</div>
+  <div class="tb" id="stick" style="left:18px;bottom:18px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(0,0,0,.28))"><span style="position:absolute;top:6px;font-size:13px;opacity:.8">前進</span><span style="position:absolute;bottom:6px;font-size:13px;opacity:.8">ブレーキ/後退</span><div id="knob" style="position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fafafa,#9aa2aa 70%,#5a6168);box-shadow:0 4px 10px rgba(0,0,0,.5);pointer-events:none"></div></div>
+  <div class="tb" id="tB" style="right:14px;bottom:18px;width:96px;height:84px;background:rgba(220,60,60,.35)">ブレーキ</div>
+  <div class="tb" id="tA" style="display:none"></div><div class="tb" id="tL" style="display:none"></div><div class="tb" id="tR" style="display:none"></div>
   <div class="tb" id="tH" style="right:14px;bottom:150px;width:60px;height:46px;font-size:15px">📯</div>
   <div class="tb" id="tG" style="right:84px;bottom:150px;width:112px;height:46px;font-size:16px">D ⇄ R</div>
 </div>
@@ -690,32 +689,37 @@ function addSign(x, z, faceH, tex, w, h, y, poleH) {
 }
 const signMeshes = [];
 // カーブミラー: 近いものだけ実際にシーンを描画して映す (凸面鏡なので広角・左右反転)
-const CMIR = [], cmirCam = new THREE.PerspectiveCamera(105, 1, .4, 260);
+const CMH = 2.35, CMIR = [], cmirCam = new THREE.PerspectiveCamera(105, 1, .4, 260);
+function aimMirror(x, z, ex, ez, roadDir) { // normal bisects (to driver) and (along the cross road it shows)
+  let ax = ex - x, az = ez - z; const al = Math.hypot(ax, az); ax /= al; az /= al; const nx = ax + roadDir, nz = az, nl = Math.hypot(nx, nz);
+  addCurveMirror(x, z, Math.atan2(-nx / nl, -nz / nl));
+}
 function addCurveMirror(x, z, ry) {
   if (!addModel('CurveMirror', x, z, 1, ry)) return;
   const nx = -Math.sin(ry), nz = -Math.cos(ry), cx = x + nx * .118, cz = z + nz * .118;
   const rt = new THREE.WebGLRenderTarget(192, 192); rt.texture.colorSpace = THREE.SRGBColorSpace;
-  const g = new THREE.CircleGeometry(.37, 40); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
-  const mat = new THREE.MeshBasicMaterial({ color: 0x9aa0a6 }); const m = new THREE.Mesh(g, mat); m.position.set(cx, 3.0, cz); m.rotation.y = ry + Math.PI; scene.add(m);
+  const g = new THREE.CircleGeometry(.49, 40); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i));
+  const mat = new THREE.MeshBasicMaterial({ color: 0x9aa0a6 }); const m = new THREE.Mesh(g, mat); m.position.set(cx, CMH, cz); m.rotation.y = ry + Math.PI; scene.add(m);
   CMIR.push({ x: cx, z: cz, nx, nz, rt, mat, m, live: false });
 }
 let cmirFrame = 0;
 function renderCurveMirrors() {
   if (!CMIR.length) return; const f = fwdOf(player.h);
-  const cand = CMIR.map(c => { const dx = c.x - player.x, dz = c.z - player.z, d = Math.hypot(dx, dz); return { c, d, ok: d < 55 && (dx * f.x + dz * f.z) > -2 && (-dx * c.nx - dz * c.nz) > 0 }; }).filter(o => o.ok).sort((a, b) => a.d - b.d).slice(0, 2);
+  const cand = CMIR.map(c => { const dx = c.x - player.x, dz = c.z - player.z, d = Math.hypot(dx, dz); return { c, d, ok: d < 55 && (dx * f.x + dz * f.z) > 2 && (-dx * c.nx - dz * c.nz) / d > .3 }; }).filter(o => o.ok).sort((a, b) => a.d - b.d).slice(0, 3);
   for (const c of CMIR) if (c.live && !cand.some(o => o.c === c)) { c.live = false; c.mat.map = null; c.mat.color.set(0x9aa0a6); c.mat.needsUpdate = true; }
   if (!cand.length) return; const o = cand[cmirFrame++ % cand.length], c = o.c;
   if (!c.live) { c.live = true; c.mat.map = c.rt.texture; c.mat.color.set(0xe6e9ec); c.mat.needsUpdate = true; }
-  const ex = player.x, ez = player.z; let dx = c.x - ex, dy = 3.0 - 1.2, dz = c.z - ez; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+  const ex = player.x, ez = player.z; let dx = c.x - ex, dy = CMH - 1.2, dz = c.z - ez; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
   const dn = dx * c.nx + dz * c.nz; const rx = dx - 2 * dn * c.nx, rz = dz - 2 * dn * c.nz; // reflect the eye ray off the mirror
-  cmirCam.position.set(c.x, 3.0, c.z); cmirCam.lookAt(c.x + rx * 10, 3.0 - dy * 10 - 1.2, c.z + rz * 10);
+  cmirCam.position.set(c.x, CMH, c.z); cmirCam.lookAt(c.x + rx * 10, CMH - dy * 10 - .6, c.z + rz * 10);
   const pv = playerModel ? playerModel.visible : false; if (playerModel) playerModel.visible = true; c.m.visible = false;
   renderer.setRenderTarget(c.rt); renderer.render(scene, cmirCam); renderer.setRenderTarget(null);
   c.m.visible = true; if (playerModel) playerModel.visible = pv;
 }
 function buildSigns() {
   const stopT = TEX.stop;
-  for (const zc of [-70, -140]) for (const sd of [-1, 1]) { addCurveMirror(sd * 3.45, zc - 3.05, Math.PI + sd * .785); addCurveMirror(sd * 3.45, zc + 3.05, -sd * .785); addColl(sd * 3.45 - .1, sd * 3.45 + .1, zc - 3.15, zc - 2.95); addColl(sd * 3.45 - .1, sd * 3.45 + .1, zc + 2.95, zc + 3.15); }
+  for (const zc of [-70, -140]) { // 2面鏡: 左の角に左右それぞれを映す鏡を2枚 (右の角はAピラーに隠れるため)
+    for (const [x, z, ex, ez, rd] of [[-3.45, zc - 3.05, -1.1, zc + 3.6, -1], [-3.45, zc - 4.2, -1.1, zc + 3.6, 1], [3.45, zc + 3.05, 1.1, zc - 3.6, 1], [3.45, zc + 4.2, 1.1, zc - 3.6, -1]]) { aimMirror(x, z, ex, ez, rd); addColl(x - .1, x + .1, z - .1, z + .1); } }
   // player stop sign at narrow -> main
   { const c = mkCanvas(256, 512), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 512); g.fillStyle = '#f2f2f2'; g.font = 'bold 150px sans-serif'; g.textAlign = 'center'; g.save(); g.scale(1, 1.6); g.fillText('まれ', 128, 120); g.fillText('止', 128, 260); g.restore(); const t = texFrom(c); const mm = std({ map: t, transparent: true, alphaMap: t, polygonOffset: true, polygonOffsetFactor: -3, roughness: .7 }); const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.4), mm); pl.rotation.x = -Math.PI / 2; pl.position.set(-1.5, .1, -58.5); scene.add(pl); }
   // stop signs for narrow cross roads
@@ -1765,7 +1769,26 @@ addEventListener('touchmove', e => { for (const t of e.changedTouches) lookMove(
 addEventListener('touchend', e => { for (const t of e.changedTouches) lookEnd('t' + t.identifier, t.clientX); }, { passive: true });
 addEventListener('touchcancel', e => { for (const t of e.changedTouches) lookEnd('t' + t.identifier, t.clientX); }, { passive: true });
 for (const [id, v] of [['lkL', -1], ['lkR', 1]]) { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); lookHold = v; el.classList.add('on'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { lookHold = 0; el.classList.remove('on'); }); }
+// virtual analog stick (ゲーム機のスティック風): ↑前進 ↓ブレーキ→止まったら後退, ←→ハンドル
+const stick = { id: null, x: 0, y: 0, hold: 0 };
+{ const el = $('stick'), kn = $('knob'); const R = 62;
+  const mv = e => { const b = el.getBoundingClientRect(); let dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height / 2); const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } stick.x = dx / R; stick.y = -dy / R; kn.style.transform = `translate(${dx}px,${dy}px)`; };
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); stick.id = e.pointerId; el.setPointerCapture(e.pointerId); mv(e); });
+  el.addEventListener('pointermove', e => { if (e.pointerId === stick.id) mv(e); });
+  const end = e => { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = stick.y = 0; kn.style.transform = ''; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
 function readInput(dt) {
+  if (stick.id !== null) {
+    const dz = v => Math.abs(v) < .14 ? 0 : Math.sign(v) * (Math.abs(v) - .14) / .86; const sx = dz(stick.x), sy = dz(stick.y);
+    input.steer = Math.sign(sx) * Math.pow(Math.abs(sx), 1.4);
+    const fwd = gearText === 'D' ? sy : -sy; // +: go in gear direction
+    const stopped = Math.abs(player.v) < .4;
+    if (fwd < -.35 && stopped) { stick.hold += dt; if (stick.hold > .55) { stick.hold = 0; toggleGear(); } } else stick.hold = 0;
+    input.thr = lerp(input.thr, Math.max(0, fwd), 1 - Math.exp(-dt * 6)); input.brk = fwd < 0 && !stopped ? Math.min(1, -fwd * 1.2) : (fwd < 0 ? 1 : 0);
+    if (touch.B) input.brk = 1;
+    input.look = lerp(input.look, (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) || lookHold, 1 - Math.exp(-dt * 5));
+    return;
+  }
   const up = keys.ArrowUp || keys.KeyW || touch.A, dn = keys.ArrowDown || keys.KeyS || touch.B;
   const l = keys.ArrowLeft || keys.KeyA || touch.L, r = keys.ArrowRight || keys.KeyD || touch.R;
   input.thr = lerp(input.thr, up ? 1 : 0, 1 - Math.exp(-dt * 6)); input.brk = dn ? 1 : 0;
@@ -1781,7 +1804,7 @@ function updatePlayer(dt) {
     // longitudinal
     let a = 0;
     const rev = gearText === 'R';
-    if (input.brk) { a = -Math.sign(player.v) * 8 * Math.min(1, grip * 1.15 + .1); if (Math.abs(player.v) < .3) { a = 0; player.v = 0; } }
+    if (input.brk) { a = -Math.sign(player.v) * 8 * input.brk * Math.min(1, grip * 1.15 + .1); if (Math.abs(player.v) < .3) { a = 0; player.v = 0; } }
     else if (rev) a = -input.thr * 2.2 * Math.min(1, grip + .25);
     else a = input.thr * (player.v < 8 ? 3.4 : player.v < 20 ? 2.4 : 1.3) * Math.min(1, grip + .25);
     a -= player.v * .02 + Math.sign(player.v) * .15; if (!input.thr && !input.brk) a -= Math.sign(player.v) * .35;
@@ -1815,7 +1838,7 @@ function updatePlayer(dt) {
   const sPitch = spring(player.sus, 'p', clamp(pa * Math.sign(player.v || 1) * .009, -.05, .025), dt, 45, 7), sRoll = spring(player.sus, 'r', clamp(pyr * player.v * .009, -.045, .045), dt, 45, 7);
   if (playerModel && playerModel.userData.bd) { playerModel.userData.bd.rotation.x = sPitch; playerModel.userData.bd.rotation.z = sRoll; }
   if (viewMode) { const ly = -input.look * 1.4; camera.position.set(Math.sin(ly) * 6.8, 2.5, Math.cos(ly) * 6.8); camera.rotation.set(-.17, ly, 0); }
-  else { camera.position.set(.37 + (shake > 0 ? rr(-1, 1) * shake * .04 : 0), 1.22 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0), .12);
+  else { const lk = Math.abs(input.look); camera.position.set(.37 + input.look * .07 + (shake > 0 ? rr(-1, 1) * shake * .04 : 0), 1.22 + lk * .03 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0), .12 - lk * .34);
   camera.rotation.y = -input.look * 1.15 - player.steer * .12; camera.rotation.x = -.1 + sPitch * .8; camera.rotation.z = sRoll * .7; }
   wheelMesh.rotation.z = -player.steer * 7.5;
   if (shake > 0) shake -= dt;
@@ -2206,7 +2229,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,!!MODELS.Bike]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, camera };
+window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, camera, CMIR };
 </script>
 </body>
 </html>

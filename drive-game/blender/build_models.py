@@ -325,11 +325,12 @@ def vending():
             p.append(cyl('can', .03, .11, (-.33 + k * .094, .33, .93 + row * .3), ['Can1', 'Can2', 'Can3', 'VendRed'][(k + row) % 4], axis='Z', seg=8))
     join('Vending', p)
 vending()
-def curve_mirror():
-    p = [cyl('pole', .038, 3.2, (0, 0, 1.6), 'Orange', axis='Z', seg=12)]
-    rim = cyl('rim', .42, .07, (0, .06, 3.0), 'Orange', axis='Y', seg=32); face = cyl('face', .38, .02, (0, .1, 3.0), 'MirrorFace', axis='Y', seg=32)
-    p += [rim, face, box('arm', (.06, .12, .06), (0, .02, 3.0), 'Orange'), box('hood', (.86, .14, .05), (0, .1, 3.42), 'Orange')]
-    p.append(box('plate', (.42, .02, .12), (0, .04, 2.45), 'Plate'))
+def curve_mirror():  # 鏡の中心は高さ 2.35m (停止線の運転席から屋根に隠れない高さ)
+    H = 2.35
+    p = [cyl('pole', .04, H + .25, (0, 0, (H + .25) / 2), 'Orange', axis='Z', seg=12)]
+    rim = cyl('rim', .55, .07, (0, .06, H), 'Orange', axis='Y', seg=36); face = cyl('face', .5, .02, (0, .1, H), 'MirrorFace', axis='Y', seg=36)
+    p += [rim, face, box('arm', (.06, .12, .06), (0, .02, H), 'Orange'), box('hood', (1.1, .16, .05), (0, .1, H + .55), 'Orange')]
+    p.append(box('plate', (.5, .02, .14), (0, .04, H - .75), 'Plate'))
     join('CurveMirror', p)
 curve_mirror()
 def ac_unit():

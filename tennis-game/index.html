@@ -1750,6 +1750,23 @@ function clampSide(p){
 }
 
 let gtime = 0;
+// 1歩で半周期。短い調整歩から全力走まで、速度とともに歩幅を伸ばす。
+function stepPhase(speed, dt){
+  return Math.PI * dt * Math.min(4.65, speed * 3, 2.35 + speed * 0.36);
+}
+function trackSteps(p, dt){
+  const dx = p.x - (p.px ?? p.x), dy = p.y - (p.py ?? p.y);
+  p.px = p.x; p.py = p.y;
+  const d = Math.hypot(dx, dy);
+  if (d >= 0.5) { p.vxs = p.vys = p.mv = 0; return; }
+  if (dt <= 0) return;
+  const speed = d / dt, blend = 1 - Math.exp(-dt * 20);
+  p.vxs = (p.vxs || 0) * (1 - blend) + dx / dt * blend;
+  p.vys = (p.vys || 0) * (1 - blend) + dy / dt * blend;
+  p.walk = (p.walk || 0) + stepPhase(speed, dt);
+  p.mv = (p.mv || 0) * (1 - blend) + Math.min(1, speed / 1.25) * blend;
+}
+
 function update(dt){
   gtime += dt;
   if (msgTimer > 0 && msgTimer < 900) { msgTimer -= dt; if (msgTimer <= 0 && state !== 'serve') msgEl.textContent = ''; }
@@ -1775,10 +1792,7 @@ function update(dt){
   }
 
   for (const p of players) {
-    const d = Math.hypot(p.x - (p.px ?? p.x), p.y - (p.py ?? p.y));
-    if (d < 0.5 && dt > 0) { p.vxs = (p.vxs || 0) * 0.92 + ((p.x - (p.px ?? p.x)) / dt) * 0.08; p.vys = (p.vys || 0) * 0.92 + ((p.y - (p.py ?? p.y)) / dt) * 0.08; }
-    p.px = p.x; p.py = p.y;
-    if (d < 0.5) { p.walk = (p.walk || 0) + d * 3.8; p.mv = (p.mv || 0) * 0.9 + (d / dt > 0.5 ? 1 : 0) * 0.1; }
+    trackSteps(p, dt);
   }
   for (const p of players) {
     if ((p.fallT ?? 9) < FALL_T && (p.fallT ?? 9) + dt >= FALL_T) p.x += sideSign(p.team) * (p.lungeDir || 1) * 1.05 * Math.sin(0.85 * 1.3); // 立ち上がった場所へ
@@ -2434,13 +2448,13 @@ function computePose(p){
   const sgn = sideSign(p.team), latV = (p.vxs || 0) * sgn, fwdV = -(p.vys || 0) * sgn, spd = Math.hypot(latV, fwdV);
   const sprint = Math.max(0, Math.min(1, (spd - 0.9) / 1.3));
   const hustle = state === 'rally' && ball ? sprint * Math.max(0, Math.min(1, (Math.hypot(ball.x - p.x, ball.y - p.y) - 5) / 6)) : 0; // ボールが遠いほど必死に
-  let runYaw = fwdV >= 0 ? Math.atan2(latV, Math.max(0.01, fwdV)) : Math.sign(latV || 1) * Math.min(1.57, 0.9 + Math.abs(Math.atan2(-fwdV, Math.abs(latV) + 0.01)) * 0.3);
-  runYaw = Math.max(-1.57, Math.min(1.57, runYaw)); // 押し続けると真横まで向く
-  let yaw = Math.max(-1, Math.min(1, latV / 5)) * 0.6 * (1 - sprint) + runYaw * sprint;
-  // 横に動くときはサイドステップ（体は正面を向いたまま、足を開いて閉じる）。ネット前ではいつも、後ろでもゆっくりのときは
+  // 小刻みな横移動・後退ではネットを向き、走り出すにつれて進行方向へ回る。
   const netPos = Math.abs(p.y) < 7;
-  const sideStep = (p.mv || 0) > 0.2 && Math.abs(latV) > Math.abs(fwdV) * 1.2 && (netPos || spd < 2.2) && state === 'rally';
-  if (sideStep) yaw = Math.max(-0.25, Math.min(0.25, latV * 0.08));
+  const turn = Math.min(1, Math.max(0, (spd - 1.6) / 2.7));
+  const runYaw = Math.atan2(latV, Math.max(0.7, Math.abs(fwdV)));
+  const sideStep = mv > 0.2 && Math.abs(latV) > Math.abs(fwdV) * 1.2 && (netPos || spd < 2.2) && state === 'rally';
+  const rotate = turn * turn * (3 - 2 * turn) * (netPos ? 0.25 : 1);
+  let yaw = runYaw * (0.15 + 0.85 * rotate) * mv;
   const handY = p.lefty ? -1 : 1;
   if (state === 'serve' && p === servingPlayer()) yaw = 0.9 * handY;
   else if (p.prepType === 'sm' && (p.prep || 0) > 0.03 && (p.st ?? 9) > 0.7) yaw = 0.9 * p.prep * handY; // スマッシュの構えも横向き
@@ -2475,7 +2489,7 @@ function computePose(p){
   } else if (mv > 0.35) {
     // 走るとき：腕は大きく振らず、ラケットを軽く引いた（テイクバックした）まま走る
     if (sideStep && netPos) { pose = READY_NET; return { pose, yaw, ph, mv, sprint, sideStep }; }
-    const a = Math.sin(ph) * mv;
+    const a = Math.cos(ph) * mv;
     // 右へ動くときはフォア側（右手だけで引き、左手は斜め前）、左へ動くときはバック側（両手で引く）
     const side0 = Math.abs(latV) > 0.4 ? (latV * (p.lefty ? -1 : 1) > 0 ? 'fs' : 'bs') : (state === 'rally' && p.prepType && POSES[p.prepType] && p.prepType[1] === 's' ? p.prepType : 'fs');
     const side = shotKey(p, side0);
@@ -2519,7 +2533,7 @@ function updateRig(R){
   const airStraight = bigJump && jt0 > 0.05 && jt0 < 0.63;
   const landK = bigJump && jt0 >= 0.63 && jt0 < 1.0 ? Math.sin(Math.PI * (jt0 - 0.63) / 0.37) * 0.3 : 0;
   const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = Math.sin(swayT) * 0.14 * idle * rK + Math.sin(gtime * 5.2 + p.team * 1.7) * 0.07 * idle * (p.ftK || 0); // レシーブの構え：左右にゆっくり体重を移す
-  const bob = -landK + Math.abs(Math.sin(ph)) * 0.04 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 ? 1 - rK : 0) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
+  const bob = -landK + Math.sin(ph) ** 2 * 0.035 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 ? 1 - rK : 0) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
   const jt = p.jumpT ?? 9, jumpH = jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9, lean = lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
@@ -2639,18 +2653,29 @@ function updateRig(R){
     R.handle.position.copy(R.racket.position).addScaledVector(new V3(0, 0, 1).applyQuaternion(R.racket.quaternion), 0); R.handle.visible = false;
   }
   // 脚
-  const sprintK = cp.sprint || 0, stride = cp.sideStep ? 0 : Math.sin(ph) * 0.28 * mv * (1 + 0.45 * sprintK + 0.35 * (cp.hustle || 0)), lift = 0.1 * mv * (1 + 0.8 * sprintK + 0.6 * (cp.hustle || 0));
+  // 移動ベクトルを体の座標に変換。切り返しで肩がまだ回っていなくても足は進行方向へ。
+  const lateral = (p.vxs || 0) * rx, forward = (p.vys || 0) * fz;
+  const pace = Math.hypot(lateral, forward);
+  const norm = Math.max(1, pace);
+  const across = hand * (lateral * yc - forward * ys) / norm;
+  const along = (lateral * ys + forward * yc) / norm;
+  const stride = mv * Math.min(0.44, 0.14 + pace * 0.045);
+  const lift = mv * Math.min(0.21, 0.045 + pace * 0.026);
   [[-0.1, 1], [0.1, -1]].forEach(([la, k], i) => {
     const hip = W(la, 0, 0.75);
     const tap = (p.ftK > 0.05 ? Math.max(0, Math.sin(gtime * 5.2 + p.team * 1.7 + (i === 0 ? 0 : Math.PI))) * 0.09 * p.ftK + Math.max(0, Math.sin(fw * 0.5 + i * Math.PI)) * 0.045 * (1 - p.ftK) : Math.max(0, Math.sin(fw * 0.5 + i * Math.PI)) * 0.045) * idle;
-    const ff = stride * k + (i === 0 ? (pose.sl || 0) : (pose.sr || 0)), fu = Math.max(0, Math.sin(ph) * k) * lift + tap + (i === 1 ? (pose.kr || 0) : (pose.kl || 0));
-    const ssw = cp.sideStep ? 1.4 + 0.9 * Math.sin(ph) : 0; // サイドステップ：足を開いて閉じる
+    // 接地中は足を後方に送り、戻す半周期だけ持ち上げる。
+    const reach = Math.cos(ph) * k * stride;
+    const ff = along * reach + (i === 0 ? (pose.sl || 0) : (pose.sr || 0));
+    const fu = Math.max(0, -Math.sin(ph) * k) ** 2 * lift + tap + (i === 1 ? (pose.kr || 0) : (pose.kl || 0));
+    const ssw = Math.abs(across) * mv * 1.65;
+    const lateralStep = across * Math.cos(ph) * k * mv * 0.18;
     const wide = 1.15 + (wideOK ? 3.2 : 2.2) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
     const lstep = lean && Math.sign(la) === Math.sign(lean) ? Math.abs(lean) * 0.45 : 0; // 傾けた側の足を大きく踏み出す
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
     const stance = state === 'serve' && p === servingPlayer() ? (i === 0 ? [0.1, 0.15] : [-0.1, -0.35]) : null;
-    const foot = stance ? W(stance[0], stance[1], 0.05 + fu, true) : W(la * wide + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
-    const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.47 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 3.2 : 1.6) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
+    const foot = stance ? W(stance[0], stance[1], 0.05 + fu, true) : W(la * wide + lateralStep + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
+    const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.47 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 3.2 : 1.6) * idle + ssw * 0.65) + lateralStep * 0.55, ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
     if (airStraight) knee.copy(hip).lerp(foot, 0.5); // 空中ではひざを伸ばす
     else if (landK) { knee.z += fz * landK * 0.9; knee.y -= landK * 0.2; } // 着地でひざを前に出して曲げる
     if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = foot.clone().add(new V3(0, 0.03 * hsc, 0)); }
@@ -2927,7 +2952,7 @@ function viewerUpdate(dt){
       if (Math.abs(vx) > 2) p.lastVx = vx; }
     else if (state === 'dead' || state === 'serve') p.stam += dt * (0.014 + 0.003 * ((p.char && p.char.sta) || 3));
     p.stam = Math.max(0.05, Math.min(1, p.stam)); }
-  const run = (vx, vy, spd) => { p.mv = Math.min(1, (p.mv || 0) + dt * 6); p.walk += dt * spd * 3.8; p.vxs = vx; p.vys = vy; };
+  const run = (vx, vy, spd) => { p.mv = Math.min(1, (p.mv || 0) + dt * 6); p.walk += stepPhase(spd, dt); p.vxs = vx; p.vys = vy; };
   const label = (txt) => { if (vwOnce('lb')) { p.label = 1.2; p.tag = ''; } };
   // 打つまで準備（テイクバック）→ スイング
   const stroke = (shot, prepType, hitAt) => {

@@ -165,9 +165,16 @@ async function bake(){const OC=window.OfflineAudioContext||window.webkitOfflineA
 setTimeout(()=>bake().catch(()=>{}),800);
 function play(k,vol=1,pan=0,rate=1){const a=BUF[k];if(!a||!a.length||!A)return false;if(pl>26)return true;const s=A.createBufferSource();s.buffer=a[Math.random()*a.length|0];s.playbackRate.value=rate;
  const g=A.createGain();g.gain.value=vol;s.connect(g);g.connect(out(fxo,pan));pl++;s.onended=()=>{pl--;try{g.disconnect()}catch(e){}};s.start();return true}
-let bm=null;
+let bm=null,lastImpact=-1;
 const S={init,
 beam(on){if(!A||!BUF.beam||!BUF.beam.length)return;if(on&&!bm&&A.state==='running'){const s=A.createBufferSource();s.buffer=BUF.beam[0];s.loop=true;s.loopStart=.05;s.loopEnd=1.95;const g=A.createGain();g.gain.value=0;g.gain.setTargetAtTime(.9,A.currentTime,.03);s.connect(g);g.connect(fxo);s.start(0,.05);bm={s,g};S.laser()}else if(!on&&bm){const b=bm;bm=null;b.g.gain.setTargetAtTime(0,A.currentTime,.05);setTimeout(()=>{try{b.s.stop()}catch(e){}},400)}},
+impact(metal,pan){
+ if(!ok()||live>100)return;
+ const t=A.currentTime;if(t-lastImpact<.085)return;lastImpact=t;
+ noise(t,.075,metal?6800:2400,530,.52,{pan,q:1.5});
+ osc(t,.09,235,62,.3,{pan,type:'triangle'});
+ if(metal)osc(t,.12,1950,1280,.095,{pan});
+},
 shot(){if(!ok())return;const t=A.currentTime;if(t-lastS<.1)return;lastS=t;const pn=R(-.15,.15);if(play('shot',1,pn,R(.92,1.08)))return;
  if(live>110)return;for(let j=0;j<2;j++){const u=t+j*.045;noise(u,.04,4000,900,.4,{pan:pn,shape:1,q:.5});osc(u,.05,120,50,.35,{pan:pn})}},
 laser(){if(!ok())return;const t=A.currentTime;if(t-lastS<.14)return;lastS=t;if(play('laser',1,0,R(.95,1.05)))return;for(const d of[-12,12])osc(t,.2,1500,500,.06,{type:'sawtooth',det:d,lp:4000,lpEnd:800});noise(t,.15,9000,3000,.04,{type:'highpass'})},
@@ -427,9 +434,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),
 const WU={time:{value:0},fogColor:{value:S.fog.color},fogNear:{value:FOG[0]},fogFar:{value:FOG[1]},sunDir:{value:V(.42,.52,-1).normalize()}};
 // ---- 空：地平線から天頂へのグラデーション、太陽と光のにじみ、高い所の薄いすじ雲
 const sky=new Flight.Mesh(new Flight.SphereGeometry(900,32,16),new Flight.ShaderMaterial({side:Flight.BackSide,depthWrite:false,fog:false,
- uniforms:{time:WU.time,sunDir:WU.sunDir,hor:{value:S.fog.color},space:{value:0},aurora:{value:0},water:{value:0},storm:{value:0},bolt:{value:0},night:{value:0}},
+ uniforms:{time:WU.time,sunDir:WU.sunDir,hor:{value:S.fog.color},moonView:{value:0},abyss:{value:0},space:{value:0},aurora:{value:0},water:{value:0},storm:{value:0},bolt:{value:0},night:{value:0}},
  vertexShader:`varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}`,
- fragmentShader:`uniform float time,space,aurora,water,storm,bolt,night;uniform vec3 sunDir,hor;varying vec3 vD;${NOISE}
+ fragmentShader:`uniform float time,space,aurora,water,storm,bolt,night,moonView,abyss;uniform vec3 sunDir,hor;varying vec3 vD;${NOISE}
  uniform sampler2D weatherTile;
  float bank(vec2 q){
   vec2 uv=q/256.;
@@ -440,12 +447,22 @@ const sky=new Flight.Mesh(new Flight.SphereGeometry(900,32,16),new Flight.Shader
   a+=.085*texture(weatherTile,uv).g;
   return a;
  }
+ // Angular star sizes are filtered against the actual render resolution.
+ vec3 stars(vec2 uv,float density,float fraction){
+  vec2 p=uv*density,id=floor(p);
+  float seed=hs(id),aa=clamp(length(fwidth(p))*.45,.025,.42);
+  vec2 delta=fract(p)-.3-.4*vec2(hs(id+9.),hs(id+31.));
+  float r=length(delta),bright=pow(hs(id+4.),6.);
+  float core=1.-smoothstep(.01,.05+aa+bright*.11,r);
+  vec3 tint=mix(vec3(.54,.73,1.),vec3(1.,.82,.59),hs(id+5.));
+  return tint*step(1.-fraction,seed)*(core*(.75+bright*1.9)+bright*.32*exp(-9.*r))*(.94+.06*sin(time*1.4+seed*653.));
+ }
  void main(){vec3 d=normalize(vD);float h=d.y;
   vec3 zen=vec3(.066,.26,.56),col=mix(hor,zen,pow(clamp(h,0.,1.),.5));
   col=mix(col,hor*vec3(.95,.97,1.),smoothstep(.0,-.1,h));
   col=mix(col,vec3(1.,.97,.9),.25*exp(-abs(h)*14.));// 地平線のかすみ
   float sd=max(dot(d,sunDir),0.);col+=vec3(1.,.92,.75)*(pow(sd,2800.)*2.3+pow(sd,60.)*.4+pow(sd,7.)*.14);
-  if(h>0.){vec2 uv=d.xz/(h+.12)*.9+vec2(time*.004,time*.002);
+  if(h>0.&&max(night,space)<.99){vec2 uv=d.xz/(h+.12)*.9+vec2(time*.004,time*.002);
    float c=fbm(uv*vec2(1.,3.5)+fbm(uv*1.7)*.8);c=smoothstep(.42,.72,c)*smoothstep(.02,.25,h);col=mix(col,vec3(1.),c*.6);}
   // Sunlit cloud banks at three depths with wind shear and forward scattering
   if(h>.015&&space<.99&&water<.99&&night<.99){
@@ -464,15 +481,39 @@ const sky=new Flight.Mesh(new Flight.SphereGeometry(900,32,16),new Flight.Shader
   }
   if(storm>0.){// 嵐：暗い雲がたれこめる。稲妻で一瞬明るく
    float g=dot(col,vec3(.3,.4,.3));float cl=fbm(d.xz/(abs(h)+.25)*1.5+vec2(time*.02,0.));vec3 sc=vec3(.2,.23,.28)+vec3(.12)*cl;col=mix(col,mix(vec3(g)*.5,sc,.7),storm*.9);}
-  if(night>0.){// 夜：濃紺の空に星、地平線は工場の明かりでオレンジに
-   vec3 nc=mix(vec3(.25,.12,.06),vec3(.01,.015,.05),smoothstep(-.02,.35,h));vec2 sc=vec2(atan(d.z,d.x)*160.,d.y*300.);nc+=vec3(.85,.9,1.)*step(.996,hs(floor(sc)))*smoothstep(.08,.3,h);
-   nc+=vec3(.9,.9,.8)*pow(max(dot(d,normalize(vec3(-.4,.45,-1.))),0.),2000.)*3.;col=mix(col,nc,night);}
+  if(max(night,space)>0.){
+   vec2 uv=vec2(atan(d.x,-d.z),asin(clamp(h,-1.,1.)));
+   vec3 field=stars(uv,96.,.095)+stars(uv+4.,37.,.072);
+   if(night>0.){
+    vec3 nc=mix(vec3(.035,.085,.18),vec3(.003,.008,.04),smoothstep(.0,.54,h));
+    nc+=vec3(.47,.18,.055)*exp(-abs(h)*14.)*(.45+bank(vec2(uv.x*12.,4.)));
+    float r=length(d-normalize(vec3(-.145,.205,-1.)));
+    nc+=field*smoothstep(.03,.23,h)*.63+vec3(.37,.58,.92)*exp(-11.*r);
+    nc=mix(nc,vec3(.76,.86,1.)*(.75+.4*bank(uv*110.)),1.-smoothstep(.032,.036,r));
+    vec2 cloud=d.xz*2.3/(max(h,0.)+.075)+time*vec2(.032,.006);
+    float cover=bank(cloud);
+    vec3 rim=vec3(.28,.46,.77)*exp(-6.*r)*smoothstep(.42,.72,bank(cloud+.35));
+    nc=mix(nc,vec3(.035,.06,.115)+rim,smoothstep(.46,.73,cover)*smoothstep(.01,.09,h)*.88);
+    col=mix(col,nc,night);
+   }
+   if(space>0.){
+    vec2 g=mat2(.86,-.51,.51,.86)*uv+vec2(1.4,-.08);
+    float warp=bank(g*4.)-.5;
+    g.y+=warp*.28;
+    float lane=exp(-abs(g.y)*5.),gas=bank(g*vec2(8.,19.)+warp*2.);
+    float dust=bank(g*vec2(23.,51.)+gas);
+    vec3 cloud=mix(vec3(.08,.39,.78),vec3(.72,.17,.46),smoothstep(.28,.72,bank(g*3.)));
+    vec3 sp=vec3(.005,.009,.031)+cloud*lane*(.21+1.7*smoothstep(.32,.79,gas));
+    sp+=vec3(.64,.79,1.)*lane*smoothstep(.36,.82,gas)*dust;
+    sp*=1.-.84*smoothstep(.52,.76,dust)*lane;
+    sp=mix(sp,sp*vec3(.12,.24,.29),moonView);
+    sp=mix(sp,sp.bgr*vec3(.45,.13,.16),abyss);
+    sp+=field+stars(uv+8.,185.,.12)*(.22+lane*.65);
+    sp+=(1.-abyss)*vec3(1.,.92,.8)*(pow(sd,2800.)*2.3+pow(sd,40.)*.25);
+    col=mix(col,sp,space);
+   }
+  }
   col+=bolt*vec3(.75,.8,1.);
-  if(space>0.){// 宇宙：星と星雲
-   vec3 sp=vec3(.008,.01,.03);vec2 sc=vec2(atan(d.z,d.x)*160.,d.y*300.);float st=step(.9965,hs(floor(sc)));
-   sp+=vec3(.9,.95,1.)*st*(.55+.45*sin(time*2.+hs(floor(sc)+3.)*40.));
-   sp+=vec3(.32,.1,.45)*smoothstep(.45,.85,fbm(d.xy*2.5+d.z*1.7))*.7+vec3(.05,.2,.4)*smoothstep(.5,.9,fbm(d.zy*3.5+5.))*.6;
-   sp+=vec3(1.,.92,.8)*(pow(sd,2800.)*2.3+pow(sd,40.)*.25);col=mix(col,sp,space);}
   if(aurora>0.){// 北極：暗めの空にゆらめくオーロラのカーテン
    vec3 nz=mix(vec3(.05,.08,.2),hor,pow(1.-clamp(h,0.,1.),3.));vec2 sc=vec2(atan(d.z,d.x)*160.,d.y*300.);nz+=vec3(.8,.9,1.)*step(.997,hs(floor(sc)))*smoothstep(.1,.4,h);
    float x=atan(d.z,d.x);float band=fbm(vec2(x*3.+time*.05,time*.03))*1.4;float cur=exp(-pow((h-.3-band*.12)*7.,2.));
@@ -501,9 +542,9 @@ const earth=new Flight.Mesh(new Flight.SphereGeometry(110,40,24),new Flight.Shad
  vertexShader:`varying vec3 vN,vP;void main(){vN=normalize(normalMatrix*normal);vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform float time,op;varying vec3 vN,vP;${NOISE}
  void main(){vec3 n=normalize(vP);vec2 q=vec2(atan(n.z,n.x)*2.+time*.01,n.y*3.);float l=fbm(q*1.6);
-  vec3 c=mix(vec3(.05,.2,.55),vec3(.2,.5,.2),smoothstep(.5,.56,l));c=mix(c,vec3(.75,.65,.45),smoothstep(.62,.7,l)*.6);c=mix(c,vec3(.95),smoothstep(.85,.95,abs(n.y)));
-  c=mix(c,vec3(1.),smoothstep(.5,.75,fbm(q*3.+vec2(time*.03,0.)))*.8);
-  float d=clamp(dot(normalize(vN),normalize(mat3(viewMatrix)*vec3(.6,.4,1.))),0.,1.);float rim=pow(1.-abs(normalize(vN).z),3.);
+  vec3 c=mix(vec3(.018,.11,.27),vec3(.22,.34,.25),smoothstep(.5,.56,l));c=mix(c,vec3(.75,.65,.45),smoothstep(.62,.7,l)*.6);c=mix(c,vec3(.95),smoothstep(.85,.95,abs(n.y)));
+  c=mix(c,vec3(1.),smoothstep(.38,.72,fbm(q*3.+vec2(time*.03,0.)+fbm(q*7.)*.38))*.87);
+  float d=clamp(dot(normalize(vN),normalize(mat3(viewMatrix)*vec3(-.9,.4,.55))),0.,1.);float rim=pow(1.-abs(normalize(vN).z),3.);
   gl_FragColor=vec4(c*(d*.95+.05)+vec3(.3,.55,1.)*rim*.8,op);}`}));
 earth.visible=false;S.add(earth);
 // ---- ブラックホール：黒い穴、光る降着円盤、光の輪
@@ -539,7 +580,7 @@ const cloudMat=new Flight.ShaderMaterial({transparent:true,depthWrite:false,unif
   col=mix(col,fogColor,smoothstep(fogNear,fogFar,vDepth)*.8);
   if(a<.004)discard;gl_FragColor=vec4(col,a);}`});
 const seaShadow={get value(){return sun.shadow.map?.texture||null}};
-function waterMat(amp,deep,shallow){return new Flight.ShaderMaterial({uniforms:{...WU,seaShadow,lightMatrix:{value:sun.shadow.matrix},storm:sky.material.uniforms.storm,amp:{value:amp},deep:{value:new Flight.Color(deep)},shallow:{value:new Flight.Color(shallow)}},
+function waterMat(amp,deep,shallow){return new Flight.ShaderMaterial({uniforms:{...WU,night:sky.material.uniforms.night,seaShadow,lightMatrix:{value:sun.shadow.matrix},storm:sky.material.uniforms.storm,amp:{value:amp},deep:{value:new Flight.Color(deep)},shallow:{value:new Flight.Color(shallow)}},
  vertexShader:`uniform float time,amp;varying vec3 vW;varying vec3 vN;varying float vH;
  void W(vec2 p,vec2 d,float k,float s,float a,inout float h,inout float dx,inout float dz){d=normalize(d);float f=dot(d,p)*k+time*s;h+=a*sin(f);float c=a*k*cos(f);dx+=c*d.x;dz+=c*d.y;}
  void main(){vec4 w=modelMatrix*vec4(position,1.);float h=0.,dx=0.,dz=0.;vec2 p=w.xz;
@@ -570,7 +611,7 @@ function waterMat(amp,deep,shallow){return new Flight.ShaderMaterial({uniforms:{
   return 0.;
   #endif
  }
- uniform vec3 deep,shallow,fogColor,sunDir;uniform float fogNear,fogFar,time,amp;varying vec3 vW;varying vec3 vN;varying float vH;
+ uniform float night;uniform vec3 deep,shallow,fogColor,sunDir;uniform float fogNear,fogFar,time,amp;varying vec3 vW;varying vec3 vN;varying float vH;
  float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
  float rp(vec2 q){return ns(q)+.5*ns(q*2.3+vec2(time*.4,-time*.3))+.25*ns(q*5.1-time*.6);}
@@ -600,6 +641,15 @@ function waterMat(amp,deep,shallow){return new Flight.ShaderMaterial({uniforms:{
   float light=(1.-storm*.92)*(1.-shade(vW));
   col*=mix(vec3(.46,.61,.72),vec3(1.),light);
   col+=vec3(1.,.91,.72)*light*(1.25*pow(glint,245.)+.24*pow(glint,32.));
+  if(night>0.){
+   // Street lamps along both canal banks, broken up by the moving wave normals.
+   float edge=abs(vW.x+chop.x*2.);
+   float lamps=pow(.5+.5*cos(vW.z*.2856+chop.y*3.),5.);
+   float moon=pow(max(0.,dot(reflected,normalize(vec3(-.145,.205,-1.)))),85.);
+   vec3 dark=body*.45+col*vec3(.22,.31,.49)+vec3(.35,.61,1.)*moon;
+   dark+=vec3(.91,.41,.095)*(.12+.88*lamps)*smoothstep(11.,36.,edge)*(.48+.45*n0);
+   col=mix(col,dark,night);
+  }
   float foam=smoothstep(.97,1.72,vH+.61*(n0-.8)+.38*chop.y)*step(.5,amp);
   foam*=smoothstep(-.47,.35,chop.x+.15);
   col=mix(col,vec3(.78,.9,.94)*(.6+.4*light),foam*.78);
@@ -1016,6 +1066,74 @@ function puffTex(fire,seed){const N=128,c=document.createElement('canvas');c.wid
  x.putImageData(im,0,0);return new Flight.CanvasTexture(c)}
 const FIRES=[0,1,2,3].map(k=>puffTex(1,k+1)),SMOKES=[0,1,2,3].map(k=>puffTex(0,k+11)),FIRET=FIRES[0],SMOKET=SMOKES[0],SPARKT=blobTex(.15,false),debG=new Flight.BoxGeometry(1,.4,.7),debM=new Flight.MeshStandardMaterial({color:0x2a2622,roughness:.9,metalness:.3});
 const ringMatX=new Flight.MeshBasicMaterial({color:0xffe0b0,transparent:true,opacity:.6,depthWrite:false,blending:Flight.AdditiveBlending,side:Flight.DoubleSide,map:null}),ringG=new Flight.RingGeometry(.8,1,48);
+// Separate reusable pools keep exhaust from displacing impact flashes and explosions.
+const exhaust=[],impacts=[];
+let fxSeed=73;
+function fxNoise(){fxSeed=(Math.imul(fxSeed,1664525)+1013904223)>>>0;return fxSeed/4294967296}
+function fxSprite(pool,map,color,pos,size,life,alpha,add=true){
+ const limit=pool===exhaust?(HQ?384:192):(HQ?112:64);
+ const i=pool.next||0;pool.next=(i+1)%limit;
+ let e=pool[i];
+ if(!e){
+  const m=new Flight.Sprite(new Flight.SpriteMaterial({transparent:true,depthWrite:false}));
+  e=pool[i]={m,v:V(),age:0,life:0};
+ }
+ const m=e.m,mat=m.material;
+ if(e.age>=e.life)S.add(m);
+ m.position.copy(pos);m.scale.setScalar(size);
+ mat.map=map;mat.color.set(color);mat.opacity=alpha;mat.rotation=0;
+ mat.blending=add?Flight.AdditiveBlending:Flight.NormalBlending;
+ e.v.set(0,0,0);e.age=0;e.life=life;e.alpha=alpha;e.size=size;e.streak=false;e.smoke=!add;
+ return e
+}
+function advanceEffects(dt){
+ for(const pool of [exhaust,impacts])for(const e of pool){
+  if(e.age>=e.life)continue;
+  const m=e.m;e.age+=dt;
+  if(e.age>=e.life){S.remove(m);continue}
+  const t=e.age/e.life;
+  m.position.addScaledVector(e.v,dt);
+  if(e.streak){
+   e.v.y-=dt*24;
+   m.scale.set(e.size*(1-t*.65),e.size*(5-3*t),1);
+  }else if(e.smoke){
+   m.material.rotation+=dt*.54;
+   m.scale.setScalar(e.size*(1+1.9*t));
+  }else m.scale.setScalar(e.size*(1+.6*t));
+  m.material.opacity=e.alpha*(1-t)*(e.smoke?1-t:1);
+ }
+}
+// Sample distance travelled, so even slow frames leave an unbroken trail.
+function emitTrail(ms,dir,distance,width,hostile=false){
+ const q=ms.m.position,step=width*(HQ?1.48:2.25);
+ let along=ms.trail;
+ for(;along<distance;along+=step){
+  const puff=fxSprite(exhaust,SMOKES[fxNoise()*4|0],hostile?0x968881:nightT>.5?0x96acc8:0xe1e5eb,q,
+    width*(HQ?3:4)*(.88+.24*fxNoise()),ms.sup?.48:.74,hostile?.8:ms.sup?.42:.58,false);
+  puff.m.position.addScaledVector(dir,along-distance-width);
+  puff.m.material.rotation=fxNoise()*6.28;
+  puff.v.set((fxNoise()-.5)*3,1+fxNoise()*2,0);
+ }
+ ms.trail=along-distance;
+ const flame=fxSprite(exhaust,SPARKT,hostile?0xff5821:0xffb860,q,width*5,.085,1);
+ flame.m.position.addScaledVector(dir,-width);
+}
+function strike(q,metal=true,large=false){
+ const s=Math.min(3.4,1+Math.abs(q.z-C.position.z)*.009)*(large?1.4:1);
+ const p=q.clone();p.z+=s*1.6;
+ SFX.impact(metal,clamp((p.x-C.position.x)/42,-1,1));
+ fxSprite(impacts,SPARKT,metal?0xff9738:0xffce91,p,8*s,.15,1);
+ fxSprite(impacts,SPARKT,0xfffbee,p,3.6*s,.105,1);
+ const dust=fxSprite(impacts,SMOKET,metal?0x817875:0xc8b392,p,3*s,.4,.65,false);
+ dust.v.y=5;
+ const count=HQ?9:5;
+ for(let i=0;i<count;i++){
+  const a=(i+fxNoise())*6.283/count,v=s*(11+fxNoise()*15);
+  const e=fxSprite(impacts,SPARKT,i%2?0xffb134:0xffedab,p,s*(.42+fxNoise()*.46),.16+fxNoise()*.16,1);
+  e.streak=true;e.m.material.rotation=a-1.57;
+  e.v.set(Math.cos(a)*v,Math.sin(a)*v,fxNoise()*18);
+ }
+}
 let parts=[];
 let partCap=380,pOld=0;function spr(tex,col,add,pos,v,s0,s1,life,op=1,drag=1.5){if(parts.length+pOld>partCap)return null;s0=Math.min(s0,90);s1=Math.min(s1,110);const isS=tex===SMOKET;if(isS)tex=SMOKES[Math.random()*4|0];else if(tex===FIRET)tex=FIRES[Math.random()*4|0];const m=new Flight.Sprite(new Flight.SpriteMaterial({map:tex,color:col,transparent:true,depthWrite:false,opacity:op,blending:add?Flight.AdditiveBlending:Flight.NormalBlending,rotation:isS?rnd(-.3,.3):rnd(0,6)}));
  m.position.copy(pos);m.scale.setScalar(s0);S.add(m);parts.push({m,v,s0,s1,life,op,t:0,drag,fire:add&&FIRES.includes(tex)});return m}
@@ -1266,7 +1384,7 @@ function nukeBlast(pos){SFX.nuke();const p=P.position;partCap=1100;flash('#fffff
  let n=0;for(const s of segs)for(const o of s.obs)if(n<30&&o.bld&&!o.broken&&Math.hypot(o.x-pos.x,o.z-pos.z)<320){breakBuilding(s,o,rnd(3,10));n++}else if(n<30&&o.sm&&!o.broken&&Math.hypot(o.x-pos.x,o.z-pos.z)<320){smash(s,o);n++}
  for(const s of segs)for(const o of s.obs)if(o.ast&&!o.dead&&Math.hypot(o.x-pos.x,o.z-pos.z)<300)breakAst(s,o)}
 function updateNuke(dt,p){if(!nuke)return;const N=nuke;N.t+=dt;
- if(N.fly){const q=N.m.position;q.z-=(speed+300)*dt;q.y=Math.max(0,q.y-(curZone>=7&&curZone<=10?0:20*dt));N.trail-=dt;if(N.trail<=0){N.trail=.03;spr(SMOKET,0xdddddd,0,q,V(0,1,0),1.2,4,1.2,.6)}
+ if(N.fly){const q=N.m.position;q.z-=(speed+300)*dt;q.y=Math.max(0,q.y-(curZone>=7&&curZone<=10?0:20*dt));emitTrail(N,FWD,(speed+300)*dt,1.8);
   if(N.t>1.6||q.y<=0&&N.t>1.2){S.remove(N.m);nukeBlast(V(q.x,curZone>=7&&curZone<=10?q.y:0,q.z))}return}
  const k=N.t,h=Math.min(260,k*70),pos=N.pos;N.ring.scale.setScalar(1+k*260);N.ring.material.opacity=Math.max(0,.9-k*.25);
 {const M=N.mush,u=M.mat.uniforms,e=1-Math.exp(-k*.55),H=15+e*165,R=25+e*85;// 立ち上がる柱と広がる傘
@@ -1287,8 +1405,8 @@ function fireBig(from){const m=pick('smissile');m.scale.setScalar(5);m.traverse(
 function updateBig(dt,p,alive){bigWarn-=dt;bigs=bigs.filter(b=>{b.t+=dt;const q=b.m.position;const d=q.distanceTo(p);
   if(b.t<2.2&&d>110){const want=V(p.x,p.y,p.z-speed*.6).sub(q).normalize();b.dir.lerp(want,Math.min(1,dt*1.4)).normalize()}
   q.addScaledVector(b.dir,130*dt);b.m.quaternion.setFromUnitVectors(FWD,b.dir);
-  b.trail-=dt;if(b.trail<=0){b.trail=.04;spr(SMOKET,0x777777,0,q,V(0,1,0),2.5,7,1.2,.55);spr(FIRET,0xff7030,1,q,V(),2.5,1,.15)}
-  for(const bl of bullets)if(bl.m.position.distanceTo(q)<4.5){b.hp--;bl.t=9;boom(q,1,0xffa040)}
+  emitTrail(b,b.dir,130*dt,1.85,true);
+  for(const bl of bullets)if(bl.m.position.distanceTo(q)<4.5){b.hp--;bl.t=9;strike(q)}
   let dead=b.t>9||q.z>p.z+40;
   if(b.hp<=0){explode(q,3.5,0);score+=500;dead=true}
   else if(alive&&d<5){explode(q,4,0);dmg(50);shake=1.5;dead=true}
@@ -1300,9 +1418,11 @@ const FWD=V(0,0,-1);
 
 // ---- ゲーム進行
 let run=false,lives=5,deadT=0,score=0,hp=100,speed=70,fireCd=0,spawnCd=2,curZone=-1,inv=0;
-function reset(){for(const s of segs)S.remove(s.g);segs=[];nextZ=0;segIdx=0;
+function reset(){
+ for(const pool of [exhaust,impacts])for(const e of pool){S.remove(e.m);e.age=e.life}
+ for(const s of segs)S.remove(s.g);segs=[];nextZ=0;segIdx=0;
  [...bullets,...eb,...missiles].forEach(b=>S.remove(b.m));enemies.forEach(e=>S.remove(e.m));if(boss)S.remove(boss.m);boss=null;$('boss').hidden=true;
- parts.forEach(q=>S.remove(q.m));parts=[];[...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;seaUntil=-1;seq=[{st:0,at:0,off:0}];usedSt=new Set();spaceT=aurT=laserT=0;trans=null;hwDone=0;parkDone=0;balloonDone=false;if(balloon)S.remove(balloon);balloon=null;stormT=0;nukeAmmo=1;nukeGot=false;if(nuke){if(nuke.m)S.remove(nuke.m);if(nuke.ring)S.remove(nuke.ring);if(nuke.mush)S.remove(nuke.mush.g)}nuke=null;partCap=380;bigs.forEach(b=>S.remove(b.m));bigs=[];sea.reset();allies.forEach(a=>S.remove(a.m));allies=[];allyCd=20;earthT=bhT=0;
+ parts.forEach(q=>S.remove(q.m));parts=[];[...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;seaUntil=-1;seq=[{st:0,at:0,off:0}];usedSt=new Set();spaceT=aurT=laserT=0;trans=null;hwDone=0;parkDone=0;balloonDone=false;if(balloon)S.remove(balloon);balloon=null;stormT=nightT=0;nukeAmmo=1;nukeGot=false;if(nuke){if(nuke.m)S.remove(nuke.m);if(nuke.ring)S.remove(nuke.ring);if(nuke.mush)S.remove(nuke.mush.g)}nuke=null;partCap=380;bigs.forEach(b=>S.remove(b.m));bigs=[];sea.reset();allies.forEach(a=>S.remove(a.m));allies=[];allyCd=20;earthT=bhT=0;
  P.position.set(0,12,0);tx=0;ty=12;gapX=0;bomberCd=25;nextBoss=3000;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
 function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;clearTimeout(showZone.t);showZone.t=setTimeout(()=>z.style.opacity=0,2200)}
 function dmg(n){if(inv>0||deadT>0)return;SFX.hit();hp-=n;inv=.5;boom(P.position,1.5,0xffffff);flash('rgba(255,30,30,.55)',.45);shake=Math.max(shake,.7);if(hp<=0)die()}
@@ -1415,9 +1535,9 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value
   const terrainHit=(q,n=1)=>{for(const s of segs)if(q.z<s.z0+60&&q.z>s.z1-60)for(const o of s.obs)if(Math.abs(o.z-q.z)<60&&hit(o,q.x,q.y,q.z,0)){
     if(o.bld&&!o.broken&&(o.hp-=n)<=0)breakBuilding(s,o,q.y);if(o.sm&&!o.broken&&((o.lg||o).hp-=n)<=0)smash(s,o);if(o.ast&&(o.hp-=n)<=0)breakAst(s,o);return true}return q.y<0};
   bullets=bullets.filter(b=>{const q=b.m.position;q.z-=(speed+260)*dt;b.t+=dt;let dead=b.t>1.5;
-   if(!dead&&terrainHit(q)){dead=true;boom(q,.6,0xcccccc)}
-   for(const e of enemies)if(!dead&&e.hp>0&&e.m.position.distanceTo(q)<e.r){dead=true;hurt(e,1,q)}
-   if(!dead&&bossHit(q.x,q.y,q.z)){dead=true;hurtBoss(1,q)}
+   if(!dead&&terrainHit(q)){dead=true;strike(q,false)}
+   for(const e of enemies)if(!dead&&e.hp>0&&e.m.position.distanceTo(q)<e.r){dead=true;strike(q);hurt(e,1,q)}
+   if(!dead&&bossHit(q.x,q.y,q.z)){dead=true;strike(q,true,true);hurtBoss(1,q)}
    if(dead)S.remove(b.m);return!dead});
   // ミサイル
   if(mReq){mReq=false;if(alive)fireMissiles()}
@@ -1428,7 +1548,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value
    let tg=ms.tg;if(tg&&(tg.boss?(!boss||boss.dying):tg.e.hp<=0))tg=ms.tg=targets()[0]||null;
    if(tg&&ms.t>(ms.sup?.35:.15)){const want=V().subVectors(tg.boss?areaCenter(boss):tg.pos,q).normalize();ms.dir.lerp(want,Math.min(1,dt*4)).normalize()}
    q.addScaledVector(ms.dir,ms.spd*dt);ms.m.quaternion.setFromUnitVectors(FWD,ms.dir);
-   ms.trail-=dt;if(ms.trail<=0){ms.trail=.03;boom(q,ms.sup?.8:.5,ms.sup?0xffd36a:0xdddddd,3,.7)}
+   emitTrail(ms,ms.dir,ms.spd*dt,ms.sup?1.35:1);
    let dead=ms.t>5;
    if(!dead&&tg&&!tg.boss&&tg.e.m.position.distanceTo(q)<tg.e.r+1.5){dead=true;hurt(tg.e,ms.dmg,q)}
    for(const e of enemies)if(!dead&&e.hp>0&&e.m.position.distanceTo(q)<e.r){dead=true;hurt(e,ms.dmg,q)}
@@ -1504,7 +1624,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value
   $('hp').firstChild.style.background=hp>50?'#4f4':hp>25?'#fc3':'#f44';$('ammo').textContent=$('ammo2').textContent=ammo;$('sammo').textContent=$('sammo2').textContent=superAmmo;$('nammo').textContent=nukeAmmo;$('nbtn').classList.toggle('empty',nukeAmmo<1);
   if(alive)P.visible=inv<=0||Math.floor(inv*20)%2===0;$('lives').textContent='✈×'+lives+(allies.length?'　味方×'+allies.length:'');
  }
- updateParts(dt);fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*f.grow));f.m.material.opacity=Math.max(0,1-f.t/f.life);if(f.t>f.life){S.remove(f.m);f.m.material.dispose();return false}return true});
+ advanceEffects(dt);updateParts(dt);fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*f.grow));f.m.material.opacity=Math.max(0,1-f.t/f.life);if(f.t>f.life){S.remove(f.m);f.m.material.dispose();return false}return true});
  if(run){if(introT>0){introT-=dt;const k=Math.min(1,dt*2.6);C.position.lerp(V(p.x,p.y+5,p.z+16),k);C.lookAt(p.x,p.y+1,p.z-30*(1-introT/1.8))}
   else{C.position.x+=(p.x-C.position.x)*Math.min(1,dt*8);C.position.y=p.y+5;C.position.z=p.z+16;C.lookAt(C.position.x*.5+p.x*.5,p.y+1,p.z-30)}
   if(shake>0){shake-=dt;const a=Math.min(shake,1.5)*1.6;C.position.x+=rnd(-a,a);C.position.y+=rnd(-a,a)}}
@@ -1522,14 +1642,16 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value
  sky.position.copy(C.position);
  {// ステージごとの空・霧・明るさへなめらかに移る
   const st=curZone===10?1:curZone>=7&&curZone<=9?2:curZone===11?3:curZone===13?4:curZone===15?5:0,FC=[0xb8dcf8,0x4d5a6c,0x03040c,0x9fb4d0,0x0d5a70,0x0c1020],rainOn=curZone===1||curZone===12;
-  nightT+=clamp((st===5?1:0)-nightT,-dt*.5,dt*.5);sky.material.uniforms.night.value=nightT;stormT+=clamp((st===1||rainOn?1:0)-stormT,-dt*.4,dt*.4);sun.intensity=(1.15-1.05*nightT)*(1-.62*stormT);sky.material.uniforms.storm.value=stormT;weather(dt,p,st===1,rainOn);
+  nightT+=clamp((st===5?1:0)-nightT,-dt*.5,dt*.5);sky.material.uniforms.night.value=nightT;stormT+=clamp((st===1||rainOn?1:0)-stormT,-dt*.4,dt*.4);sun.color.setRGB(1-.49*nightT,.92-.21*nightT,.8+.2*nightT);sun.intensity=(1.15-.83*nightT)*(1-.62*stormT);sky.material.uniforms.storm.value=stormT;weather(dt,p,st===1,rainOn);
   spaceT+=clamp([0,.45,1,0,0,0][st]-spaceT,-dt*.35,dt*.35);aurT+=clamp((st===3?1:0)-aurT,-dt*.4,dt*.4);
   const u=sky.material.uniforms;u.space.value=spaceT;u.aurora.value=aurT;waterT+=clamp((st===4?1:0)-waterT,-dt*.6,dt*.6);u.water.value=waterT;S.fog.near=WU.fogNear.value=180-150*waterT;S.fog.color.lerp(TMPC.set(rainOn?0x7d8894:FC[st]),Math.min(1,dt*.6));S.background.copy(S.fog.color);
   S.fog.far=WU.fogFar.value+=([800,1300,1400,900,430,700][st]-WU.fogFar.value)*Math.min(1,dt*.5);hemi.intensity+=((rainOn?.66:[.72,.55,.4,.7,.8,.22][st])-hemi.intensity)*Math.min(1,dt*.5);
-  const pv=clamp((spaceT-.5)*2,0,1);planet.visible=pv>0&&curZone!==9;pMat.uniforms.op.value=ringMat.uniforms.op.value=pv;
-  if(!(trans&&trans.n===3&&!trans.done)){earthT=clamp(earthT+(curZone===8?dt:-dt)*.5,0,1);earth.visible=earthT>0;earth.material.uniforms.op.value=earthT;earth.position.set(C.position.x+260,C.position.y+170,C.position.z-700);earth.rotation.y+=dt*.02;}
+  const pv=clamp((spaceT-.5)*2,0,1);planet.visible=pv>0&&curZone!==9;pMat.uniforms.op.value=ringMat.uniforms.op.value=pv*(1-earthT);pMat.depthWrite=pv*(1-earthT)>.98;
+  if(!(trans&&trans.n===3&&!trans.done)){earthT=clamp(earthT+(curZone===8?dt:-dt)*.5,0,1);earth.visible=earthT>0;earth.material.uniforms.op.value=earthT;earth.position.set(C.position.x+260*Math.min(1,C.aspect),C.position.y+170,C.position.z-700);earth.rotation.y+=dt*.02;}
   bhT=clamp(bhT+(curZone===9?dt:-dt)*.4,0,1);bh.visible=bhT>0;bhDisk.uniforms.op.value=bhT;bh.position.set(C.position.x*.3,C.position.y+75,C.position.z-700);halo.lookAt(C.position);hole.lookAt(C.position);
-  planet.position.set(C.position.x-330,C.position.y+150,C.position.z-680);for(const s of segs){if(s.g.userData.spin)s.g.userData.spin.rotation.y+=dt*.2;if(s.g.userData.anims)s.g.userData.anims.forEach(f=>f(dt))}}
+  u.moonView.value=earthT;u.abyss.value=bhT;
+  planet.scale.setScalar(Math.min(1,.56+.4*C.aspect));
+  planet.position.set(C.position.x-330*Math.min(1,C.aspect),C.position.y+150,C.position.z-680);for(const s of segs){if(s.g.userData.spin)s.g.userData.spin.rotation.y+=dt*.2;if(s.g.userData.anims)s.g.userData.anims.forEach(f=>f(dt))}}
  if(++shN%20===1)shadowScan();R.adapt(now);R.render(S,C,sun,hemi);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script><button id="snd" style="position:fixed;top:64px;right:12px;z-index:40;font-size:20px;background:rgba(0,0,0,.4);border:1px solid #fff5;border-radius:50%;width:40px;height:40px;color:#fff;cursor:pointer">🔊</button><script>{const q=document.getElementById('qbtn');q.textContent=HQ?'🎨 画質：高画質（タップで軽量に）':'🎨 画質：軽量（タップで高画質に）';q.onclick=()=>{try{localStorage.setItem('sky_q',HQ?'lo':'hi')}catch(e){}location.reload()}}

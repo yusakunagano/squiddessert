@@ -2048,12 +2048,17 @@ addEventListener('resize', resize);
 const M = (color, opt = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.75, metalness: 0 }, opt));
 
 // ライト
-scene.add(new THREE.HemisphereLight('#e8f2ff', '#b0704a', 0.65));
-const sun = new THREE.DirectionalLight('#fff6e8', 0.95);
-sun.position.set(-14, 28, 12); sun.castShadow = true;
-sun.shadow.mapSize.set(3072, 3072);
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 110 }); // 屋根の影まで入る広さ
-sun.shadow.bias = -0.0005;
+scene.add(new THREE.HemisphereLight('#e3efff','#c79879',.76));
+const rimLight=new THREE.DirectionalLight('#c0dbff',.32);
+rimLight.position.set(6,4,-9);
+scene.add(rimLight);
+const sun = new THREE.DirectionalLight('#fff0d8', 1.07);
+sun.position.set(-15, 23, 9); sun.castShadow = true;
+const shadowSize=Math.min(renderer.capabilities.maxTextureSize,innerWidth<700?2048:3072);
+sun.shadow.mapSize.set(shadowSize,shadowSize);
+Object.assign(sun.shadow.camera, { left:-19,right:19,top:19,bottom:-19, near: 1, far: 110 }); // 屋根の影まで入る広さ
+sun.shadow.bias=-.00012;
+sun.shadow.normalBias=.012;
 scene.add(sun);
 
 // 地面とコート
@@ -2070,7 +2075,7 @@ function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は�
   g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
   if (kind === 'grass') { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,0)'; g.fillRect(0, i * 32, 256, 32); } for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(0,${Math.random() < 0.5 ? 40 : 0},0,${Math.random() * 0.12})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 3); } }
   else if (kind === 'clay') { for (let i = 0; i < 6000; i++) { const v = Math.random() < 0.5 ? 255 : 60; g.fillStyle = `rgba(${v},${v * 0.8},${v * 0.6},${Math.random() * 0.14})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } }
-  else { for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); } }
+  else { for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(9,27,42,${Math.random() * 0.15})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); } }
   // ムラ：大きくぼんやりした濃淡をつなぎ目なく散らす（使い込んだ表面の質感）
   for (let i = 0; i < 26; i++) { const x = Math.random() * 256, y = Math.random() * 256, rr = 20 + Math.random() * 60, dark = Math.random() < 0.55, a = kind === 'grass' ? 0.035 : kind === 'clay' ? 0.045 : 0.03;
     for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rr); gr.addColorStop(0, dark ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + ox - rr, y + oy - rr, rr * 2, rr * 2); } }
@@ -2080,8 +2085,13 @@ function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は�
 const surfTexs = {};
 function applySurface(){
   const S = SURF[surf], t = surfTexs[surf] || (surfTexs[surf] = surfTex(surf));
-  for (const [m, col, rep] of [[courtOut, S.out, [4, 6]], [courtIn, S.inn, [3, 7]]]) { m.material.color.set(col); m.material.map = t.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set(...rep); m.material.roughness = surf === 'grass' ? 0.95 : surf === 'clay' ? 0.98 : 0.7; m.material.needsUpdate = true; }
+  for (const [m, col, rep] of [[courtOut, S.out, [4, 6]], [courtIn, S.inn, [3, 7]]]) { m.material.color.set(col);
+    if(m.material.map)m.material.map.dispose();
+    m.material.map = t.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set(...rep);
+    m.material.bumpMap=m.material.map;
+    m.material.bumpScale=surf==='hard'?.002:surf==='grass'?.007:.005; m.material.roughness = surf === 'grass' ? 0.95 : surf === 'clay' ? 0.98 : 0.7; m.material.needsUpdate = true; }
 }
+applySurface();
 { // 屋根の影：奥のベースライン側にうっすら、手前の端にも少しだけ
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(0,10,30,.32)'); gr.addColorStop(0.55, 'rgba(0,10,30,.26)'); gr.addColorStop(1, 'rgba(0,10,30,0)');
@@ -2102,7 +2112,7 @@ cline(-SW, -SL, SW, -SL); cline(-SW, SL, SW, SL); cline(0, -SL, 0, SL);
 cline(0, -HL, 0, -HL + 0.2); cline(0, HL, 0, HL - 0.2);
 
 // ネット
-const netOld = new THREE.Group(); netOld.add(netOld); let NET_TEX = null;
+const netOld = new THREE.Group(); scene.add(netOld); let NET_TEX = null;
 {
   const L = DW + 0.9, H = 1.07;
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -2178,7 +2188,7 @@ function applyProps(){
         const t = -L / 2 + 0.24 + k * 0.48 + (Math.random() - .5) * 0.08;
         const px = cx - dx + Math.cos(ry) * t, pz = cz - dz - Math.sin(ry) * t;
         if (Math.abs(Math.sin(ry)) < 0.5 ? AISLE_X.some(a => Math.abs(px - a) < 0.6) : AISLE_Z.some(a => Math.abs(pz - a) < 0.6)) continue; // 通路の階段には座らせない
-        bodies.push([px, y + 0.2, pz, ry + Math.PI]); heads.push([px, y + 0.5, pz, ry + Math.PI]);
+        const seatY=y+(Math.random()-.5)*.12, turn=ry+Math.PI+(Math.random()-.5)*.55; bodies.push([px,seatY+.2,pz,turn]);heads.push([px,seatY+.5,pz,turn]);
       }
     }
   };
@@ -2198,8 +2208,8 @@ function applyProps(){
   const shirtCols = ['#ffffff', '#f4f1ea', '#dfe7f0', '#c9dcf2', '#2f3b52', '#e9d8a6', '#9fb8d6', '#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#e67e22', '#1abc9c', '#fd79a8', '#34495e']; // 白っぽい服と、色とりどりの服をまぜる
   const skinCols = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
   const qy = new THREE.Quaternion(), one = new V3(1, 1, 1);
-  bodies.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0])); });
-  heads.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); headIM.setMatrixAt(i, mtx); headIM.setColorAt(i, col.set(skinCols[(Math.random() * skinCols.length) | 0])); });
+  bodies.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0]).lerp(new THREE.Color('#394861'),.42).multiplyScalar(.71)); });
+  heads.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); headIM.setMatrixAt(i, mtx); headIM.setColorAt(i, col.set(skinCols[(Math.random() * skinCols.length) | 0]).multiplyScalar(.76)); });
   scene.add(bodyIM, headIM); STAFF.crowd = [bodyIM, headIM]; STAFF.crowdBase = { bodies, heads, ph: bodies.map(() => Math.random() * 6.28), amp: bodies.map(() => 0.4 + Math.random() * 0.6) };
   // コートのまわりの人：線審（いすに座る）とボールパーソン（しゃがむ）
   { const skinC = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
@@ -2244,7 +2254,13 @@ function applyProps(){
 // ボール
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), M('#dfff3a', { emissive: '#4a5a00', roughness: 0.6 }));
 ballMesh.castShadow = true; ballMesh.scale.setScalar(0.73); scene.add(ballMesh); // 見やすさ優先で実物より大きいが、少し小さめに
-const ballBlob = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.3, depthWrite: false }));
+const contactMap=(()=>{
+  const c=document.createElement('canvas');c.width=c.height=64;
+  const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
+  r.addColorStop(0,'rgba(4,12,23,.85)');r.addColorStop(.5,'rgba(4,12,23,.32)');r.addColorStop(1,'rgba(4,12,23,0)');
+  g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);
+})();
+const ballBlob = new THREE.Mesh(new THREE.PlaneGeometry(.26,.26), new THREE.MeshBasicMaterial({ map: contactMap, color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false }));
 ballBlob.rotation.x = -Math.PI / 2; scene.add(ballBlob);
 try { if (THREE.GLTFLoader && window.PROPS_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.PROPS_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { PROPS = gl.scene; applyProps(); }); } catch (e) {}
 
@@ -2284,11 +2300,42 @@ const BODY_REST = (() => { const J = { pelvis: [0, 0.78], belly: [0, 0.93], ches
   return { B, v, ref }; })();
 const _m0 = new THREE.Matrix4(), _m1 = new THREE.Matrix4(), _q = new THREE.Quaternion();
 function frameM(m, d, f){ const y = d.clone().normalize(), z = f.clone().addScaledVector(y, -f.dot(y)); if (z.lengthSq() < 1e-8) z.set(0, 0, 1); z.normalize(); const x = new V3().crossVectors(y, z); return m.makeBasis(x, y, z); }
+// Shade garments in bind coordinates so the weave follows the skeleton.
+function sportsFabric(material){
+  const shirt=material.name==='Shirt';
+  material.roughness=shirt?.83:.91;
+  material.customProgramCacheKey=()=>shirt?'jersey':'shorts';
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 clothPos;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nclothPos=position;');
+    shader.fragmentShader='varying vec3 clothPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 q=clothPos;
+      float side=abs(q.x);
+      float crease=sin(91.*q.y+sin(q.x*23.)*1.7+q.z*18.);
+      float folds=(1.-smoothstep(.01,.22,abs(q.y-${shirt?'0.93':'0.72'})));
+      float weave=sin(650.*q.x)*sin(690.*q.y);
+      diffuseColor.rgb*=.95+.064*folds*crease+.024*weave;
+      float seam=abs(side-(${shirt?'0.145 + .16*(q.y-.96)':'0.192'}));
+      float panel=smoothstep(.143,.168,side)*(1.-smoothstep(1.14,1.26,q.y));
+      diffuseColor.rgb*=1.-.26*panel;
+      float piping=(1.-smoothstep(.003,.007,seam))*(1.-smoothstep(1.12,1.24,q.y));
+      float cuff=smoothstep(.274,.282,side)*(1.-smoothstep(.299,.309,side));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.93),.8*max(piping,cuff));
+    `);
+  };
+  return material;
+}
+function footShadow(g){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(.34,.52),new THREE.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.renderOrder=3;g.add(m);return m;
+}
 function setBody(R){
   if (R.body || !BODY_GLB || !R.g) return;
   const p = R.p, ch = p.char || {}, sc = THREE.SkeletonUtils.clone(BODY_GLB); let sm = null;
-  sc.traverse(o => { if (o.isSkinnedMesh) sm = o; if (o.isMesh) { o.castShadow = true; o.frustumCulled = false;
-    const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a', Socks: '#f4f4f4' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c); } return mt; };
+  sc.traverse(o => { if (o.isSkinnedMesh) sm = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow=true; o.frustumCulled = false;
+    const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || p.color || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a', Socks: '#f4f4f4' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c);
+        if(mt.name==='Shirt'||mt.name==='Shorts')sportsFabric(mt);
+        if(mt.name==='Skin')mt.roughness=.62; } return mt; };
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); } });
   if (!sm) return;
   R.g.add(sc); sc.updateMatrixWorld(true); const root = new THREE.Group(); R.g.add(root);
@@ -2390,9 +2437,23 @@ function buildRig(p){
     const im = new Image(); im.onload = () => { const g2 = cv2.getContext('2d'), [fx, fy, fs] = ch.face, W2 = im.width, sz = fs * W2 * 1.15;
       g2.drawImage(im, fx * W2 - sz / 2, fy * W2 - sz * 0.55, sz, sz, 0, 0, 128, 128);
       g2.globalCompositeOperation = 'destination-in'; const gr = g2.createRadialGradient(64, 66, 30, 64, 66, 62); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
-      tex.needsUpdate = true; }; im.src = ch.photo;
-    const fm = new THREE.Mesh(headDeform(new THREE.SphereGeometry(1.012, 24, 16, Math.PI * 1.5 - 0.95, 1.9, Math.PI * 0.2, Math.PI * 0.64), 1.012), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, depthWrite: false }));
-    head.add(fm); head.children.forEach(c => { if (c !== fm) c.visible = false; }); // 描いた目や口は隠す
+      // Blend directly onto the loaded head. Keep the fallback features until the image is ready.
+      tex.needsUpdate=true;
+      const faceMat=skin.clone();
+      faceMat.customProgramCacheKey=()=> 'faceProjection';
+      faceMat.onBeforeCompile=shader=>{
+        shader.uniforms.faceImage={value:tex};
+        shader.vertexShader='varying vec3 facePos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfacePos=position;');
+        shader.fragmentShader='uniform sampler2D faceImage; varying vec3 facePos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec2 uvFace=vec2(.5-facePos.x*.53,.52+facePos.y*.49);
+          vec4 photo=texture2D(faceImage,uvFace);
+          diffuseColor.rgb=mix(diffuseColor.rgb,photo.rgb,photo.a*smoothstep(.24,.67,-facePos.z));
+        `);
+      };
+      head.material=faceMat;
+      head.children.forEach(child=>child.visible=false);
+    }; im.src=ch.photo;
   }
   { // 耳と三角の鼻（写真の顔の上にも付ける）
     const ex = new THREE.Group(); ex.name = 'exParts'; ex.visible = !HEAD_MODEL; ex.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(ex);
@@ -2440,7 +2501,7 @@ function buildRig(p){
   if (RACKET_GLB) setRacketModel(racket, p);
   if (SHOE_GLB) for (const sh of shoes) setShoeModel(sh, p);
   g.userData.shortsC = p.team === 0 ? '#1d2b5a' : '#f4f4f4';
-  return { kW, p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
+  return { contacts:shoes.map(()=>footShadow(g)), kW, p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
 }
 
 function computePose(p){
@@ -2726,6 +2787,10 @@ function updateRig(R){
     setLimb(R.th[i], hip, knee); setLimb(R.sh[i], knee, foot);
     R.knees[i].position.copy(knee);
     R.shoes[i].position.copy(foot).add(new V3(0, -0.01, 0)); R.shoes[i].position.addScaledVector(new V3(0, 0, fz), 0.04);
+    const contact=R.contacts[i];
+    contact.position.set(foot.x,.046,foot.z+fz*.045);
+    contact.rotation.z=heading(0);
+    contact.material.opacity=.68*Math.exp(-14*Math.max(0,foot.y-.05));
     R.shoes[i].rotation.set(0, heading(0) + Math.PI, 0); // つま先を前に
   });
   if (R.body) { const rf = R.bref, fw = R.bfw, refs = { f: rf.f, pR: rf.pR || rf.f, pL: rf.pL || rf.f };
@@ -2751,7 +2816,7 @@ function labelFor(R){
 const tmpV = new V3();
 let lastPadServe = null, frameDt = 1 / 60;
 // 選手カードの絵：試合と同じ3Dの選手を、ライトを当てて正面ななめから撮る
-setTimeout(function makePortraits(){
+if(!VIEWER)setTimeout(function makePortraits(){
   try {
     const W0 = 512, rd = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); rd.setSize(W0, W0); rd.setPixelRatio(1);
     const st = new THREE.Scene();
@@ -2789,7 +2854,7 @@ function render3d(){
       const col = p.tag === '詰まった！' ? '#ff6b6b' : p.tag === '正面…' ? '#c9c9c9' : p.tag ? '#ff9f1c' : (p.shot === 'jk' || p.shot === 'bjk') ? '#ff3b3b' : p.shot === 'sm' ? '#ff5fd2' : p.shot && p.shot[0] === 'b' ? '#5fd0ff' : '#ffd23f';
       html += `<div style="color:${col};opacity:${Math.min(1, p.label * 2)};transform:translateY(${-(0.9 - p.label) * 20}px)">${p.serveSwing && (p.st ?? 9) < 1.2 ? p.tag : (SHOT_NAME[p.shot] || '') + (p.tag ? ' ' + p.tag : '')}</div>`;
     }
-    if (p === human) html += '<svg class="chev pMark" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+    if (VIEWER) html=''; else if (p === human) html += '<svg class="chev pMark" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
     else if (online && p.isHuman) html += `<div style="color:#fff;font-size:12px;opacity:.85">P${p.seat + 1}</div>`;
     else if (!online && p.char) html += `<div style="color:#fff;font-size:11px;opacity:.8">${p.char.name}</div>`;
     el.innerHTML = html; el.style.left = sx + 'px'; el.style.top = sy + 'px';
@@ -2797,7 +2862,7 @@ function render3d(){
   if (ball) {
     ballMesh.position.set(ball.x, Math.max(0, ball.z) + 0.055, ball.y);
     ballBlob.position.set(ball.x, 0.05, ball.y);
-    ballBlob.material.opacity = Math.max(0.08, 0.35 - ball.z * 0.05);
+    ballBlob.material.opacity = .68/(1+ball.z*1.3); ballBlob.scale.setScalar(1+ball.z*.42);
   }
   placeCamera(human ? human.x * 0.45 * viewSign() : 0); replayCamera();
   { const inGame = state !== 'menu' && !!human && !VIEWER; document.getElementById('joy').classList.toggle('hidden', !inGame); document.getElementById('pad').classList.toggle('hidden', !inGame); }
@@ -3006,6 +3071,15 @@ function viewerSetup(){
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); vw.dist = Math.max(0.8, Math.min(14, vw.dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
   if (!EDITOR && new URLSearchParams(location.search).get('viewer') === 'serve') {
+    human.char={...myChar,shirt:human.color};
+    ballMesh.scale.setScalar(.53);
+    applySurface();
+    vw.az=2.62; vw.el=.14; vw.ly=1.67;
+    sun.target.position.set(0,0,HL-2); scene.add(sun.target);
+    sun.position.z+=HL-2;
+    Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8});
+    sun.shadow.camera.updateProjectionMatrix();
+    vw.dist=innerHeight>innerWidth?3.84:4.85;
     document.querySelector('[data-act=serveF]').click();
   } else vwStart('ready');
   if (EDITOR) editorSetup();

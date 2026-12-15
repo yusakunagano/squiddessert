@@ -1869,6 +1869,12 @@ function updateCars(dt) {
     if (!c.reckless) {
       for (const st of c.path.stops) { const d = st.s - c.s; if (d < -.5 || d > 70) continue; const S = lightState(st.L, st.axis); if (S === 'R' || (S === 'Y' && d > c.v * 1.3 + 2)) { target = Math.min(target, Math.max(0, (d - 1) * .55)); if (d < 1.2) target = 0; } }
       const fx = q.tx, fz = q.tz, rx = -q.tz, rz = q.tx; const look = 7 + c.v * 1.7;
+      // 一時停止して、ゆっくり頭を出してきた車には道をゆずる (止まり切れる距離があるときだけ)
+      if (player.creepLine && Math.abs(player.v) < 3.5 && !player.crashed) {
+        const pf = fwdOf(player.h), px2 = player.x + pf.x * 3, pz2 = player.z + pf.z * 3; const dx = px2 - c.x, dz = pz2 - c.z;
+        const al = dx * fx + dz * fz, la = Math.abs(dx * rx + dz * rz);
+        if (al > 0 && al < 45 && la < 4.5) { const gap = al - c.hl - 3.2; if (c.yieldP || gap > c.v * c.v / (2 * 6.5) - 1) { c.yieldP = true; target = Math.min(target, Math.max(0, (gap - 1) * .55)); if (gap < 1.5) target = 0; if (c.v < .6 && !c.thanked) { c.thanked = true; say(spickR(['止まってくれたよ。ゆっくり行こう', '譲ってくれたね。ありがとう〜']), 3, null, 2); } } }
+      } else if (c.yieldP) c.yieldP = false;
       for (const o of OB) {
         if (o.ent === c) continue; const dx = o.x - c.x, dz = o.z - c.z; const al = dx * fx + dz * fz; if (al <= 0 || al > look + c.hl + 3) continue;
         const la = dx * rx + dz * rz; if (Math.abs(la) > c.hw + o.r * .8 + .2) continue;
@@ -2047,11 +2053,13 @@ function checkRules(dt) {
     const movingDir = (fwdOf(player.h).x * s.dx + fwdOf(player.h).z * s.dz) > .5;
     if (s.type === 'stop' && along > -10 && along < 0 && Math.abs(player.v) < .4) s.stopped = true;
     if (s.prev !== null && s.prev < 0 && along >= 0 && movingDir && player.v > 0) {
+      if (s.type === 'stop' && s.stopped) { player.creepLine = s; player.creepUntil = gameTime + 10; }
       if (s.type === 'stop' && !s.stopped) { viol++; showMsg('一時停止違反！', 2.5, '#ff5a3c'); say('今の「止まれ」、止まらなかったでしょ！', 3, null, 0); }
       if (s.type === 'light') { const S = lightState(s.L, s.axis); if (S === 'R') { viol++; showMsg('信号無視！', 2.5, '#ff5a3c'); say('ちょっと！ 信号、赤だったよ！', 3, null, 0); } }
       s.stopped = false;
     }
     if (along < -12) s.stopped = false;
+    if (player.creepLine === s && (along > 9 || along < -2 || gameTime > player.creepUntil)) player.creepLine = null;
     s.prev = along;
   }
   const r = roadAt(player.x, player.z); curLimit = r ? r.limit : curLimit;
@@ -2229,7 +2237,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, camera, CMIR };
+window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, camera, CMIR, newCar, Path, CAR_COLORS };
 </script>
 </body>
 </html>

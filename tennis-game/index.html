@@ -2354,7 +2354,7 @@ function setHandModel(hg, skin){ if (!HAND_GEO || hg.userData.blend) return; con
 try { if (THREE.GLTFLoader && window.HAND_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HAND_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { gl.scene.traverse(o => { if (o.isMesh && !HAND_GEO) HAND_GEO = o.geometry; }); for (const R of rigs) if (R.fists) R.fists.forEach(f => setHandModel(f)); }); } catch (e) {}
 let HEAD_MODEL = false; // Blenderで作った頭（あご・頬骨・鼻・耳が一体）
 try { if (THREE.GLTFLoader && window.HEAD_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HEAD_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { let geo = null; gl.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry; }); if (!geo) return;
-  HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head) { R.head.geometry = geo; const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
+  HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head) { R.head.geometry = geo; const ready=R.head.userData.onHeadReady; if(ready){ready(geo);delete R.head.userData.onHeadReady;} const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
 try { if (THREE.GLTFLoader && THREE.SkeletonUtils && window.BODY_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.BODY_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { BODY_GLB = gl.scene; for (const R of rigs) if (R.p && R.g) setBody(R); }); } catch (e) {}
 function setShoeModel(sg, p){ // Blenderで作った靴に差し替える（ラインの色はチームで変える）
   while (sg.children.length) sg.remove(sg.children[0]);
@@ -2423,7 +2423,7 @@ function buildRig(p){
   else if (ch.hair === 'bob') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.135, 0.12, 16, 1, true), hairM);
   const band = ch.band ? new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.016, 6, 24), M(ch.band)) : null;
   { // 顔：頭の前（ローカル −z）に目・まゆ・口を付ける（頭は半径で縮めてあるので、その分だけ戻す）
-    const fg = new THREE.Group(); fg.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(fg);
+    const fg = new THREE.Group(); fg.name="features"; fg.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(fg);
     const eyeM = M('#1a1010', { roughness: 0.4 }), browM = M(ch.hairC || '#3b2a1e'), mouthM = M('#8a3a2c'), whiteM = M('#ffffff', { roughness: 0.3 });
     for (const sx of [-1, 1]) {
       const wht = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), whiteM); wht.scale.set(1, 1.15, 0.5); wht.position.set(sx * 0.04, 0.012, -0.103); fg.add(wht);
@@ -2432,35 +2432,50 @@ function buildRig(p){
     }
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 6, 12, Math.PI), mouthM); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.04, -0.106); fg.add(mouth);
   }
-  if (ch.photo && ch.face && PHOTO_FACE) { // 写真の顔を頭の前に貼る（ふちはぼかして肌になじませる）
-    const cv2 = document.createElement('canvas'); cv2.width = cv2.height = 128; const tex = new THREE.CanvasTexture(cv2);
-    const im = new Image(); im.onload = () => { const g2 = cv2.getContext('2d'), [fx, fy, fs] = ch.face, W2 = im.width, sz = fs * W2 * 1.03;
-      g2.drawImage(im, fx * W2 - sz / 2, fy * W2 - sz * 0.50, sz, sz, 0, 0, 128, 128);
-      g2.globalCompositeOperation = 'destination-in'; const gr = g2.createRadialGradient(64, 66, 30, 64, 66, 62); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
-      // Blend directly onto the loaded head. Keep the fallback features until the image is ready.
-      tex.needsUpdate=true;
-      const faceMat=skin.clone();
-      faceMat.customProgramCacheKey=()=> 'faceProjection';
-      faceMat.onBeforeCompile=shader=>{
-        shader.uniforms.faceImage={value:tex};
-        shader.vertexShader='varying vec3 facePos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfacePos=position;');
-        shader.fragmentShader='uniform sampler2D faceImage; varying vec3 facePos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-          #include <color_fragment>
-          vec2 uvFace=vec2(.5-facePos.x*.53,.52+facePos.y*.49);
-          vec4 photo=texture2D(faceImage,uvFace);
-          // Keep detail from the portrait without multiplying its shadows by the stadium shadows.
-          float mask=photo.a*smoothstep(.30,.70,-facePos.z);
-          vec3 portrait=mix(pow(max(photo.rgb,vec3(.001)),vec3(.82)),diffuseColor.rgb,.18);
-          diffuseColor.rgb=mix(diffuseColor.rgb,portrait,mask);
-        `).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
-          float fill=1.-smoothstep(.22,.84,dot(outgoingLight,vec3(.299,.587,.114)));
-          outgoingLight=mix(outgoingLight,max(outgoingLight,diffuseColor.rgb*.93),fill*(.42+.38*mask));
-          gl_FragColor=vec4(outgoingLight,diffuseColor.a);
-        `);
+  if (ch.photo && ch.face && PHOTO_FACE) {
+    // Bake a validated portrait into vertex colours. No extra sampler or custom face shader.
+    const im=new Image();
+    im.onload=()=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=128;
+      const ctx=canvas.getContext('2d');
+      if(!ctx)return;
+      const [cx,cy,width]=ch.face, size=width*im.width*1.03;
+      let pixels;
+      try{
+        ctx.drawImage(im,cx*im.width-size/2,cy*im.height-size/2,size,size,0,0,128,128);
+        pixels=ctx.getImageData(0,0,128,128).data;
+      }catch(e){return;}
+      let lo=255,hi=0;
+      for(let y=32;y<96;y+=2)for(let x=32;x<96;x+=2){
+        const v=pixels[4*(128*y+x)];
+        lo=Math.min(lo,v);hi=Math.max(hi,v);
+      }
+      if(hi<65||hi-lo<24)return;
+      const bake=geo=>{
+        const pos=geo.attributes.position, colors=new Float32Array(pos.count*3);
+        const base=skin.color.toArray();
+        for(let i=0;i<pos.count;i++){
+          const x=pos.getX(i)*.53, y=pos.getY(i)*.49;
+          const w=.84*THREE.MathUtils.smoothstep(-pos.getZ(i),.33,.68)*
+            (1-THREE.MathUtils.smoothstep(Math.hypot(x,y),.23,.46));
+          const k=w?4*(128*Math.floor((.48-y)*128)+Math.floor((.5-x)*128)):0;
+          for(let j=0;j<3;j++){
+            const tone=Math.pow(pixels[k+j]/255,.78);
+            colors[3*i+j]=base[j]*(1-w)+w*Math.max(base[j]*.24,tone);
+          }
+        }
+        const copy=geo.clone();
+        copy.setAttribute('color',new THREE.BufferAttribute(colors,3));
+        const mat=skin.clone();mat.vertexColors=true;mat.color.set(0xffffff);
+        mat.emissive.copy(skin.color).multiplyScalar(.055);
+        head.geometry=copy;head.material=mat;
+        head.getObjectByName('features').visible=false;
       };
-      head.material=faceMat;
-      head.children.forEach(child=>child.visible=false);
-    }; im.src=ch.photo;
+      if(HEAD_MODEL)bake(HEAD_GEO);
+      else head.userData.onHeadReady=bake;
+    };
+    im.src=ch.photo;
   }
   { // 耳と三角の鼻（写真の顔の上にも付ける）
     const ex = new THREE.Group(); ex.name = 'exParts'; ex.visible = !HEAD_MODEL; ex.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(ex);

@@ -2170,7 +2170,7 @@ function hairShape(style){
   const volume=short?.045:curly?.21:.125;
   function strand(a,t,lift){
     const front=Math.cos(a),back=Math.max(0,-front);
-    const edge=1.55-.61*front+.24*back+.08*Math.sin(5*a)+.04*Math.sin(13*a);
+    const edge=1.55-.54*front+.24*back+.04*Math.sin(5*a)+.018*Math.sin(13*a);
     const u=t*edge, wave=curly?.045*Math.sin(17*a+18*t):.014*Math.cos(11*a-5*t);
     const r=1.015+volume*(1-.72*t)+wave*Math.sin(u)+lift;
     const x=Math.sin(a)*Math.sin(u)*r,z=-front*Math.sin(u)*(r+.065);
@@ -2384,6 +2384,72 @@ try { if (THREE.GLTFLoader && window.PROPS_GLB_B64) new THREE.GLTFLoader().parse
 // 選手の3D人形
 const SKIN = '#e2b48c';
 const PHOTO_FACE = true;
+// Eye midpoint, eye spacing, lip line and horizontal nose offset in the 480px portraits.
+const portraitFit={
+  mederer:[240,172,44,220,1],cinnamon:[246,137,45,184,5],
+  nadare:[241,133,45,187,-3],alcaros:[242,161,47,212,-2],
+  shakovic:[251,129,43,178,5],nishikigoi:[248,151,48,204,1],
+  naoko:[260,145,40,192,6],kimiko:[248,139,44,189,2],
+  univ:[246,132,43,178,3],hs:[251,154,44,207,4],kids:[248,167,46,216,-2]
+};
+const loadedPortraits=new Map(),portraitCache=new Map(),faceMeshes=new WeakMap();
+function portraitGeo(source){
+  if(faceMeshes.has(source))return faceMeshes.get(source);
+  const geo=source.clone(),p=geo.attributes.position,uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    // Fade out before the ears. Keep the UV seam entirely in the plain skin margin.
+    // Round the chin and keep the cheekbones wider than the jaw.
+    const jaw=THREE.MathUtils.smoothstep(-y,.28,1);
+    p.setXYZ(i,x*(1+.26*jaw),y+.102*jaw*jaw,z);
+    const temple=THREE.MathUtils.smoothstep(z,-.65,-.28);
+    uv[2*i]=.5-.5*x*(1+.48*temple);
+    uv[2*i+1]=z>.15?0:.5+.5*y;
+  }
+  geo.computeVertexNormals();
+  geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  faceMeshes.set(source,geo);return geo;
+}
+function portraitMap(ch,skin){
+  if(portraitCache.has(ch.photo))return portraitCache.get(ch.photo);
+  const task=new Promise(resolve=>{
+    const im=new Image();
+    im.onerror=()=>resolve(null);
+    im.onload=()=>{
+      try{
+        const c=document.createElement('canvas'),n=256;
+        c.width=c.height=n;
+        const ctx=c.getContext('2d',{willReadFrequently:true});
+        const [cx,eyes,gap,lips,offset]=portraitFit[ch.id];
+        const sx=gap/.65,sy=(lips-eyes)/.535;
+        ctx.drawImage(im,n/2-cx*n/(2*sx),.486*n-eyes*n/(2*sy),480*n/(2*sx),480*n/(2*sy));
+        const src=ctx.getImageData(0,0,n,n).data,out=ctx.createImageData(n,n);
+        const base=skin.color.toArray(),smooth=THREE.MathUtils.smoothstep;
+        let lo=255,hi=0;
+        for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+          const x=2*i/n-1,y=1-2*j/n;
+          const shift=offset*n/(2*sx)*Math.exp(-9*x*x-14*(y+.22)**2);
+          const k=4*(j*n+Math.min(n-1,Math.max(0,Math.round(i+shift)))),dst=4*(j*n+i);
+          const fade=1-smooth(Math.hypot(x/.83,(y+.14)/.88),.61,1);
+          const mask=.89*fade*(1-smooth(y,.37,.56))*(1-smooth(-y,.61,.88));
+          if(mask>.8){lo=Math.min(lo,src[k]);hi=Math.max(hi,src[k]);}
+          for(let a=0;a<3;a++){
+            const tone=Math.pow(src[k+a]/255,.89);
+            out.data[dst+a]=255*(base[a]*(1-mask)+mask*(.1*base[a]+.9*tone));
+          }
+          out.data[dst+3]=255;
+        }
+        if(hi<65||hi-lo<24)return resolve(null);
+        ctx.putImageData(out,0,0);
+        const map=new THREE.CanvasTexture(c);map.anisotropy=4;
+        loadedPortraits.set(ch.photo,map);resolve(map);
+      }catch(e){resolve(null);}
+    };
+    im.src=ch.photo;
+  });
+  portraitCache.set(ch.photo,task);return task;
+}
+
 function headDeform(g, r){ const pa = g.attributes.position;
   for (let i = 0; i < pa.count; i++) { let x = pa.getX(i) / r, y = pa.getY(i) / r, z = pa.getZ(i) / r;
     const low = y < 0 ? Math.pow(-y, 1.5) : 0; // 下へいくほど細く（あご）
@@ -2538,7 +2604,7 @@ function buildRig(p){
   if (ch.hair === 'long') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.075, 0.26, 10), hairM);
   else if (ch.hair === 'bun') hairX = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), hairM);
   else if (ch.hair === 'bob') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.135, 0.12, 16, 1, true), hairM);
-  const band = ch.band ? new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.016, 6, 24), M(ch.band)) : null;
+  const band = ch.band ? new THREE.Mesh(new THREE.TorusGeometry(.109,.013,10,48), M(ch.band)) : null;
   { // 顔：頭の前（ローカル −z）に目・まゆ・口を付ける（頭は半径で縮めてあるので、その分だけ戻す）
     const fg = new THREE.Group(); fg.name="features"; fg.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(fg);
     const eyeM = M('#1a1010', { roughness: 0.4 }), browM = M(ch.hairC || '#3b2a1e'), mouthM = M('#8a3a2c'), whiteM = M('#ffffff', { roughness: 0.3 });
@@ -2549,50 +2615,17 @@ function buildRig(p){
     }
     const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0055, 6, 12, Math.PI), mouthM); mouth.rotation.z = Math.PI; mouth.position.set(0, -0.04, -0.106); fg.add(mouth);
   }
-  if (ch.photo && ch.face && PHOTO_FACE) {
-    // Bake a validated portrait into vertex colours. No extra sampler or custom face shader.
-    const im=new Image();
-    im.onload=()=>{
-      const canvas=document.createElement('canvas');
-      canvas.width=canvas.height=128;
-      const ctx=canvas.getContext('2d');
-      if(!ctx)return;
-      const [cx,cy,width]=ch.face, size=width*im.width*1.03;
-      let pixels;
-      try{
-        ctx.drawImage(im,cx*im.width-size/2,cy*im.height-size/2,size,size,0,0,128,128);
-        pixels=ctx.getImageData(0,0,128,128).data;
-      }catch(e){return;}
-      let lo=255,hi=0;
-      for(let y=32;y<96;y+=2)for(let x=32;x<96;x+=2){
-        const v=pixels[4*(128*y+x)];
-        lo=Math.min(lo,v);hi=Math.max(hi,v);
-      }
-      if(hi<65||hi-lo<24)return;
-      const bake=geo=>{
-        const pos=geo.attributes.position, colors=new Float32Array(pos.count*3);
-        const base=skin.color.toArray();
-        for(let i=0;i<pos.count;i++){
-          const x=pos.getX(i)*.53, y=pos.getY(i)*.49;
-          const w=.84*THREE.MathUtils.smoothstep(-pos.getZ(i),.33,.68)*
-            (1-THREE.MathUtils.smoothstep(Math.hypot(x,y),.23,.46));
-          const k=w?4*(128*Math.floor((.48-y)*128)+Math.floor((.5-x)*128)):0;
-          for(let j=0;j<3;j++){
-            const tone=Math.pow(pixels[k+j]/255,.78);
-            colors[3*i+j]=base[j]*(1-w)+w*Math.max(base[j]*.24,tone);
-          }
-        }
-        const copy=geo.clone();
-        copy.setAttribute('color',new THREE.BufferAttribute(colors,3));
-        const mat=skin.clone();mat.vertexColors=true;mat.color.set(0xffffff);
-        mat.emissive.copy(skin.color).multiplyScalar(.055);
-        head.geometry=copy;head.material=mat;
-        head.getObjectByName('features').visible=false;
-      };
-      if(HEAD_MODEL)bake(HEAD_GEO);
-      else head.userData.onHeadReady=bake;
+  if(ch.photo && portraitFit[ch.id] && PHOTO_FACE){
+    const applyPortrait=map=>{
+      if(!map)return;
+      const mat=M(0xffffff,{map,roughness:.84,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.18});
+      head.geometry=portraitGeo(HEAD_GEO);
+      head.material=mat;
+      head.getObjectByName('features').visible=false;
+      if(!HEAD_MODEL)head.userData.onHeadReady=geo=>{head.geometry=portraitGeo(geo);};
     };
-    im.src=ch.photo;
+    if(loadedPortraits.has(ch.photo))applyPortrait(loadedPortraits.get(ch.photo));
+    else portraitMap(ch,skin).then(applyPortrait);
   }
   { // 耳と三角の鼻（写真の顔の上にも付ける）
     const ex = new THREE.Group(); ex.name = 'exParts'; ex.visible = !HEAD_MODEL; ex.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(ex);
@@ -2852,7 +2885,12 @@ function updateRig(R){
     if (R.lookK > 0.01) { const hp0 = R.head.position, tz = -Math.sign(p.y || 1) * HL, tx = 0;
       const want = Math.atan2(-(tx - hp0.x), -(tz - hp0.z)); let cur = R.head.rotation.y, dlt = want - cur; dlt = Math.atan2(Math.sin(dlt), Math.cos(dlt));
       const yv = cur + dlt * R.lookK; for (const o of [R.head, R.hair, R.hairB, R.hairX]) if (o && o !== R.hairX) o.rotation.y = yv; } }
-  if (R.band) { R.band.position.copy(W(0, 0, 1.47)); R.band.rotation.set(Math.PI / 2 + headP, 0, heading(twist * 0.5 + headY)); }
+  if(R.band){
+    R.band.position.set(0,.063,.004).applyQuaternion(R.head.quaternion).add(R.head.position);
+    R.band.quaternion.copy(R.head.quaternion);
+    R.band.rotateX(Math.PI/2);
+    R.band.scale.set(.99,1.1,1);
+  }
   // 腕
   const lh = pose.l === 'grip' ? [pose.h[0] - 0.02, pose.h[1] - 0.04, pose.h[2] - 0.1] : pose.l;
   // 肩→肘→手首を2本の骨として解く（IK）。肘は外側・下・後ろ寄りに自然に曲がる
@@ -3060,7 +3098,8 @@ function labelFor(R){
 const tmpV = new V3();
 let lastPadServe = null, frameDt = 1 / 60;
 // 選手カードの絵：試合と同じ3Dの選手を、ライトを当てて正面ななめから撮る
-if(!VIEWER)setTimeout(function makePortraits(){
+if(!VIEWER)setTimeout(async function makePortraits(){
+  await Promise.all(CHARS.filter(c=>portraitFit[c.id]).map(c=>portraitMap(c,{color:new THREE.Color(c.skin||SKIN)})));
   try {
     const W0 = 512, rd = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); rd.setSize(W0, W0); rd.setPixelRatio(1);
     const st = new THREE.Scene();
@@ -3320,7 +3359,11 @@ function viewerSetup(){
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', e => { e.preventDefault(); vw.dist = Math.max(0.8, Math.min(14, vw.dist * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
   const demo=new URLSearchParams(location.search).get('viewer');
-  if (!EDITOR && ['serve','fs','bs','fv','bv'].includes(demo)) {
+  if(!EDITOR && demo==='face'){
+    const id=new URLSearchParams(location.search).get('player');
+    applyChar(human,CHARS.find(c=>c.id===id)||myChar);
+    vwStart('ready');vw.portrait=true;vw.az=Math.PI;vw.el=.025;vw.dist=1.17;
+  }else if (!EDITOR && ['serve','fs','bs','fv','bv'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     applySurface();
@@ -3418,7 +3461,11 @@ function viewerUpdate(dt){
 function viewerCamera(){
   const p = human || { x: 0, y: HL - 2 }, cx = p.x, cz = p.y, cy = vw.ly ?? 1.0;
   camera.position.set(cx + Math.sin(vw.az) * Math.cos(vw.el) * vw.dist, cy + Math.sin(vw.el) * vw.dist, cz + Math.cos(vw.az) * Math.cos(vw.el) * vw.dist);
-  camera.lookAt(cx, cy, cz);
+  const face=vw.act==='ready'&&vw.portrait&&rigs.find(r=>r.p===p)?.head;
+  if(face){
+    camera.position.add(face.position).sub(new V3(cx,cy,cz));
+    camera.lookAt(face.position);
+  }else camera.lookAt(cx, cy, cz);
 }
 
 // ---- ポーズの登録簿と、ポーズ編集（index.html?editor）----

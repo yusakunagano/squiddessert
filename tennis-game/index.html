@@ -484,7 +484,7 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
 document.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => { pos = b.dataset.pos; sel('[data-pos]', b); });
 // コートの種類：はずみ方・球の速さ・スピンの効き方がちがう
 const SURF = {
-  hard: { name: 'ハード', out: '#4a6f99', inn: '#3c5f88', bz: 1, keep: 1, kick: 1, slice: 1, run: 1, note: 'クセが少ない標準のコート' },
+  hard: { name: 'ハード', out: '#27506d', inn: '#305e89', bz: 1, keep: 1, kick: 1, slice: 1, run: 1, note: 'クセが少ない標準のコート' },
   clay: { name: 'クレー', out: '#b06b4d', inn: '#a25e42', bz: 1.12, keep: 0.84, kick: 1.15, slice: 0.95, run: 0.94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
   grass: { name: '芝', out: '#3b5a35', inn: '#42653b', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
 };
@@ -2077,7 +2077,14 @@ function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は�
   // ムラ：大きくぼんやりした濃淡をつなぎ目なく散らす（使い込んだ表面の質感）
   for (let i = 0; i < 26; i++) { const x = Math.random() * 256, y = Math.random() * 256, rr = 20 + Math.random() * 60, dark = Math.random() < 0.55, a = kind === 'grass' ? 0.035 : kind === 'clay' ? 0.045 : 0.03;
     for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rr); gr.addColorStop(0, dark ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + ox - rr, y + oy - rr, rr * 2, rr * 2); } }
-  if (kind === 'hard') for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.025})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); } // ざらつき
+  if(kind==='hard'){
+    const pixels=g.getImageData(0,0,256,256),d=pixels.data;
+    for(let i=0;i<d.length;i+=4){
+      const grain=17*(Math.random()+Math.random())-3;
+      for(let k=0;k<3;k++)d[i+k]-=grain;
+    }
+    g.putImageData(pixels,0,0);
+  }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 const surfTexs = {};
@@ -2086,6 +2093,7 @@ function applySurface(){
   for (const [m, col, rep] of [[courtOut, S.out, [4, 6]], [courtIn, S.inn, [3, 7]]]) { m.material.color.set(col);
     if(m.material.map)m.material.map.dispose();
     m.material.map = t.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set(...rep);
+    if(surf==='hard')m.material.map.repeat.set(m.geometry.parameters.width/1.85,m.geometry.parameters.height/1.85);
     m.material.bumpMap=m.material.map;
     m.material.bumpScale=surf==='hard'?.002:surf==='grass'?.007:.005; m.material.roughness = surf === 'grass' ? 0.95 : surf === 'clay' ? 0.98 : 0.7; m.material.needsUpdate = true; }
 }
@@ -2098,10 +2106,24 @@ applySurface();
   const far = new THREE.Mesh(new THREE.PlaneGeometry(DW * 2 + 6, 9), mat); far.rotation.x = -Math.PI / 2; far.position.set(0, 0.04, -HL - 3.8 + 4.5); far.renderOrder = 2; scene.add(far);
   const side = new THREE.Mesh(new THREE.PlaneGeometry(HL * 2 + 8, 3.2), mat); side.rotation.x = -Math.PI / 2; side.rotation.z = Math.PI / 2; side.position.set(-DW - 2.2 + 1.6, 0.04, 0); side.renderOrder = 2; scene.add(side);
 }
-const lineMat = M('#ffffff', { roughness: 0.5 });
+// Scuffs cluster around the two baseline recovery positions.
+const wear=document.createElement('canvas');wear.width=1024;wear.height=256;
+const ink=wear.getContext('2d');
+for(let i=0;i<480;i++){
+  const x=80+Math.random()*864,y=116+38*(Math.random()+Math.random()+Math.random()-1.5);
+  ink.save();ink.translate(x,y);ink.rotate((Math.random()-.5)*1.7);
+  ink.strokeStyle=i%3?'rgba(9,24,39,.09)':'rgba(255,248,219,.12)';
+  for(let j=0;j<4;j++){
+    ink.beginPath();ink.moveTo(-9,j);ink.quadraticCurveTo(0,j+2,Math.random()*18,j-1);ink.stroke();
+  }
+  ink.restore();
+}
+const marks=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(wear),transparent:true,depthWrite:false});
+for(const sign of [-1,1])plane(11.6,2.9,marks,0,sign*(HL+.32),.031).rotation.z=sign<0?Math.PI:0;
+const lineMat = M('#f3f5ef', { roughness: .84 });
 const LW = 0.05;
 function cline(x1, z1, x2, z2){
-  const len = Math.hypot(x2 - x1, z2 - z1), m = plane(x1 === x2 ? LW : len + LW, x1 === x2 ? len + LW : LW, lineMat, (x1 + x2) / 2, (z1 + z2) / 2, 0.035);
+  const len = Math.hypot(x2 - x1, z2 - z1), m = plane(x1 === x2 ? LW : len + LW, x1 === x2 ? len + LW : Math.abs(z1)===HL && len>10 ? .095 : LW, lineMat, (x1 + x2) / 2, (z1 + z2) / 2, 0.035);
   return m;
 }
 cline(-DW, -HL, DW, -HL); cline(-DW, HL, DW, HL); cline(-DW, -HL, -DW, HL); cline(DW, -HL, DW, HL);
@@ -2139,11 +2161,71 @@ const netOld = new THREE.Group(); scene.add(netOld); let NET_TEX = null;
 
 // Blenderで作った小物（観客・線審・ボールパーソン・看板・ネット・ボール・髪型）
 const STAFF = { ads: [], people: [], crowd: null, adMat: null }; let PROPS = null;
-function applyHair(R){ // 髪をBlenderの髪型に差し替える（頭の子にするので首の動きについてくる）
-  if (!PROPS || R.blendHair || !R.head || !R.hair) return; const ch = (R.p && R.p.char) || {}, st = ch.hair || 'short', mt = R.hair.material;
-  const add = n => { const o = PROPS.getObjectByName(n); if (!o) return; const c = o.clone(); c.traverse(m => { if (m.isMesh) { m.material = mt; m.castShadow = true; } }); R.head.add(c); };
-  add('Hair_' + (['short', 'crop', 'curly', 'bob', 'long', 'bun'].includes(st) ? st : 'short')); if (st === 'long') add('Hair_longTail'); if (st === 'bun') add('Hair_bunBall');
-  for (const h of [R.hair, R.hairB, R.hairX]) if (h) h.visible = false; R.blendHair = true; }
+// One mesh per hairstyle. Local coordinates follow the scaled head, front = -Z.
+const hairShapes=new Map();
+function hairShape(style){
+  if(hairShapes.has(style))return hairShapes.get(style);
+  const pos=[],rgb=[],idx=[],tau=Math.PI*2;
+  const curly=style==='curly',short=style==='crop',bob=style==='bob',long=style==='long';
+  const volume=short?.045:curly?.21:.125;
+  function strand(a,t,lift){
+    const front=Math.cos(a),back=Math.max(0,-front);
+    const edge=1.55-.61*front+.24*back+.08*Math.sin(5*a)+.04*Math.sin(13*a);
+    const u=t*edge, wave=curly?.045*Math.sin(17*a+18*t):.014*Math.cos(11*a-5*t);
+    const r=1.015+volume*(1-.72*t)+wave*Math.sin(u)+lift;
+    const x=Math.sin(a)*Math.sin(u)*r,z=-front*Math.sin(u)*(r+.065);
+    return [x,Math.cos(u)*r+.02,z+.065];
+  }
+  function strip(n,sample){
+    let base=pos.length/3;
+    for(let i=0;i<=n;i++){
+      for(let j=-1;j<=1;j++){
+        const [p,c]=sample(i/n,j);
+        pos.push(...p);rgb.push(c,c,c);
+      }
+      if(i<n){for(let k=0;k<2;k++){
+        const a=base+3*i+k;
+        idx.push(a,a+3,a+1,a+1,a+3,a+4);
+      }}
+    }
+  }
+  for(let i=0;i<48;i++)strip(14,(t,j)=>[strand((i+(j+1)/2)*tau/48,t,0),.66]);
+  for(let i=0;i<144;i++){
+    const a=i*tau/144, seed=Math.sin(i*38.14), shade=1.02+.14*Math.sin(i*16.4);
+    strip(16,(t,j)=>{
+      const u=.015+t*(1.014+.043*seed);
+      const sweep=(short?.14:.48)*(1-t)+.055*Math.sin(6*t+seed);
+      const w=(.047+.012*seed)*(1-t**6);
+      const p=strand(a+sweep+j*w,u,(j?-.006:.037+.012*seed)*Math.sin(t*2.65));
+      return [p,shade*(j?.86:1.09)];
+    });
+    if((bob||long)&&Math.cos(a)<.27){
+      strip(10,(t,j)=>{
+        const angle=a+.055*j*(1-t**6)+.07*Math.sin(t*5+seed);
+        const r=1.08+.055*Math.sin(t*5+seed)+(j?0:.032);
+        return [[r*Math.sin(angle)*(long?1-.38*t:1),.33-t*((long?2:1.39)+.13*seed),.09-r*Math.cos(angle)+t*(long?.38:.05)],shade*(j?.64:1)];
+      });
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+  geo.setIndex(idx);geo.computeVertexNormals();hairShapes.set(style,geo);return geo;
+}
+function applyHair(R){
+  if(R.blendHair||!R.head)return;
+  const ch=R.p.char||{},style=ch.hair||'short';
+  const mat=M(ch.hairC||'#473126',{vertexColors:true,side:THREE.DoubleSide,roughness:.69});
+  const cap=new THREE.Mesh(hairShape(style),mat);
+  cap.castShadow=true;R.head.add(cap);
+  if(style==='bun'){
+    const knot=new THREE.Mesh(hairShape('curly'),mat);
+    knot.position.set(0,.69,.86);knot.scale.setScalar(.57);knot.rotation.x=1.17;R.head.add(knot);
+  }
+  for(const h of [R.hair,R.hairB,R.hairX])if(h)h.visible=false;
+  R.blendHair=true;
+}
+
 function applyProps(){
   const o = n => PROPS.getObjectByName(n), geoOf = n => { let g = null; o(n).traverse(m => { if (m.isMesh && !g) g = m.geometry; }); return g; };
   if (STAFF.crowd) { STAFF.crowd[0].geometry = geoOf('SpecBody'); STAFF.crowd[1].geometry = geoOf('SpecHead'); }
@@ -2200,10 +2282,45 @@ function applyProps(){
     const roof = new THREE.Mesh(new THREE.BoxGeometry(W3, 0.25, rows * RD + 2.5), steel); roof.position.set(0, top, zr); oldSt.add(roof);
     for (let i = -4; i <= 4; i++) { const x = i * W3 / 9; const col = new THREE.Mesh(new THREE.BoxGeometry(0.25, top, 0.25), steel); col.position.set(x, top / 2, sz * (BZ + rows * RD + 0.3)); oldSt.add(col);
       const tr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, rows * RD + 2.5), steel); tr.position.set(x, top - 0.4, zr); oldSt.add(tr); } }
+  // Railings follow the actual pitch of the stepped aisles.
+  const rails=[],pads=[];
+  const bar=(a,b,r=.021)=>{
+    const v=b.clone().sub(a);
+    rails.push(new THREE.Matrix4().compose(a.clone().lerp(b,.5),
+      new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),v.clone().normalize()),new V3(r,v.length(),r)));
+  };
+  for(const side of [false,true])for(const sign of [-1,1]){
+    const local=(x,y,d)=>side?new V3(sign*(SX+d),y,x):new V3(x,y,sign*(BZ+d));
+    const span=side?BZ:SX;
+    for(const x of side?AISLE_Z:AISLE_X){
+      const pt=(n,h)=>local(x,1.1+RH*n+h,.6+n*RD);
+      for(let i=0;i<=15;i+=3)bar(pt(i,0),pt(i,.92),.029);
+      bar(pt(0,.92),pt(15,.92),.036);
+    }
+    for(const h of [1.5,1.92])bar(local(-span,h,0),local(span,h,0),.032);
+    for(let x=-span;x<span;x+=1.55)bar(local(x,1,0),local(x,1.92,0));
+    if(side){
+      for(let i=-8;i<=8;i++)pads.push([sign*7.9,.53,i*1.88]);
+      for(const h of [.12,1.09])bar(new V3(sign*7.84,h,-16),new V3(sign*7.84,h,16),.024);
+    }
+  }
+  const steelwork=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,6),M('#9bafbe',{metalness:.32,roughness:.46}),rails.length);
+  rails.forEach((m,i)=>steelwork.setMatrixAt(i,m));scene.add(steelwork);
+  const padding=new THREE.InstancedMesh(new THREE.BoxGeometry(.085,1.05,1.865),M('#163651'),pads.length);
+  pads.forEach(([x,y,z],i)=>padding.setMatrixAt(i,new THREE.Matrix4().makeTranslation(x,y,z)));
+  padding.receiveShadow=true;scene.add(padding);
+  // Backrests remain in place while spectators cheer.
+  const seats=new THREE.InstancedMesh(new THREE.BoxGeometry(.423,.51,.09),M('#ffffff'),bodies.length);
+  bodies.forEach(([x,y,z,a],i)=>{
+    const m=new THREE.Matrix4().makeRotationY(a);
+    m.setPosition(x+.18*Math.sin(a),y-.045,z+.18*Math.cos(a));
+    seats.setMatrixAt(i,m);seats.setColorAt(i,new THREE.Color(i%5?'#244361':'#315577'));
+  });
+  scene.add(seats);
   const bodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.42, 0.26), M('#ffffff'), bodies.length);
   const headIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), M('#ffffff'), heads.length);
   const mtx = new THREE.Matrix4(), col = new THREE.Color();
-  const shirtCols = ['#ffffff', '#f4f1ea', '#dfe7f0', '#c9dcf2', '#2f3b52', '#e9d8a6', '#9fb8d6', '#e74c3c', '#3498db', '#f1c40f', '#2ecc71', '#9b59b6', '#e67e22', '#1abc9c', '#fd79a8', '#34495e']; // 白っぽい服と、色とりどりの服をまぜる
+  const shirtCols = ['#ffffff', '#f4f1ea', '#dfe7f0', '#c9dcf2', '#2f3b52', '#e9d8a6', '#9fb8d6', '#ac5357', '#6396be', '#dacc87', '#479883', '#81688b', '#f3e3d8', '#7ea5a7', '#e4acac', '#34495e']; // 白っぽい服と、色とりどりの服をまぜる
   const skinCols = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
   const qy = new THREE.Quaternion(), one = new V3(1, 1, 1);
   bodies.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0]).lerp(new THREE.Color('#394861'),.42).multiplyScalar(.71)); });
@@ -2244,6 +2361,8 @@ function applyProps(){
     sg.fillStyle = '#ffffff'; sg.font = 'bold italic 64px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('ACE OPEN', 256, 78); sg.fillStyle = '#dfff3a'; sg.font = 'bold 30px sans-serif'; sg.fillText('CENTRE COURT', 256, 140);
     gl.scene.traverse(m => { if (!m.isMesh) return; m.receiveShadow = true; m.material.side = THREE.DoubleSide; if (m.material.name === 'RoofTop' || m.material.name === 'Steel' || m.material.name === 'Concrete') m.castShadow = true; // 屋根と鉄骨の影を落とす
       if (m.material.name === 'ChairW' || m.material.name === 'ChairB') m.castShadow = true;
+      const finish={Floor:'#20473e',Wall:'#163651',Steel:'#526075',StepA:'#304354',StepB:'#34495a',Concrete:'#687582',Aisle:'#85919d'}[m.material.name];
+      if(finish){m.material.color.set(finish);m.material.emissive.set(finish).multiplyScalar(.16);}
       if (m.material.name === 'Screen') m.visible = false; });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sbc) })); scr.position.set(0, 8.385, -(HL + 6.2 + 3.2) + 0.06); gl.scene.add(scr);
     scene.remove(oldSt); scene.add(gl.scene); }); } catch (e) {}
@@ -2631,10 +2750,8 @@ function computePose(p){
   } else if (state === 'serve' && p === servingPlayer() && !tossing) {
     // ボールつき：横向きのまま腰から前にかがみ、左手でつく
     const q = dribbleQ(timer);
-    // ボールつきの構え：大きく前かがみ。右手は頭の横で肘を上げ、ラケットは背中側へ垂らす。左手は体の前の低い所でつく
-    // ボールつき：腰から深く前にかがみ、右手のラケットは体の前で下に垂らし、左手で足の前にボールをつく（間をあけるときは少し体を起こす）
     const pz = dribblePause(timer);
-    { const D = SERVE_DRIB; pose = { ...D, h: D.h.slice(), l: [D.l[0], D.l[1], D.l[2] + 0.18 * q], bend: (D.bend || 0) - (pz ? 0.3 : 0.08 * q) }; } // ボールをつく：右腕は伸ばして後ろ、ラケットは上向き、前かがみ
+    { const D = SERVE_DRIB; pose = { ...D, h: D.h.slice(), l: [D.l[0], D.l[1], D.l[2] + 0.18 * q], bend: (D.bend || 0) - (pz ? 0.15 : 0.09 * q) }; }
   } else if ((p.prep || 0) > 0.03 && POSES[p.prepType]) {
     pose = prepPose(p);
     if (isServe && lastHitter && lastHitter !== p && p.prepType[1] === 's' && !(p.isHuman && p.inp && (p.inp.power || p.inp.lob || p.inp.drop || p.inp.slice))) pose = lerpPose(READY, pose, 0.6); // リターンはテイクバックも小さく
@@ -2678,6 +2795,8 @@ function updateRig(R){
   const rx = sg, fz = -sg; // 右手方向 = (sg,0,0)、ネット方向 = (0,0,-sg)
   const yc = Math.cos(yaw), ys = Math.sin(yaw);
   // 止まっている時も小刻みにステップ（フットワーク）
+  // Keep the hitting arm behind the shoulder until the toss starts.
+  const backswing=state==='serve' && p===servingPlayer() ? (tossing?1-serveEase((tossT-.035)/.365):1):0;
   const serviceFeet=state==='serve' && p===servingPlayer() || svTime!==null;
   const idle = (1-(cp.rally?.drive||0)) * Math.max(0, 1 - mv / 0.35) * (serviceFeet ? serveEase(((svTime ?? 0)-.36)/.38) : 1);
   { const ftT = state === 'rally' && !receiving && Math.abs(p.y) >= HL / 2 && (p.st ?? 9) > 0.9 ? 1 : 0; p.ftK = (p.ftK || 0) + (ftT - (p.ftK || 0)) * 0.08; } // ストロークの待ち：左右に体重を移しながら足踏み
@@ -2707,7 +2826,7 @@ function updateRig(R){
   const headY = hand * (pose.hy || 0), headP = pose.hp || 0; // 顔の向き（首から上だけ回す）
   const twist = hand * (pose.tw || 0), twc = Math.cos(twist), tws = Math.sin(pose.tw || 0); // tws は W() の中で左右反転されるので、利き手を掛けない値を使う
   if (!R.body && BODY_GLB) setBody(R);
-  if (!R.blendHair && PROPS) applyHair(R);
+  if (!R.blendHair && R.g) applyHair(R);
   if (R.body) { const fwd = T => { const h = heading(T); return new V3(-Math.sin(h), 0, -Math.cos(h)); };
     R.bj = { pelvis: W(0, 0, 0.75), belly: W(0, 0, 0.87), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
     R.bref = { f: fwd(twist * 0.6) }; R.bfw = { hips: fwd(twist * 0.3), spine: fwd(twist * 0.45), chest: fwd(twist * 0.85), neck: fwd(twist * 0.5), legs: fwd(0) }; }
@@ -2770,7 +2889,7 @@ function updateRig(R){
     { // 体の反対側へ手を伸ばすときは、胸の前を通す（腕が背中に回らないように）
       const C0 = W(0, 0, 1.0), fW = W(tws, twc, 1.0).sub(C0).normalize(), rW = W(twc, -tws, 1.0).sub(C0).normalize();
       const rel = H.clone().sub(C0), cross = Math.max(0, -rel.dot(rW) * Math.sign(sa)), minF = 0.2 + 0.35 * cross, f0 = rel.dot(fW);
-      if (i === 0 && f0 < minF) { H.addScaledVector(fW, (minF - f0) * 0.5); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), maxD); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
+      if (i === 0 && f0 < minF) { H.addScaledVector(fW, (minF - f0) * 0.5*(1-backswing)); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), maxD); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
     const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
     // 肘の向き：ふだんは外・後ろ・下。サーブ／スマッシュの右腕は肘を高く上げて曲げる（外・上）
     const eu = i === 0 ? (pose.eu || 0) : 0;
@@ -2816,6 +2935,17 @@ function updateRig(R){
         for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(swing);
       }
     }
+    if(backswing){
+      // Let the head hang behind the wrist, with the strings facing out.
+      const down=fdR.clone().multiplyScalar(.57);
+      down.y-=.86;down.normalize();
+      const turn=new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(yAx,down),backswing);
+      for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(turn);
+    }
+    if(serviceFeet){
+      const grip=.68*(svTime===null?1:1-serveEase((svTime-.18)/.39));
+      gy.applyAxisAngle(yAx,grip);gz.applyAxisAngle(yAx,grip);
+    }
     // Raise the frame, drop the head behind the hitting shoulder, then pronate.
     if(svTime!==null && svTime<.42){
       const t=svTime, blend=(t>=0?1:serveEase(tossT/.4))*(1-serveEase((t-.17)/.25));
@@ -2839,6 +2969,17 @@ function updateRig(R){
         const roll=new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(zAx,normal),impact);
         for(const axis of [gy,gz,xAx,zAx])axis.applyQuaternion(roll);
       }
+    }
+    if(backswing){
+      // Set the string bed broadside and keep the knuckles beyond the wrist.
+      const rollTo=(axis,target,other)=>{
+        target.addScaledVector(yAx,-target.dot(yAx)).normalize();
+        const angle=Math.atan2(yAx.dot(axis.clone().cross(target)),axis.dot(target));
+        axis.applyAxisAngle(yAx,angle*backswing);
+        other.applyAxisAngle(yAx,angle*backswing);
+      };
+      rollTo(zAx,new V3(.62*sg,0,.78*sg),xAx);
+      rollTo(gy,fdR.clone().applyAxisAngle(yAx,.32),gz);
     }
     for (const v of [yAx, gy, gz, xAx, zAx]) Mx(v); // 左利きはここで鏡写しに戻す
     if (p.lefty) xAx.negate(); // 鏡写しで裏返った座標軸を、回転として使えるように直す（ラケットは左右対称）
@@ -2994,7 +3135,7 @@ function render3d(){
 // 体ローカル座標 [a=右, f=ネット方向, u=高さ]。tw=上半身のひねり, cr=ひざの曲げ, sl/sr=左/右足の前後, kr=右足の蹴り上げ
 // ネット前（ボレーの位置）の構え：ラケットを顔の前に立て、左手はラケットの首に添える
 const READY_NET = {"h":[0.07,0.46,0.78],"l":[0.05,0.42,0.68],"yw":0.45,"tw":0.12,"bend":0.84,"cr":0.16};
-const SERVE_DRIB = {"h":[0.59,-0.21,0.6],"l":[-0.03,0.46,0.7],"yw":1.1,"tw":-0.47,"bend":0.77,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.39,"hy":-0.82,"hp":-0.25,"wr":-2.46,"er":1,"wf":-1.5}; // サーブ前にボールをつく（左手は一番下の位置）
+const SERVE_DRIB = {"h":[0.64,-0.46,1.14],"l":[-0.03,0.46,0.7],"yw":1.1,"tw":-0.24,"bend":1.01,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.39,"hy":-0.82,"hp":-0.25,"wr":-1.05,"er":0.88,"wf":-0.21}; // サーブ前にボールをつく（左手は一番下の位置）
 const SERVE_READY = { h: [0.08, 0.36, 0.95], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
 const SERVE_DOWN = {"h":[0.36,0.15,0.85],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
 const SERVE_TROPHY = {h:[.47,-.29,1.61],l:[-.17,.22,2.09],tw:.41,bend:-.17,cr:.19,eu:.48,hp:.76,el:.9};
@@ -3008,7 +3149,7 @@ function serveMotion(t){
   const contact={...POSES.sm.hit,cr:.015,tw:.13};
   const landing={...POSES.sm.mid,cr:.17,kr:.31,sl:.22,sr:-.36,bend:.33};
   if(t<0){
-    const start={...SERVE_DRIB,l:[...SERVE_DRIB.l],bend:SERVE_DRIB.bend-.3};
+    const start={...SERVE_DRIB,l:[...SERVE_DRIB.l],bend:SERVE_DRIB.bend-.15};
     start.l[2]+=.18;
     if(tossT<.46){
       const lift=lerpPose(start,SERVE_TROPHY,tossT/.46);
@@ -3183,12 +3324,12 @@ function viewerSetup(){
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     applySurface();
-    vw.az=2.62; vw.el=.14; vw.ly=1.67;
+    vw.az=.78; vw.el=.065; vw.ly=1.17;
     sun.target.position.set(0,0,HL-2); scene.add(sun.target);
     sun.position.z+=HL-2;
     Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8});
     sun.shadow.camera.updateProjectionMatrix();
-    vw.dist=innerHeight>innerWidth?3.84:4.85;
+    vw.dist=innerHeight>innerWidth?4.22:4.85;
     if(demo!=='serve'){vw.ly=1.07;vw.az=2.87;vw.dist=innerHeight>innerWidth?4.3:3.5}
     document.querySelector('[data-act='+(demo==='serve'?'serveF':demo)+']').click();
   } else vwStart('ready');

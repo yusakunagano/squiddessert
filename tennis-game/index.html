@@ -2512,10 +2512,55 @@ function footShadow(g){
   const m=new THREE.Mesh(new THREE.PlaneGeometry(.34,.52),new THREE.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false}));
   m.rotation.x=-Math.PI/2;m.renderOrder=3;g.add(m);return m;
 }
+// Sculpt each bind mesh once. Bone weights and the wrist/ankle pivots stay intact.
+const bodyShapes=new WeakMap();
+function athleticShape(source,part,ch){
+  const compact=ch.sex==='f'||ch.h<1.55;
+  let variants=bodyShapes.get(source);
+  if(!variants){variants=new Map();bodyShapes.set(source,variants);}
+  if(variants.has(compact))return variants.get(compact);
+  const geo=source.clone(),pos=geo.attributes.position;
+  const bell=(x,c,w)=>Math.exp(-(((x-c)/w)**2));
+  const power=compact?.65:1;
+  for(let i=0;i<pos.count;i++){
+    let x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    const side=Math.sign(x),r=Math.abs(x);
+    if(part==='Shirt'){
+      // Shoulder cap, upper back and rib cage taper down into the waistband.
+      const upper=bell(y,1.19,.145),chest=bell(y,1.17,.099);
+      const sleeve=THREE.MathUtils.smoothstep(r,.175,.255);
+      x+=side*power*(.019*upper*Math.min(1,r/.145)*(1-sleeve)+.007*sleeve);
+      z*=1+power*(.07+.2*upper+.09*chest*(z<0?1:.4));
+      z-=.008*chest*bell(r,.083,.066);
+      y+=.009*bell(r,.218,.065)*bell(y,1.32,.064);
+    }else if(part==='Skin' && r>.22){
+      // Distance along the inclined arm in the rest pose, measured from the elbow.
+      const t=(r-.363)*.342-(y-.952)*.94;
+      const normal=(r-.363)*.94+(y-.952)*.342;
+      const biceps=bell(t,-.143,.091),forearm=bell(t,.105,.092);
+      const gain=power*(.22*biceps+.19*forearm+.045*bell(t,0,.065));
+      x+=side*normal*gain*.94;y+=normal*gain*.342;
+      z=z*(1+gain)-.004*biceps+.003*bell(t,0,.035);
+    }else if((part==='Skin'&&y<.64)||part==='Socks'){
+      const axis=.11+(.42-y)*.029;
+      const quad=bell(y,.559,.093),calf=bell(y,.286,.079);
+      const gain=power*(.22*quad+.17*calf-.06*bell(y,.14,.046));
+      x+=side*(r-axis)*gain;
+      z=z*(1+gain)+power*(.009*calf-.007*quad-.006*bell(y,.42,.037));
+    }else if(part==='Shorts'){
+      z*=1+.07*bell(y,.73,.08);
+      x*=1+.035*bell(y,.615,.055);
+    }
+    pos.setXYZ(i,x,y,z);
+  }
+  geo.computeVertexNormals();geo.computeBoundingSphere();
+  variants.set(compact,geo);return geo;
+}
 function setBody(R){
   if (R.body || !BODY_GLB || !R.g) return;
   const p = R.p, ch = p.char || {}, sc = THREE.SkeletonUtils.clone(BODY_GLB); let sm = null;
   sc.traverse(o => { if (o.isSkinnedMesh) sm = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow=true; o.frustumCulled = false;
+    if(o.isSkinnedMesh && !Array.isArray(o.material))o.geometry=athleticShape(o.geometry,o.material.name,ch);
     const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || p.color || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a', Socks: '#f4f4f4' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c);
         if(mt.name==='Shirt'||mt.name==='Shorts')sportsFabric(mt);
         if(mt.name==='Skin')mt.roughness=.62; } return mt; };
@@ -2894,10 +2939,13 @@ function updateRig(R){
   // 腕
   const lh = pose.l === 'grip' ? [pose.h[0] - 0.02, pose.h[1] - 0.04, pose.h[2] - 0.1] : pose.l;
   // 肩→肘→手首を2本の骨として解く（IK）。肘は外側・下・後ろ寄りに自然に曲がる
-  const L1 = 0.36 * hsc, L2 = 0.35 * hsc;
+  const L1 = .365 * hsc, L2 = .325 * hsc;
   const handsW = [];
   [[0.24, pose.h], [-0.24, lh]].forEach(([sa, hand], i) => {
-    const s = [sa * twc, -sa * tws, 1.17 + (i===0?1:-1)*shoulderLift];
+    // Let the collarbone lift as the arm reaches above shoulder level.
+    const raise=THREE.MathUtils.smoothstep(hand[2],1.19,1.82);
+    const span=sa*(.94-.07*raise);
+    const s = [span*twc, -span*tws+.024*raise, 1.17+.055*raise+(i===0?1:-1)*shoulderLift];
     const S0 = W(...s), Ht = W(...hand); if (!cp.rally && svTime===null && i === 0 && R.hitOff && R.hitW > 0) Ht.addScaledVector(R.hitOff, R.hitW); // 打った瞬間はラケット面がボールに来るよう手を寄せる
     if(cp.rally?.reach && (i===0||pose.l==='grip')){
       const {point,reach,volley,slice,time}=cp.rally;
@@ -3054,26 +3102,36 @@ function updateRig(R){
     const lstep = lean && Math.sign(la) === Math.sign(lean) ? Math.abs(lean) * 0.45 : 0; // 傾けた側の足を大きく踏み出す
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
     const foot = W(la * wide + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
-    const knee = W(la * (1.1 + (wideOK ? 3.2 : 1.6) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
     if(serviceFeet){
       // Hold the platform stance in court space, then transfer weight onto the front foot.
       const t=svTime??-.5, release=serveEase((t+.12)/.24);
       const a=i===0?-.08:.08, f=i===0?.21:-.26;
       const planted=new V3(p.x+sg*hand*a*hsc,(.05+fu)*hsc+jumpH,p.y-sg*f*hsc);
       const delta=planted.sub(foot).multiplyScalar(1-release);
-      foot.add(delta); knee.addScaledVector(delta,.52);
+      foot.add(delta);
     }
-    if (airStraight) knee.copy(hip).lerp(foot, 0.5); // 空中ではひざを伸ばす
-    else if (landK) { knee.z += fz * landK * 0.9; knee.y -= landK * 0.2; } // 着地でひざを前に出して曲げる
-    if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = foot.clone().add(new V3(0, 0.03 * hsc, 0)); }
+    // Solve the leg from the planted ankle so crouching bends the knee
+    // instead of shortening the shin. The knee follows the turned-out toes.
+    const ankle=foot.clone().add(new V3(0,.03*hsc,0));
+    const outward=Math.sign(la)*hand*(.09+.22*idle+.085*cp.sideStep);
+    const toe=heading(0)-outward;
+    const ahead=new V3(-Math.sin(toe),0,-Math.cos(toe));
+    const axis=ankle.clone().sub(hip),length=Math.max(.001,axis.length());
+    axis.divideScalar(length);
+    const bendDir=ahead.clone().addScaledVector(axis,-ahead.dot(axis)).normalize();
+    const thigh=.413*hsc,shin=.397*hsc;
+    const along=THREE.MathUtils.clamp((length*length+thigh*thigh-shin*shin)/(2*length),.47*length,.55*length);
+    const flex=airStraight?0:Math.sqrt(Math.max(0,thigh*thigh-along*along));
+    const knee=hip.clone().addScaledVector(axis,along).addScaledVector(bendDir,flex);
+    if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = ankle; }
     setLimb(R.th[i], hip, knee); setLimb(R.sh[i], knee, foot);
     R.knees[i].position.copy(knee);
-    R.shoes[i].position.copy(foot).add(new V3(0, -0.01, 0)); R.shoes[i].position.addScaledVector(new V3(0, 0, fz), 0.04);
+    R.shoes[i].position.copy(foot).add(new V3(0, -0.01, 0)); R.shoes[i].position.addScaledVector(ahead,.04);
     const contact=R.contacts[i];
     contact.position.set(foot.x,.046,foot.z+fz*.045);
-    contact.rotation.z=heading(0);
+    contact.rotation.z=toe;
     contact.material.opacity=.68*Math.exp(-14*Math.max(0,foot.y-.05));
-    R.shoes[i].rotation.set(0, heading(0) + Math.PI, 0); // つま先を前に
+    R.shoes[i].rotation.set(0, toe + Math.PI, 0); // つま先を前に
   });
   if (R.body) { const rf = R.bref, fw = R.bfw, refs = { f: rf.f, pR: rf.pR || rf.f, pL: rf.pL || rf.f };
     // 胴・首・脚はそれぞれのひねりの向きを使う
@@ -3212,7 +3270,7 @@ function serveClock(p){
   if(state==='serve'&&p===servingPlayer())return tossing?Math.min(0,tossT-tossTc):null;
   return p.serveSwing && p.shot==='sm' && p.st<.89?p.st:null;
 }
-const READY = {"h":[0.29,0.4,0.85],"l":[0.06,0.45,1.05],"tw":0,"bend":0.28,"cr":0.12,"wr":0.03,"wl":0.64,"wf":-0.34}; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
+const READY = {"h":[0.29,0.4,0.85],"l":[0.175,0.35,1.065],"tw":0,"bend":0.28,"cr":0.12,"wr":0.03,"wl":0.64,"wf":-0.34}; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
 const POSES = {
   // フォアハンド：ラケットを高く引く → 後ろで下に落とす（ループ）→ 前で打つ → 左肩の上に巻きつけて終わる
   fs: { back1: { tw: 1.29, h: [0.76, -0.11, 1.23], l: [0.32, 0.79, 1.45], bend: 0.27, cr: 0.12, sl: 0.45, sr: -0.04, kl: 0.13, kr: 0, eu: 0.86 }, // 教えてもらったテイクバック
@@ -3363,7 +3421,7 @@ function viewerSetup(){
     const id=new URLSearchParams(location.search).get('player');
     applyChar(human,CHARS.find(c=>c.id===id)||myChar);
     vwStart('ready');vw.portrait=true;vw.az=Math.PI;vw.el=.025;vw.dist=1.17;
-  }else if (!EDITOR && ['serve','fs','bs','fv','bv'].includes(demo)) {
+  }else if (!EDITOR && ['body','serve','fs','bs','fv','bv'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     applySurface();
@@ -3374,7 +3432,10 @@ function viewerSetup(){
     sun.shadow.camera.updateProjectionMatrix();
     vw.dist=innerHeight>innerWidth?4.22:4.85;
     if(demo!=='serve'){vw.ly=1.07;vw.az=2.87;vw.dist=innerHeight>innerWidth?4.3:3.5}
-    document.querySelector('[data-act='+(demo==='serve'?'serveF':demo)+']').click();
+    if(demo==='body'){
+      vw.az=3.64;vw.el=.045;vw.dist=innerHeight>innerWidth?3.06:4.6;vw.ly=.94;
+      vwStart('ready');
+    }else document.querySelector('[data-act='+(demo==='serve'?'serveF':demo)+']').click();
   } else vwStart('ready');
   if (EDITOR) editorSetup();
   window.__vwReady = true;

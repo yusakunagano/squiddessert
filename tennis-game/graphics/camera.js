@@ -1,0 +1,76 @@
+// ---- 3D render (Three.js) ----
+// 座標: ゲームの x → three.x, ゲームの y → three.z, 高さ z → three.y
+const V3 = THREE.Vector3;
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+{ // 空（グラデーションと雲）：高解像度で、雲は小さな玉を重ねて輪郭を出す
+  const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, H);
+  grd.addColorStop(0, '#2a74cc'); grd.addColorStop(0.55, '#79b4ea'); grd.addColorStop(1, '#dcedfa');
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  const puff = (x, y, r, a) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, `rgba(255,255,255,${a})`); rg.addColorStop(0.6, `rgba(255,255,255,${a * 0.6})`); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+  for (let i = 0; i < 11; i++) { // ふんわりした積雲：横長の楕円に玉を敷き、底は平らに、上はもこもこ
+    const cx = Math.random() * W, cy = 140 + Math.random() * 380, w = 160 + Math.random() * 240, h = w * (0.32 + Math.random() * 0.15);
+    g.save(); g.filter = 'blur(3px)';
+    for (let k = 0; k < 55; k++) {
+      const u = (Math.random() - .5) * 2, top = Math.sqrt(1 - u * u);
+      const x = cx + u * w, y = cy - Math.random() * h * top, r = (0.25 + 0.35 * top) * h * (0.7 + Math.random() * 0.5);
+      puff(x, Math.min(y, cy - r * 0.35), r, 0.5);
+    }
+    g.globalCompositeOperation = 'source-atop'; // 下側に薄い影
+    const sh = g.createLinearGradient(0, cy - h, 0, cy + h * 0.3); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(150,175,205,.35)');
+    g.restore();
+  }
+  const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.anisotropy = 4;
+  scene.background = tex;
+  new THREE.TextureLoader().load('img/sky.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = renderer.outputEncoding; scene.background = t; }); // 本物の空の写真（360度パノラマ）
+}
+scene.fog = new THREE.Fog('#cfe3f2', 70, 140);
+const camera = new THREE.PerspectiveCamera(45, 1, EDITOR ? 0.05 : 0.5, 300);
+
+// 自分の後ろの目線に近いカメラ。自分の左右の動きに少しついていく
+function viewSign(){ return human && human.team === 1 ? -1 : 1; }
+let camBase = { fov: 50, y: 6.2, z: HL + 8.5, ly: 0.6, lz: -5 }, camX = 0;
+function placeCamera(tx){
+  if (VIEWER) { if (window.__vwReady) viewerCamera(); return; }
+  camX += (tx - camX) * 0.08;
+  const m = viewSign(); // 奥側チームの人は反対側から見る
+  camera.position.set(camX * m, camBase.y, camBase.z * m);
+  camera.lookAt(camX * 0.35 * m, camBase.ly, camBase.lz * m);
+}
+// ポーズ編集では、調整パネルと3Dを重ねずに並べる（横長：右にパネル、縦長：下にパネル）
+const ED_PANEL_W = 380, ED_PANEL_H = 0.46;
+function resize(){
+  let w = innerWidth, h = innerHeight;
+  if (EDITOR) { if (w >= h) w = Math.max(200, w - ED_PANEL_W); else h = Math.round(h * (1 - ED_PANEL_H)); }
+  renderer.setSize(w, h, false); cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  camera.aspect = w / h;
+  camBase = w >= h ? { fov: 52, y: 3.8, z: HL + 5.8, ly: 0.7, lz: -6 } : { fov: 65, y: 5.0, z: HL + 6.6, ly: 0.6, lz: -3.5 };
+  camera.fov = camBase.fov; placeCamera(0);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+function replayCamera(){ // 打った人・相手・ボールが入るよう、少し引いて斜め横から追う
+  if (!replay || replay.wait > 0 || !replay.live || !ball) return;
+  const m = viewSign(), hp = human || players[0], op = players.find(p => p.team !== hp.team) || hp;
+  const bz = Math.max(0.5, ball.z), ref = Math.abs(ball.y - hp.y) < Math.abs(ball.y - op.y) ? hp : op; // ボールに近い方の人を中心に
+  const cx = ball.x * 0.5 + ref.x * 0.5, cy = ball.y * 0.5 + ref.y * 0.5, sep = Math.hypot(ball.x - ref.x, ball.y - ref.y);
+  const dist = Math.max(6.5, sep * 1.1 + 4);
+  camera.fov = 42; camera.updateProjectionMatrix();
+  camera.position.set(cx + dist * 0.8 * m, 3 + dist * 0.18, cy + dist * 0.6 * m);
+  camera.lookAt(cx, 0.9 + bz * 0.25, cy);
+}
+
+const raycaster = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function toCourt(t){
+  const r = cv.getBoundingClientRect();
+  raycaster.setFromCamera({ x: (t.clientX - r.left) / r.width * 2 - 1, y: -((t.clientY - r.top) / r.height * 2 - 1) }, camera);
+  const hit = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(groundPlane, hit)) return { x: 0, y: -HL };
+  return { x: hit.x, y: hit.z };
+}

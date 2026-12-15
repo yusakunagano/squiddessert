@@ -2434,8 +2434,8 @@ function buildRig(p){
   }
   if (ch.photo && ch.face && PHOTO_FACE) { // 写真の顔を頭の前に貼る（ふちはぼかして肌になじませる）
     const cv2 = document.createElement('canvas'); cv2.width = cv2.height = 128; const tex = new THREE.CanvasTexture(cv2);
-    const im = new Image(); im.onload = () => { const g2 = cv2.getContext('2d'), [fx, fy, fs] = ch.face, W2 = im.width, sz = fs * W2 * 1.15;
-      g2.drawImage(im, fx * W2 - sz / 2, fy * W2 - sz * 0.55, sz, sz, 0, 0, 128, 128);
+    const im = new Image(); im.onload = () => { const g2 = cv2.getContext('2d'), [fx, fy, fs] = ch.face, W2 = im.width, sz = fs * W2 * 1.03;
+      g2.drawImage(im, fx * W2 - sz / 2, fy * W2 - sz * 0.50, sz, sz, 0, 0, 128, 128);
       g2.globalCompositeOperation = 'destination-in'; const gr = g2.createRadialGradient(64, 66, 30, 64, 66, 62); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = gr; g2.fillRect(0, 0, 128, 128);
       // Blend directly onto the loaded head. Keep the fallback features until the image is ready.
       tex.needsUpdate=true;
@@ -2448,7 +2448,14 @@ function buildRig(p){
           #include <color_fragment>
           vec2 uvFace=vec2(.5-facePos.x*.53,.52+facePos.y*.49);
           vec4 photo=texture2D(faceImage,uvFace);
-          diffuseColor.rgb=mix(diffuseColor.rgb,photo.rgb,photo.a*smoothstep(.24,.67,-facePos.z));
+          // Keep detail from the portrait without multiplying its shadows by the stadium shadows.
+          float mask=photo.a*smoothstep(.30,.70,-facePos.z);
+          vec3 portrait=mix(pow(max(photo.rgb,vec3(.001)),vec3(.82)),diffuseColor.rgb,.18);
+          diffuseColor.rgb=mix(diffuseColor.rgb,portrait,mask);
+        `).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
+          float fill=1.-smoothstep(.22,.84,dot(outgoingLight,vec3(.299,.587,.114)));
+          outgoingLight=mix(outgoingLight,max(outgoingLight,diffuseColor.rgb*.93),fill*(.42+.38*mask));
+          gl_FragColor=vec4(outgoingLight,diffuseColor.a);
         `);
       };
       head.material=faceMat;

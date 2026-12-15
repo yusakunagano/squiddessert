@@ -1198,7 +1198,7 @@ function newCar(type, color, path, s, vmax, opts = {}) {
   const c = { mesh, type, color, path, s, v: vmax * .8, vmax, hl: T.len / 2, hw: T.wid / 2, x: 0, z: 0, h: 0, waiting: false, reckless: !!opts.reckless, oneShot: !!opts.oneShot, prevV: 0, kind: 'car', honk: 0 };
   placeCar(c); cars.push(c); return c;
 }
-function placeCar(c) { const q = c.path.at(c.s); c.x = q.x; c.z = q.z; c.h = headingOf(q.tx, q.tz); c.mesh.position.set(q.x, 0, q.z); c.mesh.rotation.y = -c.h; }
+function placeCar(c) { const q = c.path.at(c.s); const lt = c.lat || 0; c.x = q.x - q.tz * lt; c.z = q.z + q.tx * lt; c.h = headingOf(q.tx, q.tz); c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = -c.h - (c.latV || 0) * .05; }
 function spawnTraffic() {
   for (const k in SPAWN) {
     const [n, v0, v1] = SPAWN[k]; const P = PATHS[k]; const hw = k[0] === 'C' || k[0] === 'D';
@@ -1337,6 +1337,21 @@ function addRider(kind, P, s, speed, extra = {}) {
 const EVENTS = [];
 // 信号のない横断歩道 (大通りの途中)。歩行者が待っている/駐車車両の間から飛び出してくる
 const ZEBRAS = [{ r: R_main, s: 390 }, { r: R_ave, s: 194 }];
+// ===== 高速道路の合流 (加速車線) =====  右折して高速 (東行き) に入ると、分離帯で区切られた加速車線 → 破線区間で本線へ合流 → テーパーで車線が終わる
+const MG = { x0: 312, xSep: 440, xDash: 610, xEnd: 665, o: 9.4 };
+const sOfX = x => x - R_hw.ax;
+function buildMerge() {
+  const r = R_hw, y = .035;
+  boxOn(r, sOfX(MG.x0), sOfX(MG.xSep), 7.7, 8.15, 0, .8, M.concrete, true); // 分離帯
+  for (let k = 0; k < 6; k++) rectOn(r, sOfX(MG.x0) - 9 + k * 1.5, sOfX(MG.x0) - 8.2 + k * 1.5, 7.7, 8.15, y, M.white); // 分離帯手前のゼブラ
+  for (let x = MG.xSep; x < MG.xDash; x += 8) rectOn(r, sOfX(x + 3), sOfX(x + 8), 7.84, 8.11, y + .002, M.road); // 実線を消して破線に
+  for (let x = MG.xSep; x < MG.xDash; x += 8) rectOn(r, sOfX(x), sOfX(x + 3), 7.8, 8.15, y + .003, M.white);
+  const N = 14; for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, xa = lerp(MG.xDash, MG.xEnd, t0), xb = lerp(MG.xDash, MG.xEnd, t1), oa = lerp(10.7, 8.1, t0), ob = lerp(10.7, 8.1, t1);
+    boxOn(r, sOfX(xa), sOfX(xb), Math.min(oa, ob) - .06, Math.min(oa, ob) + .06, .5, .82, M.metal, true); // テーパーのガードレール
+    for (let k = 0; k < 3; k++) { const o0 = Math.min(oa, ob) + .2 + k * .8; if (o0 < 10.6) rectOn(r, sOfX(xa), sOfX(xa + 1.2), o0, Math.min(10.6, o0 + .4), y, M.white); } }
+  const tA = textTex(['合流注意'], { bg: '#f2c400', fg: '#111', size: 60, w: 256, h: 256 }), tB = textTex(['加速車線', '→ 本線へ合流'], { bg: '#1a6b3a', size: 46, w: 512, h: 220 });
+  for (const [x, t, w, h] of [[MG.xSep - 40, tA, 1.1, 1.1], [MG.x0 + 30, tB, 2.2, .95], [MG.xDash - 60, tA, 1.1, 1.1]]) { const q = RP(r, sOfX(x), 11.6); addSign(q.x, q.z, -Math.PI / 2, t, w, h, 2.6, 3.0); }
+}
 function buildZebras() {
   const t = textTex(['横断歩道'], { bg: '#1d55b8', size: 52, w: 256, h: 256 });
   for (const Z of ZEBRAS) { const r = Z.r;
@@ -1392,8 +1407,20 @@ function parkedEvents(dt) {
         c.path = new Path(roundPts([[c.x, c.z], [c.x + ux * 5 + rx * .5, c.z + uz * 5 + rz * .5], [c.x + ux * 13 + rx * 2.4, c.z + uz * 13 + rz * 2.4], [c.x + ux * 45 + rx * 2.4, c.z + uz * 45 + rz * 2.4]], 5)); c.s = 0; c.v = 1; c.vmax = 7; say('前の車、急に出てきた！', 2.5, null, 0); } }
   }
 }
+let mergeSt = { wave: false, done: false, stopT: 0 };
+function mergeEvents(dt) {
+  const inAcc = player.x > MG.x0 && player.x < MG.xEnd + 5 && player.z < -507.9 && player.z > -511;
+  if (player.x > 300 && player.x < 330 && player.z < -495) voice('merge1', true, 'この先、高速道路に合流します。左側の加速車線を走り、十分に加速してから右へ合流してください');
+  if (inAcc && player.x > 372 && !mergeSt.wave) { mergeSt.wave = true; // 本線の後ろから車群を送る (合流の判断が必要になるように)
+    const n = 2 + (Math.random() * 2 | 0); let x = player.x - rr(30, 45); for (let i = 0; i < n; i++, x -= rr(22, 38)) if (x > 304) newCar(spick(['sedan', 'suv', 'van', 'truck', 'sedan']), CAR_COLORS[Math.random() * 12 | 0], PATHS.C1, sOfX(x) + 0, rr(20, 23.5)); }
+  if (inAcc && player.x > MG.xSep - 5) voice('merge2', true, '合流区間です。右後方を確認してください');
+  if (inAcc && player.x > MG.xSep && player.x < MG.xSep + 40 && !mergeSt.said1) { mergeSt.said1 = true; say('右のミラーと目視で確認ね！ スピード上げて！', 3, null, 1); }
+  if (inAcc && player.x > MG.xDash - 40 && !mergeSt.said2) { mergeSt.said2 = true; say('もう車線が終わっちゃう！ 早く入って！', 2.5, null, 0); }
+  if (inAcc && player.x > MG.xSep && Math.abs(player.v) < 2) { mergeSt.stopT += dt; if (mergeSt.stopT > 2 && !mergeSt.said3) { mergeSt.said3 = true; say('加速車線で止まると危ないよ…後ろから来たら追突されちゃう', 3.2, null, 1); } } else mergeSt.stopT = 0;
+  if (!mergeSt.done && player.x > MG.xSep && player.x < MG.xEnd + 30 && player.z > -507.6 && player.z < -501) { mergeSt.done = true; say(player.x < MG.xDash ? '合流できたね。上手！' : 'ぎりぎり合流…ちょっとこわかった', 2.8, null, 1); }
+}
 function runEvents(dt) {
-  parkedEvents(dt);
+  parkedEvents(dt); mergeEvents(dt);
   const px = player.x, pz = player.z;
   for (const e of EVENTS) {
     if (e.done) continue;
@@ -1981,6 +2008,17 @@ function updateCars(dt) {
         if (o.ent === player && gap < 12 && c.v < 1 && Math.random() < dt * .3) carHorn();
       }
     }
+    // 合流: 加速車線のプレイヤーに対して ゆずる / 車線変更してあける / ゆずらない
+    if (c.path === PATHS.C1 && !c.reckless) {
+      const inAcc = player.x > MG.x0 && player.x < MG.xEnd + 5 && player.z < -507.9 && player.z > -511, rel = player.x - c.x;
+      if (inAcc && rel > -6 && rel < 45 && !c.mergeMode) { const C2busy = cars.some(o => o !== c && o.path === PATHS.C2 && Math.abs(o.x - c.x) < 30);
+        const rnd = Math.random(); c.mergeMode = rnd < .42 ? 'yield' : (rnd < .72 && !C2busy) ? 'lane' : 'press'; c.mergeSaid = false; }
+      if (c.mergeMode && (!inAcc || rel < -12 || rel > 60)) { if (c.mergeMode !== 'lane' || c.x > MG.xEnd + 80) c.mergeMode = null; }
+      if (c.mergeMode === 'yield' && inAcc && rel > -4) { target = Math.min(target, Math.max(4, player.v - 3)); if (!c.mergeSaid && rel < 20) { c.mergeSaid = true; say('後ろの車、ゆずってくれてるよ。前に入れそう', 2.5, null, 1); } }
+      if (c.mergeMode === 'press' && inAcc) { target = Math.max(target, c.vmax); if (!c.mergeSaid && rel < 15 && rel > -3) { c.mergeSaid = true; say('この車はゆずってくれないね…後ろに入ろう', 2.8, null, 1); } }
+      c.latT = c.mergeMode === 'lane' ? 3.6 : 0; if (c.mergeMode === 'lane' && !c.mergeSaid) { c.mergeSaid = true; c.blinkR = 2; }
+    }
+    if (c.latT !== undefined || c.lat) { const pl = c.lat || 0; c.lat = lerp(pl, c.latT || 0, 1 - Math.exp(-dt * .9)); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); }
     // driver reaction delay when pulling away, smooth (jerk-limited) acceleration and braking
     if (c.v < .15 && target > .5) { c.react = (c.react || 0) + dt; if (c.reactT === undefined) c.reactT = rr(.4, 1.3); if (c.react < c.reactT) target = 0; } else if (target < .1) { c.react = 0; c.reactT = rr(.4, 1.3); }
     const pv = c.v; const accMax = 2.9 * (1 - .55 * c.v / Math.max(1, c.vmax)) * (c.reckless ? 1.5 : 1);
@@ -1988,7 +2026,7 @@ function updateCars(dt) {
     c.acc = c.acc || 0; c.acc += clamp(des - c.acc, -14 * dt, 9 * dt); c.v = Math.max(0, c.v + c.acc * dt); if (c.v === 0 && c.acc < 0) c.acc = 0; if (target === 0 && c.v < .05) { c.v = 0; c.acc = 0; }
     c.mesh.userData.tail.material = (c.acc < -.4 || c.v < .3) ? M_tailB : M_tail;
     c.s += c.v * dt;
-    { const U = c.mesh.userData; if (U.ind) { const qa = c.path.at(c.s + 3), qb = c.path.at(c.s + 28); const turn = angDiff(headingOf(qa.tx, qa.tz), headingOf(qb.tx, qb.tz)); const side = Math.abs(turn) > .5 ? Math.sign(turn) : 0; const on = side && (gameTime + c.s * .0) % .8 < .42; for (const sp of U.ind) sp.visible = !!on && sp.userData.side === side; } }
+    { const U = c.mesh.userData; if (U.ind) { const qa = c.path.at(c.s + 3), qb = c.path.at(c.s + 28); const turn = angDiff(headingOf(qa.tx, qa.tz), headingOf(qb.tx, qb.tz)); const lc = (c.latT || 0) - (c.lat || 0); const side = Math.abs(turn) > .5 ? Math.sign(turn) : Math.abs(lc) > .3 ? Math.sign(lc) : 0; const on = side && (gameTime + c.s * .0) % .8 < .42; for (const sp of U.ind) sp.visible = !!on && sp.userData.side === side; } }
     if (c.s >= c.path.len - .5) { if (c.oneShot) { removeCar(c); continue; } c.waiting = true; c.mesh.visible = false; continue; }
     placeCar(c); carSuspension(c, dt);
   }
@@ -2237,7 +2275,7 @@ function updateLightsVisual() {
 // ================= game flow =================
 let built = false;
 function buildWorld() {
-  buildEnv(); buildRoads(); buildWires(); buildIntersections(); buildSigns(); buildZebras(); buildStreetFurniture(); buildSchool(); buildPark(); buildCity(); buildIndustry(); buildGroundAndSea(); buildSkyExtras(); buildNightPoints(); buildCockpit(); buildPaths();
+  buildEnv(); buildRoads(); buildWires(); buildIntersections(); buildSigns(); buildZebras(); buildMerge(); buildStreetFurniture(); buildSchool(); buildPark(); buildCity(); buildIndustry(); buildGroundAndSea(); buildSkyExtras(); buildNightPoints(); buildCockpit(); buildPaths();
   // destination marker
   const dm = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 40, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x3ad0ff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); dm.position.set(1500, 20, -612); scene.add(dm); destMarker = dm;
   flushStatic(); built = true;
@@ -2274,7 +2312,7 @@ function startGame() {
     let wk = selWx === 'random' ? spickR(Object.keys(WX).filter(k => k !== lastWx)) : selWx; lastWx = wk;
     applyWeather(wk);
     clearDynamic(); resetPlayer(); misses = 0; safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
-    drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0;
+    drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0; mergeSt = { wave: false, done: false, stopT: 0 };
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
     viewMode = 1; toggleView();
     spawnTraffic(); spawnPeds(); spawnBikes(); spawnRoadRiders(); setupEvents(); setupRules();

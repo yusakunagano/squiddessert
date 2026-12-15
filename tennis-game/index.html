@@ -13,7 +13,7 @@
 <script src="lib/SkeletonUtils.js"></script>
 <script src="models/body.js"></script>
 <script src="models/head.js"></script>
-<script src="models/hand.js"></script>
+
 <script src="models/stadium.js"></script>
 <script src="models/props.js"></script>
 <style>
@@ -2166,7 +2166,7 @@ const hairShapes=new Map();
 function hairShape(style){
   if(hairShapes.has(style))return hairShapes.get(style);
   const pos=[],rgb=[],idx=[],tau=Math.PI*2;
-  const curly=style==='curly',short=style==='crop',bob=style==='bob',long=style==='long';
+  const curly=style==='curly'||style==='knot',short=style==='crop',bob=style==='bob',long=style==='long';
   const volume=short?.045:curly?.21:.125;
   function strand(a,t,lift){
     const front=Math.cos(a),back=Math.max(0,-front);
@@ -2207,6 +2207,15 @@ function hairShape(style){
       });
     }
   }
+  // Tapered locks in front of the ears, sharing the scalp draw call.
+  if(style!=='knot')for(const side of [-1,1])for(let k=-7;k<=7;k++){
+    strip(10,(t,j)=>{
+      const strand=k/7,tip=(short?.155:long||bob?.355:.26)+.027*Math.sin(k*7);
+      const y=.37-(.37+tip)*t,z=-.29+.067*t+(.143-.085*t)*(strand+j*.16)*(1-t**9);
+      const x=.888+.31*(z+.22)-.52*y*y+.138*(1-t)**3+.012*(1-j*j);
+      return [[side*x,y,z],(.83+.12*Math.sin(k*4))*(j?.88:1.09)];
+    });
+  }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
@@ -2219,7 +2228,7 @@ function applyHair(R){
   const cap=new THREE.Mesh(hairShape(style),mat);
   cap.castShadow=true;R.head.add(cap);
   if(style==='bun'){
-    const knot=new THREE.Mesh(hairShape('curly'),mat);
+    const knot=new THREE.Mesh(hairShape('knot'),mat);
     knot.position.set(0,.69,.86);knot.scale.setScalar(.57);knot.rotation.x=1.17;R.head.add(knot);
   }
   for(const h of [R.hair,R.hairB,R.hairX])if(h)h.visible=false;
@@ -2578,10 +2587,50 @@ function driveBody(R, J, ref, hsc){
   for (const [n, [a, c, rk]] of Object.entries(BODY_REST.B)) { const B = R.body.bones[n]; if (!B || !J[a] || !J[c]) continue;
     frameM(_m1, new V3().subVectors(J[c], J[a]), ref[rk]).multiply(B.inv0); _q.setFromRotationMatrix(_m1);
     B.b.quaternion.copy(_q).multiply(B.q0); B.b.position.copy(J[a]); B.b.scale.copy(B.s0).multiplyScalar(hsc); if (B.len0) B.b.scale.y *= J[c].distanceTo(J[a]) / (B.len0 * hsc); } } // 骨の長さを関節の間の長さに合わせる（足首と靴がはなれないように）
-let HAND_GEO = null; // Blenderで作った手（手のひら・指・親指が一体）
-function setHandModel(hg, skin){ if (!HAND_GEO || hg.userData.blend) return; const mt = (hg.children[0] && hg.children[0].material) || skin;
-  while (hg.children.length) hg.remove(hg.children[0]); const m = new THREE.Mesh(HAND_GEO, mt); m.castShadow = true; hg.add(m); hg.userData.blend = true; }
-try { if (THREE.GLTFLoader && window.HAND_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HAND_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { gl.scene.traverse(o => { if (o.isMesh && !HAND_GEO) HAND_GEO = o.geometry; }); for (const R of rigs) if (R.fists) R.fists.forEach(f => setHandModel(f)); }); } catch (e) {}
+// Local X runs along the grip. Each ring follows the bend of a finger.
+function handSurface(open){
+  const points=[],colors=[],tri=[],N=12;
+  function rings(rows){
+    const start=points.length/3;
+    rows.forEach(([x,y,z,w,d,tone=1],i)=>{
+      const prev=rows[Math.max(0,i-1)],next=rows[Math.min(rows.length-1,i+1)];
+      const a=Math.atan2(next[2]-prev[2],next[1]-prev[1]);
+      for(let k=0;k<N;k++){
+        const u=k*Math.PI*2/N,v=Math.sin(u)*d;
+        points.push(x+w*Math.cos(u),y-v*Math.sin(a),z+v*Math.cos(a));
+        colors.push(tone,tone*.985,tone*.965);
+        if(i){
+          const q=start+(i-1)*N+k,r=start+(i-1)*N+(k+1)%N;
+          tri.push(q,q+N,r,r,q+N,r+N);
+        }
+      }
+    });
+    const end=start+(rows.length-1)*N;
+    for(let j=1;j<N-1;j++)tri.push(start,start+j,start+j+1,end,end+j+1,end+j);
+  }
+  rings([[0,-.018,0,.025,.021],[0,.003,0,.031,.024],[0,.033,.004,.039,.023],
+    [0,.056,.009,.041,.018],[0,.069,.009,.039,.015],[0,.077,.008,.033,.009]]);
+  for(let f=0;f<4;f++){
+    const x=(f-1.5)*.0195,L=[.74,.94,1,.91][f],w=.0103*Math.sqrt(L);
+    const y=.063+.009*L+(f===3?.006:0);
+    const path=open?[[0,0,1],[.012,0,1.03],[.027,-.001,.91],[.033,-.002,.99],
+      [.049,-.006,.86],[.054,-.008,.89],[.066,-.013,.75],[.071,-.016,.46],[.073,-.017,.1]]:
+      [[0,0,1],[.012,-.003,1.04],[.017,-.017,.94],[.017,-.029,1],
+      [.009,-.04,.9],[-.004,-.046,.87],[-.017,-.042,.73],[-.022,-.038,.48],[-.024,-.036,.1]];
+    rings(path.map(([dy,dz,r],j)=>[x+(open?x*.48*j/8:0),y+dy*L,.009+dz*L,w*r,w*r,j===3||j===5?.89:1]));
+  }
+  rings(open?[[.015,.012,0,.014,.016],[.03,.034,-.006,.018,.016],[.046,.05,-.015,.014,.014],
+    [.057,.067,-.02,.012,.012],[.063,.08,-.021,.009,.009],[.064,.083,-.022,.006,.006],[.065,.085,-.022,.002,.002]]:
+    [[.015,.012,0,.014,.016],[.027,.029,-.01,.018,.017],[.032,.04,-.026,.014,.014],
+    [.025,.05,-.039,.013,.013],[.01,.06,-.042,.012,.011],[.002,.065,-.041,.008,.008],[-.002,.067,-.04,.002,.002]]);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setIndex(tri);geo.computeVertexNormals();return geo;
+}
+const gripHand=handSurface(false),spreadHand=handSurface(true);
+gripHand.morphAttributes.position=[spreadHand.attributes.position];
+gripHand.morphAttributes.normal=[spreadHand.attributes.normal];
 let HEAD_MODEL = false; // Blenderで作った頭（あご・頬骨・鼻・耳が一体）
 try { if (THREE.GLTFLoader && window.HEAD_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HEAD_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { let geo = null; gl.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry; }); if (!geo) return;
   HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head) { R.head.geometry = geo; const ready=R.head.userData.onHeadReady; if(ready){ready(geo);delete R.head.userData.onHeadReady;} const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
@@ -2679,14 +2728,11 @@ function buildRig(p){
     for (const sx of [-1, 1]) { const ear = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), skin); ear.scale.set(0.014, 0.032, 0.023); ear.position.set(sx * 0.127, -0.022, 0.004); ear.rotation.y = sx * 0.35; ear.castShadow = true; ex.add(ear); }
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.032, 3), skin); nose.rotation.x = -Math.PI / 2; nose.scale.set(0.85, 1, 1.5); nose.position.set(0, -0.016, -0.124); ex.add(nose); }
   const ua = [limbMesh(0.045, skin), limbMesh(0.045, skin)], sleeves = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)], fa = [limbMesh(0.046, skin, geoCylT), limbMesh(0.046, skin, geoCylT)];
-  const fistGeo = new THREE.SphereGeometry(0.048, 14, 10).scale(0.85, 1.1, 0.95), fists = [0, 1].map(() => { // 手：手のひら・4本の曲げた指・親指で握った形
-    const hg = new THREE.Group(), pt = (x, y, z) => new V3(x, y, z);
-    const seg = (a, b, rad) => { const m = new THREE.Mesh(geoCyl, skin); const d = new V3().subVectors(b, a); m.position.copy(a).addScaledVector(d, 0.5); m.scale.set(rad, d.length(), rad); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); m.castShadow = true; hg.add(m); const j = new THREE.Mesh(geoSph, skin); j.scale.setScalar(rad); j.position.copy(b); hg.add(j); };
-    const palm = new THREE.Mesh(geoSph, skin); palm.scale.set(0.038, 0.042, 0.02); palm.position.set(0, 0.028, 0.006); palm.castShadow = true; hg.add(palm);
-    [[-0.021, 0.9], [-0.007, 1], [0.007, 0.97], [0.021, 0.82]].forEach(([x, L]) => { const k0 = pt(x, 0.058, 0.008), k1 = pt(x, 0.058 + 0.022 * L, -0.008), k2 = pt(x, 0.05 + 0.018 * L, -0.026); const j0 = new THREE.Mesh(geoSph, skin); j0.scale.setScalar(0.0095); j0.position.copy(k0); hg.add(j0); seg(k0, k1, 0.0092); seg(k1, k2, 0.0085); });
-    seg(pt(0.026, 0.018, 0.0), pt(0.027, 0.045, -0.022), 0.0105); seg(pt(0.027, 0.045, -0.022), pt(0.012, 0.058, -0.03), 0.009); // 親指
-    if (HAND_GEO) setHandModel(hg, skin);
-    return hg; });
+  const palmMaterial=skin.clone();palmMaterial.vertexColors=true;
+  palmMaterial.morphTargets=true;palmMaterial.morphNormals=true;
+  const fists=[0,1].map(()=>{
+    const m=new THREE.Mesh(gripHand,palmMaterial);m.castShadow=true;return m;
+  });
   const hands = [ball3(0.04, skin), ball3(0.04, skin)], elbows = [ball3(0.045, skin), ball3(0.045, skin)], shoulders = [ball3(0.06, shirt), ball3(0.06, shirt)], traps = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)];
   const th = [limbMesh(0.078, skin, geoCylT2), limbMesh(0.078, skin, geoCylT2)], sh = [limbMesh(0.06, skin, geoCylT), limbMesh(0.06, skin, geoCylT)], knees = [ball3(0.06, skin), ball3(0.06, skin)];
   const soleM = M('#d9d9d9', { roughness: 0.8 }), accM = M(p.team === 0 ? '#2f6fd6' : '#d23a2a', { roughness: 0.5 }), laceM = M('#ffffff', { roughness: 0.9 });
@@ -2701,6 +2747,11 @@ function buildRig(p){
     add(geoSph, laceM, [0.02, 0.012, 0.045], [0, 0.026, 0.06]); // ひも
     return sg; };
   const shoes = [mkShoe(), mkShoe()];
+  const sockMat=M('#efefec',{roughness:.94});
+  const cuffs=shoes.map(()=>{
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(.038,.034,1,20),sockMat);
+    m.castShadow=true;g.add(m);return m;
+  });
   // ラケット
   const racket = new THREE.Group();
   const handle = limbMesh(0.0145, M('#e8e8e8', { roughness: 0.8 })); // グリップ（白いテープ）
@@ -2720,7 +2771,7 @@ function buildRig(p){
   if (RACKET_GLB) setRacketModel(racket, p);
   if (SHOE_GLB) for (const sh of shoes) setShoeModel(sh, p);
   g.userData.shortsC = p.team === 0 ? '#1d2b5a' : '#f4f4f4';
-  return { contacts:shoes.map(()=>footShadow(g)), kW, p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
+  return { cuffs, contacts:shoes.map(()=>footShadow(g)), kW, p, g, hairB, hairX, band, fists, torso, belly, chest, hips, neck, head, hair, ua, fa, hands, elbows, shoulders, traps, sleeves, th, sh, knees, shoes, handle, racket };
 }
 
 // Time to the same reach circle used by the automatic return.
@@ -3073,7 +3124,7 @@ function updateRig(R){
     if (p.lefty) xAx.negate(); // 鏡写しで裏返った座標軸を、回転として使えるように直す（ラケットは左右対称）
     R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
     R.fists[0].userData.basis = [yAx.clone(), gy.clone(), p.lefty ? gz.clone().negate() : gz.clone()]; // 親指の側にラケットの先が来る
-    const loopC = handsW[0].clone().addScaledVector(gy, 0.06).addScaledVector(gz, 0.012); // 右手にするため手を鏡写しにしている（親指が柄の左側へ回る）
+    const loopC = handsW[0].clone().addScaledVector(gy,.067*R.kW).addScaledVector(gz,.012*R.kW); // 右手にするため手を鏡写しにしている（親指が柄の左側へ回る）
     Cp.copy(loopC).addScaledVector(yAx, 0.48); Hp.copy(loopC).addScaledVector(yAx, -0.04); } // 全長およそ68cm（グリップエンドは小指のすぐ下）
   R.racket.position.copy(Cp);
   { // 打点合わせ：打ってすぐの間、ラケットの中心とボールのずれを少しずつ手で埋める
@@ -3082,7 +3133,13 @@ function updateRig(R){
     else if (R.hitOff) R.hitOff.set(0, 0, 0); }
   setLimb(R.handle, Hp, Cp.clone().addScaledVector(yAx, -0.29)); // 柄はスロートの付け根まで
   for (const [i, fs] of R.fists.entries()) { // 手の向き：前腕の先に、柄を横切るように握る
-    if (i === 0 && fs.userData.basis) { const [bx, by, bz] = fs.userData.basis; fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz)); fs.scale.set(1, 1, p.lefty ? 1 : -1); continue; }
+    if (i === 0 && fs.userData.basis) { const [bx, by, bz] = fs.userData.basis; fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx, by, bz)); fs.scale.set(R.kW,R.kW,(p.lefty?1:-1)*R.kW); continue; }
+    if(fs.morphTargetInfluences){
+      const release=serviceFeet?(tossing?serveEase((tossT-.19)/.16):svTime!==null?1:0):0;
+      const spread=pose.l==='grip'?0:serviceFeet?.35+.61*release:.12+.58*Math.min(1,(p.prep||0)+(cp.rally?.drive||0));
+      fs.morphTargetInfluences[0]+=(spread-fs.morphTargetInfluences[0])*(1-Math.exp(-frameDt*24));
+      fs.scale.z=hand*R.kW;
+    }
     const fy = fs.userData.fd, ref = pose.l === 'grip' ? yAx : new V3(0, 1, 0); let fx = ref.clone().addScaledVector(fy, -ref.dot(fy)); /* 両手で持つ時だけラケットに合わせる。片手の時は右手首と連動しない */ if (fx.lengthSq() < 1e-4) fx = new V3(1, 0, 0); fx.normalize(); // 左手も親指の側をラケットの先へ向ける（逆手には持たない）
     if (i === 1 && pose.wl) fx.applyAxisAngle(fy, hand * pose.wl); // 左手首を回す（前腕を軸に一周できる）
     fs.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, fy, new V3().crossVectors(fx, fy))); }
@@ -3114,7 +3171,9 @@ function updateRig(R){
     }
     // Solve the leg from the planted ankle so crouching bends the knee
     // instead of shortening the shin. The knee follows the turned-out toes.
-    const ankle=foot.clone().add(new V3(0,.03*hsc,0));
+    // Anchor the shoe sole to the playing surface and the ankle to the heel cup.
+    const sole=.03+Math.max(0,foot.y-.05*hsc);
+    const ankle=foot.clone();ankle.y=sole+.091*R.kW;
     const outward=Math.sign(la)*hand*(.09+.22*idle+.085*cp.sideStep);
     const toe=heading(0)-outward;
     const ahead=new V3(-Math.sin(toe),0,-Math.cos(toe));
@@ -3128,9 +3187,19 @@ function updateRig(R){
     if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = ankle; }
     setLimb(R.th[i], hip, knee); setLimb(R.sh[i], knee, foot);
     R.knees[i].position.copy(knee);
-    R.shoes[i].position.copy(foot).add(new V3(0, -0.01, 0)); R.shoes[i].position.addScaledVector(ahead,.04);
+    const shoe=R.shoes[i];
+    shoe.position.copy(foot).addScaledVector(ahead,.032*R.kW);
+    shoe.position.y=sole+.054*R.kW;
+    if(R.cuffs){
+      const cuff=R.cuffs[i],bottom=ankle.clone(),top=ankle.clone();
+      bottom.y=sole+.048*R.kW;
+      top.addScaledVector(knee.clone().sub(ankle).normalize(),.062*hsc);
+      cuff.position.lerpVectors(bottom,top,.5);
+      cuff.scale.set(R.kW,bottom.distanceTo(top),R.kW);
+      cuff.quaternion.setFromUnitVectors(new V3(0,1,0),top.sub(bottom).normalize());
+    }
     const contact=R.contacts[i];
-    contact.position.set(foot.x,.046,foot.z+fz*.045);
+    contact.position.copy(shoe.position).addScaledVector(ahead,.03);contact.position.y=.046;
     contact.rotation.z=toe;
     contact.material.opacity=.68*Math.exp(-14*Math.max(0,foot.y-.05));
     R.shoes[i].rotation.set(0, toe + Math.PI, 0); // つま先を前に
@@ -3423,7 +3492,7 @@ function viewerSetup(){
     const id=new URLSearchParams(location.search).get('player');
     applyChar(human,CHARS.find(c=>c.id===id)||myChar);
     vwStart('ready');vw.portrait=true;vw.az=Math.PI;vw.el=.025;vw.dist=1.17;
-  }else if (!EDITOR && ['body','serve','fs','bs','fv','bv'].includes(demo)) {
+  }else if (!EDITOR && ['hands','body','serve','fs','bs','fv','bv'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     applySurface();
@@ -3434,7 +3503,9 @@ function viewerSetup(){
     sun.shadow.camera.updateProjectionMatrix();
     vw.dist=innerHeight>innerWidth?4.22:4.85;
     if(demo!=='serve'){vw.ly=1.07;vw.az=2.87;vw.dist=innerHeight>innerWidth?4.3:3.5}
-    if(demo==='body'){
+    if(demo==='hands'){
+      vwStart('ready');vw.hands=true;vw.az=3.86;vw.el=.15;vw.dist=.93;
+    }else if(demo==='body'){
       vw.az=3.64;vw.el=.045;vw.dist=innerHeight>innerWidth?3.06:4.6;vw.ly=.94;
       vwStart('ready');
     }else document.querySelector('[data-act='+(demo==='serve'?'serveF':demo)+']').click();
@@ -3524,10 +3595,11 @@ function viewerUpdate(dt){
 function viewerCamera(){
   const p = human || { x: 0, y: HL - 2 }, cx = p.x, cz = p.y, cy = vw.ly ?? 1.0;
   camera.position.set(cx + Math.sin(vw.az) * Math.cos(vw.el) * vw.dist, cy + Math.sin(vw.el) * vw.dist, cz + Math.cos(vw.az) * Math.cos(vw.el) * vw.dist);
-  const face=vw.act==='ready'&&vw.portrait&&rigs.find(r=>r.p===p)?.head;
-  if(face){
-    camera.position.add(face.position).sub(new V3(cx,cy,cz));
-    camera.lookAt(face.position);
+  const rig=vw.act==='ready'&&(vw.portrait||vw.hands)&&rigs.find(r=>r.p===p);
+  if(rig){
+    const target=vw.hands?rig.fists[0].position.clone().lerp(rig.fists[1].position,.5):rig.head.position;
+    camera.position.add(target).sub(new V3(cx,cy,cz));
+    camera.lookAt(target);
   }else camera.lookAt(cx, cy, cz);
 }
 

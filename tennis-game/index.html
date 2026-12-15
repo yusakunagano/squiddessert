@@ -1329,12 +1329,12 @@ function hostSendState(now){
   if (net.role !== 'host' || !online || now - net.lastSend < 33) return;
   net.lastSend = now;
   const P = players.map(p => [R3(p.x), R3(p.y), R3(p.vxs || 0), R3(p.walk || 0), R3(p.mv || 0), R3(Math.min(p.st ?? 9, 9)), p.shot || '', R3(p.prep || 0), p.prepType || '', R3(Math.max(-1, p.label || 0)), p.tag || '', R3(Math.min(p.jumpT ?? 9, 9)), p.serveSwing ? 1 : 0, p.isHuman ? 1 : 0, R3(Math.min(p.lungeT ?? 9, 9)), p.lungeDir || 1, p.jumpAmp ?? 0.5, R3(p.vys || 0), R3(Math.min(p.fallT ?? 9, 9))]);
-  broadcast('u', { t: 's', st: state, tm: R3(timer), to: tossing ? 1 : 0, tt: R3(tossT), sv: server, ss: serveSide, f: faults, sc: [score.pts[0], score.pts[1], score.games[0], score.games[1], score.sets[0], score.sets[1]], b: ball ? [R3(ball.x), R3(ball.y), R3(ball.z)] : null, m: msgEl.textContent, P });
+  broadcast('u', { t: 's', st: state, tm: R3(timer), to: tossing ? 1 : 0, tt: R3(tossT), tc: R3(tossTc), sv: server, ss: serveSide, f: faults, sc: [score.pts[0], score.pts[1], score.games[0], score.games[1], score.sets[0], score.sets[1]], b: ball ? [R3(ball.x), R3(ball.y), R3(ball.z)] : null, m: msgEl.textContent, P });
 }
 function applySnapshot(m){
   if (!players.length) return;
   state = m.st === 'dead' || m.st === 'rally' || m.st === 'serve' || m.st === 'over' ? m.st : state;
-  timer = m.tm; tossing = !!m.to; tossT = m.tt; server = m.sv; serveSide = m.ss; faults = m.f;
+  timer = m.tm; tossing = !!m.to; tossT = m.tt; tossTc = m.tc ?? tossTc; server = m.sv; serveSide = m.ss; faults = m.f;
   score = { pts: [m.sc[0], m.sc[1]], games: [m.sc[2], m.sc[3]], sets: [m.sc[4] || 0, m.sc[5] || 0] };
   if (m.b && ball) { ball.tx = m.b[0]; ball.ty = m.b[1]; ball.tz = m.b[2]; if (ball.x === undefined || Math.hypot(ball.x - m.b[0], ball.y - m.b[1]) > 3) { ball.x = m.b[0]; ball.y = m.b[1]; ball.z = m.b[2]; } }
   if (msgEl.textContent !== m.m) { msgEl.textContent = m.m; msgTimer = 999; }
@@ -2447,13 +2447,17 @@ function computePose(p){
   else if (p.shot === 'sm' && (p.st ?? 9) < 0.5) { const st = p.st ?? 9; yaw = handY * (0.9 * Math.max(0, 1 - st / 0.3) - 0.25 * Math.min(1, st / 0.3) * Math.max(0, 1 - (st - 0.3) / 0.2)); }
   let pose;
   const isStroke = /^(f|b)s/.test(p.shot || ''), svSw = p.shot === 'sm' && p.fromPose === SERVE_DROP, cpt = isStroke && p.compact, D = cpt ? 0.5 : isStroke ? 0.66 : svSw ? 0.8 : 0.5, BACK = isStroke ? 0.42 : svSw ? 0.45 : 0.35, st = p.st ?? 9;
-  if (st < D && POSES[p.shot]) {
+  const serveTime=serveClock(p);
+  if(serveTime!==null){
+    yaw=handY*(.9*(1-serveEase((serveTime+.25)/.28))-.34* Math.sin(Math.PI*Math.min(1,Math.max(0,serveTime/.72))));
+    pose=serveMotion(serveTime);
+  } else if (st < D && POSES[p.shot]) {
     // スイング：引いた位置 → 打点 → 振り抜き途中 → フィニッシュ
     let P0 = POSES[p.shot], k = st / D, from = p.fromPose || P0.back2;
     if (cpt) { P0 = { hit: P0.hit, mid: lerpPose(P0.hit, P0.mid, 0.55), fol: lerpPose(P0.hit, P0.fol, 0.45) }; from = lerpPose(P0.hit, from, 0.65); } // リターン：小さく引いて短く振り抜く
     const a1 = isStroke ? 0.09 : svSw ? 0.1 : 0.12, a2 = isStroke ? 0.36 : svSw ? 0.32 : 0.45, a3 = isStroke ? 0.8 : svSw ? 0.72 : 1; // サーブは最後まで振り切って、フィニッシュで止める // ストロークは振り切った形でひと呼吸止める
     pose = k < a1 ? lerpPose(from, P0.hit, k / a1, true) : k < a2 ? lerpPose(P0.hit, P0.mid, (k - a1) / (a2 - a1), true) : lerpPose(P0.mid, P0.fol, 1 - Math.pow(1 - Math.min(1, (k - a2) / (a3 - a2)), 2), true); // 区切りで止まらず、最後だけゆっくり止まる
-  } else if (st < D + BACK && POSES[p.shot]) {
+  } else if (!p.serveSwing && st < D + BACK && POSES[p.shot]) {
     pose = lerpPose(cpt ? lerpPose(POSES[p.shot].hit, POSES[p.shot].fol, 0.45) : POSES[p.shot].fol, READY, (st - D) / BACK);
   } else if (state === 'serve' && p === servingPlayer() && !tossing) {
     // ボールつき：横向きのまま腰から前にかがみ、左手でつく
@@ -2462,13 +2466,6 @@ function computePose(p){
     // ボールつき：腰から深く前にかがみ、右手のラケットは体の前で下に垂らし、左手で足の前にボールをつく（間をあけるときは少し体を起こす）
     const pz = dribblePause(timer);
     { const D = SERVE_DRIB; pose = { ...D, h: D.h.slice(), l: [D.l[0], D.l[1], D.l[2] + 0.18 * q], bend: (D.bend || 0) - (pz ? 0.3 : 0.08 * q) }; } // ボールをつく：右腕は伸ばして後ろ、ラケットは上向き、前かがみ
-  } else if (state === 'serve' && p === servingPlayer() && tossing) {
-    // トス：両腕をいっしょに下ろす → 左手を上へ伸ばしひざを深く曲げ背中を反らす（トロフィー）→ ラケットを背中に落とす
-    // 高いトスの間、トロフィーポーズでしっかり止まってから、打つ直前にラケットを背中に落とす
-    const dropAt = tossTc - 0.22; // ラケットを落とすのは打つ直前だけ。それまでトロフィーポーズで待つ
-    const DR = { ...SERVE_DRIB, l: [SERVE_DRIB.l[0], SERVE_DRIB.l[1], SERVE_DRIB.l[2] + 0.18] }; // ボールつきの最後の形からそのまま続ける
-    pose = tossT < 0.5 ? lerpPose(DR, SERVE_TROPHY, tossT / 0.5) /* ボールをついている姿勢から、そのまま左手でボールを上へ送り出す */ : tossT < dropAt ? SERVE_TROPHY : lerpPose(SERVE_TROPHY, SERVE_DROP, (tossT - dropAt) / 0.18);
-    if (tossT < 0.5) { const u = Math.min(1, tossT / 0.5), e = u * u * (3 - 2 * u); pose = { ...pose, yw: (SERVE_DRIB.yw || 0) + ((SERVE_TROPHY.yw || 0) - (SERVE_DRIB.yw || 0)) * e }; } // 体の向きは行ったり戻ったりせず、一方向にだけ回す
   } else if ((p.prep || 0) > 0.03 && POSES[p.prepType]) {
     pose = prepPose(p);
     if (isServe && lastHitter && lastHitter !== p && p.prepType[1] === 's' && !(p.isHuman && p.inp && (p.inp.power || p.inp.lob || p.inp.drop || p.inp.slice))) pose = lerpPose(READY, pose, 0.6); // リターンはテイクバックも小さく
@@ -2489,14 +2486,16 @@ function updateRig(R){
   const p = R.p, cp = computePose(p), { ph, mv } = cp;
   // ポーズを毎フレームなめらかに追いかける（急な切り替わりでカクつかないように）
   const tgt = cp.pose, inSwing = (p.st ?? 9) < 0.5;
-  const kk = 1 - Math.exp(-frameDt * (inSwing ? 26 : 14)); // 毎フレーム少しずつ追いかけて、角をまるめる
+  const svTime=serveClock(p);
+  const svFast=svTime!==null && svTime>=-.21 && svTime<.24;
+  const kk = svFast ? 1 : 1 - Math.exp(-frameDt * (inSwing ? 26 : 14)); // 毎フレーム少しずつ追いかけて、角をまるめる
   const tl = tgt.l === 'grip' ? null : tgt.l;
   if (!R.sm) R.sm = { h: tgt.h.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, hy: 0, hp: 0, wr: 0, wl: 0, er: 0, el: 0, wf: 0, yaw: cp.yaw };
   const sm = R.sm, ap = (a, b) => { for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * kk; };
   ap(sm.h, tgt.h);
   ap(sm.l, tl || [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1]);
   for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr', 'wl', 'er', 'el', 'wf']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
-  sm.yaw += (cp.yaw - sm.yaw) * (1 - Math.exp(-frameDt * 12));
+  sm.yaw += (cp.yaw - sm.yaw) * (svTime!==null ? 1 : 1 - Math.exp(-frameDt * 12));
   const pose = { h: sm.h, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp, wr: sm.wr, wl: sm.wl, er: sm.er, el: sm.el, wf: sm.wf };
   if (!tl) sm.l = [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1];
   const hand = p.lefty ? -1 : 1, hsc = (p.char ? p.char.h : 1.8) / 1.8; // 左利きは左右反転、身長で大きさを変える
@@ -2510,7 +2509,8 @@ function updateRig(R){
   const rx = sg, fz = -sg; // 右手方向 = (sg,0,0)、ネット方向 = (0,0,-sg)
   const yc = Math.cos(yaw), ys = Math.sin(yaw);
   // 止まっている時も小刻みにステップ（フットワーク）
-  const idle = Math.max(0, 1 - mv / 0.35);
+  const serviceFeet=state==='serve' && p===servingPlayer() || svTime!==null;
+  const idle = Math.max(0, 1 - mv / 0.35) * (serviceFeet ? serveEase(((svTime ?? 0)-.36)/.38) : 1);
   { const ftT = state === 'rally' && !receiving && Math.abs(p.y) >= HL / 2 && (p.st ?? 9) > 0.9 ? 1 : 0; p.ftK = (p.ftK || 0) + (ftT - (p.ftK || 0)) * 0.08; } // ストロークの待ち：左右に体重を移しながら足踏み
   const fw = gtime * 9 + p.x * 0.7 + p.team * 1.3;
   const crouch = 0.035 * idle;
@@ -2520,7 +2520,7 @@ function updateRig(R){
   const landK = bigJump && jt0 >= 0.63 && jt0 < 1.0 ? Math.sin(Math.PI * (jt0 - 0.63) / 0.37) * 0.3 : 0;
   const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = Math.sin(swayT) * 0.14 * idle * rK + Math.sin(gtime * 5.2 + p.team * 1.7) * 0.07 * idle * (p.ftK || 0); // レシーブの構え：左右にゆっくり体重を移す
   const bob = -landK + Math.abs(Math.sin(ph)) * 0.04 * mv + Math.abs(Math.sin(fw)) * 0.03 * idle * (st0 > 0.85 ? 1 - rK : 0) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
-  const jt = p.jumpT ?? 9, jumpH = jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
+  const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.105-4.9*(svTime-.025)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9, lean = lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
   const bendV = pose.bend || 0;
@@ -2569,7 +2569,7 @@ function updateRig(R){
   const handsW = [];
   [[0.24, pose.h], [-0.24, lh]].forEach(([sa, hand], i) => {
     const s = [sa * twc, -sa * tws, 1.17];
-    const S0 = W(...s), Ht = W(...hand); if (i === 0 && R.hitOff && R.hitW > 0) Ht.addScaledVector(R.hitOff, R.hitW); // 打った瞬間はラケット面がボールに来るよう手を寄せる
+    const S0 = W(...s), Ht = W(...hand); if (svTime===null && i === 0 && R.hitOff && R.hitW > 0) Ht.addScaledVector(R.hitOff, R.hitW); // 打った瞬間はラケット面がボールに来るよう手を寄せる
     const dir = new V3().subVectors(Ht, S0); let d = dir.length(); dir.normalize();
     const ekA = (i === 0 ? pose.er : pose.el) || 0, maxD = L1 + L2 - (ekA > 0.97 ? 1e-5 : 0.002); // 伸ばし切るときは完全にまっすぐ
     if (ekA > 0) d += (L1 + L2 - d) * Math.min(1, ekA / 0.97); else if (ekA < 0) d *= 1 + 0.75 * ekA; // ひじを伸ばす／たたむ（肩と手の距離を変える）
@@ -2614,6 +2614,25 @@ function updateRig(R){
     if (pose.wf) { // 手首の上下：親指以外の指が曲がる向き（手のひら側⇔手の甲側）に、手とラケットをいっしょに曲げる
       const fax = new V3().crossVectors(f0, gz); if (fax.lengthSq() > 1e-6) { fax.normalize(); const qf = new THREE.Quaternion().setFromAxisAngle(fax, -pose.wf);
         yAx.applyQuaternion(qf); gy.applyQuaternion(qf); gz.applyQuaternion(qf); xAx.applyQuaternion(qf); zAx.applyQuaternion(qf); } }
+    // Raise the frame, drop the head behind the hitting shoulder, then pronate.
+    if(svTime!==null && svTime<.42){
+      const t=svTime, blend=(t>=0?1:serveEase(tossT/.4))*(1-serveEase((t-.17)/.25));
+      const arc=.24+2.54*serveEase((t+.43)/.29)-2.78*serveEase((t+.14)/.14)-2.28*serveEase(t/.21);
+      const target=new V3(sg*.16,Math.cos(arc),sg*Math.sin(arc)).normalize();
+      const impact=serveEase(1-Math.abs(t)/.075);
+      const contact=tossing && ball ? new V3(ball.x,ball.z+.055,ball.y) : p.hitPt;
+      if(impact && contact)target.lerp(Mx(contact.clone().sub(Hp)).normalize(),impact).normalize();
+      const rot=new THREE.Quaternion().setFromUnitVectors(yAx,target);
+      const q=new THREE.Quaternion().slerp(rot,blend);
+      for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(q);
+      if(impact){
+        const normal=new V3(0,0,fz);
+        normal.addScaledVector(yAx,-normal.dot(yAx)).normalize();
+        if(normal.dot(zAx)<0)normal.negate();
+        const roll=new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(zAx,normal),impact);
+        for(const axis of [gy,gz,xAx,zAx])axis.applyQuaternion(roll);
+      }
+    }
     for (const v of [yAx, gy, gz, xAx, zAx]) Mx(v); // 左利きはここで鏡写しに戻す
     if (p.lefty) xAx.negate(); // 鏡写しで裏返った座標軸を、回転として使えるように直す（ラケットは左右対称）
     R.racket.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx));
@@ -2648,9 +2667,16 @@ function updateRig(R){
     const wide = 1.15 + (wideOK ? 3.2 : 2.2) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
     const lstep = lean && Math.sign(la) === Math.sign(lean) ? Math.abs(lean) * 0.45 : 0; // 傾けた側の足を大きく踏み出す
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
-    const stance = state === 'serve' && p === servingPlayer() ? (i === 0 ? [0.1, 0.15] : [-0.1, -0.35]) : null;
-    const foot = stance ? W(stance[0], stance[1], 0.05 + fu, true) : W(la * wide + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
-    const knee = stance ? W(stance[0] * 0.8 + la * 0.3, stance[1] * 0.5 + 0.12 + (pose.cr || 0) * 0.6, 0.47 + bob * 0.5, true) : W(la * (1.1 + (wideOK ? 3.2 : 1.6) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
+    const foot = W(la * wide + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
+    const knee = W(la * (1.1 + (wideOK ? 3.2 : 1.6) * idle + (cp.sideStep ? 1.2 + 0.7 * Math.sin(ph) : 0)), ff * 0.5 + 0.1 + 0.06 * idle + (pose.cr || 0) * 0.6 - (i === 1 ? (pose.kr || 0) * 0.8 : (pose.kl || 0) * 0.8), 0.42 + fu * 0.5 + bob * 0.5, true);
+    if(serviceFeet){
+      // Hold the platform stance in court space, then transfer weight onto the front foot.
+      const t=svTime??-.5, release=serveEase((t+.12)/.24);
+      const a=i===0?-.08:.08, f=i===0?.21:-.26;
+      const planted=new V3(p.x+sg*hand*a*hsc,(.05+fu)*hsc+jumpH,p.y-sg*f*hsc);
+      const delta=planted.sub(foot).multiplyScalar(1-release);
+      foot.add(delta); knee.addScaledVector(delta,.52);
+    }
     if (airStraight) knee.copy(hip).lerp(foot, 0.5); // 空中ではひざを伸ばす
     else if (landK) { knee.z += fz * landK * 0.9; knee.y -= landK * 0.2; } // 着地でひざを前に出して曲げる
     if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = foot.clone().add(new V3(0, 0.03 * hsc, 0)); }
@@ -2760,8 +2786,30 @@ const READY_NET = {"h":[0.07,0.46,0.78],"l":[0.05,0.42,0.68],"yw":0.45,"tw":0.12
 const SERVE_DRIB = {"h":[0.59,-0.21,0.6],"l":[-0.03,0.46,0.7],"yw":1.1,"tw":-0.47,"bend":0.77,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.39,"hy":-0.82,"hp":-0.25,"wr":-2.46,"er":1,"wf":-1.5}; // サーブ前にボールをつく（左手は一番下の位置）
 const SERVE_READY = { h: [0.08, 0.36, 0.95], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
 const SERVE_DOWN = {"h":[0.36,0.15,0.85],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
-const SERVE_TROPHY = {"h":[0.35,-0.67,0.98],"l":[-0.08,0.2,2.07],"yw":0.68,"tw":1.49,"bend":-0.25,"cr":0.26,"sl":-0.46,"sr":0.02,"kl":0.07,"eu":0.06,"hp":0.8}; // ④〜⑦トロフィー：左手はまっすぐ上、ひじを上げてラケットは頭の後ろで立て、ひざを曲げる
-const SERVE_DROP = SERVE_TROPHY; // ラケットを背中に落とす形はトロフィーポーズと同じ（トロフィーを直せば両方変わる）
+const SERVE_TROPHY = {h:[.47,-.29,1.61],l:[-.17,.22,2.09],tw:.41,bend:-.17,cr:.19,eu:.48,hp:.76,el:.9};
+const SERVE_DROP = { h:[.32,-.23,1.54], l:[-.22,.35,1.53], cr:.13, bend:-.19, tw:.63, eu:.89, hp:.68 };
+const SERVE_FINISH = { h:[-.42,.32,.72], l:[-.32,.27,1.09], tw:-.63, bend:.36, cr:.12, sl:.34, sr:-.25, kr:.09, wr:-1.42 };
+function serveEase(x){
+  const t=Math.max(0,Math.min(1,x)); return t*t*(3-2*t);
+}
+// Seconds relative to contact. The racket accelerates before the ball leaves.
+function serveMotion(t){
+  const contact=POSES.sm.hit;
+  if(t<0){
+    const start={...SERVE_DRIB,l:[...SERVE_DRIB.l],bend:SERVE_DRIB.bend-.3};
+    start.l[2]+=.18;
+    if(tossT<.44)return lerpPose(start,SERVE_TROPHY,tossT/.44);
+    if(t<-.18)return lerpPose(SERVE_TROPHY,SERVE_DROP,(t+.43)/.25);
+    return lerpPose(SERVE_DROP,contact,((t+.18)/.18)**1.65,true);
+  }
+  if(t<.23)return lerpPose(contact,POSES.sm.mid,1-(1-t/.23)**1.55,true);
+  if(t<.46)return lerpPose(POSES.sm.mid,SERVE_FINISH,(t-.23)/.23);
+  return lerpPose(SERVE_FINISH,READY,(t-.46)/.43);
+}
+function serveClock(p){
+  if(state==='serve'&&p===servingPlayer())return tossing?Math.min(0,tossT-tossTc):null;
+  return p.serveSwing && p.shot==='sm' && p.st<.89?p.st:null;
+}
 const READY = {"h":[0.29,0.4,0.85],"l":[0.06,0.45,1.05],"tw":0,"bend":0.28,"cr":0.12,"wr":0.03,"wl":0.64,"wf":-0.34}; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
 const POSES = {
   // フォアハンド：ラケットを高く引く → 後ろで下に落とす（ループ）→ 前で打つ → 左肩の上に巻きつけて終わる
@@ -2964,13 +3012,13 @@ function viewerUpdate(dt){
         if (t >= DRIB + 0.3 && vwOnce('toss')) {
           tossing = true; tossT = 0; ball.vz = TOSS_VZ;
           tossTc = TOSS_VZ / G + Math.sqrt(2 * Math.max(0, ball.z + TOSS_VZ * TOSS_VZ / (2 * G) - SERVE_HIT_Z) / G);
-          ball.vx = (p.x + off[0] * sg - ball.x) / tossTc; ball.vy = (p.y - sg * off[1] - ball.y) / tossTc;
+          ball.vx = (p.x + off[0] * sg * (p.lefty ? -1 : 1) - ball.x) / tossTc; ball.vy = (p.y - sg * off[1] - ball.y) / tossTc;
         }
       } else if (tossing) {
         tossT += dt; ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.vz -= G * dt; ball.z += ball.vz * dt;
         if (ball.vz < 0 && ball.z <= SERVE_HIT_Z) {
           tossing = false; state = 'rally';
-          p.shot = 'sm'; p.prepType = 'sm'; p.fromPose = SERVE_DROP; p.st = 0; p.serveSwing = true; p.jumpT = 0; p.jumpAmp = 0.22; p.label = 1.1; p.tag = nm;
+          p.shot = 'sm'; p.prepType = 'sm'; p.fromPose = SERVE_DROP; p.st = 0; p.hitPt = new V3(ball.x, ball.z + .075, ball.y); p.serveSwing = true; p.jumpT = 0; p.jumpAmp = 0.22; p.label = 1.1; p.tag = nm;
           ball.vx = 0; ball.vy = -28; ball.vz = -3;
         }
       } else { ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.vz -= G * dt; ball.z = Math.max(0, ball.z + ball.vz * dt); }
@@ -2997,7 +3045,9 @@ const regPose = (k, name, pose, grp) => { POSE_REG[k] = { name, pose }; POSE_GRP
 regPose('READY', '構え（後ろ）', READY, '構え');
 regPose('READY_NET', '構え（ネット前）', READY_NET, '構え');
 regPose('SERVE_DRIB', 'サーブ①ボールをつく', SERVE_DRIB, 'サーブ（順番どおり）');
-regPose('SERVE_TROPHY', 'サーブ②トロフィーポーズ（ラケットを背中に落とすも共通）', SERVE_TROPHY, 'サーブ（順番どおり）');
+regPose('SERVE_TROPHY', 'サーブ②トロフィーポーズ', SERVE_TROPHY, 'サーブ（順番どおり）');
+regPose('SERVE_DROP','サーブ・ラケットダウン',SERVE_DROP,'サーブ（順番どおり）');
+regPose('SERVE_FINISH','サーブ・フィニッシュ',SERVE_FINISH,'サーブ（順番どおり）');
 POSES.sm.fol = POSES.sm.mid; // 振り抜き途中とフィニッシュは同じポーズ（④を直せば両方変わる）
 [['hit', '③打点'], ['mid', '④振り抜き〜フィニッシュ']].forEach(([ph, n]) => { if (POSES.sm && POSES.sm[ph]) regPose('sm.' + ph, 'サーブ' + n + '（スマッシュと共通）', POSES.sm[ph], 'サーブ（順番どおり）'); });
 for (const k of Object.keys(POSE_GROUP)) for (const ph of POSE_PHASES) if (POSES[k] && POSES[k][ph] && !POSE_REG[k + '.' + ph] && !(k === 'sm' && ph === 'fol')) regPose(k + '.' + ph, (k === 'sm' ? 'スマッシュ' : POSE_GROUP[k]) + ' ' + PHASE_NAME[ph], POSES[k][ph], k === 'sm' ? 'スマッシュ（構え）' : POSE_GROUP[k]);

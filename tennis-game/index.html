@@ -2414,6 +2414,8 @@ function portraitMap(ch,skin){
   if(portraitCache.has(ch.photo))return portraitCache.get(ch.photo);
   const task=new Promise(resolve=>{
     const im=new Image();
+    // The preview host redirects JPEGs to a CORS-enabled asset domain.
+    im.crossOrigin="anonymous";
     im.onerror=()=>resolve(null);
     im.onload=()=>{
       try{

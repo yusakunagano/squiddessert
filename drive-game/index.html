@@ -1275,7 +1275,7 @@ function spawnPeds() {
     }
   }
   // crossers
-  for (const cw of CROSSWALKS) { if (Math.random() < .55) { const r = cw.r; const off = rr(-1.2, 1.2); const A = RP(r, cw.s + off, r.w / 2 + 1.5), B = RP(r, cw.s + off, -r.w / 2 - 1.5); const p = newPed(A.x, A.z, { mode: 'cross', A, B, cw, at: 0, speed: rr(1.1, 1.5), wait: rr(0, 2) }); } }
+  for (const cw of CROSSWALKS) { if (Math.random() < .55) { const r = cw.r; const off = rr(-1.2, 1.2); const A = RP(r, cw.s + off, r.w / 2 + 1.5), B = RP(r, cw.s + off, -r.w / 2 - 1.5); const p = newPed(A.x, A.z, { mode: 'cross', A, B, cw, at: 0, speed: rr(1.1, 1.5), wait: rr(0, 2), ignore: Math.random() < .3 }); } }
   // narrow road: dog walker
   const owner = newPed(1.9, -175, { mode: 'stroll', speed: 1.0, target: 50 });
   const dog = newPed(1.4, -174, { animal: 'dog', mode: 'leash', owner, speed: 1 });
@@ -1335,11 +1335,26 @@ function addRider(kind, P, s, speed, extra = {}) {
 }
 // scripted events on narrow roads
 const EVENTS = [];
+// 信号のない横断歩道 (大通りの途中)。歩行者が待っている/駐車車両の間から飛び出してくる
+const ZEBRAS = [{ r: R_main, s: 390 }, { r: R_ave, s: 194 }];
+function buildZebras() {
+  const t = textTex(['横断歩道'], { bg: '#1d55b8', size: 52, w: 256, h: 256 });
+  for (const Z of ZEBRAS) { const r = Z.r;
+    for (let o = -r.w / 2 + .5; o < r.w / 2 - .3; o += 1.0) rectOn(r, Z.s - 2, Z.s + 2, o, o + .5, .09, M.white);
+    for (const sd of [1, -1]) { const q = RP(r, Z.s - sd * 3.2, sd * (r.w / 2 + .6)); const face = Math.atan2(-r.d.x * sd, -r.d.z * sd); addSign(q.x, q.z, face, t, .65, .65, 2.5, 2.9); }
+    // ダイヤマーク (横断歩道あり) 手前30m
+    for (const sd of [1, -1]) { const q = RP(r, Z.s - sd * 30, sd * 3); const dm = new THREE.Mesh(new THREE.RingGeometry(.9, 1.15, 4), M.white); dm.rotation.x = -Math.PI / 2; dm.scale.set(1, 2.4, 1); dm.position.set(q.x, .1, q.z); if (r.horiz) dm.rotation.z = Math.PI / 2; scene.add(dm); }
+  }
+}
 function setupEvents() {
   EVENTS.length = 0;
+  for (const Z of ZEBRAS) { const r = Z.r; const A = RP(r, Z.s + rr(-1, 1), r.w / 2 + 1.4), B = RP(r, Z.s + rr(-1, 1), -r.w / 2 - 1.6);
+    const dart = Math.random() < .5; const p = newPed(A.x, A.z, { mode: 'zebra', A, B, zs: 'wait', child: dart && Math.random() < .6, speed: rr(1.1, 1.4) }); p.dart = dart;
+    if (dart) { const k = RP(r, Z.s - 6, r.w / 2 + .8); p.x = k.x; p.z = k.z; p.A = k; } // 駐車車両のかげに隠れている
+    p.h = headingOf(B.x - p.x, B.z - p.z); p.mesh.position.set(p.x, 0, p.z); }
   // dash-out cars at x1 (always) and x2 (60%)
   EVENTS.push({ type: 'priority', z: -70, done: false, t: 0 });
-  if (Math.random() < .7) EVENTS.push({ type: 'dash', z: -140, done: false, side: Math.random() < .5 ? -1 : 1 });
+  if (Math.random() < .1) EVENTS.push({ type: 'dash', z: -140, done: false, side: Math.random() < .5 ? -1 : 1 });
   EVENTS.push({ type: 'ball', z: -110, done: false });
   if (Math.random() < .7) EVENTS.push({ type: 'cat', z: rr(-30, -50), done: false });
   EVENTS.push({ type: 'kid', z: -200, x: 175, done: Math.random() < .4 });
@@ -1996,7 +2011,20 @@ function updatePeds(dt) {
     } else if (p.mode === 'cross') {
       const tgt = p.at ? p.A : p.B; const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz);
       if (p.moving) { if (d < .3) { p.moving = false; p.at = 1 - p.at; p.wait = rr(1, 4); } else { mx = dx / d; mz = dz / d; spd = p.speed; } }
-      else { p.wait -= dt; const S = lightState(p.cw.L, p.cw.axis); if (p.wait < 0 && S === 'G' && lightGreenLeft(p.cw.L, p.cw.axis) > 6) p.moving = true; const o = p.at ? p.B : p.A; p.h = headingOf(o.x - p.x, o.z - p.z); }
+      else { p.wait -= dt; const S = lightState(p.cw.L, p.cw.axis); if (p.wait < 0 && S === 'G' && lightGreenLeft(p.cw.L, p.cw.axis) > 6) { p.moving = true; p.speed = p.walkV || p.speed; }
+        // 信号無視: 車の青で、こちらが近づいてきたときに赤のまま渡り始める (小走り)
+        if (p.ignore && !p.moving && S !== 'G' && p.wait < 0 && gameTime > (p.ignCd || 0)) { const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), f = fwdOf(player.h);
+          if (d > 16 && d < 38 && (dx * f.x + dz * f.z) / d > .85 && player.v > 4) { p.ignCd = gameTime + 40; p.walkV = p.walkV || p.speed; p.speed = rr(1.7, 2.6); p.moving = true; say(spickR(['えっ、あの人、赤なのに渡ってくる！', '信号無視の人がいる！ 気をつけて！']), 3, null, 0); } } const o = p.at ? p.B : p.A; p.h = headingOf(o.x - p.x, o.z - p.z); }
+    } else if (p.mode === 'zebra') {
+      const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), f = fwdOf(player.h), ahead = (dx * f.x + dz * f.z) > 0;
+      if (p.zs === 'wait') {
+        if (p.dart && ahead && player.v > 3 && d < Math.max(13, player.v * 1.9) && d > 7) { p.zs = 'go'; p.speed = p.child ? 3.2 : 2.6; say(p.child ? '子どもが飛び出してきた！' : '人が飛び出してきた！', 2.5, null, 0); }
+        else if (!p.dart && ahead && d < 30 && Math.abs(player.v) < 1.2) { p.zs = 'go'; }
+        else if (!p.dart && ahead && d < 40 && d > 20 && player.v > 6 && !p.said) { p.said = true; say('横断歩道で人が待ってるよ。止まってあげて', 3, null, 1); }
+        else if (!p.dart && !ahead && d < 8 && !p.viol && player.v > 2) { p.viol = true; viol++; showMsg('横断歩行者妨害！', 2.5, '#ff5a3c'); }
+        p.h = headingOf(p.B.x - p.x, p.B.z - p.z);
+      }
+      if (p.zs === 'go') { const tx = p.B.x - p.x, tz = p.B.z - p.z, td = Math.hypot(tx, tz); if (td < .3) { p.zs = 'done'; } else { mx = tx / td; mz = tz / td; spd = p.speed; } }
     } else if (p.mode === 'stroll') {
       const dz = (p.dirSign || 1); mz = dz; spd = p.speed; if ((dz > 0 && p.z > p.target) || (dz < 0 && p.z < p.target)) p.dirSign = -dz;
     } else if (p.mode === 'leash') {
@@ -2209,7 +2237,7 @@ function updateLightsVisual() {
 // ================= game flow =================
 let built = false;
 function buildWorld() {
-  buildEnv(); buildRoads(); buildWires(); buildIntersections(); buildSigns(); buildStreetFurniture(); buildSchool(); buildPark(); buildCity(); buildIndustry(); buildGroundAndSea(); buildSkyExtras(); buildNightPoints(); buildCockpit(); buildPaths();
+  buildEnv(); buildRoads(); buildWires(); buildIntersections(); buildSigns(); buildZebras(); buildStreetFurniture(); buildSchool(); buildPark(); buildCity(); buildIndustry(); buildGroundAndSea(); buildSkyExtras(); buildNightPoints(); buildCockpit(); buildPaths();
   // destination marker
   const dm = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 40, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x3ad0ff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); dm.position.set(1500, 20, -612); scene.add(dm); destMarker = dm;
   flushStatic(); built = true;

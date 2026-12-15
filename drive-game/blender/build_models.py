@@ -272,6 +272,47 @@ def bike():
 bike()
 
 
+# ---------- sport bike (ロードバイク) & motorcycle ----------
+def bike_sport():
+    root = link(bpy.data.objects.new('BikeSport', None)); R = .35
+    for nm, y in (('WheelF', .5), ('WheelB', -.5)):
+        bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=False, segments=32, radius1=R, radius2=R, depth=.023)
+        tire = mesh_obj('tire', bm); add_mat(tire, 'Tire'); tire.rotation_euler = (0, math.pi / 2, 0); modifier_apply(tire, 'SOLIDIFY', thickness=.025)
+        rim = cyl('rim', R - .03, .03, (0, 0, 0), 'Chrome', seg=24); rim.scale = (1, 1, 1)
+        bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=False, segments=24, radius1=R - .035, radius2=R - .035, depth=.035)
+        dr = mesh_obj('deep', bm); add_mat(dr, 'Black'); dr.rotation_euler = (0, math.pi / 2, 0); modifier_apply(dr, 'SOLIDIFY', thickness=.06)
+        hub = cyl('hub', .025, .07, (0, 0, 0), 'Chrome', seg=10)
+        sp = [tube('sp', (0, 0, 0), (0, math.cos(k * math.pi / 8) * (R - .09), math.sin(k * math.pi / 8) * (R - .09)), .002, 'Chrome', 4) for k in range(16)]
+        w = join(nm, [tire, dr, hub] + sp); w.location = (0, y, R); w.parent = root
+    P = {'bb': (0, 0, .29), 'seat': (0, -.16, .78), 'head': (0, .4, .8), 'rear': (0, -.5, R), 'front': (0, .5, R)}
+    fr = [tube('f', P[a], P[b], .022 if a == 'bb' else .016, 'Frame') for a, b in (('bb', 'seat'), ('bb', 'head'), ('seat', 'head'), ('bb', 'rear'), ('seat', 'rear'))]
+    fr += [tube('fork', P['head'], P['front'], .014, 'Frame'), tube('stem', P['head'], (0, .47, .86), .013, 'Black'), tube('bar', (-.2, .47, .86), (.2, .47, .86), .012, 'Black')]
+    for sx in (-1, 1): fr += [tube('drop', (sx * .2, .47, .86), (sx * .2, .55, .78), .012, 'Black'), tube('drop2', (sx * .2, .55, .78), (sx * .2, .5, .72), .012, 'Black')]
+    fr += [box('saddle', (.11, .27, .04), (0, -.2, .86), 'Black', bevel=.015), tube('post', (0, -.16, .78), (0, -.19, .85), .012, 'Chrome'), cyl('bottle', .035, .2, (0, .12, .52), 'Indicator', axis='Z', seg=10)]
+    j = join('BikeFrame', fr); j.parent = root
+    ck = [tube('crank', (0, 0, -.17), (0, 0, .17), .011, 'Chrome'), box('pedL', (.09, .05, .015), (-.08, 0, .17), 'Black'), box('pedR', (.09, .05, .015), (.08, 0, -.17), 'Black'), cyl('ring', .1, .008, (.05, 0, 0), 'Chrome', seg=24)]
+    c = join('Crank', ck); c.location = P['bb']; c.parent = root
+bike_sport()
+def moto():
+    root = link(bpy.data.objects.new('Moto', None)); R = .3
+    for nm, y in (('WheelF', .7), ('WheelB', -.68)):
+        bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=False, segments=32, radius1=R, radius2=R, depth=.11)
+        tire = mesh_obj('tire', bm); add_mat(tire, 'Tire'); tire.rotation_euler = (0, math.pi / 2, 0); modifier_apply(tire, 'SOLIDIFY', thickness=.08); smooth(tire)
+        rim = cyl('rim', R - .08, .08, (0, 0, 0), 'Rim', seg=20)
+        disc = cyl('disc', .14, .01, (.05, 0, 0), 'Chrome', seg=20)
+        w = join(nm, [tire, rim, disc]); w.location = (0, y, R); w.parent = root
+    b = [box('engine', (.32, .45, .3), (0, .02, .42), 'Black', bevel=.04), box('tank', (.3, .45, .2), (0, .2, .8), 'Frame', bevel=.07),
+         box('seat', (.27, .55, .1), (0, -.3, .82), 'Black', bevel=.04), box('tail', (.2, .35, .12), (0, -.62, .82), 'Frame', bevel=.04),
+         box('cowl', (.34, .18, .26), (0, .62, .95), 'Frame', bevel=.06), box('screen', (.26, .04, .16), (0, .6, 1.15), 'Glass', bevel=.02),
+         box('hl', (.14, .04, .1), (0, .72, .92), 'Head', bevel=.02), box('tl', (.12, .03, .05), (0, -.8, .84), 'Tail', bevel=.01),
+         tube('fork', (0, .58, 1.0), (0, .7, R), .028, 'Chrome'), tube('swing', (0, -.05, .42), (0, -.68, R), .03, 'Black'),
+         tube('bar', (-.32, .5, 1.06), (.32, .5, 1.06), .016, 'Black'), cyl('muff', .045, .5, (.16, -.4, .45), 'Chrome', axis='Y', seg=12),
+         tube('fr1', (0, .58, 1.0), (0, -.1, .7), .03, 'Black')]
+    for sx in (-1, 1): b.append(box('mir', (.07, .02, .05), (sx * .3, .5, 1.25), 'Chrome')); b.append(tube('mst', (sx * .26, .5, 1.06), (sx * .3, .5, 1.23), .007, 'Black'))
+    j = join('BikeFrame', b); j.parent = root
+    c = join('Crank', [box('peg', (.5, .05, .03), (0, 0, 0), 'Black')]); c.location = (0, -.15, .38); c.parent = root
+moto()
+
 # ---------- trees / plants ----------
 import random
 random.seed(7)

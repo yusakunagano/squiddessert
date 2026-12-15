@@ -471,6 +471,7 @@ const R_x1 = road(-95, -70, 95, -70, 5, 'narrow', 0, 30);
 const R_x2 = road(-95, -140, 95, -140, 5, 'narrow', 0, 30);
 const R_main = road(-230, -200, 306, -200, 12, 'town', 3.5, 40);
 const R_ave = road(300, -206, 300, -489, 12, 'town', 3.5, 40);
+const R_fac = road(300, -511, 300, -660, 12, 'town', 3.5, 40); // 工場地帯への道 (高速沿いの交差点の向こう側)
 const R_c100 = road(100, -160, 100, -489, 10, 'town', 3.5, 40);
 const R_c220 = road(220, -40, 220, -355, 10, 'town', 3.5, 40);
 const R_cave = road(215, -350, 410, -350, 10, 'town', 3.5, 40);
@@ -521,21 +522,23 @@ const LIGHTS = [
   { x: 100, z: -200, main: 'ew', gM: 15, gC: 10, off: 0 },
   { x: 220, z: -200, main: 'ew', gM: 15, gC: 10, off: 6 },
   { x: 300, z: -350, main: 'ns', gM: 14, gC: 10, off: 3 },
-  { x: 300, z: -500, main: 'ew', gM: 16, gC: 11, off: 9 },
+  { x: 300, z: -500, main: 'ew', gM: 16, gC: 11, off: 9, jisa: { axis: 'ns', dz: -1, extra: 9 } }, // 時差式: 南行き(工場へ右折する側)だけ青が9秒長い
 ];
 let gameTime = 0;
-function lightState(L, axis) {
-  const cyc = L.gM + L.gC + 8; const t = (gameTime + L.off) % cyc;
-  const ms = t < L.gM ? 'G' : t < L.gM + 3 ? 'Y' : 'R';
-  const cs = (t >= L.gM + 4 && t < L.gM + 4 + L.gC) ? 'G' : (t >= L.gM + 4 + L.gC && t < L.gM + 7 + L.gC) ? 'Y' : 'R';
+// dz/dx: travel direction of the vehicle (only matters for 時差式 lights)
+const jisaExt = (L, axis, dz = 0, dx = 0) => L.jisa && axis === L.jisa.axis && Math.sign(axis === 'ns' ? dz : dx) === (L.jisa.dz ?? L.jisa.dx) ? L.jisa.extra : 0;
+function lightState(L, axis, dz = 0, dx = 0) {
+  const ex = L.jisa ? L.jisa.extra : 0; const cyc = L.gM + L.gC + 8 + ex; const t = (gameTime + L.off) % cyc;
+  const ms = t < L.gM ? 'G' : t < L.gM + 3 ? 'Y' : 'R'; const e = jisaExt(L, axis, dz, dx);
+  const cs = (t >= L.gM + 4 && t < L.gM + 4 + L.gC + e) ? 'G' : (t >= L.gM + 4 + L.gC + e && t < L.gM + 7 + L.gC + e) ? 'Y' : 'R';
   return axis === L.main ? ms : cs;
 }
-function lightGreenLeft(L, axis) { const cyc = L.gM + L.gC + 8; const t = (gameTime + L.off) % cyc; if (axis === L.main) return L.gM - t; return (L.gM + 4 + L.gC) - t; }
+function lightGreenLeft(L, axis, dz = 0, dx = 0) { const cyc = L.gM + L.gC + 8 + (L.jisa ? L.jisa.extra : 0); const t = (gameTime + L.off) % cyc; if (axis === L.main) return L.gM - t; return (L.gM + 4 + L.gC + jisaExt(L, axis, dz, dx)) - t; }
 for (const L of LIGHTS) {
   L.hw = { ew: 0, ns: 0 }; L.roads = { ew: null, ns: null };
-  for (const r of ROADS) { const ax = r.horiz ? 'ew' : 'ns'; const rc = r.horiz ? r.az : r.ax; const lc = r.horiz ? L.z : L.x; if (Math.abs(rc - lc) < .5) { const a = r.horiz ? Math.min(r.ax, r.bx) : Math.min(r.az, r.bz), b = r.horiz ? Math.max(r.ax, r.bx) : Math.max(r.az, r.bz); const p = r.horiz ? L.x : L.z; if (p >= a - 8 && p <= b + 8) { L.hw[ax] = r.w / 2; L.roads[ax] = r; } } }
+  for (const r of ROADS) { const ax = r.horiz ? 'ew' : 'ns'; const rc = r.horiz ? r.az : r.ax; const lc = r.horiz ? L.z : L.x; if (Math.abs(rc - lc) < .5) { const a = r.horiz ? Math.min(r.ax, r.bx) : Math.min(r.az, r.bz), b = r.horiz ? Math.max(r.ax, r.bx) : Math.max(r.az, r.bz); const p = r.horiz ? L.x : L.z; if (p >= a - 12 && p <= b + 12) { L.hw[ax] = r.w / 2; (L.rlist ||= { ew: [], ns: [] })[ax].push(r); L.roads[ax] = r; } } }
   L.mats = {};
-  for (const ax of ['ew', 'ns']) L.mats[ax] = {
+  for (const ax of ['ew', 'ns', 'jisa']) L.mats[ax] = {
     G: std({ color: 0x0c2a22, emissive: 0x18ffb4, emissiveIntensity: 0, roughness: .3 }),
     Y: std({ color: 0x2a220c, emissive: 0xffb11a, emissiveIntensity: 0, roughness: .3 }),
     R: std({ color: 0x2a0c0c, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: .3 }),
@@ -550,9 +553,10 @@ function signalHead(L, axis, dirx, dirz, px, pz, py) {
   // head faces -dir (toward approaching traffic)
   const g = new THREE.Group(); g.position.set(px, py, pz); g.rotation.y = Math.atan2(-dirx, -dirz);
   const hm = new THREE.Mesh(G_housing, M.darkMetal); g.add(hm);
-  const cols = ['G', 'Y', 'R'];
+  const cols = ['G', 'Y', 'R']; const mk = L.jisa && axis === L.jisa.axis && Math.sign(axis === 'ns' ? dirz : dirx) === (L.jisa.dz ?? L.jisa.dx) ? 'jisa' : axis;
+  if (mk === 'jisa') { const t = textTex(['時差式'], { bg: '#f4f4f0', fg: '#1a3a9a', size: 64, w: 256, h: 96 }); const pl = new THREE.Mesh(new THREE.PlaneGeometry(.75, .28), std({ map: t, roughness: .6 })); pl.position.set(0, -.42, .12); g.add(pl); }
   cols.forEach((c, i) => {
-    const m = new THREE.Mesh(G_lampCircle, L.mats[axis][c]); m.position.set(-.4 + i * .4, 0, .13); g.add(m);
+    const m = new THREE.Mesh(G_lampCircle, L.mats[mk][c]); m.position.set(-.4 + i * .4, 0, .13); g.add(m);
     const v = new THREE.Mesh(G_visor, M.darkMetal); v.rotation.x = Math.PI / 2; v.rotation.y = 0; v.position.set(-.4 + i * .4, .02, .2); v.rotation.z = Math.PI; g.add(v);
   });
   dynGroup.add(g);
@@ -653,8 +657,8 @@ function buildWires() {
 }
 function buildIntersections() {
   for (const L of LIGHTS) {
-    for (const ax of ['ew', 'ns']) {
-      const r = L.roads[ax]; if (!r) continue; const other = ax === 'ew' ? 'ns' : 'ew'; const hB = L.hw[other];
+    for (const ax of ['ew', 'ns']) for (const r of (L.rlist ? L.rlist[ax] : [L.roads[ax]])) {
+      if (!r) continue; const other = ax === 'ew' ? 'ns' : 'ew'; const hB = L.hw[other];
       const sC = (ax === 'ew' ? (L.x - r.ax) * Math.sign(r.bx - r.ax) : (L.z - r.az) * Math.sign(r.bz - r.az));
       for (const sd of [-1, 1]) {
         const sCW = sC + sd * (hB + 3.5); if (sCW < 0 || sCW > r.len) continue; // no road this side
@@ -1166,7 +1170,7 @@ function mkPath(pts, offs, R) {
   const P = new Path(roundPts(offsetPts(pts, offs), R));
   for (const L of LIGHTS) {
     let best = 1e9, bs = 0; for (let s = 0; s < P.len; s += 1) { const q = P.at(s); const d = Math.hypot(q.x - L.x, q.z - L.z); if (d < best) { best = d; bs = s; } }
-    if (best < 9) { const q = P.at(Math.max(0, bs - 20)); const axis = Math.abs(q.tx) > Math.abs(q.tz) ? 'ew' : 'ns'; const other = axis === 'ew' ? 'ns' : 'ew'; const st = bs - (L.hw[other] + 6.5); if (st > 0) P.stops.push({ s: st, L, axis }); }
+    if (best < 9) { const q = P.at(Math.max(0, bs - 20)); const axis = Math.abs(q.tx) > Math.abs(q.tz) ? 'ew' : 'ns'; const other = axis === 'ew' ? 'ns' : 'ew'; const st = bs - (L.hw[other] + 6.5); if (st > 0) { const qa = P.at(bs - 12), qb = P.at(bs + 14); P.stops.push({ s: st, L, axis, turnR: angDiff(headingOf(qa.tx, qa.tz), headingOf(qb.tx, qb.tz)) > .6 }); } }
   }
   return P;
 }
@@ -1176,10 +1180,11 @@ function buildPaths() {
   PATHS.B = mkPath([[1680, -500], [300, -500], [300, -200], [-230, -200]], [6.2, 1.9, 1.9]);
   PATHS.C1 = mkPath([[-320, -500], [1680, -500]], [6.2]); PATHS.C2 = mkPath([[-320, -500], [1680, -500]], [2.6]);
   PATHS.D1 = mkPath([[1680, -500], [-320, -500]], [6.2]); PATHS.D2 = mkPath([[1680, -500], [-320, -500]], [2.6]);
+  PATHS.F = mkPath([[300, -660], [300, -200], [-230, -200]], [1.9, 1.9]); PATHS.G = mkPath([[-230, -200], [300, -200], [300, -660]], [1.9, 1.9]);
   PATHS.N100 = mkPath([[100, -162], [100, -470]], [1.7]); PATHS.S100 = mkPath([[100, -470], [100, -162]], [1.7]);
   PATHS.N220 = mkPath([[220, -40], [220, -350], [410, -350]], [1.7, 1.7]); PATHS.S220 = mkPath([[410, -350], [220, -350], [220, -40]], [1.7, 1.7]);
 }
-const SPAWN = { A: [10, 11.5, 13], B: [10, 11.5, 13], C1: [5, 21, 24], C2: [4, 25, 28], D1: [5, 21, 24], D2: [4, 25, 28], N100: [2, 10, 11], S100: [2, 10, 11], N220: [3, 10, 11.5], S220: [3, 10, 11.5] };
+const SPAWN = { F: [6, 11, 12.5], G: [3, 11, 12.5], A: [10, 11.5, 13], B: [10, 11.5, 13], C1: [5, 21, 24], C2: [4, 25, 28], D1: [5, 21, 24], D2: [4, 25, 28], N100: [2, 10, 11], S100: [2, 10, 11], N220: [3, 10, 11.5], S220: [3, 10, 11.5] };
 
 // ================= game state =================
 const cars = [], peds = [], effects = [];
@@ -1190,7 +1195,7 @@ const input = { thr: 0, brk: 0, steer: 0, look: 0 };
 function newCar(type, color, path, s, vmax, opts = {}) {
   const mesh = makeCarMesh(type, color); dynGroup.add(mesh);
   const T = CAR_TYPES[type];
-  const c = { mesh, type, path, s, v: vmax * .8, vmax, hl: T.len / 2, hw: T.wid / 2, x: 0, z: 0, h: 0, waiting: false, reckless: !!opts.reckless, oneShot: !!opts.oneShot, prevV: 0, kind: 'car', honk: 0 };
+  const c = { mesh, type, color, path, s, v: vmax * .8, vmax, hl: T.len / 2, hw: T.wid / 2, x: 0, z: 0, h: 0, waiting: false, reckless: !!opts.reckless, oneShot: !!opts.oneShot, prevV: 0, kind: 'car', honk: 0 };
   placeCar(c); cars.push(c); return c;
 }
 function placeCar(c) { const q = c.path.at(c.s); c.x = q.x; c.z = q.z; c.h = headingOf(q.tx, q.tz); c.mesh.position.set(q.x, 0, q.z); c.mesh.rotation.y = -c.h; }
@@ -1221,7 +1226,7 @@ function makeHuman(scale = 1, child = false) {
     const fem = !child && Math.random() < .45; const sk = h.getObjectByName('Skirt'), hl = h.getObjectByName('HairLong');
     if (sk) sk.visible = fem && Math.random() < .6; if (hl) hl.visible = fem || (child && Math.random() < .4);
     const rig = { torso: h.getObjectByName('Torso'), head: h.getObjectByName('Head'), fa: [h.getObjectByName('ForeArmL'), h.getObjectByName('ForeArmR')], sh: [h.getObjectByName('ShinL'), h.getObjectByName('ShinR')], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.85, 1.15), stoop: Math.random() < .12 };
-    if (rig.stoop && rig.torso) rig.torso.rotation.x = .12;
+    if (rig.stoop && rig.torso) lean(rig.torso, -.12, .95);
     const g = new THREE.Group(); g.add(h);
     if (child) { const bp = new THREE.Mesh(G_box, mcol(spickR([0xc01818, 0x222222, 0x8a2050]))); bp.scale.set(.3, .32, .16); bp.position.set(0, 1.22, .18); g.add(bp); const hat = new THREE.Mesh(G_sph, mcol(0xf0d000)); hat.scale.set(.13, .08, .13); hat.position.set(0, 1.71, 0); g.add(hat); }
     const umb = makeUmbrella(); g.add(umb); umb.visible = !!(WXc && (WXc.rain || WXc.snow)); g.userData.umb = umb;
@@ -1287,17 +1292,46 @@ function makeUmbrella() {
   const st = new THREE.Mesh(G_stick, M_black); st.position.y = 1.6; u.add(st); u.position.set(.12, 0, -.12); u.rotation.x = -.08; return u;
 }
 function setUmbrellas(on) { for (const p of peds) { const u = p.mesh.userData.umb || p.mesh.children[1]?.userData?.umb; if (u) u.visible = on; } }
-function makeBike() {
+// rotate a body part (whose origin is at the feet) about a joint at height py. θ<0 = lean forward
+function lean(o, th, py) { if (!o) return; o.rotation.x = th; o.position.y = py - py * Math.cos(th); o.position.z = -py * Math.sin(th); }
+const byPre = (root, n) => { let r = null; root.traverse(o => { if (!r && o.name && o.name.startsWith(n)) r = o; }); return r; };
+const M_helmet = [0xf0f0f0, 0xd02020, 0x202020, 0x1a5aa8].map(c => std({ color: c, roughness: .3, metalness: .1 }));
+function makeBike(kind = 'Bike') {
+  if (kind !== 'Bike' && MODELS[kind]) return makeRider(kind);
   const g = new THREE.Group(); const b = MODELS.Bike.clone(true); const fm = std({ color: spickR([0x1a5aa8, 0xc02020, 0xeeeeee, 0x222222, 0x2a8a4a, 0xd8c040]), metalness: .4, roughness: .35 });
   b.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Frame' ? fm : n === 'Tire' ? M_tire : n === 'Black' ? M_black : M_chrome; o.castShadow = true; } });
   g.add(b); const h = makeHuman(1, Math.random() < .2); h.g.position.set(0, .03, .16); g.add(h.g);
-  h.limbs[0].rotation.x = h.limbs[1].rotation.x = .95; if (h.rig && h.rig.fa[0]) { h.rig.fa[0].rotation.x = h.rig.fa[1].rotation.x = .35; h.rig.torso.rotation.x = .18; }
+  h.limbs[0].rotation.x = h.limbs[1].rotation.x = .95; if (h.rig && h.rig.fa[0]) { h.rig.fa[0].rotation.x = h.rig.fa[1].rotation.x = .35; lean(h.rig.torso, -.18, .95); h.limbs[0].rotation.x = h.limbs[1].rotation.x = .78; }
   return { g, limbs: h.limbs, rig: h.rig, wf: b.getObjectByName('WheelF'), wb: b.getObjectByName('WheelB'), crank: b.getObjectByName('Crank') };
+}
+// ロードバイク (前傾・ヘルメット) / バイク (またがって座る・フルフェイス)
+function makeRider(kind) {
+  const moto = kind === 'Moto'; const g = new THREE.Group(); const b = MODELS[kind].clone(true);
+  const fm = std({ color: spickR(moto ? [0x111111, 0xc02020, 0x1a3a8a, 0xeeeeee, 0x2a6a2a] : [0xeeeeee, 0x111111, 0xd02020, 0x1a7ad8, 0xe8d020]), metalness: .5, roughness: .3 });
+  b.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Frame' ? fm : n === 'Tire' ? M_tire : n === 'Black' ? M_black : n === 'Glass' ? M_glass : n === 'Head' ? M_head : n === 'Tail' ? M_tail : n === 'Indicator' ? M_ind : n === 'Rim' ? M_rim : M_chrome; o.castShadow = true; } });
+  g.add(b); const h = makeHuman(1, false); g.add(h.g); const r = h.rig;
+  const hm = new THREE.Mesh(G_sph, spickR(M_helmet)); hm.scale.set(moto ? .125 : .13, moto ? .135 : .1, moto ? .135 : .16); hm.position.set(0, moto ? 1.63 : 1.7, moto ? 0 : -.01); r.head.add(hm);
+  if (moto) { h.g.position.set(0, -.02, .25); lean(r.torso, -.3, .95); lean(r.head, .22, 1.5); for (const k of [2, 3]) { h.limbs[k].rotation.x = 1.25; h.limbs[k].rotation.z = (k === 2 ? 1 : -1) * .18; r.sh[k - 2].rotation.x = -1.6; } h.limbs[0].rotation.x = h.limbs[1].rotation.x = .8; r.fa[0].rotation.x = r.fa[1].rotation.x = .5; }
+  else { h.g.position.set(0, -.1, .3); lean(r.torso, -.62, .95); lean(r.head, .5, 1.5); h.limbs[0].rotation.x = h.limbs[1].rotation.x = .42; r.fa[0].rotation.x = r.fa[1].rotation.x = .3; }
+  if (h.g.userData.umb) h.g.userData.umb.visible = false; h.g.userData.umb = null;
+  return { g, limbs: h.limbs, rig: r, moto, sport: !moto, wf: byPre(b, 'WheelF'), wb: byPre(b, 'WheelB'), crank: byPre(b, 'Crank') };
 }
 function spawnBikes() {
   if (!MODELS.Bike) return;
   const defs = [[[[-230, -200], [306, -200]], [5.1], 2], [[[306, -200], [-230, -200]], [5.1], 2], [[[300, -206], [300, -489]], [5.1], 1], [[[300, -489], [300, -206]], [5.1], 1], [[[0, -190], [0, 68]], [2.0], 1], [[[100, -162], [100, -470]], [4.2], 1]];
   for (const [pts, off, n] of defs) { const P = new Path(offsetPts(pts, off)); for (let i = 0; i < n; i++) { const s = rr(0, P.len); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 30) continue; const m = makeBike(); dynGroup.add(m.g); peds.push({ mesh: m.g, limbs: m.limbs, rig: m.rig, bike: m, path: P, s, x: q.x, z: q.z, h: 0, phase: 0, r: .6, alive: true, kind: 'bike', mode: 'bike', speed: rr(3.5, 5), y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }); } }
+}
+// 大通りの車道を走るロードバイク・バイク。駐車車両をよけて急に出てくる/左からすり抜けてくる
+function spawnRoadRiders() {
+  if (!MODELS.BikeSport) return;
+  const defs = [[[[-230, -200], [300, -200], [300, -489]], [4.6, 4.6], 'BikeSport', 3, [6.5, 8.5]], [[[300, -489], [300, -200], [-230, -200]], [4.6, 4.6], 'BikeSport', 2, [6.5, 8]],
+                [[[-230, -200], [300, -200], [300, -489]], [3.2, 3.2], 'Moto', 2, [12, 15]], [[[300, -489], [300, -200], [-230, -200]], [3.2, 3.2], 'Moto', 2, [12, 14]]];
+  for (const [pts, off, kind, n, sp] of defs) { const P = mkPath(pts, off, 10); for (let i = 0; i < n; i++) { const s = rr(0, P.len - 20); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 40) continue; addRider(kind, P, s, rr(sp[0], sp[1])); } }
+}
+function addRider(kind, P, s, speed, extra = {}) {
+  const m = makeBike(kind); dynGroup.add(m.g); const q = P.at(s);
+  const p = Object.assign({ mesh: m.g, limbs: m.limbs, rig: m.rig, bike: m, path: P, s, x: q.x, z: q.z, h: 0, phase: 0, r: m.moto ? .75 : .6, alive: true, kind: 'bike', mode: 'bike', speed, v: speed, road: true, moto: m.moto, sport: m.sport, lat: 0, latT: 0, y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }, extra);
+  peds.push(p); return p;
 }
 // scripted events on narrow roads
 const EVENTS = [];
@@ -1313,8 +1347,38 @@ function setupEvents() {
   for (const z of [-28, -112, -168]) { const c = newCar(spick(['kei', 'sedan', 'van']), CAR_COLORS[Math.random() * 12 | 0], new Path([[-1.95, z + 2], [-1.95, z - 2]]), 2, 0); c.parked = true; c.v = 0; }
   // parked delivery truck on main road
   { const c = newCar('van', 0xffffff, new Path([[60, -203.9], [64, -203.9]]), 2, 0); c.parked = true; c.v = 0; c.hazard = true; }
+  // 大通りの路上駐車 (左車線をふさぐ)。ドアが急に開く車・ウインカーなしで急に出てくる車がまじる
+  const PK = [[140, -204.3, 'x', 1], [182, -204.3, 'x', 1], [262, -204.3, 'x', 1], [295.7, -258, 'z', -1], [295.7, -300, 'z', -1], [295.7, -418, 'z', -1], [295.7, -452, 'z', -1]];
+  const roles = ['door', 'pull', 'door', 'pull'].sort(() => Math.random() - .5);
+  PK.forEach(([x, z, ax, dir], i) => {
+    const a = ax === 'x' ? [x - 2 * dir, z] : [x, z - 2 * dir], b = ax === 'x' ? [x + 2 * dir, z] : [x, z + 2 * dir];
+    const c = newCar(spick(['sedan', 'kei', 'van', 'suv', 'sedan']), CAR_COLORS[Math.random() * 12 | 0], new Path([a, b]), 2, 0); c.parked = true; c.v = 0; c.hazard = Math.random() < .5;
+    const role = i < roles.length && Math.random() < .75 ? roles[i] : null;
+    if (role === 'door') { c.doorEvt = true; addDoor(c); }
+    if (role === 'pull') { c.pullEvt = true; c.pullDir = [ax === 'x' ? dir : 0, ax === 'z' ? dir : 0]; }
+  });
+}
+function addDoor(c) {
+  const T = CAR_TYPES[c.type]; const piv = new THREE.Group(); piv.position.set(T.wid / 2 - .02, 0, -T.len * .12); // 運転席(右)ドアの前端ヒンジ
+  const d = new THREE.Mesh(G_box, paint(c.color)); d.scale.set(.06, .62, 1.0); d.position.set(.03, .78, .5); piv.add(d);
+  const w = new THREE.Mesh(G_box, M_glass); w.scale.set(.04, .35, .8); w.position.set(.03, 1.25, .5); piv.add(w); piv.visible = false; c.mesh.add(piv); c.door = piv; c.doorA = 0;
+}
+const _dw = new THREE.Vector3();
+function parkedEvents(dt) {
+  const f = fwdOf(player.h);
+  for (const c of cars) {
+    if (c.doorEvt && !c.doorDone) { const dx = c.x - player.x, dz = c.z - player.z, al = dx * f.x + dz * f.z, la = Math.abs(dx * -f.z + dz * f.x);
+      if (al > 11 && al < 11 + Math.max(4, player.v * 1.2) && la < 4.5 && player.v > 3) { c.doorDone = true; c.door.visible = true; sfxNoise(.12, .25, 900); say('あっ！ ドアが開いた！', 2.5, null, 0); } }
+    if (c.door && c.door.visible) { c.doorA = Math.min(1.05, c.doorA + dt * 3); c.door.rotation.y = c.doorA;
+      if (!player.crashed) { c.door.children[0].getWorldPosition(_dw); const hx = _dw.x, hz = _dw.z;
+        const po = { x: player.x, z: player.z, h: player.h, hw: player.hw, hl: player.hl }; if (pointObbDist(hx, hz, po) < .45 && Math.abs(player.v) > 1) crash('急に開いたドアにぶつかってしまった…', 'car'); } }
+    if (c.pullEvt && !c.pullDone) { const dx = c.x - player.x, dz = c.z - player.z, al = dx * f.x + dz * f.z, la = Math.abs(dx * -f.z + dz * f.x);
+      if (al > 7 && al < 18 && la < 5 && player.v > 4) { c.pullDone = true; c.parked = false; c.hazard = false; c.reckless = true; c.oneShot = true; const [ux, uz] = c.pullDir, rx = -uz, rz = ux; // 右(車線側)へ斜めに出る
+        c.path = new Path(roundPts([[c.x, c.z], [c.x + ux * 5 + rx * .5, c.z + uz * 5 + rz * .5], [c.x + ux * 13 + rx * 2.4, c.z + uz * 13 + rz * 2.4], [c.x + ux * 45 + rx * 2.4, c.z + uz * 45 + rz * 2.4]], 5)); c.s = 0; c.v = 1; c.vmax = 7; say('前の車、急に出てきた！', 2.5, null, 0); } }
+  }
 }
 function runEvents(dt) {
+  parkedEvents(dt);
   const px = player.x, pz = player.z;
   for (const e of EVENTS) {
     if (e.done) continue;
@@ -1333,7 +1397,7 @@ function runEvents(dt) {
       if (Math.abs(px) < 4 && d > -1 && d < 40) {
         const stopped = stopLines[0] && stopLines[0].stopped;
         const v = Math.max(player.v, .1);
-        const willNotStop = player.v > 2.5 && d < player.v * player.v / (2 * 5) + 3 && !stopped;
+        const willNotStop = (player.v > 4 && d < player.v * player.v / (2 * 5) + 3 || player.v > 2.5 && d < player.v * player.v / (2 * 5) + .4) && !stopped;
         if (willNotStop && !e.punish) { e.punish = true; const sd = Math.random() < .5 ? -1 : 1; const zl = e.z + (sd < 0 ? -1.2 : 1.2); const eta = (d + 2.5) / v; const start = clamp(eta * 9, 10, 45); newCar(spick(['kei', 'sedan', 'van', 'suv']), CAR_COLORS[Math.random() * 12 | 0], new Path([[sd * start, zl], [-sd * 95, zl]]), 0, 9, { reckless: true, oneShot: true }); }
         if (stopped && e.t <= 0 && Math.random() < dt * .5) { e.t = rr(5, 9); const sd = Math.random() < .5 ? -1 : 1; const zl = e.z + (sd < 0 ? -1.2 : 1.2); newCar(spick(['kei', 'sedan', 'van']), CAR_COLORS[Math.random() * 12 | 0], new Path([[sd * 45, zl], [-sd * 95, zl]]), 0, 8, { oneShot: true }); }
       }
@@ -1868,7 +1932,7 @@ function carSuspension(c, dt) {
 }
 function updateCars(dt) {
   // obstacle list
-  const OB = [{ x: player.x, z: player.z, r: 1.0, ent: player }];
+  const _pf = fwdOf(player.h); const OB = [{ x: player.x, z: player.z, r: 1.0, ent: player }, { x: player.x + _pf.x * 1.7, z: player.z + _pf.z * 1.7, r: .9, ent: player }];
   for (const c of cars) if (!c.waiting) OB.push({ x: c.x, z: c.z, r: c.hw, ent: c, len: c.hl });
   for (const p of peds) if (p.alive && !p.ball) OB.push({ x: p.x, z: p.z, r: p.r + .4, ent: p });
   for (let i = cars.length - 1; i >= 0; i--) {
@@ -1882,13 +1946,18 @@ function updateCars(dt) {
     const q = c.path.at(c.s); let target = c.vmax;
     const q2 = c.path.at(c.s + 14); const da = Math.abs(angDiff(headingOf(q.tx, q.tz), headingOf(q2.tx, q2.tz))); if (da > .3) target = Math.min(target, 6.5);
     if (!c.reckless) {
-      for (const st of c.path.stops) { const d = st.s - c.s; if (d < -.5 || d > 70) continue; const S = lightState(st.L, st.axis); if (S === 'R' || (S === 'Y' && d > c.v * 1.3 + 2)) { target = Math.min(target, Math.max(0, (d - 1) * .55)); if (d < 1.2) target = 0; } }
+      for (const st of c.path.stops) { const d = st.s - c.s; if (d < -.5 || d > 70) continue; const S = lightState(st.L, st.axis, q.tz, q.tx); if (st.L.jisa && st.turnR && d < 30 && lightState(st.L, st.axis, -q.tz, -q.tx) === 'G' && S === 'G') { target = Math.min(target, Math.max(0, (d + 3 - 1) * .55)); if (d + 3 < 1.2) target = 0; } if (S === 'R' || (S === 'Y' && d > c.v * 1.3 + 2)) { target = Math.min(target, Math.max(0, (d - 1) * .55)); if (d < 1.2) target = 0; } }
       const fx = q.tx, fz = q.tz, rx = -q.tz, rz = q.tx; const look = 7 + c.v * 1.7;
       // 一時停止して、ゆっくり頭を出してきた車には道をゆずる (止まり切れる距離があるときだけ)
-      if (player.creepLine && Math.abs(player.v) < 3.5 && !player.crashed) {
+      if (player.creepLine && Math.abs(player.v) < 3.5 && !player.crashed && !c.goFirst) {
         const pf = fwdOf(player.h), px2 = player.x + pf.x * 3, pz2 = player.z + pf.z * 3; const dx = px2 - c.x, dz = pz2 - c.z;
         const al = dx * fx + dz * fz, la = Math.abs(dx * rx + dz * rz);
-        if (al > 0 && al < 45 && la < 4.5) { const gap = al - c.hl - 3.2; if (c.yieldP || gap > c.v * c.v / (2 * 6.5) - 1) { c.yieldP = true; target = Math.min(target, Math.max(0, (gap - 1) * .55)); if (gap < 1.5) target = 0; if (c.v < .6 && !c.thanked) { c.thanked = true; c.waveT = 3.2; say(spickR(['止まってくれたよ。手で「どうぞ」ってしてくれてる', '譲ってくれたね。ありがとう〜']), 3, null, 2); } } }
+        if (al > 0 && al < 45 && la < 4.5) { const gap = al - c.hl - 3.2; if (c.yieldP || gap > c.v * c.v / (2 * 6.5) - 1) { c.yieldP = true; target = Math.min(target, Math.max(0, (gap - 1) * .55)); if (gap < 1.5) target = 0; if (c.v < .6 && c.thanked) { // こっちも止まって待っていたら、相手が先に行く
+            c.pStill = Math.abs(player.v) < .3 ? (c.pStill || 0) + dt : 0;
+            const nose = { x: player.x + _pf.x * 2.2, z: player.z + _pf.z * 2.2 }, nLat = Math.abs((nose.x - c.x) * rx + (nose.z - c.z) * rz);
+            if (c.pStill > 2.6 && c.waveT <= 0 && nLat < c.hw + .9 && !c.noseSaid) { c.noseSaid = true; say('鼻先が出てるから、相手は行けないみたい。行っちゃおう', 3, null, 1); }
+            if (c.pStill > 2.6 && c.waveT <= 0 && nLat >= c.hw + .9) { c.goFirst = true; c.yieldP = false; c.react = 0; c.reactT = .5; say(spickR(['こっちが止まってたから、先に行ってくれたね', '先に行ってもらったね。じゃあ次こっちね']), 3, null, 1); } }
+          if (c.v < .6 && !c.thanked) { c.thanked = true; c.waveT = 3.2; say(spickR(['止まってくれたよ。手で「どうぞ」ってしてくれてる', '譲ってくれたね。ありがとう〜']), 3, null, 2); } } }
       } else if (c.yieldP) c.yieldP = false;
       for (const o of OB) {
         if (o.ent === c) continue; const dx = o.x - c.x, dz = o.z - c.z; const al = dx * fx + dz * fz; if (al <= 0 || al > look + c.hl + 3) continue;
@@ -1934,10 +2003,21 @@ function updatePeds(dt) {
       const o = p.owner; const tx = o.x - .5 + Math.sin(gameTime * .7) * .45, tz = o.z + (o.dirSign || 1) * .9; const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz); if (d > .1) { mx = dx / d; mz = dz / d; spd = Math.min(2, d * 2); }
     } else if (p.mode === 'bike') {
       const q0 = p.path.at(p.s); const fx = q0.tx, fz = q0.tz; const dx = player.x - p.x, dz = player.z - p.z; const al = dx * fx + dz * fz, la = Math.abs(dx * -fz + dz * fx);
-      const blocked = al > 0 && al < 6 && la < (p.passing ? .95 : 1.6); p.v = lerp(p.v || p.speed, blocked ? 0 : p.speed, 1 - Math.exp(-dt * 3));
+      let blocked = al > 0 && al < (p.moto ? 9 : 6) && la < (p.passing ? .95 : 1.6);
+      if (p.road) { // 車道を走るロードバイク/バイク: 駐車車両をよけて急に車線側へ / バイクはすり抜け
+        p.latT = 0; const rgx = -fz, rgz = fx;
+        for (const c of cars) { if (!c.parked) continue; const ddx = c.x - p.x, ddz = c.z - p.z, a2 = ddx * fx + ddz * fz; if (a2 < -4 || a2 > 14) continue; if (Math.abs(ddx * rgx + ddz * rgz - p.lat) < 1.4) { p.latT = 2.1; if (!p.swerveSaid && a2 < 9 && Math.hypot(p.x - player.x, p.z - player.z) < 25) { p.swerveSaid = true; say(p.moto ? 'バイクが出てくる！' : '自転車が車の横に出てくるよ！', 2.5, null, 1); } } }
+        if (p.moto && blocked) { blocked = false; p.latT = (dx * rgx + dz * rgz) > p.lat ? -1.1 : 1.3; }
+        if (p.moto) for (const c of cars) { if (c.parked || c.waiting) continue; const ddx = c.x - p.x, ddz = c.z - p.z, a2 = ddx * fx + ddz * fz; if (a2 > 0 && a2 < 10 && Math.abs(ddx * rgx + ddz * rgz) < 1.6) { p.latT = -1.1; } }
+        p.lat = lerp(p.lat || 0, p.latT, 1 - Math.exp(-dt * (p.moto ? 2.2 : 1.6)));
+      }
+      let vT = blocked ? 0 : p.speed;
+      if (p.road) for (const st of p.path.stops) { const d = st.s - p.s; if (d < -.5 || d > 35) continue; const S = lightState(st.L, st.axis, fz, fx); if (S === 'R' || (S === 'Y' && d > p.v * 1.2 + 2)) vT = Math.min(vT, Math.max(0, (d - 1.5) * .7)); }
+      p.v = lerp(p.v || p.speed, vT, 1 - Math.exp(-dt * 3));
       p.s += p.v * dt; if (p.passing && p.s >= p.path.len) { dynGroup.remove(p.mesh); peds.splice(i, 1); continue; } if (p.s >= p.path.len) { const st = p.path.at(0); if (Math.hypot(st.x - player.x, st.z - player.z) > 80) p.s = 0; else p.s = p.path.len; }
-      const q = p.path.at(p.s); p.x = q.x; p.z = q.z; p.h = headingOf(q.tx, q.tz);
-      const B = p.bike; B.wf.rotation.x -= p.v * dt / .34; B.wb.rotation.x -= p.v * dt / .34; p.phase += p.v * dt / 1.2; B.crank.rotation.x = -p.phase;
+      const q = p.path.at(p.s); const lt = p.lat || 0; p.x = q.x - q.tz * lt; p.z = q.z + q.tx * lt; p.h = headingOf(q.tx, q.tz) + (p.latT !== undefined ? clamp((p.latT - lt) * .12, -.25, .25) : 0);
+      const B = p.bike; const wr = B.moto ? .3 : .34; if (B.wf) B.wf.rotation.x -= p.v * dt / wr; if (B.wb) B.wb.rotation.x -= p.v * dt / wr; p.phase += p.v * dt / 1.2; if (B.moto) { p.mesh.rotation.z = 0; p.phase = 0; } else if (B.crank) B.crank.rotation.x = -p.phase;
+      if (B.moto) { p.limbs[2].rotation.x = p.limbs[3].rotation.x = 1.25; p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h; p.mesh.rotation.z = clamp(-(p.latT - lt) * .1, -.2, .2); continue; }
       p.limbs[2].rotation.x = 1.0 + Math.sin(p.phase) * .38; p.limbs[3].rotation.x = 1.0 - Math.sin(p.phase) * .38;
       if (p.rig && p.rig.sh[0]) { p.rig.sh[0].rotation.x = -1.25 + Math.sin(p.phase) * .45; p.rig.sh[1].rotation.x = -1.25 - Math.sin(p.phase) * .45; }
       p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h; continue;
@@ -1972,7 +2052,7 @@ function animHuman(p, spd, dt) {
   r.inner.position.y = a ? (Math.cos(ph * 2) * .5 + .5) * (run ? .06 : .028) * a - (run ? .04 : 0) : 0;
   r.inner.position.x = Math.sin(ph) * .018 * a;
   r.torso.rotation.y = Math.sin(ph) * .09 * a; r.torso.rotation.z = Math.sin(ph) * .02 * a;
-  r.torso.rotation.x = (r.stoop ? .12 : 0) + (run ? .2 : .03 * a) + (a ? 0 : Math.sin(gameTime * 1.7 + p.phase) * .008);
+  lean(r.torso, -((r.stoop ? .12 : 0) + (run ? .2 : .03 * a) + (a ? 0 : Math.sin(gameTime * 1.7 + p.phase) * .008)), .95);
   r.lookT -= dt; if (r.lookT < 0) { r.lookT = rr(1.5, 5); r.look = Math.random() < .55 ? 0 : rr(-.7, .7); if (Math.hypot(player.x - p.x, player.z - p.z) < 14 && Math.random() < .6) r.look = 99; }
   let lk = r.look; if (lk === 99) { const hd = Math.atan2(player.x - p.x, -(player.z - p.z)); lk = clamp(((hd - p.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -1.1, 1.1); }
   r.head.rotation.y = lerp(r.head.rotation.y, -lk - r.torso.rotation.y, 1 - Math.exp(-dt * 4));
@@ -2019,7 +2099,7 @@ function hitPed(p) {
   const human = p.kind === 'ped' || p.kind === 'bike';
   if (sp > 4) { splatBlood(human ? 1.4 : .6); if (human) crackGlass(); }
   shake = .6;
-  const reason = p.kind === 'bike' ? '自転車の人をはねてしまった…' : human ? (p.child ? '子どもをはねてしまった…' : '人をはねてしまった…') : p.kind === 'dog' ? '犬をひいてしまった…' : '猫をひいてしまった…';
+  const reason = p.moto ? 'バイクと衝突してしまった…' : p.sport ? 'ロードバイクの人をはねてしまった…' : p.kind === 'bike' ? '自転車の人をはねてしまった…' : human ? (p.child ? '子どもをはねてしまった…' : '人をはねてしまった…') : p.kind === 'dog' ? '犬をひいてしまった…' : '猫をひいてしまった…';
   say(human ? 'いやああっ！！！' : 'うそ…！ そんな…', 4, null, 0);
   crash(reason, 'ped');
 }
@@ -2070,7 +2150,7 @@ function checkRules(dt) {
     if (s.prev !== null && s.prev < 0 && along >= 0 && movingDir && player.v > 0) {
       if (s.type === 'stop' && s.stopped) { player.creepLine = s; player.creepUntil = gameTime + 10; }
       if (s.type === 'stop' && !s.stopped) { viol++; showMsg('一時停止違反！', 2.5, '#ff5a3c'); say('今の「止まれ」、止まらなかったでしょ！', 3, null, 0); }
-      if (s.type === 'light') { const S = lightState(s.L, s.axis); if (S === 'R') { viol++; showMsg('信号無視！', 2.5, '#ff5a3c'); say('ちょっと！ 信号、赤だったよ！', 3, null, 0); } }
+      if (s.type === 'light') { const S = lightState(s.L, s.axis, s.dz, s.dx); if (S === 'R') { viol++; showMsg('信号無視！', 2.5, '#ff5a3c'); say('ちょっと！ 信号、赤だったよ！', 3, null, 0); } }
       s.stopped = false;
     }
     if (along < -12) s.stopped = false;
@@ -2115,8 +2195,8 @@ function updateParticles(dt) {
   }
 }
 function updateLightsVisual() {
-  for (const L of LIGHTS) for (const ax of ['ew', 'ns']) {
-    const S = lightState(L, ax); const m = L.mats[ax]; const k = WXc.night ? 3 : 2.2;
+  for (const L of LIGHTS) for (const ax of (L.jisa ? ['ew', 'ns', 'jisa'] : ['ew', 'ns'])) {
+    const S = ax === 'jisa' ? lightState(L, L.jisa.axis, L.jisa.dz || 0, L.jisa.dx || 0) : lightState(L, ax); const m = L.mats[ax]; const k = WXc.night ? 3 : 2.2;
     m.G.emissiveIntensity = S === 'G' ? k : 0; m.Y.emissiveIntensity = S === 'Y' ? k : 0; m.R.emissiveIntensity = S === 'R' ? k : 0;
     const flashing = S === 'G' && lightGreenLeft(L, ax) < 4 && (gameTime % .5 < .25);
     m.pG.emissiveIntensity = S === 'G' && !flashing ? k : 0; m.pR.emissiveIntensity = S !== 'G' ? k : 0;
@@ -2169,7 +2249,7 @@ function startGame() {
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0;
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
     viewMode = 1; toggleView();
-    spawnTraffic(); spawnPeds(); spawnBikes(); setupEvents(); setupRules();
+    spawnTraffic(); spawnPeds(); spawnBikes(); spawnRoadRiders(); setupEvents(); setupRules();
     $('loading').style.display = 'none';
     for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'flex'; $('info').style.display = 'block';
     $('touch').style.display = isTouch ? 'block' : 'none'; $('lookBtns').style.display = 'block'; lookState = 0;
@@ -2252,7 +2332,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, camera, CMIR, newCar, Path, CAR_COLORS };
+window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

@@ -33,6 +33,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #menu{background:linear-gradient(160deg,#0b1d33 0%,#1f4a6e 55%,#e0894a 100%)}
 #menu h1{font-size:44px;margin:0 0 4px;letter-spacing:4px;text-shadow:0 4px 18px rgba(0,0,0,.5)}
 #menu .sub{opacity:.85;margin-bottom:18px}
+.sel{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin-bottom:10px}.sel label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#cfe;text-align:left}.sel select{font-size:17px;padding:10px 12px;border-radius:12px;border:2px solid rgba(255,255,255,.4);background:#1b2633;color:#fff;min-width:230px}
 .wx{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:620px;margin-bottom:18px}
 .wx button{font-size:17px;padding:12px 16px;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;min-width:120px}
 .wx button.sel{background:#fff;color:#123;border-color:#fff}
@@ -70,12 +71,13 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 </div>
 <div id="menu" class="screen">
   <h1>みなとドライブ 3D</h1>
-  <div class="sub">住宅街の細い道から、街なか、臨海道路を走って「みなと展望公園」へ。<br>車・人・犬・猫にぶつかったら終わり。</div>
-  <div class="wx" id="wxBtns"></div>
+  <div class="sub">住宅街の細い道、街なか、臨海道路を走って目的地へ。<br>車・人・犬・猫にぶつかったらミス（3回まで）。</div>
+  <div class="sel"><label>コース<select id="courseSel"></select></label><label>天気<select id="wxSel"></select></label></div>
+  <div class="sub" id="courseDesc" style="min-height:2.6em;font-size:14px;opacity:.85"></div>
   <button class="big" id="startBtn">運転をはじめる</button>
   <div class="help">PC：↑/W アクセル　↓/S ブレーキ　R バック切替　←→/AD ハンドル　H クラクション　V 視点切替　Q/E・画面を左右になぞる で左右を見る<br>スマホ：画面のボタンで操作（D⇄R でバック）　｜　ナビの案内にしたがって走ろう</div>
 </div>
-<div id="over" class="screen"><h2 id="oTitle"></h2><p id="oText"></p><div class="row"><button class="big" id="retryBtn">もう一度</button><button class="big sec" id="menuBtn">天気を変える</button></div></div>
+<div id="over" class="screen"><h2 id="oTitle"></h2><p id="oText"></p><div class="row"><button class="big" id="retryBtn">もう一度</button><button class="big sec" id="menuBtn">コース・天気を変える</button></div></div>
 <div id="loading">街をつくっています…</div>
 
 <script type="importmap">
@@ -1754,7 +1756,15 @@ const ARROWS = {
 };
 
 // ================= navigation =================
-const ROUTE = [[0, 40], [0, -200], [300, -200], [300, -500], [1500, -500], [1500, -612]];
+// ===== コース =====
+const COURSES = {
+  park: { name: 'みなと展望公園コース（全行程）', desc: '住宅街の細い道 → 大通り → 高速の合流 → 海沿い → 展望公園の駐車場。約2.5km', start: [-1.1, 30, 0], route: [[0, 40], [0, -200], [300, -200], [300, -500], [1500, -500], [1500, -612]], dest: { x: 1500, z: -613, rx: 18, rz: 15, name: 'みなと展望公園', place: '駐車場' }, narrow: true },
+  school: { name: '住宅街 → みなと小学校', desc: '止まれだらけの細い道を抜けて、小学校の前まで。飛び出し注意。約0.6km', start: [-1.1, 30, 0], route: [[0, 40], [0, -200], [100, -200], [100, -290]], dest: { x: 98, z: -290, rx: 4.5, rz: 12, name: 'みなと小学校', place: '学校の前' }, narrow: true },
+  factory: { name: '大通り → 工場地帯', desc: '路上駐車・ロードバイク・バイクが多い大通りから、時差式信号を渡って工場へ。約1.0km', start: [-215, -201.9, Math.PI / 2], route: [[-230, -200], [300, -200], [300, -645]], dest: { x: 298, z: -645, rx: 4.5, rz: 12, name: '臨海工場', place: '工場の入口' } },
+  highway: { name: '高速の合流 → 海沿いドライブ', desc: '時差式信号で右折して加速車線から本線へ合流、海を見ながら展望公園へ。約1.7km', start: [298.1, -225, 0], route: [[300, -206], [300, -500], [1500, -500], [1500, -612]], dest: { x: 1500, z: -613, rx: 18, rz: 15, name: 'みなと展望公園', place: '駐車場' } },
+};
+let course = COURSES.park, selCourse = 'random', lastCourse = null;
+let ROUTE = course.route;
 const nav = { seg: 0, said: {}, big: '', small: '', arrow: 'straight', off: false };
 function updateNav() {
   let best = 1e9, bi = nav.seg, bal = 0;
@@ -1768,7 +1778,7 @@ function updateNav() {
   const along = clamp(((player.x - a[0]) * (b[0] - a[0]) + (player.z - a[1]) * (b[1] - a[1])) / L, 0, L);
   const distNext = L - along;
   nav.off = best > 22;
-  if (i === ROUTE.length - 2) { nav.arrow = 'goal'; nav.big = fmtD(Math.hypot(player.x - b[0], player.z - b[1])); nav.small = '目的地 駐車場'; voice('goal', distNext < 60, 'まもなく目的地です。駐車場に止めてください'); }
+  if (i === ROUTE.length - 2) { nav.arrow = 'goal'; nav.big = fmtD(Math.hypot(player.x - b[0], player.z - b[1])); nav.small = '目的地 ' + course.dest.place; voice('goal', distNext < 60, 'まもなく目的地です。駐車場に止めてください'); }
   else {
     const c = ROUTE[i + 2]; const d1 = [b[0] - a[0], b[1] - a[1]], d2 = [c[0] - b[0], c[1] - b[1]]; const cr = d1[0] * d2[1] - d1[1] * d2[0];
     const right = cr > 0; nav.arrow = distNext < 400 ? (right ? 'right' : 'left') : 'straight';
@@ -2305,13 +2315,22 @@ function clearDynamic() {
   for (const e of effects) dynGroup.remove(e.pts); effects.length = 0;
   for (const ch of [...dynGroup.children]) if (ch.geometry === G_pool) dynGroup.remove(ch);
 }
+let goalG = null;
+function placeGoal() {
+  if (!goalG) { goalG = new THREE.Group(); const pad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x29e07a, transparent: true, opacity: .28, depthWrite: false })); pad.rotation.x = -Math.PI / 2; pad.position.y = .12; goalG.add(pad); goalG.userData.pad = pad;
+    const t = textTex(['目的地'], { bg: '#1f9a55', size: 64, w: 256, h: 110 }); const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .7), std({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .25 })); sg.position.y = 2.6; goalG.add(sg); goalG.userData.sg = sg;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.3), M.signPole); pole.position.y = 1.15; goalG.add(pole); goalG.userData.pole = pole; scene.add(goalG); }
+  const d = course.dest, park = d.rx > 10; goalG.visible = !park; if (park) return;
+  goalG.position.set(d.x, 0, d.z); goalG.userData.pad.scale.set(d.rx * 2, d.rz * 2, 1); const sx = d.rx + .9; goalG.userData.sg.position.x = goalG.userData.pole.position.x = -sx * Math.sign(course.route.at(-1)[1] - course.route.at(-2)[1] || 1) * 0 + (course.route.at(-1)[0] === course.route.at(-2)[0] ? -sx : 0);
+}
 function startGame() {
   $('menu').style.display = 'none'; $('over').style.display = 'none'; $('loading').style.display = 'flex';
   setTimeout(async () => {
     if (!built) { await loadModels(); buildWorld(); }
     let wk = selWx === 'random' ? spickR(Object.keys(WX).filter(k => k !== lastWx)) : selWx; lastWx = wk;
     applyWeather(wk);
-    clearDynamic(); resetPlayer(); misses = 0; safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
+    const ck = selCourse === 'random' ? spickR(Object.keys(COURSES).filter(k => k !== lastCourse)) : selCourse; lastCourse = ck; course = COURSES[ck]; ROUTE = course.route;
+    clearDynamic(); resetPlayer(); [player.x, player.z, player.h] = course.start; placeGoal(); misses = 0; safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0; mergeSt = { wave: false, done: false, stopT: 0 };
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
     viewMode = 1; toggleView();
@@ -2320,11 +2339,11 @@ function startGame() {
     for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'flex'; $('info').style.display = 'block';
     $('touch').style.display = isTouch ? 'block' : 'none'; $('lookBtns').style.display = 'block'; lookState = 0;
     if (isTouch) { $('spd').style.bottom = 'auto'; $('spd').style.top = '86px'; $('spd').style.right = '12px'; $('spdNum').style.fontSize = '40px'; }
-    state = 'play'; showMsg('今日の天気：' + WXc.name, 3, '#ffffff');
+    state = 'play'; showMsg('コース：' + course.name.replace(/（.*）/, '') + '　天気：' + WXc.name, 3.5, '#ffffff');
     if (!AC) initAudio(); else AC.resume && AC.resume();
-    setTimeout(() => { speak('案内を開始します。みなと展望公園まで、およそ2.5キロです', 1.05); }, 300);
-    setTimeout(() => { say(WXc.snow ? '雪だね…滑るからゆっくり行こう' : WXc.rain ? '雨だね。見えにくいから気をつけて' : WXc.night ? '夜は見えにくいね。安全運転でお願いね' : WXc.dusk ? '夕方の海、楽しみだね！' : '今日は「みなと展望公園」までドライブだね！', 5, 'hello'); }, 2500);
-    setTimeout(() => say('この道せまいね…飛び出しに気をつけて', 4, 'narrow'), 9000);
+    setTimeout(() => { speak('案内を開始します。' + course.dest.name + 'まで、' + course.desc.match(/約[\d.]+km/)[0].replace('約', 'およそ').replace('km', 'キロ') + 'です', 1.05); }, 300);
+    setTimeout(() => { say(WXc.snow ? '雪だね…滑るからゆっくり行こう' : WXc.rain ? '雨だね。見えにくいから気をつけて' : WXc.night ? '夜は見えにくいね。安全運転でお願いね' : WXc.dusk ? '夕方の海、楽しみだね！' : '今日は「' + course.dest.name + '」までドライブだね！', 5, 'hello'); }, 2500);
+    if (course.narrow) setTimeout(() => say('この道せまいね…飛び出しに気をつけて', 4, 'narrow'), 9000);
     last = performance.now();
   }, 30);
 }
@@ -2335,14 +2354,16 @@ function endGame(win, reason) {
   $('oTitle').textContent = win ? '🎉 到着！' : '💥 ゲームオーバー';
   $('oTitle').style.color = win ? '#7dffb0' : '#ff6a5a';
   const vtxt = viol ? `違反：${Math.round(viol * 2) / 2} 回` : '違反：なし（すばらしい！）';
-  $('oText').innerHTML = win ? `みなと展望公園に無事到着しました。<br>タイム：${Math.floor(t / 60)}分${t % 60}秒　${vtxt}<br>${viol ? '次は違反ゼロをめざそう' : '助手席のミナ「運転じょうずだね！」'}` : `${reason}<br><small>天気：${WXc.name}　走行時間：${Math.floor(t / 60)}分${t % 60}秒</small>`;
+  $('oText').innerHTML = win ? `${course.dest.name}に無事到着しました。<br>タイム：${Math.floor(t / 60)}分${t % 60}秒　${vtxt}<br>${viol ? '次は違反ゼロをめざそう' : '助手席のミナ「運転じょうずだね！」'}` : `${reason}<br><small>天気：${WXc.name}　走行時間：${Math.floor(t / 60)}分${t % 60}秒</small>`;
   $('over').style.display = 'flex'; $('touch').style.display = 'none'; $('lookBtns').style.display = 'none'; bubble.style.display = 'none'; $('snack').style.display = 'none';
   if (win) speak('目的地に到着しました。おつかれさまでした');
 }
 // menu
 let selWx = 'random', lastWx = null;
 const wxList = [['day', '☀️ 晴れ（昼）'], ['evening', '🌇 夕方'], ['rain', '🌧 雨'], ['snow', '❄️ 雪'], ['night', '🌙 夜'], ['nightRain', '🌧🌙 雨の夜'], ['random', '🎲 ランダム']];
-for (const [k, label] of wxList) { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { selWx = k; [...$('wxBtns').children].forEach(x => x.classList.remove('sel')); b.classList.add('sel'); }; if (k === selWx) b.classList.add('sel'); $('wxBtns').appendChild(b); }
+{ const ws = $('wxSel'); for (const [k, label] of wxList) { const o = document.createElement('option'); o.value = k; o.textContent = label; if (k === selWx) o.selected = true; ws.appendChild(o); } ws.onchange = () => selWx = ws.value;
+  const cs = $('courseSel'); for (const [k, label] of [['random', '🎲 ランダム'], ...Object.entries(COURSES).map(([k, c]) => [k, c.name])]) { const o = document.createElement('option'); o.value = k; o.textContent = label; if (k === selCourse) o.selected = true; cs.appendChild(o); }
+  const upd = () => { selCourse = cs.value; $('courseDesc').textContent = selCourse === 'random' ? '4つのコースからランダムに選ばれます' : COURSES[selCourse].desc; }; cs.onchange = upd; upd(); }
 $('startBtn').onclick = () => { initAudioOnce(); startGame(); };
 $('retryBtn').onclick = () => { startGame(); };
 $('menuBtn').onclick = () => { $('over').style.display = 'none'; $('menu').style.display = 'flex'; state = 'menu'; for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'none'; };
@@ -2381,7 +2402,7 @@ function update(dt) {
     updatePlayer(dt); updateCars(dt); updatePeds(dt); updateEffects(dt);
     if (state === 'play') { runEvents(dt); checkCollisions(); checkRules(dt); updateNav(); updatePassenger(dt); nearCd -= dt;
       // arrival
-      if (Math.abs(player.x - 1500) < 18 && player.z < -598 && player.z > -628 && Math.abs(player.v) < .8 && !player.crashed) endGame(true);
+      if (Math.abs(player.x - course.dest.x) < course.dest.rx && Math.abs(player.z - course.dest.z) < course.dest.rz && Math.abs(player.v) < .8 && !player.crashed) endGame(true);
     }
     updateGlareAndLights(dt); updateParticles(dt); updateLightsVisual(); updateAudio();
     // sun follows player (shadows)

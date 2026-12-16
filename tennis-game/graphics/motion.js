@@ -59,7 +59,7 @@ function rallyMotion(p){
   const lead=key[0]==='f'?'sl':'sr';
   pose[lead]=Math.max(pose[lead]||0,(volley?.36:.235)*drive);
   const reach=serveEase(1-Math.abs(time)/(time<0?wind*.72:volley?.15:.14));
-  return {pose,drive,point,reach,volley,slice,time,backVolley,twoHands:key==='bs'};
+  return {pose,drive,point,reach,volley,slice,time,backVolley,oneHand:key==='bs1',twoHands:key==='bs'};
 }
 
 function airForehand(p){
@@ -70,15 +70,17 @@ function airForehand(p){
 function computePose(p){
   if (EDITOR && edPlay && p === human) return { pose: edPlayPose(), yaw: 0, ph: 0, mv: 0, sprint: 0, sideStep: false };
   if (EDITOR && edPose && p === human) return { pose: edPose, yaw: 0, ph: 0, mv: 0, sprint: 0, sideStep: false };
-  // 転んだあと：倒れた側の手を地面について上半身を起こし、しゃがんだ姿勢から立ち上がる
-  { const ft = p.fallT ?? 9;
-    if (ft > 0.7 && ft < FALL_T) {
-      const dir = p.lungeDir || 1, k = Math.max(0, Math.min(1, (ft - 1.35) / (FALL_T - 1.35))); // k：0=しゃがんで手をつく、1=立った
-      const hand = [0.32, 0.45, 0.08 + 0.9 * k], other = [0.25, 0.35, 0.9];
-      const pose = dir > 0 ? { h: hand, l: [-other[0], other[1], other[2]] } : { h: [other[0], other[1], other[2]], l: [-hand[0], hand[1], hand[2]] };
-      Object.assign(pose, { bend: 0.95 * (1 - k), cr: 0.34 * (1 - k) + 0.03, tw: 0 });
-      return { pose, yaw: 0, ph: 0, mv: 0, sprint: 0, sideStep: false };
-    } }
+  if(p.fallT<FALL_T){
+    const t=p.fallT, right=(p.lungeDir||1)*(p.lefty?-1:1)>0;
+    const reach={h:[.64,.37,1.06],l:[-.53,.36,1.04],cr:.17,bend:.38};
+    const brace={h:right?[.51,.34,.44]:[.47,.52,.94],
+      l:right?[-.43,.41,.9]:[-.51,.34,.44],bend:.8,cr:.27,sl:.13,sr:-.1};
+    const tuck={...brace,cr:.32,bend:.91,sl:.2,sr:-.15};
+    const pose=t<.18?lerpPose(READY,reach,t/.18):
+      t<.5?lerpPose(reach,brace,(t-.18)/.32):
+      t<1.14?lerpPose(brace,tuck,(t-.5)/.64):lerpPose(tuck,READY,(t-1.14)/(FALL_T-1.14));
+    return {pose,yaw:0,ph:0,mv:0,sprint:0,sideStep:false};
+  }
   const ph = p.walk || 0, mv = p.mv || 0;
   // 走る向きに体を向ける。速く遠くへ走るほど、はっきりその方向を向く（後ろへ下がるときは横向きで）
   const sgn = sideSign(p.team), latV = (p.vxs || 0) * sgn, fwdV = -(p.vys || 0) * sgn, spd = Math.hypot(latV, fwdV);
@@ -272,28 +274,48 @@ function updateRig(R){
   const bob = -landK + (gait?rebound-gait.down:Math.abs(Math.sin(ph)) * 0.04 * mv) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
   const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
-  const lt = p.lungeT ?? 9, lean = lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
+  const lt = p.lungeT ?? 9, lean = !(p.fallT<FALL_T) && lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
   const bendV = pose.bend || 0;
   const LEG = 0.12; // 脚を長くした分だけ上半身を持ち上げる
   // 転んだとき：体ごと横に倒れて、しばらくして起き上がる
-  const ft = p.fallT ?? 9, fallK = ft < FALL_T ? (ft < 0.3 ? ft / 0.3 : ft < 0.9 ? 1 : Math.max(0, 1 - (ft - 0.9) / 0.45)) : 0, fallDir = p.lungeDir || 1;
+  const ft = p.fallT ?? 9, fallK = serveEase(ft/.47)*(1-serveEase((ft-.72)/.68)), fallDir = p.lungeDir || 1;
   // 前足への荷重と着地。両足が浮く前に腰から回り、肩が遅れて返る。
   const drive=svTime===null?(cp.rally?.drive||0):serveEase((svTime+.31)/.43)*(1-serveEase((svTime-.26)/.6));
   const shoulderLift=svTime===null?0:serveEase(tossT/.45)*(-.085+.218*serveEase((svTime+.24)/.24))*(1-serveEase(svTime/.24));
   // Transfer weight toward wide backhands without moving the planted shoes.
-  const widePoint=cp.rally?.backVolley||cp.rally?.twoHands?cp.rally.point:null;
+  const widePoint=cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.point:null;
   let stepX=0,stepZ=0;
   if(widePoint){
     const dx=widePoint.x-p.x,dz=widePoint.z-p.y,d=Math.hypot(dx,dz);
     const load=drive*Math.min(.29,Math.max(0,d-(cp.rally.twoHands?.39+.62*hsc:.46+.61*hsc)))/Math.max(.01,d);
     stepX=dx*load;stepZ=dz*load;
   }
+  // Right-handed one-hander: step across to the left, then pivot over that shoe.
+  const one=cp.rally?.oneHand;
+  const across=p.prepType==='bs1'&&st0>.8?serveEase(((p.prep||0)-.18)/.68):0;
+  const phase=one?cp.rally.time:0;
+  let plant=ft<FALL_T||serviceFeet?0:one?
+    Math.max(across,serveEase((phase+.18)/.14))*(1-serveEase((phase-.23)/.37)):across;
+  if(!plant)R.backAnchor=null;
+  if(plant){
+    const target=new V3(p.x-sg*hand*.23*hsc,.05*hsc,p.y+fz*.43*hsc);
+    if(!R.backAnchor||plant<.99&&phase<=0)R.backAnchor=target;
+    // Give the foot back to the running cycle if the player moves out of reach.
+    plant*=1-serveEase((R.backAnchor.distanceTo(target)-.24*hsc)/(.35*hsc));
+    stepX-=sg*hand*.14*hsc*plant;
+    stepZ+=fz*.09*hsc*plant;
+  }
   const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG; a += sway * hand * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
     const weight=noBob?0:THREE.MathUtils.smoothstep(u,0,1.25);
     return new V3(p.x+stepX*weight+rx*a2*hsc+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+stepZ*weight+fz*(f2+.16*drive)*hsc+(shift?shift*gait.dz:0)); };
-  const getUp = ft > 0.9 && ft < FALL_T ? Math.sin(0.85 * 1.3) - Math.sin(fallK * 0.85 * 1.3) : 0; // 起き上がる間に、足を手をついた側へ寄せる
-  const W = !fallK && !getUp ? W0 : (a, f, u, noBob) => { const v = W0(a, f, u, noBob), h = v.y; const k = fallK * 0.85; // 足元を軸に倒す
-    v.x += rx * fallDir * (h * Math.sin(k * 1.3) + 1.05 * getUp); v.y = h * Math.cos(k * 1.3) + 0.08 * k; return v; };
+  // Match the position that simulation.js commits at the end of the fall.
+  const getUp=ft>.72&&ft<FALL_T?Math.sin(1.105)-Math.sin(fallK*1.105):0;
+  const W = !fallK && !getUp ? W0 : (a,f,u,noBob)=>{
+    const v=W0(a,f,u,noBob), angle=1.105*fallK;
+    v.x+=rx*fallDir*(v.y*Math.sin(angle)+1.05*getUp);
+    if(!noBob)v.y=v.y*Math.cos(angle)+.068*fallK;
+    return v;
+  };
   const heading = (T) => { const a2 = Math.cos(T + yaw), f2 = -Math.sin(T + yaw); return Math.atan2(-(fz * f2), rx * a2); }; // ローカル右軸の向き
   const headY = hand * (pose.hy || 0), headP = pose.hp || 0; // 顔の向き（首から上だけ回す）
   const twist = hand * (pose.tw || 0), twc = Math.cos(twist), tws = Math.sin(pose.tw || 0); // tws は W() の中で左右反転されるので、利き手を掛けない値を使う
@@ -356,6 +378,10 @@ function updateRig(R){
     const span=sa*(.94-.07*raise);
     const s = [span*twc, -span*tws+.024*raise, 1.17+.055*raise+(i===0?1:-1)*shoulderLift];
     const S0 = W(...s), Ht = W(...hand); if (!cp.rally && svTime===null && i === 0 && R.hitOff && R.hitW > 0) Ht.addScaledVector(R.hitOff, R.hitW); // 打った瞬間はラケット面がボールに来るよう手を寄せる
+    if(ft<FALL_T&&(i===0?1:-1)*(p.lefty?-1:1)===fallDir){
+      const brace=serveEase((ft-.16)/.32)*(1-serveEase((ft-1.02)/.37));
+      Ht.lerp(new V3(p.x+rx*fallDir*1.12*hsc,.085*hsc,p.y+fz*.37*hsc),brace);
+    }
     if(upperGrip)Ht.lerp(upperGrip,bsWeight);
     if(cp.rally?.reach && (i===0||pose.l==='grip'&&!bsWeight)){
       const {point,reach,volley,slice,time}=cp.rally;
@@ -386,7 +412,7 @@ function updateRig(R){
     { // 体の反対側へ手を伸ばすときは、胸の前を通す（腕が背中に回らないように）
       const C0 = W(0, 0, 1.0), fW = W(tws, twc, 1.0).sub(C0).normalize(), rW = W(twc, -tws, 1.0).sub(C0).normalize();
       const rel = H.clone().sub(C0), cross = Math.max(0, -rel.dot(rW) * Math.sign(sa)), minF = 0.2 + 0.35 * cross, f0 = rel.dot(fW);
-      if (i === 0 && f0 < minF) { H.addScaledVector(fW, (minF - f0) * .5*(1-backswing)*(svTime===null?1:serveEase(Math.abs(svTime)/.09))); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), maxD); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
+      if (i === 0 && ft>=FALL_T && f0 < minF) { H.addScaledVector(fW, (minF - f0) * .5*(1-backswing)*(svTime===null?1:serveEase(Math.abs(svTime)/.09))); /* 元の位置との中間くらい */ dir.subVectors(H, S0); d = Math.min(dir.length(), maxD); dir.normalize(); H = S0.clone().addScaledVector(dir, d); } }
     const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
     // 肘の向き：ふだんは外・後ろ・下。サーブ／スマッシュの右腕は肘を高く上げて曲げる（外・上）
     const eu = i === 0 ? (pose.eu || 0) : 0;
@@ -426,6 +452,12 @@ function updateRig(R){
     if (pose.wf) { // 手首の上下：親指以外の指が曲がる向き（手のひら側⇔手の甲側）に、手とラケットをいっしょに曲げる
       const fax = new V3().crossVectors(f0, gz); if (fax.lengthSq() > 1e-6) { fax.normalize(); const qf = new THREE.Quaternion().setFromAxisAngle(fax, -pose.wf);
         yAx.applyQuaternion(qf); gy.applyQuaternion(qf); gz.applyQuaternion(qf); xAx.applyQuaternion(qf); zAx.applyQuaternion(qf); } }
+    if(ft<FALL_T){
+      const out=new V3(sg*.88,.23,fz*.46).normalize();
+      const amount=serveEase(ft/.32)*(1-serveEase((ft-1.08)/.55));
+      const turn=new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(yAx,out),amount);
+      for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(turn);
+    }
     if(bsWeight){
       const turn=new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(yAx,shaft),bsWeight);
       for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(turn);
@@ -482,7 +514,7 @@ function updateRig(R){
       }
     }
     // Aim from the actual grip, including the offset of the fingers from the wrist.
-    const strokeTime=cp.rally?.backVolley||cp.rally?.twoHands?cp.rally.time:null;
+    const strokeTime=cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.time:null;
     const alignTime=strokeTime??svTime;
     if(alignTime!==null && Math.abs(alignTime)<.065){
       const point=strokeTime!==null?cp.rally.point:tossing&&ball?tennisView.serveImpact(ball):p.hitPt;
@@ -569,6 +601,13 @@ function updateRig(R){
     let toe=heading(0)-side*(.09+.22*idle+.085*cp.sideStep);
     if(gait)toe=placeStep(gait,i,foot,toe,hsc,side,p);
     else if(R.gait)R.gait.feet[i]={point:foot.clone(),toe};
+    if(plant&&i===0)foot.lerp(new V3(p.x+sg*hand*.06*hsc,.05*hsc,p.y-fz*.24*hsc),plant);
+    if(plant&&i===1){
+      foot.lerp(R.backAnchor,plant);
+      foot.y+=.073*hsc*Math.sin(Math.PI*plant);
+      const angle=(sg===1?0:Math.PI)+hand*.68;
+      toe+=plant*Math.atan2(Math.sin(angle-toe),Math.cos(angle-toe));
+    }
     const sole=.03+Math.max(0,foot.y-.05*hsc);
     const ankle=foot.clone();ankle.y=sole+.091*R.kW;
 

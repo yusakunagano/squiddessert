@@ -1422,7 +1422,7 @@ function mergeEvents(dt) {
   if (!mergeSt.done && player.x > MG.xSep && player.x < MG.xEnd + 30 && player.z > -507.6 && player.z < -501) { mergeSt.done = true; say(player.x < MG.xDash ? '合流できたね。上手！' : 'ぎりぎり合流…ちょっとこわかった', 2.8, null, 1); }
 }
 function runEvents(dt) {
-  parkedEvents(dt); mergeEvents(dt);
+  updHorn(dt); parkedEvents(dt); mergeEvents(dt);
   const px = player.x, pz = player.z;
   for (const e of EVENTS) {
     if (e.done) continue;
@@ -1761,6 +1761,7 @@ const COURSES = {
   park: { name: 'みなと展望公園コース（全行程）', desc: '住宅街の細い道 → 大通り → 高速の合流 → 海沿い → 展望公園の駐車場。約2.5km', start: [-1.1, 30, 0], route: [[0, 40], [0, -200], [300, -200], [300, -500], [1500, -500], [1500, -612]], dest: { x: 1500, z: -613, rx: 18, rz: 15, name: 'みなと展望公園', place: '駐車場' }, narrow: true },
   school: { name: '住宅街 → みなと小学校', desc: '止まれだらけの細い道を抜けて、小学校の前まで。飛び出し注意。約0.6km', start: [-1.1, 30, 0], route: [[0, 40], [0, -200], [100, -200], [100, -290]], dest: { x: 98, z: -290, rx: 4.5, rz: 12, name: 'みなと小学校', place: '学校の前' }, narrow: true },
   factory: { name: '大通り → 工場地帯', desc: '路上駐車・ロードバイク・バイクが多い大通りから、時差式信号を渡って工場へ。約1.0km', start: [-215, -201.9, Math.PI / 2], route: [[-230, -200], [300, -200], [300, -645]], dest: { x: 298, z: -645, rx: 4.5, rz: 12, name: '臨海工場', place: '工場の入口' } },
+  night: { name: '🌙 夜景ドライブ（夜限定）', desc: '夜の大通りから高速に合流し、ライトアップされた工場夜景と港を見ながら展望公園へ。対向車のまぶしさ・暗がりの歩行者に注意。約2.2km', start: [-215, -201.9, Math.PI / 2], route: [[-230, -200], [300, -200], [300, -500], [1500, -500], [1500, -612]], dest: { x: 1500, z: -613, rx: 18, rz: 15, name: 'みなと展望公園', place: '駐車場' }, wx: ['night', 'night', 'nightRain'] },
   highway: { name: '高速の合流 → 海沿いドライブ', desc: '時差式信号で右折して加速車線から本線へ合流、海を見ながら展望公園へ。約1.7km', start: [298.1, -225, 0], route: [[300, -206], [300, -500], [1500, -500], [1500, -612]], dest: { x: 1500, z: -613, rx: 18, rz: 15, name: 'みなと展望公園', place: '駐車場' } },
 };
 let course = COURSES.park, selCourse = 'random', lastCourse = null;
@@ -1864,6 +1865,12 @@ function updateAudio() {
 }
 function sfxNoise(dur, vol, freq = 1000) { if (!AC) return; try { const s = AC.createBufferSource(); s.buffer = AC.noiseBuf; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = AC.createGain(); g.gain.setValueAtTime(vol, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + dur); s.connect(f); f.connect(g); g.connect(AC.destination); s.start(); s.stop(AC.currentTime + dur); } catch (e) { } }
 function horn(on) { if (!AC) return; try { if (on && !horn.o) { const g = AC.createGain(); g.gain.value = .08; const a = AC.createOscillator(), b = AC.createOscillator(); a.type = b.type = 'square'; a.frequency.value = 415; b.frequency.value = 494; a.connect(g); b.connect(g); g.connect(AC.destination); a.start(); b.start(); horn.o = [a, b, g]; } else if (!on && horn.o) { horn.o[0].stop(); horn.o[1].stop(); horn.o = null; } } catch (e) { } }
+// 後ろの車がクラクションを鳴らすのは「青なのに3秒以上止まっている」ときだけ (赤信号・一時停止・渋滞待ちでは鳴らさない)
+let greenStillT = 0;
+function playerLight() { for (const s of stopLines) { if (s.type !== 'light') continue; const rx = player.x - s.x, rz = player.z - s.z, along = rx * s.dx + rz * s.dz, lat = Math.abs(rx * s.dz - rz * s.dx); if (lat < s.half + 1 && along > -30 && along < 4) return lightState(s.L, s.axis, s.dz, s.dx); } return null; }
+function hornOk() { return greenStillT > 3; }
+function updHorn(dt) { const L = playerLight(); const blockedAhead = cars.some(c => !c.waiting && Math.hypot(c.x - player.x, c.z - player.z) < 9 && ((c.x - player.x) * fwdOf(player.h).x + (c.z - player.z) * fwdOf(player.h).z) > 0);
+  greenStillT = Math.abs(player.v) < .3 && L === 'G' && !blockedAhead ? greenStillT + dt : 0; }
 function carHorn() { if (!AC) return; try { const g = AC.createGain(); g.gain.value = .05; const a = AC.createOscillator(); a.type = 'square'; a.frequency.value = 370; a.connect(g); g.connect(AC.destination); a.start(); a.stop(AC.currentTime + .5); } catch (e) { } }
 
 // ================= input =================
@@ -2015,7 +2022,7 @@ function updateCars(dt) {
         if (o.ent === c) continue; const dx = o.x - c.x, dz = o.z - c.z; const al = dx * fx + dz * fz; if (al <= 0 || al > look + c.hl + 3) continue;
         const la = dx * rx + dz * rz; if (Math.abs(la) > c.hw + o.r * .8 + .2) continue;
         const gap = al - c.hl - (o.len || o.r); target = Math.min(target, Math.max(0, (gap - 2.5) * .6));
-        if (o.ent === player && gap < 12 && c.v < 1 && Math.random() < dt * .3) carHorn();
+        if (o.ent === player && gap < 12 && c.v < 1 && hornOk() && Math.random() < dt * .35) { carHorn(); if (!c.honked) { c.honked = true; say('後ろの車に鳴らされちゃった…青だよ、進もう', 2.5, null, 3); } }
       }
     }
     // 合流: 加速車線のプレイヤーに対して ゆずる / 車線変更してあける / ゆずらない
@@ -2327,9 +2334,9 @@ function startGame() {
   $('menu').style.display = 'none'; $('over').style.display = 'none'; $('loading').style.display = 'flex';
   setTimeout(async () => {
     if (!built) { await loadModels(); buildWorld(); }
-    let wk = selWx === 'random' ? spickR(Object.keys(WX).filter(k => k !== lastWx)) : selWx; lastWx = wk;
-    applyWeather(wk);
+    
     const ck = selCourse === 'random' ? spickR(Object.keys(COURSES).filter(k => k !== lastCourse)) : selCourse; lastCourse = ck; course = COURSES[ck]; ROUTE = course.route;
+    let wk = course.wx ? spickR(course.wx) : selWx === 'random' ? spickR(Object.keys(WX).filter(k => k !== lastWx)) : selWx; lastWx = wk; applyWeather(wk);
     clearDynamic(); resetPlayer(); [player.x, player.z, player.h] = course.start; placeGoal(); misses = 0; safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0; mergeSt = { wave: false, done: false, stopT: 0 };
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
@@ -2363,7 +2370,7 @@ let selWx = 'random', lastWx = null;
 const wxList = [['day', '☀️ 晴れ（昼）'], ['evening', '🌇 夕方'], ['rain', '🌧 雨'], ['snow', '❄️ 雪'], ['night', '🌙 夜'], ['nightRain', '🌧🌙 雨の夜'], ['random', '🎲 ランダム']];
 { const ws = $('wxSel'); for (const [k, label] of wxList) { const o = document.createElement('option'); o.value = k; o.textContent = label; if (k === selWx) o.selected = true; ws.appendChild(o); } ws.onchange = () => selWx = ws.value;
   const cs = $('courseSel'); for (const [k, label] of [['random', '🎲 ランダム'], ...Object.entries(COURSES).map(([k, c]) => [k, c.name])]) { const o = document.createElement('option'); o.value = k; o.textContent = label; if (k === selCourse) o.selected = true; cs.appendChild(o); }
-  const upd = () => { selCourse = cs.value; $('courseDesc').textContent = selCourse === 'random' ? '4つのコースからランダムに選ばれます' : COURSES[selCourse].desc; }; cs.onchange = upd; upd(); }
+  const upd = () => { selCourse = cs.value; $('courseDesc').textContent = selCourse === 'random' ? Object.keys(COURSES).length + 'つのコースからランダムに選ばれます' : COURSES[selCourse].desc; }; cs.onchange = upd; upd(); }
 $('startBtn').onclick = () => { initAudioOnce(); startGame(); };
 $('retryBtn').onclick = () => { startGame(); };
 $('menuBtn').onclick = () => { $('over').style.display = 'none'; $('menu').style.display = 'flex'; state = 'menu'; for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'none'; };
@@ -2419,7 +2426,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
+window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

@@ -62,6 +62,11 @@ function rallyMotion(p){
   return {pose,drive,point,reach,volley,slice,time,backVolley,twoHands:key==='bs'};
 }
 
+function airForehand(p){
+  return p.jumpT<1 && (p.shot==='jk'&&p.st<.85 ||
+    p.akPlanned&&p.akSide==='f' || VIEWER&&vw.act==='jk');
+}
+
 function computePose(p){
   if (EDITOR && edPlay && p === human) return { pose: edPlayPose(), yaw: 0, ph: 0, mv: 0, sprint: 0, sideStep: false };
   if (EDITOR && edPose && p === human) return { pose: edPose, yaw: 0, ph: 0, mv: 0, sprint: 0, sideStep: false };
@@ -98,7 +103,17 @@ function computePose(p){
   if(rally){
     return {pose:rally.pose,yaw:yaw*(1-rally.drive),ph,mv,sprint,sideStep,hustle,rally};
   }
-  if(serveTime!==null){
+  if(airForehand(p)&&p.prepType==='fs'&&p.st>.5&&p.jumpT<.65){
+    const q=POSES.jk;
+    const load=lerpPose(q.back1,q.back2,p.jumpT/.24);
+    pose=lerpPose(prepPose(p),load,p.jumpT/.13);
+    pose=lerpPose(pose,q.hit,(p.jumpT-.26)/.16);
+    yaw*=1-serveEase(p.jumpT/.14);
+  }else if(p.shot==='jk'&&st<.5){
+    const q=POSES.jk;
+    pose=st<.17?lerpPose(q.hit,q.mid,st/.17,true):lerpPose(q.mid,q.fol,(st-.17)/.21);
+    yaw*=serveEase((st-.33)/.17);
+  }else if(serveTime!==null){
     yaw=handY*(.9*(1-serveEase((serveTime+.25)/.28))-.34* Math.sin(Math.PI*Math.min(1,Math.max(0,serveTime/.72))));
     pose=serveMotion(serveTime);
   } else if (!tracked && st < D && POSES[p.shot]) {
@@ -107,6 +122,9 @@ function computePose(p){
     if (cpt) { P0 = { hit: P0.hit, mid: lerpPose(P0.hit, P0.mid, 0.55), fol: lerpPose(P0.hit, P0.fol, 0.45) }; from = lerpPose(P0.hit, from, 0.65); } // リターン：小さく引いて短く振り抜く
     const a1 = isStroke ? 0.09 : svSw ? 0.1 : 0.12, a2 = isStroke ? 0.36 : svSw ? 0.32 : 0.45, a3 = isStroke ? 0.8 : svSw ? 0.72 : 1; // サーブは最後まで振り切って、フィニッシュで止める // ストロークは振り切った形でひと呼吸止める
     pose = k < a1 ? lerpPose(from, P0.hit, k / a1, true) : k < a2 ? lerpPose(P0.hit, P0.mid, (k - a1) / (a2 - a1), true) : lerpPose(P0.mid, P0.fol, 1 - Math.pow(1 - Math.min(1, (k - a2) / (a3 - a2)), 2), true); // 区切りで止まらず、最後だけゆっくり止まる
+  } else if(p.shot==='jk'&&st<.85){
+    const reset={h:[.04,.65,.91],l:[-.29,.4,1.04],tw:-.26,bend:.17,cr:.09,wr:-.78};
+    pose=st<.68?lerpPose(POSES.jk.fol,reset,(st-.5)/.18):lerpPose(reset,READY,(st-.68)/.17);
   } else if (!tracked && !p.serveSwing && st < D + BACK && POSES[p.shot]) {
     pose = lerpPose(cpt ? lerpPose(POSES[p.shot].hit, POSES[p.shot].fol, 0.45) : POSES[p.shot].fol, READY, (st - D) / BACK);
   } else if (state === 'serve' && p === servingPlayer() && !tossing) {
@@ -241,7 +259,8 @@ function updateRig(R){
   const crouch = 0.035 * idle;
   // エアKのジャンプ：空中では脚をピンと伸ばし、着地でひざを深く曲げて衝撃を受ける
   const jt0 = p.jumpT ?? 9, bigJump = (p.jumpAmp ?? 0.5) >= 0.45;
-  const airStraight = bigJump && jt0 > 0.05 && jt0 < 0.63;
+  const airK=airForehand(p);
+  const airStraight = !airK && bigJump && jt0 > 0.05 && jt0 < 0.63;
   const landK = bigJump && jt0 >= 0.63 && jt0 < 1.0 ? Math.sin(Math.PI * (jt0 - 0.63) / 0.37) * 0.3 : 0;
   const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = Math.sin(swayT) * 0.14 * idle * rK + Math.sin(gtime * 5.2 + p.team * 1.7) * 0.07 * idle * (p.ftK || 0); // レシーブの構え：左右にゆっくり体重を移す
   const gait=courtSteps(R,!serviceFeet && !EDITOR && state==='rally' && jt0>.71 &&
@@ -528,6 +547,13 @@ function updateRig(R){
     const lstep = lean && Math.sign(la) === Math.sign(lean) ? Math.abs(lean) * 0.45 : 0; // 傾けた側の足を大きく踏み出す
     // サーブの構え：前足（左）をネット側に、後ろ足（右）を左後ろに置く
     const foot = W(la * wide + Math.sign(la) * lstep, ff + lstep * 0.3, 0.05 + fu, true);
+    if(airK){
+      // Bring the lead knee through, trail the opposite heel, then land in sequence.
+      const lead=i===0;
+      const lift=serveEase(jt0/.23)*(1-serveEase((jt0-(lead?.39:.51))/(lead?.30:.34)));
+      const stride=lead?.26:-.57;
+      foot.lerp(W(la*1.35,stride,lead?.36:.29,true),lift);
+    }
     if(serviceFeet){
       // Hold the platform stance in court space, then transfer weight onto the front foot.
       const t=svTime??-.5, release=serveEase((t+.12)/.24);
@@ -660,11 +686,13 @@ const POSES = {
   // サーブ／スマッシュ：トロフィーポーズ → ラケットを背中に落とす → 伸び上がって打つ → 右足を後ろに蹴り上げ、体の左下へ振り抜く
   // エアK：跳び上がり、肩の高さで叩き、空中で脚を入れ替える（シザーズ）
   // フォアのエアK：左足で踏み切り左足で着地（右足は後ろに上げる）
-  jk: { back1: { tw: 1.3, h: [0.6, -0.55, 1.6], l: [0.0, 0.55, 1.5], cr: 0.1, kr: 0.25 },
-        back2: { tw: 1.4, h: [0.68, -0.6, 1.25], l: [0.05, 0.5, 1.45], cr: 0.08, kr: 0.35, sr: -0.2 },
-        hit:   { tw: 0.0, h: [0.5, 0.45, 1.45], l: [-0.4, 0.2, 1.3], sl: 0.05, sr: -0.35, kr: 0.5 },
-        mid:   { tw: -0.7, h: [0.0, 0.5, 1.75], l: [-0.4, 0.0, 1.2], sl: 0.25, sr: 0.0, kr: 0.15 },
-        fol:   { tw: -1.15, h: [-0.3, 0.1, 1.7], l: [-0.15, 0.3, 1.4], sl: 0.1, sr: -0.1, kr: 0.25 } },
+  jk: {
+    back1:{tw:1.08,h:[.61,-.31,1.12],l:[-.12,.54,1.27],cr:.11,bend:.22},
+    back2:{tw:.91,h:[.67,-.18,1.04],l:[-.18,.58,1.38],cr:.045,bend:.13,wr:.61},
+    hit:{tw:.04,h:[.62,.51,1.41],l:[-.46,.33,1.19],eu:.32,wr:.85},
+    mid:{tw:-.83,h:[-.18,.53,1.41],l:[-.39,.15,1.03],eu:.54,wr:-1.13},
+    fol:{tw:-1.04,h:[-.34,.26,1.29],l:[-.22,.32,.97],eu:.63,wr:-1.32,bend:.23,sl:.25,sr:-.21}
+  },
   // バックのエアK（両手）：右足で踏み切り右足で着地（左足は後ろに上げる）
   bjk: { back1: { tw: -1.5, h: [-0.55, -0.5, 1.6], l: 'grip', cr: 0.1, kl: 0.25 },
         back2: { tw: -1.6, h: [-0.66, -0.6, 1.25], l: 'grip', cr: 0.08, kl: 0.35, sl: -0.2 },
@@ -705,8 +733,8 @@ const POSES = {
         hit:   { tw: -0.2, h: [0.0, 0.5, 1.12], l: [-0.35, 0.3, 1.25], cr: 0.16, eu: 0.5 },
         mid:   { tw: -0.15, h: [0.05, 0.55, 1.1], l: [-0.35, 0.28, 1.22], cr: 0.15, eu: 0.45 },
         fol:   { tw: -0.1, h: [0.08, 0.58, 1.08], l: [-0.35, 0.25, 1.2], cr: 0.14, eu: 0.4 } },
-  sm: { back1: {"h":[-1,-1,0.2],"l":[1,0.95,2.15],"tw":1.1,"bend":0.57,"cr":0.07,"eu":1},
-        back2: { eu: 1, tw: 0.9, h: [0.22, -0.15, 1.5], l: [-0.1, 0.3, 1.95], cr: 0.1 },
+  sm: { back1: {tw:.52,h:[.56,.22,1.25],l:[-.26,.48,1.54],cr:.12,eu:.53},
+        back2: {tw:.68,h:[.49,-.06,1.58],l:[-.2,.4,1.86],cr:.1,eu:.86},
         hit:   {"h":[0.2,0.3,2.3],"l":[-0.12,0.25,1.15],"tw":0.26,"bend":-0.04,"cr":-0.03,"sr":-0.27,"kl":0,"kr":0.14,"eu":0.6}, // 打点：腕を伸ばしきり、左手は胸にたたむ
         mid:   {"h":[0,0.6,1.01],"l":[-0.35,0.1,1],"tw":-0.75,"bend":0.25,"cr":0.05,"sl":0.3,"sr":-0.35,"kr":0.32,"eu":0.55,"wr":-1.84,"er":0.16,"wf":0.52},
         fol:   {"h":[-0.11,0.48,1.38],"l":[-0.67,0.12,1],"yw":0.2,"tw":-0.42,"bend":0.3,"cr":0.1,"sl":0.33,"sr":-0.24,"kl":0.1,"kr":0.17,"eu":0.38,"hy":0.06} },

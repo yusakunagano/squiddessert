@@ -118,10 +118,10 @@ function computePose(p){
     pose = prepPose(p);
     if (isServe && lastHitter && lastHitter !== p && p.prepType[1] === 's' && !(p.isHuman && p.inp && (p.inp.power || p.inp.lob || p.inp.drop || p.inp.slice))) pose = lerpPose(READY, pose, 0.6); // リターンはテイクバックも小さく
   } else if (mv > 0.35) {
-    // 走るとき：腕は大きく振らず、ラケットを軽く引いた（テイクバックした）まま走る
+    // ラケットを軽く引く。横走りの逆腕は足の接地に合わせて後で調整する。
     if (sideStep && netPos) { pose = READY_NET; return { pose, yaw, ph, mv, sprint, sideStep }; }
     const a = Math.sin(ph) * mv;
-    // 右へ動くときはフォア側（右手だけで引き、左手は斜め前）、左へ動くときはバック側（両手で引く）
+    // 移動方向と利き手から構えを選ぶ。
     const side0 = Math.abs(latV) > 0.4 ? (latV * (p.lefty ? -1 : 1) > 0 ? 'fs' : 'bs') : (state === 'rally' && p.prepType && POSES[p.prepType] && p.prepType[1] === 's' ? p.prepType : 'fs');
     const side = shotKey(p, side0);
     const base = lerpPose(READY, POSES[side].back1, .28);
@@ -308,6 +308,21 @@ function updateRig(R){
     R.band.scale.set(.99,1.1,1);
   }
   // 腕
+  // Pump the free arm opposite its leg, reaching back as that foot lands.
+  // Keep shuffles, two-handed grips and the swing itself independent.
+  const running=gait&&!cp.sideStep&&!cp.rally&&state==='rally'&&st0>.85&&pose.l!=='grip';
+  const lateral=running?serveEase((Math.abs(gait.vx)-1.4)/1.45)*
+    serveEase(Math.abs(gait.vx)/Math.max(.01,gait.speed)*3-1.8)*
+    (1-serveEase((p.prep||0)/.4))*(1-.65*gait.load):0;
+  const pump=gait?(gait.swing.i===0?1:-1)*Math.cos(Math.PI*gait.swing.u):0;
+  const armDt=Math.min(.05,frameDt*(VIEWER?(vw.speed??1):1));
+  R.runBlend=running?(R.runBlend||0)+(lateral-(R.runBlend||0))*(1-Math.exp(-24*armDt)):0;
+  R.armPhase=(R.armPhase||0)+(pump-(R.armPhase||0))*(1-Math.exp(-35*armDt));
+  if(R.runBlend>.001){
+    const swing=R.armPhase;
+    const wrist=[-.34,.07+.42*swing,.73+.17*swing+.12*swing*swing];
+    pose.l=lerp3(pose.l,wrist,R.runBlend);
+  }
   const lh = pose.l === 'grip' ? [pose.h[0] - 0.02, pose.h[1] - 0.04, pose.h[2] - 0.1] : pose.l;
   // 肩→肘→手首を2本の骨として解く（IK）。肘は外側・下・後ろ寄りに自然に曲がる
   const L1 = .365 * hsc, L2 = .325 * hsc;
@@ -353,6 +368,7 @@ function updateRig(R){
     // 肘の向き：ふだんは外・後ろ・下。サーブ／スマッシュの右腕は肘を高く上げて曲げる（外・上）
     const eu = i === 0 ? (pose.eu || 0) : 0;
     const pole = new V3().subVectors(W(sa * (2.2 - 0.6 * eu), -0.35 + 0.1 * eu, 0.2 + 2.6 * eu), W(0, 0, 1.25));
+    if(i===1&&R.runBlend>.001) pole.lerp(W(-.39,-.87,.74).sub(S0),R.runBlend);
     pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0); pole.normalize();
     const E = S0.clone().addScaledVector(dir, a).addScaledVector(pole, hh);
     R.shoulders[i].position.copy(S0); R.shoulders[i].scale.set(0.062 * R.kW, 0.05 * R.kW, 0.058 * R.kW); setLimb(R.traps[i], W(sa * 0.25 * twc, -sa * 0.25 * tws, 1.27), W(sa * 0.85 * twc, -sa * 0.85 * tws, 1.185)); R.elbows[i].position.copy(E); R.hands[i].position.copy(H);

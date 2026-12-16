@@ -303,7 +303,7 @@ function updateRig(R){
   const ft = p.fallT ?? 9, fallK = serveEase(ft/.47)*(1-serveEase((ft-.72)/.68)), fallDir = p.lungeDir || 1;
   // 前足への荷重と着地。両足が浮く前に腰から回り、肩が遅れて返る。
   const drive=svTime===null?(cp.rally?.drive||0):serveEase((svTime+.31)/.43)*(1-serveEase((svTime-.26)/.6));
-  const shoulderLift=svTime===null?0:serveEase(tossT/.45)*(-.085+.218*serveEase((svTime+.24)/.24))*(1-serveEase(svTime/.24));
+  const shoulderLift=svTime===null?0:serveEase(tossT/.45)*(-.085+.218*serveEase((svTime+.24)/.24)-.03*(1-serveEase((svTime+.38)/.2)))*(1-serveEase(svTime/.24));
   // Transfer weight toward wide backhands without moving the planted shoes.
   const widePoint=cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.point:null;
   let stepX=0,stepZ=0;
@@ -515,7 +515,7 @@ function updateRig(R){
     if(svTime!==null && svTime<.42){
       const t=svTime, blend=(t>=0?1:serveEase(tossT/.4))*(1-serveEase((t-.17)/.25));
       // 打点を通過する瞬間にもヘッドの角速度を保つ。
-      const arc=t<-.14?.24+2.54*serveEase((t+.43)/.29):
+      const arc=t<-.14?.24+2.54*serveEase((t+.36)/.22):
         t<0?2.78*(1-((t+.14)/.14)**1.45):-2.28*(1-(1-Math.min(1,t/.21))**2.65);
       const target=new V3(sg*.16,Math.cos(arc),sg*Math.sin(arc)).normalize();
       const impact=serveEase(1-Math.abs(t)/.075);
@@ -611,10 +611,16 @@ function updateRig(R){
     if(serviceFeet){
       // Hold the platform stance in court space, then transfer weight onto the front foot.
       const t=svTime??-.5, release=serveEase((t+.12)/.24);
-      const a=i===0?-.08:.08, f=i===0?.21:-.26;
+      const close=serveEase((t+.54)/.31);
+      const a=i===0?-.08:.08, f=i===0?.21:-.26+.23*close;
       const planted=new V3(p.x+sg*hand*a*hsc,(.05+fu)*hsc+jumpH,p.y-sg*f*hsc);
       const delta=planted.sub(foot).multiplyScalar(1-release);
       foot.add(delta);
+      // 前足は着地後に固定し、後ろ脚だけを振り戻す。
+      if(i===0 && svTime!==null){
+        const lock=serveEase((t-.06)/.14)*(1-serveEase((t-.38)/.26));
+        foot.lerp(new V3(p.x-sg*hand*.12*hsc,.05*hsc+jumpH,p.y-sg*.39*hsc),lock);
+      }
     }
     // Solve the leg from the planted ankle so crouching bends the knee
     // instead of shortening the shin. The knee follows the turned-out toes.
@@ -677,16 +683,16 @@ const READY_NET = {"h":[0.07,0.46,0.78],"l":[0.05,0.42,0.68],"yw":0.45,"tw":0.12
 const SERVE_DRIB = {"h":[0.54,-0.355,1.06],"l":[-0.03,0.46,0.7],"yw":1.1,"tw":-0.24,"bend":1.01,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.39,"hy":-0.82,"hp":-0.25,"wr":-1.05,"er":0.08,"wf":-0.21}; // サーブ前にボールをつく（左手は一番下の位置）
 const SERVE_READY = { h: [0.08, 0.36, 0.95], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
 const SERVE_DOWN = {"h":[0.36,0.15,0.85],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
-const SERVE_TROPHY = {h:[.47,-.29,1.61],l:[-.17,.22,2.09],tw:.41,bend:-.17,cr:.19,eu:.48,hp:.76,el:.9};
-const SERVE_DROP = { h:[.32,-.23,1.54], l:[-.22,.35,1.53], cr:.13, bend:-.19, tw:.63, eu:.89, hp:.68 };
-const SERVE_FINISH = { h:[-.42,.32,.72], l:[-.32,.27,1.09], tw:-.63, bend:.36, cr:.12, sl:.34, sr:-.25, kr:.09, wr:-1.42 };
+const SERVE_TROPHY = {h:[.47,-.29,1.61],l:[-.12,.16,2.19],tw:.49,bend:-.21,cr:.245,eu:.48,hp:.76,el:.9};
+const SERVE_DROP = { h:[.32,-.23,1.54], l:[-.3,.44,1.68], cr:.075, bend:-.19, tw:.63, eu:.89, hp:.68 };
+const SERVE_FINISH = { h:[-.42,.32,.72], l:[-.32,.27,1.09], tw:-.63, bend:.36, cr:.12, sl:.31, sr:-.31, kr:.21, wr:-1.42 };
 function serveEase(x){
   const t=Math.max(0,Math.min(1,x)); return t*t*(3-2*t);
 }
 // Seconds relative to contact. The racket accelerates before the ball leaves.
 function serveMotion(t){
   const contact={...POSES.sm.hit,cr:0,tw:.13,er:.89,eu:.76};
-  const landing={...POSES.sm.mid,cr:.17,kr:.31,sl:.22,sr:-.36,bend:.33};
+  const landing={...POSES.sm.mid,cr:.155,kr:.405,sl:.24,sr:-.56,bend:.49,l:[-.22,.22,1.16]};
   if(t<0){
     const start={...SERVE_DRIB,l:[...SERVE_DRIB.l],bend:SERVE_DRIB.bend-.15};
     start.l[2]+=.18;
@@ -697,12 +703,17 @@ function serveMotion(t){
       lift.h=lerp3(start.h,SERVE_TROPHY.h,serveEase((tossT-.07)/.39));
       return lift;
     }
-    if(t<-.18)return lerpPose(SERVE_TROPHY,SERVE_DROP,(t+.43)/.25);
+    // トス腕を残して沈み、脚の伸展に合わせてヘッドを背中側へ落とす。
+    if(t<-.18){
+      const load=lerpPose(SERVE_TROPHY,SERVE_DROP,(t+.39)/.21);
+      load.l=lerp3(SERVE_TROPHY.l,SERVE_DROP.l,serveEase((t+.32)/.14));
+      return load;
+    }
     return lerpPose(SERVE_DROP,contact,((t+.18)/.18)**1.65,true);
   }
   if(t<.23){
     const swing=lerpPose(contact,landing,1-(1-t/.23)**1.55,true);
-    swing.cr=.015+.155*serveEase((t-.135)/.095);
+    swing.cr=.015+.14*serveEase((t-.135)/.095);
     return swing;
   }
   if(t<.46)return lerpPose(landing,SERVE_FINISH,(t-.23)/.23);

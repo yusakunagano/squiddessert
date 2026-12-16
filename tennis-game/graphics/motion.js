@@ -246,7 +246,11 @@ function updateRig(R){
   const swayT = gtime * 3.1 + p.x * 0.5 + p.team, sway = Math.sin(swayT) * 0.14 * idle * rK + Math.sin(gtime * 5.2 + p.team * 1.7) * 0.07 * idle * (p.ftK || 0); // レシーブの構え：左右にゆっくり体重を移す
   const gait=courtSteps(R,!serviceFeet && !EDITOR && state==='rally' && jt0>.71 &&
     (p.fallT??9)>=FALL_T && (p.lungeT??9)>.65,hsc,sg,hand);
-  const bob = -landK + (gait?-gait.down:Math.abs(Math.sin(ph)) * 0.04 * mv) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
+  // A small rise between footfalls, fading under braking and before contact.
+  const rebound=gait&&!cp.sideStep&&!cp.rally&&st0>.85
+    ? .019*gait.arc*gait.arc*serveEase((gait.speed-1.45)/1.6)*(1-gait.load)*(1-(p.prep||0))
+    : 0;
+  const bob = -landK + (gait?rebound-gait.down:Math.abs(Math.sin(ph)) * 0.04 * mv) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
   const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9, lean = lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;

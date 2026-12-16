@@ -47,7 +47,7 @@ function viewerSetup(){
     const id=new URLSearchParams(location.search).get('player');
     applyChar(human,CHARS.find(c=>c.id===id)||myChar);
     vwStart('ready');vw.portrait=true;vw.az=Math.PI;vw.el=.025;vw.dist=1.17;
-  }else if (!EDITOR && ['receive','footwork','hands','body','serve','fs','bs','fv','bv','sm','jk','fall','bs1'].includes(demo)) {
+  }else if (!EDITOR && ['receive','footwork','hands','body','serve','fs','bs','fv','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     applySurface();
@@ -60,6 +60,7 @@ function viewerSetup(){
     if(demo!=='serve'){vw.ly=1.07;vw.az=2.87;vw.dist=innerHeight>innerWidth?4.3:3.5}
     if(demo==='bs'){vw.az=3.25;vw.ly=1.04;vw.dist=innerHeight>innerWidth?4.15:3.6}
     if(demo==='fall'||demo==='bs1'){vw.az=demo==='bs1'?2.53:3.48;vw.ly=.93;vw.dist=innerHeight>innerWidth?(demo==='fall'?5.1:4.4):4.8}
+    if(demo==='bjk'){vw.az=3.92;vw.ly=1.22;vw.dist=innerHeight>innerWidth?4.7:5}
     if(demo==='jk'){vw.az=4.12;vw.ly=1.19;vw.dist=innerHeight>innerWidth?4.65:4.9}
     if(demo==='sm'){vw.az=3.55;vw.ly=1.25;vw.dist=innerHeight>innerWidth?4.65:5.05}
     if(demo==='bv'){vw.az=Math.PI;vw.ly=1.03;vw.dist=innerHeight>innerWidth?3.95:3.55}

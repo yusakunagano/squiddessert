@@ -105,7 +105,29 @@ function computePose(p){
   if(rally){
     return {pose:rally.pose,yaw:yaw*(1-rally.drive),ph,mv,sprint,sideStep,hustle,rally};
   }
-  if(airForehand(p)&&p.prepType==='fs'&&p.st>.5&&p.jumpT<.65){
+  const jumpBack=(p.akPlanned&&p.akSide==='b')||(VIEWER&&vw.act==='bjk');
+  if(jumpBack&&st>.85&&p.jumpT>1){
+    pose=lerpPose(READY,POSES.bjk.back1,p.prep||0);
+    pose.h[1]+=.2*Math.sin(Math.PI*(p.prep||0));
+  }else if(jumpBack&&st>.85&&p.jumpT<.7){
+    const q=POSES.bjk;
+    const lift=lerpPose(q.back1,q.back2,p.jumpT/.22);
+    pose=lerpPose(VIEWER?q.back1:prepPose(p),lift,p.jumpT/.13);
+    pose=lerpPose(pose,q.hit,(p.jumpT-.24)/.17);
+    yaw*=1-serveEase(p.jumpT/.14);
+  }else if(p.shot==='bjk'&&st<.85){
+    const q=POSES.bjk;
+    // Carry the handle above the shoulder before folding the elbows behind it.
+    const high={...q.mid,h:[.4,.27,1.56],tw:.84,eu:.42,bsAxis:[.23,.93,-.28],kl:.17};
+    const reset={...q.mid,h:[.39,.36,1.25],tw:.48,bsAxis:[.45,.88,.15],kl:0,sr:0};
+    pose=st<.14?lerpPose(q.hit,q.mid,st/.14,true):
+      st<.23?lerpPose(q.mid,high,(st-.14)/.09,true):
+      st<.43?lerpPose(high,q.fol,(st-.23)/.2):
+      st<.49?q.fol:st<.61?lerpPose(q.fol,{...high,kl:0},(st-.49)/.12):
+      st<.7?lerpPose({...high,kl:0},reset,(st-.61)/.09):
+      lerpPose(reset,READY,(st-.7)/.15);
+    yaw*=serveEase((st-.42)/.32);
+  }else if(airForehand(p)&&p.prepType==='fs'&&p.st>.5&&p.jumpT<.65){
     const q=POSES.jk;
     const load=lerpPose(q.back1,q.back2,p.jumpT/.24);
     pose=lerpPose(prepPose(p),load,p.jumpT/.13);
@@ -733,11 +755,13 @@ const POSES = {
     fol:{tw:-1.04,h:[-.34,.26,1.29],l:[-.22,.32,.97],eu:.63,wr:-1.32,bend:.23,sl:.25,sr:-.21}
   },
   // バックのエアK（両手）：右足で踏み切り右足で着地（左足は後ろに上げる）
-  bjk: { back1: { tw: -1.5, h: [-0.55, -0.5, 1.6], l: 'grip', cr: 0.1, kl: 0.25 },
-        back2: { tw: -1.6, h: [-0.66, -0.6, 1.25], l: 'grip', cr: 0.08, kl: 0.35, sl: -0.2 },
-        hit:   { tw: -0.1, h: [-0.25, 0.5, 1.45], l: 'grip', sr: 0.05, sl: -0.35, kl: 0.5 },
-        mid:   { tw: 0.6, h: [0.25, 0.45, 1.75], l: 'grip', sr: 0.2, kl: 0.4 },
-        fol:   { tw: 1.0, h: [0.32, 0.0, 1.7], l: 'grip', sr: 0.1, sl: -0.1, kl: 0.25 } },
+  bjk: {
+    back1:{tw:-1.03,yw:-.31,h:[-.4,.22,1.17],l:'grip',cr:.11,bsAxis:[-.81,.54,-.26]},
+    back2:{tw:-1.19,yw:-.27,h:[-.47,.1,1.26],l:'grip',cr:.06,kl:.3,sl:-.2,bsAxis:[-.82,.38,-.43]},
+    hit:{tw:-.18,yw:-.1,h:[-.25,.5,1.4],l:'grip',sr:.05,sl:-.35,kl:.5,bsAxis:[-.92,.04,.37]},
+    mid:{tw:.54,yw:.1,h:[.27,.46,1.44],l:'grip',sr:.2,kl:.36,bsAxis:[.43,.84,.34]},
+    fol:{tw:1.12,yw:.16,h:[.39,.015,1.48],l:'grip',eu:.57,sr:.12,sl:-.1,bsAxis:[-.62,.3,-.76]}
+  },
   // スライス：ラケットを高い位置に引き、面を少し上に向けたまま、上から下へ切るように振り下ろす
   fsl: { back1: { tw: 0.95, h: [0.6, -0.25, 1.45], l: [0.0, 0.5, 1.25], cr: 0.1, sl: 0.2 },
         back2: { tw: 1.0, h: [0.65, -0.3, 1.5], l: [0.05, 0.5, 1.25], cr: 0.12, sl: 0.3 },

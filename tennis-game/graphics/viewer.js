@@ -58,6 +58,7 @@ function viewerSetup(){
     sun.shadow.camera.updateProjectionMatrix();
     vw.dist=innerHeight>innerWidth?4.22:4.85;
     if(demo!=='serve'){vw.ly=1.07;vw.az=2.87;vw.dist=innerHeight>innerWidth?4.3:3.5}
+    if(demo==='bv'){vw.az=Math.PI;vw.ly=1.03;vw.dist=innerHeight>innerWidth?3.95:3.55}
     if(demo==='fs'||demo==='receive'){vw.az=3.55;vw.ly=1.1;vw.dist=innerHeight>innerWidth?3.7:3.5}
     if(demo==='footwork'){
       vw.az=3.32;vw.el=.085;vw.ly=.94;vw.dist=innerHeight>innerWidth?4.25:4.6;

@@ -25,18 +25,24 @@ function rallyMotion(p){
     }
   }
   if(!point||time< -wind||time>=finish+recovery)return null;
-  const q=POSES[key],ready=volley?READY_NET:READY;
+  const backVolley=key==='bv'||key==='bvs';
+  const q=backVolley?POSES.bv:POSES[key],ready=volley?READY_NET:READY;
   const start=awaiting?prepPose(p):q.back2;
   const low=Math.min(.18,Math.max(0,(1-point.y)*.31));
   const hit={...q.hit,cr:(q.hit.cr||0)+low,bend:(q.hit.bend||0)+low*.75};
   const mid=compact&&!volley?lerpPose(hit,q.mid,.68):q.mid;
-  const end=compact?lerpPose(hit,q.fol,volley?.86:.54):q.fol;
+  const end=backVolley?{...q.fol,h:key==='bvs'?[-.09,.67,.9]:q.fol.h}:compact?lerpPose(hit,q.fol,volley?.86:.54):q.fol;
   const drive=serveEase((time+wind)/wind)*(1-serveEase((time-finish*.4)/(finish*.6+recovery)));
   let pose;
   if(time<0){
     const u=1+time/wind;
     pose=lerpPose(start,hit,u*u,true);
     pose.tw=(start.tw||0)+((hit.tw||0)-(start.tw||0))*serveEase(u);
+    if(backVolley){
+      // Release the throat before the hitting hand accelerates.
+      pose.l=lerp3(start.l,hit.l,serveEase((u-.12)/.82));
+      pose.setBV=start.setBV*(1-serveEase((u-.1)/.56));
+    }
     if(!volley&&!slice)pose.h[2]-=.105*Math.sin(Math.PI*u);
   }else if(time<finish){
     const u=1-(1-time/finish)**2;
@@ -50,7 +56,7 @@ function rallyMotion(p){
   const lead=key[0]==='f'?'sl':'sr';
   pose[lead]=Math.max(pose[lead]||0,(volley?.36:.235)*drive);
   const reach=serveEase(1-Math.abs(time)/(time<0?wind*.72:volley?.15:.14));
-  return {pose,drive,point,reach,volley,slice,time};
+  return {pose,drive,point,reach,volley,slice,time,backVolley};
 }
 
 function computePose(p){
@@ -199,13 +205,13 @@ function updateRig(R){
   const svFast=svTime!==null && svTime>=-.21 && svTime<.24;
   const kk = svFast || cp.rally?.reach>.45 ? 1 : 1 - Math.exp(-frameDt * (inSwing ? 26 : 14)); // 毎フレーム少しずつ追いかけて、角をまるめる
   const tl = tgt.l === 'grip' ? null : tgt.l;
-  if (!R.sm) R.sm = { h: tgt.h.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, hy: 0, hp: 0, wr: 0, wl: 0, er: 0, el: 0, wf: 0, yaw: cp.yaw };
+  if (!R.sm) R.sm = { h: tgt.h.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, hy: 0, hp: 0, wr: 0, wl: 0, er: 0, el: 0, wf: 0, setBV:0, finishBV:0, yaw: cp.yaw };
   const sm = R.sm, ap = (a, b) => { for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * kk; };
   ap(sm.h, tgt.h);
   ap(sm.l, tl || [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1]);
-  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr', 'wl', 'er', 'el', 'wf']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
+  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr', 'wl', 'er', 'el', 'wf', 'setBV', 'finishBV']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
   sm.yaw += (cp.yaw - sm.yaw) * (svTime!==null ? 1 : 1 - Math.exp(-frameDt * 12));
-  const pose = { h: sm.h, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp, wr: sm.wr, wl: sm.wl, er: sm.er, el: sm.el, wf: sm.wf };
+  const pose = { h: sm.h, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp, wr: sm.wr, wl: sm.wl, er: sm.er, el: sm.el, wf: sm.wf, setBV:sm.setBV, finishBV:sm.finishBV };
   if (!tl) sm.l = [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1];
   const hand = p.lefty ? -1 : 1, hsc = (p.char ? p.char.h : 1.8) / 1.8; // 左利きは左右反転、身長で大きさを変える
   const yaw = sm.yaw + hand * (pose.yw || 0); // 体全体（足ごと）の向き：フォアは右向き、バックは左向き
@@ -243,8 +249,17 @@ function updateRig(R){
   // 前足への荷重と着地。両足が浮く前に腰から回り、肩が遅れて返る。
   const drive=svTime===null?(cp.rally?.drive||0):serveEase((svTime+.31)/.43)*(1-serveEase((svTime-.26)/.6));
   const shoulderLift=svTime===null?0:serveEase(tossT/.45)*(-.085+.218*serveEase((svTime+.24)/.24))*(1-serveEase(svTime/.24));
+  // Transfer weight toward wide backhand volleys without moving the planted shoes.
+  const wideBV=cp.rally?.backVolley?cp.rally.point:null;
+  let stepX=0,stepZ=0;
+  if(wideBV){
+    const dx=wideBV.x-p.x,dz=wideBV.z-p.y,d=Math.hypot(dx,dz);
+    const load=drive*Math.min(.29,Math.max(0,d-(.46+.61*hsc)))/Math.max(.01,d);
+    stepX=dx*load;stepZ=dz*load;
+  }
   const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG; a += sway * hand * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
-    return new V3(p.x+rx*a2*hsc+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+fz*(f2+.16*drive)*hsc+(shift?shift*gait.dz:0)); };
+    const weight=noBob?0:THREE.MathUtils.smoothstep(u,0,1.25);
+    return new V3(p.x+stepX*weight+rx*a2*hsc+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+stepZ*weight+fz*(f2+.16*drive)*hsc+(shift?shift*gait.dz:0)); };
   const getUp = ft > 0.9 && ft < FALL_T ? Math.sin(0.85 * 1.3) - Math.sin(fallK * 0.85 * 1.3) : 0; // 起き上がる間に、足を手をついた側へ寄せる
   const W = !fallK && !getUp ? W0 : (a, f, u, noBob) => { const v = W0(a, f, u, noBob), h = v.y; const k = fallK * 0.85; // 足元を軸に倒す
     v.x += rx * fallDir * (h * Math.sin(k * 1.3) + 1.05 * getUp); v.y = h * Math.cos(k * 1.3) + 0.08 * k; return v; };
@@ -359,6 +374,12 @@ function updateRig(R){
     if (pose.wf) { // 手首の上下：親指以外の指が曲がる向き（手のひら側⇔手の甲側）に、手とラケットをいっしょに曲げる
       const fax = new V3().crossVectors(f0, gz); if (fax.lengthSq() > 1e-6) { fax.normalize(); const qf = new THREE.Quaternion().setFromAxisAngle(fax, -pose.wf);
         yAx.applyQuaternion(qf); gy.applyQuaternion(qf); gz.applyQuaternion(qf); xAx.applyQuaternion(qf); zAx.applyQuaternion(qf); } }
+    // Keep the head upright by the supporting hand, then lower it across the body.
+    if(pose.setBV>.001||pose.finishBV>.001){
+      const target=pose.setBV>pose.finishBV?Mx(handsW[1].clone().sub(Hp)):new V3(-sg,-.34,fz*.32);
+      const turn=new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(yAx,target.normalize()),Math.max(pose.setBV,pose.finishBV));
+      for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(turn);
+    }
     if(cp.rally?.reach){
       const {point,reach,volley,slice,time}=cp.rally;
       const path=point.clone().sub(Hp);
@@ -405,13 +426,15 @@ function updateRig(R){
       }
     }
     // Aim from the actual grip, including the offset of the fingers from the wrist.
-    if(svTime!==null && Math.abs(svTime)<.065){
-      const point=tossing&&ball?tennisView.serveImpact(ball):p.hitPt;
+    const bvTime=cp.rally?.backVolley?cp.rally.time:null;
+    const alignTime=bvTime??svTime;
+    if(alignTime!==null && Math.abs(alignTime)<.065){
+      const point=bvTime!==null?cp.rally.point:tossing&&ball?tennisView.serveImpact(ball):p.hitPt;
       if(point){
         const center=yAx.clone().multiplyScalar(.48).addScaledVector(gy,.067*R.kW).addScaledVector(gz,.012*R.kW);
         const aim=Mx(point.clone().sub(Hp)).normalize();
         const align=new THREE.Quaternion().setFromUnitVectors(center.normalize(),aim);
-        const turn=new THREE.Quaternion().slerp(align,serveEase(1-Math.abs(svTime)/.065));
+        const turn=new THREE.Quaternion().slerp(align,serveEase(1-Math.abs(alignTime)/.065));
         for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(turn);
       }
     }
@@ -585,11 +608,13 @@ const POSES = {
         mid:   { tw: 0.05, h: [0.45, 0.58, 1.1], l: [-0.33, 0.25, 0.98], cr: 0.12, sl: 0.42 },
         fol:   { tw: 0.0, h: [0.42, 0.6, 1.05], l: [-0.35, 0.2, 0.95], cr: 0.1, sl: 0.42 } },
   // バックボレー：体を斜め（横向き寄り）にして、ラケットを左肩の前に立て左手を添える → 右足を踏み込み、左手は後ろへ開いてバランスをとる。打ち終わりも体は正面を向かない
-  bv: { back1: { tw: -1.0, h: [-0.5, -0.05, 1.4], l: [-0.38, 0.1, 1.45], cr: 0.14 },
-        back2: { tw: -1.15, h: [-0.55, -0.15, 1.4], l: [-0.4, 0.05, 1.45], cr: 0.16, sr: 0.15 },
-        hit:   { tw: -0.6, h: [-0.35, 0.55, 1.25], l: [-0.3, -0.45, 1.2], cr: 0.18, sr: 0.4 },
-        mid:   { tw: -0.55, h: [-0.3, 0.62, 1.2], l: [-0.32, -0.5, 1.18], cr: 0.16, sr: 0.42 },
-        fol:   { tw: -1.05, h: [-0.2, 0.62, 1.15], l: [-0.42, -0.59, 1.38], bend: 0.21, cr: 0.06, sl: -0.24, sr: 0.19, kr: 0.03, eu: 0.31 } }, // 教えてもらったフィニッシュ
+  bv: {
+    back1:{tw:-.55,h:[-.21,.39,1.08],l:[-.29,.39,1.26],cr:.18,bend:.24,setBV:1},
+    back2:{tw:-1.03,h:[-.39,.32,1.31],l:[-.47,.32,1.49],cr:.14,bend:.15,setBV:1,sr:.12},
+    hit:{tw:-.85,h:[-.29,.49,1.05],l:[-.69,-.13,1.43],cr:.16,bend:.18,sr:.39},
+    mid:{tw:-.74,h:[-.08,.63,.99],l:[-.72,-.23,1.38],cr:.15,bend:.2,sr:.41,finishBV:.65},
+    fol:{tw:-.62,h:[.19,.61,.91],l:[-.74,-.29,1.29],cr:.13,bend:.22,sr:.4,finishBV:1}
+  },
   // サーブ／スマッシュ：トロフィーポーズ → ラケットを背中に落とす → 伸び上がって打つ → 右足を後ろに蹴り上げ、体の左下へ振り抜く
   // エアK：跳び上がり、肩の高さで叩き、空中で脚を入れ替える（シザーズ）
   // フォアのエアK：左足で踏み切り左足で着地（右足は後ろに上げる）
@@ -651,12 +676,16 @@ function lerpPose(A, B, t, lin){
   const gl = (P0) => P0.l === 'grip' ? [P0.h[0] - 0.02, P0.h[1] - 0.04, P0.h[2] - 0.1] : P0.l;
   const l = (A.l === 'grip' && B.l === 'grip') ? 'grip' : lerp3(gl(A), gl(B), t);
   const o = { h: lerp3(A.h, B.h, t), l };
-  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr', 'wl', 'er', 'el', 'wf']) o[k] = (A[k] || 0) + ((B[k] || 0) - (A[k] || 0)) * t;
+  for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr', 'wl', 'er', 'el', 'wf', 'setBV', 'finishBV']) o[k] = (A[k] || 0) + ((B[k] || 0) - (A[k] || 0)) * t;
   return o;
 }
 // 準備動作：構え → 高く引く(back1) → ラケットを落とす(back2)
 function prepPose(p){
   const P0 = POSES[p.prepType], pr = p.prep || 0;
+  if(p.prepType==='bv'||p.prepType==='bvs'){
+    const q=POSES.bv;
+    return pr<.52?lerpPose(READY_NET,q.back1,pr/.52):lerpPose(q.back1,q.back2,(pr-.52)/.48);
+  }
   if(P0 && p.prepType[1]==='v'){
     const block=lerpPose(READY_NET,P0.back1,.64);
     block.h[1]=Math.max(.23,block.h[1]);

@@ -4,6 +4,7 @@ const tennisView = Object.freeze({
   applySurface,
   cheer(time) { STAFF.cheerT = time; },
   impact(ball) { return new V3(ball.x, Math.max(0, ball.z) + 0.075, ball.y); },
+  serveImpact(ball) { return new V3(ball.x, ball.z + .055, ball.y); },
   servePose() { return SERVE_DROP; },
   backPose(shot) { return POSES[shot].back2; },
   swingStart(p, missed = false) {

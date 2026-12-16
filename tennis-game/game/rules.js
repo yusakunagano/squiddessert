@@ -273,7 +273,7 @@ function serve(p){
   sv *= 0.88 + 0.06 * stK(p, 'srv'); // サーブの強さ
   if (Math.random() < (p.isHuman ? 0.12 : [0.3, 0.2, 0.12, 0.09, 0.07][level]) * faultMul) ty -= s * (0.7 + Math.random() * 0.6);
   const ax = -Math.sign(boxX) * curveAmt;
-  ball.z = Math.max(ball.z, 2.4);
+  ball.z = serveContactZ(p);
   const dist = Math.hypot(tx - ball.x, ty - ball.y);
   let v = launch(ball.x, ball.y, ball.z, tx, ty, dist / sv);
   { const tf = (v.vz + Math.sqrt(v.vz * v.vz + 2 * G * ball.z)) / G; // 着地までの時間
@@ -281,7 +281,7 @@ function serve(p){
   Object.assign(ball, v);
   ball.curve = ax;
   ball.live = true; lastHitter = p; hitFrom = { x: p.x, y: p.y }; bounces = 0; isServe = true;
-  p.swing = 0.3; p.cool = 0.5; p.shot = 'sm'; p.prepType = 'sm'; p.fromPose = tennisView.servePose(); p.st = 0; p.prep = 0; p.hitPt = tennisView.impact(ball); ball.smash = false; ball.volley = false; p.serveSwing = true; playHit(kind === 'flat' ? 1.3 : 1); ball.spin = kind === 'kick' ? 'kick' : kind === 'slice' ? 'slice' : null; p.label = 1.1; p.tag = kind === 'flat' ? 'フラットサーブ' : kind === 'slice' ? 'スライスサーブ' : kind === 'kick' ? 'キックサーブ' : 'サーブ'; p.jumpT = 0; p.jumpAmp = 0.22;
+  p.swing = 0.3; p.cool = 0.5; p.shot = 'sm'; p.prepType = 'sm'; p.fromPose = tennisView.servePose(); p.st = 0; p.prep = 0; p.hitPt = tennisView.serveImpact(ball); ball.smash = false; ball.volley = false; p.serveSwing = true; playHit(kind === 'flat' ? 1.3 : 1); ball.spin = kind === 'kick' ? 'kick' : kind === 'slice' ? 'slice' : null; p.label = 1.1; p.tag = kind === 'flat' ? 'フラットサーブ' : kind === 'slice' ? 'スライスサーブ' : kind === 'kick' ? 'キックサーブ' : 'サーブ'; p.jumpT = 0; p.jumpAmp = 0.22;
   state = 'rally'; showMsg('', 0);
 }
 
@@ -340,7 +340,10 @@ function fault(reason){
   pendingSecondServe = true;
 }
 let pendingSecondServe = false, hitFrom = null, tossing = false, serveQueued = false, tossT = 0, tossTc = 1.4;
-const SERVE_HIT_Z = 2.45;
+// Scale the reach with the player, keeping the racket length fixed.
+function serveContactZ(p){
+  return .61+2.12*((p.char?.h||1.8)/1.8);
+}
 const FALL_T = 1.85; // 転んでから立ち上がるまでの時間
 // トス前は手のひらに乗せ、離した位置から放物線で打点まで運ぶ。
 const RELEASE_AT = .31, TOSS_APEX = 3.22;
@@ -360,7 +363,7 @@ function advanceToss(p, dt){
     }
     if(tossT<RELEASE_AT)return false;
     const vz=Math.sqrt(2*G*Math.max(.1,TOSS_APEX-ball.z));
-    const duration=vz/G+Math.sqrt(2*(TOSS_APEX-SERVE_HIT_Z)/G);
+    const duration=vz/G+Math.sqrt(2*(TOSS_APEX-serveContactZ(p))/G);
     tossTc=RELEASE_AT+duration;
     path.release={x:ball.x,y:ball.y,z:ball.z,vz};
     ball.vx=(path.x-ball.x)/duration; ball.vy=(path.y-ball.y)/duration;

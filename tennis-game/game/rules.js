@@ -368,6 +368,8 @@ function advanceToss(p, dt){
     path.release={x:ball.x,y:ball.y,z:ball.z,vz};
     ball.vx=(path.x-ball.x)/duration; ball.vy=(path.y-ball.y)/duration;
   }
+  // Use the nearest frame for contact, sampling the exact end of the toss.
+  if(tossTc-tossT<=dt*.5)tossT=tossTc;
   const r=path.release, t=Math.min(tossT,tossTc)-RELEASE_AT;
   ball.x=r.x+ball.vx*t; ball.y=r.y+ball.vy*t;
   ball.z=r.z+r.vz*t-G*t*t/2; ball.vz=r.vz-G*t;

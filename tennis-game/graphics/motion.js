@@ -511,43 +511,6 @@ function updateRig(R){
       const grip=.68*(svTime===null?1:1-serveEase((svTime-.18)/.39));
       gy.applyAxisAngle(yAx,grip);gz.applyAxisAngle(yAx,grip);
     }
-    // Raise the frame, drop the head behind the hitting shoulder, then pronate.
-    if(svTime!==null && svTime<.42){
-      const t=svTime, blend=(t>=0?1:serveEase(tossT/.4))*(1-serveEase((t-.17)/.25));
-      // 打点を通過する瞬間にもヘッドの角速度を保つ。
-      const arc=t<-.14?.24+2.54*serveEase((t+.36)/.22):
-        t<0?2.78*(1-((t+.14)/.14)**1.45):-2.28*(1-(1-Math.min(1,t/.21))**2.65);
-      const target=new V3(sg*.16,Math.cos(arc),sg*Math.sin(arc)).normalize();
-      const impact=serveEase(1-Math.abs(t)/.075);
-      const contact=tossing && ball ? new V3(ball.x,ball.z+.055,ball.y) : p.hitPt;
-      if(impact && contact){
-        const aim=Mx(contact.clone().sub(Hp)).normalize();
-        target.addScaledVector(aim.sub(new V3(sg*.16,1,0).normalize()),impact).normalize();
-      }
-      const rot=new THREE.Quaternion().setFromUnitVectors(yAx,target);
-      const q=new THREE.Quaternion().slerp(rot,blend);
-      for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(q);
-      if(impact){
-        const normal=new V3(0,0,fz);
-        normal.addScaledVector(yAx,-normal.dot(yAx)).normalize();
-        if(normal.dot(zAx)<0)normal.negate();
-        const roll=new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(zAx,normal),impact);
-        for(const axis of [gy,gz,xAx,zAx])axis.applyQuaternion(roll);
-      }
-    }
-    // Aim from the actual grip, including the offset of the fingers from the wrist.
-    const strokeTime=cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.time:null;
-    const alignTime=strokeTime??svTime;
-    if(alignTime!==null && Math.abs(alignTime)<.065){
-      const point=strokeTime!==null?cp.rally.point:tossing&&ball?tennisView.serveImpact(ball):p.hitPt;
-      if(point){
-        const center=yAx.clone().multiplyScalar(.48).addScaledVector(gy,.067*R.kW).addScaledVector(gz,.012*R.kW);
-        const aim=Mx(point.clone().sub(Hp)).normalize();
-        const align=new THREE.Quaternion().setFromUnitVectors(center.normalize(),aim);
-        const turn=new THREE.Quaternion().slerp(align,serveEase(1-Math.abs(alignTime)/.065));
-        for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(turn);
-      }
-    }
     if(backswing){
       // Set the string bed broadside and keep the knuckles beyond the wrist.
       const rollTo=(axis,target,other)=>{
@@ -558,6 +521,65 @@ function updateRig(R){
       };
       rollTo(zAx,new V3(.62*sg,0,.78*sg),xAx);
       rollTo(gy,fdR.clone().applyAxisAngle(yAx,.32),gz);
+    }
+    if(!tossing)R.serveStart=null;
+    // Keep the hand on the same bevel through the drop, edge-led rise and pronation.
+    if(svTime!==null && svTime<.42){
+      const t=svTime, blend=serveEase(tossT/.36)*(1-serveEase((t-.18)/.24));
+      const lift=serveEase((t+.62)/.29);
+      const drop=serveEase((t+.33)/.225);
+      // Match angular velocity on both sides of contact. Never steer toward the falling toss.
+      const arc=t<-.105 ? 1.32-1.06*lift+2.54*drop :
+        t<0 ? 2.8*(1-((t+.105)/.105)**1.55) : -2.52*(1-(1-Math.min(1,t/.18))**2.95);
+      const roll=-1.28+1.28*serveEase((t+.079)/.079)+1.17*serveEase(t/.095);
+      const side=.65-.47*drop+.22*serveEase(t/.12);
+      const shaft=new V3(sg*side,Math.cos(arc),sg*Math.sin(arc)).normalize();
+      const normal=new V3(0,-sg*Math.sin(arc),Math.cos(arc)).multiplyScalar(sg);
+      normal.applyAxisAngle(shaft,roll);
+      const across=new V3().crossVectors(shaft,normal);
+      const palm=across.clone().applyAxisAngle(shaft,.78);
+      const fingers=new V3().crossVectors(shaft,palm);
+      // Rotate the whole grip around the wrist, preserving the swing through frame 6.
+      if(Math.abs(t)<.065){
+        const point=tossing?tennisView.serveImpact(ball):p.hitPt;
+        if(point){
+          const base=new V3(sg*.18,1,0).normalize();
+          const lateral=new V3().crossVectors(base,new V3(0,0,sg)).applyAxisAngle(base,.78);
+          const center=base.clone().multiplyScalar(.48).addScaledVector(lateral,.067*R.kW)
+            .addScaledVector(new V3().crossVectors(base,lateral),.012*R.kW);
+          const aim=Mx(point.clone().sub(Hp)).normalize();
+          const adjust=new THREE.Quaternion().setFromUnitVectors(center.normalize(),aim);
+          const q=new THREE.Quaternion().slerp(adjust,serveEase(1-Math.abs(t)/.065));
+          for(const axis of [shaft,palm,fingers,across,normal])axis.applyQuaternion(q);
+        }
+      }
+      const basis=(x,y,z)=>new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+      // Freeze the starting basis so a change of forearm angle cannot flip the
+      // shortest rotation halfway through the toss.
+      if(tossing && blend<1){
+        if(!R.serveStart || tossT<R.serveStart.time)
+          R.serveStart={time:tossT,axes:[xAx,yAx,zAx,gy,gz].map(v=>v.clone())};
+        [xAx,yAx,zAx,gy,gz].forEach((v,i)=>v.copy(R.serveStart.axes[i]));
+      }
+      const turn=basis(across,shaft,normal).multiply(basis(xAx,yAx,zAx).invert());
+      const q=new THREE.Quaternion().slerp(turn,blend);
+      for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(q);
+      const bevel=xAx.clone().applyAxisAngle(yAx,.78);
+      const twist=Math.atan2(yAx.dot(gy.clone().cross(bevel)),gy.dot(bevel))*blend;
+      gy.applyAxisAngle(yAx,twist);gz.applyAxisAngle(yAx,twist);
+    }
+    // Aim from the actual grip, including the offset of the fingers from the wrist.
+    const strokeTime=cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.time:null;
+    const alignTime=strokeTime;
+    if(alignTime!==null && Math.abs(alignTime)<.065){
+      const point=cp.rally.point;
+      if(point){
+        const center=yAx.clone().multiplyScalar(.48).addScaledVector(gy,.067*R.kW).addScaledVector(gz,.012*R.kW);
+        const aim=Mx(point.clone().sub(Hp)).normalize();
+        const align=new THREE.Quaternion().setFromUnitVectors(center.normalize(),aim);
+        const turn=new THREE.Quaternion().slerp(align,serveEase(1-Math.abs(alignTime)/.065));
+        for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(turn);
+      }
     }
     for (const v of [yAx, gy, gz, xAx, zAx]) Mx(v); // 左利きはここで鏡写しに戻す
     if (p.lefty) xAx.negate(); // 鏡写しで裏返った座標軸を、回転として使えるように直す（ラケットは左右対称）
@@ -683,8 +705,8 @@ const READY_NET = {"h":[0.07,0.46,0.78],"l":[0.05,0.42,0.68],"yw":0.45,"tw":0.12
 const SERVE_DRIB = {"h":[0.54,-0.355,1.06],"l":[-0.03,0.46,0.7],"yw":1.1,"tw":-0.24,"bend":1.01,"cr":0.09,"sl":0.28,"sr":-0.31,"kl":0,"kr":0,"eu":0.39,"hy":-0.82,"hp":-0.25,"wr":-1.05,"er":0.08,"wf":-0.21}; // サーブ前にボールをつく（左手は一番下の位置）
 const SERVE_READY = { h: [0.08, 0.36, 0.95], l: [-0.02, 0.56, 0.9], cr: 0.03, bend: 0.08 }; // ①構え：横向きで立ち、ラケットは体の前で前下へ、左手はボールを持ってラケットに添える
 const SERVE_DOWN = {"h":[0.36,0.15,0.85],"l":[-0.26,0.25,1.18],"yw":-0.49,"bend":0.1,"cr":0.1}; // ②③両腕を一緒に下ろして開く：ラケットは腰の高さで後ろへ、左手は前で上がり始める
-const SERVE_TROPHY = {h:[.47,-.29,1.61],l:[-.12,.16,2.19],tw:.49,bend:-.21,cr:.245,eu:.48,hp:.76,el:.9};
-const SERVE_DROP = { h:[.32,-.23,1.54], l:[-.3,.44,1.68], cr:.075, bend:-.19, tw:.63, eu:.89, hp:.68 };
+const SERVE_TROPHY = {h:[.57,-.32,1.34],l:[-.12,.16,2.19],tw:.49,bend:-.21,cr:.245,eu:.48,hp:.76,el:.9};
+const SERVE_DROP = { h:[.38,-.34,1.56], l:[-.3,.44,1.68], cr:.075, bend:-.19, tw:.63, eu:.89, hp:.68 };
 const SERVE_FINISH = { h:[-.42,.32,.72], l:[-.32,.27,1.09], tw:-.63, bend:.36, cr:.12, sl:.31, sr:-.31, kr:.21, wr:-1.42 };
 function serveEase(x){
   const t=Math.max(0,Math.min(1,x)); return t*t*(3-2*t);
@@ -704,15 +726,17 @@ function serveMotion(t){
       return lift;
     }
     // トス腕を残して沈み、脚の伸展に合わせてヘッドを背中側へ落とす。
-    if(t<-.18){
-      const load=lerpPose(SERVE_TROPHY,SERVE_DROP,(t+.39)/.21);
-      load.l=lerp3(SERVE_TROPHY.l,SERVE_DROP.l,serveEase((t+.32)/.14));
+    if(t<-.145){
+      const load=lerpPose(SERVE_TROPHY,SERVE_DROP,(t+.37)/.225);
+      load.l=lerp3(SERVE_TROPHY.l,SERVE_DROP.l,serveEase((t+.32)/.175));
       return load;
     }
-    return lerpPose(SERVE_DROP,contact,((t+.18)/.18)**1.65,true);
+    return lerpPose(SERVE_DROP,contact,((t+.145)/.145)**1.32,true);
   }
   if(t<.23){
     const swing=lerpPose(contact,landing,1-(1-t/.23)**1.55,true);
+    swing.h=lerp3(contact.h,landing.h,serveEase(t/.215));
+    swing.h[0]+=.24*Math.sin(Math.PI*t/.23);
     swing.cr=.015+.14*serveEase((t-.135)/.095);
     return swing;
   }

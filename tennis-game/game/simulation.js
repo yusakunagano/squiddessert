@@ -148,7 +148,9 @@ function update(dt){
   stepBall(dt, false);
   if (state !== 'rally') return;
 
-  // hitting check
+  if(ball.frameDrop)return;
+  // A clean return by either doubles partner takes priority over a frame touch.
+  let edge=null;
   for (const p of players) {
     if (p.cool > 0 || lastHitter === null) continue;
     if (lastHitter.team === p.team) continue;
@@ -156,22 +158,36 @@ function update(dt){
     if (sideSign(p.team) * ball.y < 0) continue;
     const reach = returnRadius(p); // ボレーは横に踏み込んで手を伸ばせば届く（ギリギリだと浮いたチャンスボールになる）
     const d = Math.hypot(ball.x - p.x, ball.y - p.y);
-    if (d < reach * (ball.smash ? 0.95 : 1) && ball.z < 3.55) { hit(p, reach); break; } // スマッシュは少し高い球・遠い球まで届く
-    if (p.tipTry !== rallyHits && d < reach * 1.08 && ball.z < 2.6 && !ball.smash && ((ball.x - p.x) * ball.vx + (ball.y - p.y) * ball.vy) >= 0) { /* まだ近づいてくる球は普通に打てるので対象外 */ p.tipTry = rallyHits; if (Math.random() < 0.55) { tipHit(p, reach); break; } }
-    // ギリギリで届かなかった球にも、ラケットを振る（空振り）
-    if (p.whiff !== rallyHits && d < reach * 1.9 && ball.z < 3.3 && sideSign(p.team) * (ball.y - p.y) > 0.15 && sideSign(p.team) * ball.vy > 0) {
-      p.whiff = rallyHits;
-      const sd = sideOf(p, ball.x);
-      p.shot = sd === 'f' ? 'fvs' : 'bvs'; // ラケットを目いっぱい伸ばす（大振りはしない）
-      p.fromPose = tennisView.swingStart(p, true);
-      p.st = 0; p.prep = 0; p.serveSwing = false; p.label = 0.8; p.tag = '届かない…';
-      p.lungeT = 0; p.lungeDir = Math.sign((ball.x - p.x) * sideSign(p.team)) || 1;
-      if (Math.random() < 0.1) { p.fallT = 0; p.tag = 'コケた！'; } // 10回に1回ぐらい転ぶ
+    if (d < reach * (ball.smash ? 0.95 : 1) && ball.z < 3.55) { hit(p, reach); return; } // スマッシュは少し高い球・遠い球まで届く
+    // Predict closest approach before the ball passes the player's shoulder.
+    const dx=ball.x-p.x,dy=ball.y-p.y;
+    const vx=ball.vx-(p.vxs||0),vy=ball.vy-(p.vys||0);
+    const until=-(dx*vx+dy*vy)/Math.max(.01,vx*vx+vy*vy);
+    const gap=Math.hypot(dx+vx*until,dy+vy*until)-reach;
+    const z=ball.z+ball.vz*until-G*until*until/2;
+    if(until< -dt || until>.18 || z<.08 || z>2.35 || gap<0 || gap>.55)continue;
+    if(p.reachTry!==rallyHits){
+      p.reachTry=rallyHits;
+      stretchForBall(p,{x:ball.x+ball.vx*until,y:ball.y+ball.vy*until,z},Math.max(0,until),reach-.1);
     }
+    if(until>dt*.5 || ball.smash || p.tipTry===rallyHits || d>reach+.135)continue;
+    p.tipTry=rallyHits;
+    if(!edge||gap<edge.gap)edge={p,reach,gap};
+  }
+  if(edge){
+    if(edge.gap<.045)tipHit(edge.p,edge.reach);
+    else frameTouch(edge.p);
   }
 }
 
 function stepBall(dt, dead){
+  if(ball.frameDrop){
+    if(stepFrameDrop(ball,dt) && !dead){
+      playBounce();
+      pointTo(1-lastHitter.team,'フレーム');
+    }
+    return;
+  }
   const prevY = ball.y;
   ball.x += ball.vx * dt; ball.y += ball.vy * dt;
   ball.vz -= G * dt; ball.z += ball.vz * dt;

@@ -1,9 +1,17 @@
 function rallyMotion(p){
   if(state==='serve'||p.serveSwing&&p.st<.89)return null;
+  if((p.shot==='reachF'||p.shot==='reachB')&&p.st<.56){
+    const fore=p.shot==='reachF',time=p.st;
+    const drive=serveEase((time+.18)/.18)*(1-serveEase((time-.105)/.455));
+    const block={...(fore?POSES.fvs.mid:POSES.bvs.mid),cr:.21,bend:.29,er:0};
+    const pose=lerpPose(READY_NET,block,drive,true);
+    const point=p.hitPt||new V3(p.x+sideSign(p.team)*p.lungeDir*1.55,1,p.y);
+    return {pose,drive,point,reach:drive,volley:true,time,stretch:true};
+  }
   const preview=VIEWER&&p===human&&p.previewContact;
   const awaiting=preview?p.st>5:state==='rally'&&lastHitter&&p.team!==lastHitter.team&&p.st>.5&&p.prep>.05;
   const key=awaiting?p.prepType:p.shot;
-  if(!/^(fs|bs|bs1|fsl|bsl|fv|bv|bvc|fvs|bvs)$/.test(key)||(!awaiting&&p.tag==='届かない…'))return null;
+  if(!/^(fs|bs|bs1|fsl|bsl|fv|bv|bvc|fvs|bvs)$/.test(key))return null;
   const volley=key[1]==='v',slice=key.endsWith('sl');
   const compact=volley||(!awaiting?p.compact:isServe&&!preview);
   const wind=volley?.135:compact?.17:.235,finish=volley?.18:compact?.29:.39;
@@ -101,7 +109,7 @@ function computePose(p){
   const isStroke = /^(f|b)s/.test(p.shot || ''), svSw = p.shot === 'sm' && p.fromPose === SERVE_DROP, cpt = isStroke && p.compact, D = cpt ? 0.5 : isStroke ? 0.66 : svSw ? 0.8 : 0.5, BACK = isStroke ? 0.42 : svSw ? 0.45 : 0.35, st = p.st ?? 9;
   const serveTime=serveClock(p);
   const rally=rallyMotion(p);
-  const tracked=p.hitPt && !p.serveSwing && /^(fs|bs|fv|bv)/.test(p.shot||'') && p.tag!=='届かない…';
+  const tracked=p.hitPt && !p.serveSwing && /^(fs|bs|fv|bv)/.test(p.shot||'');
   if(rally){
     return {pose:rally.pose,yaw:yaw*(1-rally.drive),ph,mv,sprint,sideStep,hustle,rally};
   }
@@ -305,11 +313,11 @@ function updateRig(R){
   const drive=svTime===null?(cp.rally?.drive||0):serveEase((svTime+.31)/.43)*(1-serveEase((svTime-.26)/.6));
   const shoulderLift=svTime===null?0:serveEase(tossT/.45)*(-.085+.218*serveEase((svTime+.24)/.24)-.03*(1-serveEase((svTime+.38)/.2)))*(1-serveEase(svTime/.24));
   // Transfer weight toward wide backhands without moving the planted shoes.
-  const widePoint=cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.point:null;
+  const widePoint=cp.rally?.stretch||cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.point:null;
   let stepX=0,stepZ=0;
   if(widePoint){
     const dx=widePoint.x-p.x,dz=widePoint.z-p.y,d=Math.hypot(dx,dz);
-    const load=drive*Math.min(.29,Math.max(0,d-(cp.rally.twoHands?.39+.62*hsc:.46+.61*hsc)))/Math.max(.01,d);
+    const load=drive*Math.min(cp.rally.stretch?.46:.29,Math.max(0,d-(cp.rally.twoHands?.39+.62*hsc:.46+.61*hsc)))/Math.max(.01,d);
     stepX=dx*load;stepZ=dz*load;
   }
   // Right-handed one-hander: step across to the left, then pivot over that shoe.
@@ -406,7 +414,8 @@ function updateRig(R){
     }
     if(upperGrip)Ht.lerp(upperGrip,bsWeight);
     if(cp.rally?.reach && (i===0||pose.l==='grip'&&!bsWeight)){
-      const {point,reach,volley,slice,time}=cp.rally;
+      const {point,reach,volley,slice}=cp.rally;
+      const time=cp.rally.stretch?0:cp.rally.time;
       const axis=point.clone().sub(S0);
       if(volley)axis.y+=.32;
       axis.normalize();
@@ -491,7 +500,8 @@ function updateRig(R){
       for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(turn);
     }
     if(cp.rally?.reach){
-      const {point,reach,volley,slice,time}=cp.rally;
+      const {point,reach,volley,slice}=cp.rally;
+      const time=cp.rally.stretch?0:cp.rally.time;
       const path=point.clone().sub(Hp);
       path.z+=fz*time*(volley?1.6:4.2);
       path.y+=time*(slice?-2:volley?-.45:3);
@@ -569,7 +579,7 @@ function updateRig(R){
       gy.applyAxisAngle(yAx,twist);gz.applyAxisAngle(yAx,twist);
     }
     // Aim from the actual grip, including the offset of the fingers from the wrist.
-    const strokeTime=cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.time:null;
+    const strokeTime=cp.rally?.stretch||cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.time:null;
     const alignTime=strokeTime;
     if(alignTime!==null && Math.abs(alignTime)<.065){
       const point=cp.rally.point;

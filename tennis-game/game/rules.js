@@ -1,12 +1,41 @@
+// Stretch without committing to a swing. Keep the incoming ball live on a miss.
+function stretchForBall(p, target, time, limit=1.55){
+  p.shot=sideOf(p,target.x)==='f'?'reachF':'reachB';
+  const dx=target.x-p.x,dy=target.y-p.y;
+  const k=Math.min(1,limit/Math.max(.01,Math.hypot(dx,dy)));
+  p.hitPt=tennisView.impact({x:p.x+dx*k,y:p.y+dy*k,z:target.z});
+  p.serveSwing=false; p.prep=0; p.st=-time;
+  p.lungeDir=Math.sign((target.x-p.x)*sideSign(p.team))||1;
+  p.lungeT=.24-time; p.tag=''; p.label=0;
+}
+function dropOffFrame(b,side){
+  Object.assign(b,{vx:Math.sign(b.vx||b.x||1)*.8,vy:-side*1.55,vz:-.6,
+    curve:0,spin:null,smash:false,approach:false,frameDrop:true});
+}
+function frameTouch(p){
+  stretchForBall(p,ball,0,Math.max(.2,Math.hypot(ball.x-p.x,ball.y-p.y)-.155));
+  dropOffFrame(ball,sideSign(p.team));
+  lastHitter=p; isServe=false; bounces=0; rallyHits++;
+  hitFrom={x:ball.x,y:ball.y};
+  p.cool=.4; p.tag='フレーム'; p.label=.85;
+  playHit(.25);
+}
+function stepFrameDrop(b,dt){
+  b.x+=b.vx*dt;b.y+=b.vy*dt;
+  b.vz-=G*dt;b.z+=b.vz*dt;
+  if(b.z>0)return false;
+  b.z=0;
+  if(!b.rolling){b.rolling=true;b.vz=-b.vz*.17;return true;}
+  b.vz=0;
+  const drag=Math.max(0,1-1.45*dt/Math.max(.001,Math.hypot(b.vx,b.vy)));
+  b.vx*=drag;b.vy*=drag;
+  return false;
+}
 // ラケットの先でなんとか当てる：フレームに当たって飛んでいく／ふんわり浮く／当たるけどコントロールしきれない
 function tipHit(p, reach){
   hit(p, reach * 1.3);
   const s = sideSign(p.team), W2 = mode === 'doubles' ? DW : SW, q = Math.random(), z = Math.max(ball.z, 0.4);
   let tx, ty, t, tag;
-  if (q < 0.15) { // フレームに当たって、足元近くにぽとっと落ちてコロコロ転がる
-    Object.assign(ball, { vx: (Math.random() - .5) * 3, vy: -s * (2.5 + Math.random() * 2.5), vz: 1.2 + Math.random() * 1.2 }); ball.z = z; ball.curve = 0; ball.spin = 'slice'; ball.approach = false;
-    p.lungeT = 0; p.lungeDir = Math.sign((ball.x - p.x) * s) || 1; p.tag = 'フレーム…コロコロ'; p.label = 1.2;
-    const sd0 = sideOf(p, ball.x); p.shot = (bounces === 0 && Math.abs(p.y) < 8) ? (sd0 === 'f' ? 'fvs' : 'bvs') : p.shot; return; }
   if (q < 0.3) { tx = (Math.random() - .5) * 2 * (W2 + 4); ty = -s * (Math.random() < 0.5 ? 1 + Math.random() * 3 : 9 + Math.random() * 8); t = 0.7 + Math.random() * 0.4; tag = 'フレーム！'; }
   else if (q < 0.82) { tx = (Math.random() - .5) * 2 * (W2 - 0.8); ty = -s * (2.5 + Math.random() * 5); t = 1.5 + Math.random() * 0.3; tag = 'ふんわり…'; }
   else { tx = (Math.random() - .5) * 2 * (W2 + 0.6); ty = -s * (5 + Math.random() * 8); t = 0.8 + Math.random() * 0.3; tag = 'コントロールできない！'; }
@@ -34,7 +63,7 @@ function newPoint(){
     // x from each player's perspective: right side = +x for team0, -x for team1
     if (p.role === 'back') { p.x = s * serveSide * 1.5 * (p.team === server ? 1 : 2.2); p.y = s * (HL + (p.team === server ? 0.4 : 0.6)); }
     else { p.x = -s * serveSide * 2.5; p.y = s * 3.5; }
-    p.hx = p.x; p.hy = p.y; p.cool = 0; p.mvx = p.mvy = 0; p.netRush = false;
+    p.tipTry = p.reachTry = -1; p.hx = p.x; p.hy = p.y; p.cool = 0; p.mvx = p.mvy = 0; p.netRush = false;
   }
   if (mode === 'singles') {
     const r = players.find(p => p.team !== server);
@@ -288,7 +317,7 @@ function serve(p){
 // ---- point resolution ----
 const TECH_NAME = { stroke: 'ストローク', power: '強打', slice: 'スライス', lob: 'ロブ', drop: 'ドロップ', volley: 'ボレー', smash: 'スマッシュ', airk: 'エアK', approach: 'アプローチ', reach: 'ギリギリ返球', stretchV: 'ギリギリボレー', flatServe: 'フラットサーブ', sliceServe: 'スライスサーブ', kickServe: 'キックサーブ', ace: 'サービスエース' };
 let replay = null, rpBuf = []; // スロー再生：直前の様子を記録しておき、いい点が入ったらアップでゆっくり見せる
-const RP_KEYS = ['x', 'y', 'vxs', 'vys', 'walk', 'mv', 'st', 'shot', 'prep', 'prepType', 'jumpT', 'jumpAmp', 'serveSwing', 'lungeT', 'lungeDir', 'fallT', 'fromPose', 'label', 'tag'];
+const RP_KEYS = ['x', 'y', 'vxs', 'vys', 'walk', 'mv', 'st', 'shot', 'prep', 'prepType', 'jumpT', 'jumpAmp', 'serveSwing', 'lungeT', 'lungeDir', 'fallT', 'fromPose', 'label', 'tag', 'hitPt'];
 function rpRecord(dt){
   if (online || !ball || !(state === 'rally' || state === 'serve' || state === 'dead')) return;
   rpBuf.push({ dt, b: [ball.x, ball.y, ball.z], ps: players.map(p => RP_KEYS.map(k => p[k])) }); if (rpBuf.length > 260) rpBuf.shift();

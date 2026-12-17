@@ -116,7 +116,7 @@ def wheel(name, x, y, wr, tw):
         s.rotation_euler = (a + math.pi / 2, 0, 0); parts.append(s)
     return parts
 
-def car(name, L, W, body, cab, wheels_y, wr, cab_mats=None, extra=None):
+def car(name, L, W, body, cab, wheels_y, wr, cab_mats=None, extra=None, hlz=None, tlz=None, detail=True):
     hw = W / 2
     b = loft(name + '_body', body, body_ring); add_mat(b, 'Paint')
     modifier_apply(b, 'SUBSURF', levels=2, render_levels=2)
@@ -144,9 +144,15 @@ def car(name, L, W, body, cab, wheels_y, wr, cab_mats=None, extra=None):
     # lights
     yf = body[-1][0]; yr = body[0][0]
     for sx in (-1, 1):
-        parts.append(box('hl', (.36, .1, .1), (sx * (hw - .3), yf - .04, zt_front - .07), 'Head', bevel=.02))
-        parts.append(box('ind', (.1, .08, .05), (sx * (hw - .08), yf - .07, zt_front - .1), 'Indicator', bevel=.01))
-        parts.append(box('tl', (.34, .08, .12), (sx * (hw - .26), yr + .03, zt_back - .1), 'Tail', bevel=.02))
+        hz = hlz if hlz else zt_front - .07; tz = tlz if tlz else zt_back - .1
+        parts.append(box('hlh', (.4, .09, .13), (sx * (hw - .3), yf - .05, hz), 'Black', bevel=.03))
+        parts.append(box('hl', (.34, .1, .09), (sx * (hw - .3), yf - .04, hz + .005), 'Head', bevel=.025))
+        parts.append(cyl('proj', .035, .03, (sx * (hw - .22), yf + .01, hz), 'Chrome', axis='Y', seg=12))
+        parts.append(box('drl', (.3, .1, .015), (sx * (hw - .31), yf - .035, hz - .05), 'Head'))
+        parts.append(box('ind', (.1, .08, .05), (sx * (hw - .08), yf - .07, hz - .03), 'Indicator', bevel=.01))
+        parts.append(box('tl', (.34, .08, .12), (sx * (hw - .26), yr + .03, tz), 'Tail', bevel=.02))
+        parts.append(box('tlr', (.1, .085, .05), (sx * (hw - .36), yr + .025, tz - .02), 'Head', bevel=.01))
+        parts.append(box('refl', (.16, .03, .035), (sx * (hw - .25), yr - .01, body[0][2] + .14), 'Tail'))
     parts.append(box('grille', (W * .42, .06, .12), (0, yf - .01, zt_front - .2), 'Black', bevel=.01))
     parts.append(box('bumpF', (W * .92, .1, .1), (0, yf + .0, body[-1][2] + .08), 'Black', bevel=.03))
     parts.append(box('bumpR', (W * .92, .1, .1), (0, yr, body[0][2] + .08), 'Black', bevel=.03))
@@ -161,6 +167,20 @@ def car(name, L, W, body, cab, wheels_y, wr, cab_mats=None, extra=None):
         for sx in (-1, 1):
             for y in (cab[1][0] - .3, (cab[1][0] + cab[2][0]) / 2 - .3):
                 parts.append(box('dh', (.012, .14, .03), (sx * (hw + .005), y, body[2][3] - .12), 'Chrome'))
+    if cab and detail:
+        nst = len(cab)
+        for sx in (-1, 1):  # ウエストモール (窓下のクロームライン)
+            parts.append(tube('belt', (sx * (cab[0][1] + .01), cab[0][0] - .05, cab[0][3] + .01), (sx * (cab[-1][1] + .01), cab[-1][0] + .05, cab[-1][3] + .01), .012, 'Chrome', 6))
+        # ワイパー
+        for sx in (-.35, .25): parts.append(tube('wip', (sx * W * .5, cab[0][0] - .02, cab[0][4] + .02), (sx * W * .5 + .45, cab[0][0] - .18, cab[0][4] + .2), .008, 'Black', 4))
+        parts.append(box('hmsl', (.3, .03, .03), (0, cab[-1][0] - .02, cab[-1][4] - .03), 'Tail'))
+    if detail:
+        for sx in (-1, 1):  # ドアの継ぎ目 + サイドシル
+            for y in [cab[0][0] - .05, (cab[1][0] + cab[2][0]) / 2 + .05] if cab else []:
+                parts.append(box('seam', (.006, .008, (body[2][3] - body[2][2]) * .8), (sx * (hw + .002), y, (body[2][3] + body[2][2]) / 2 + .02), 'Black'))
+            if len(wheels_y) > 1: parts.append(box('sill', (.05, (wheels_y[-1] - wheels_y[0]) - wr * 2.3, .08), (sx * (hw - .02), (wheels_y[-1] + wheels_y[0]) / 2, body[2][2] + .06), 'Black', bevel=.02))
+        parts.append(cyl('exh', .035, .14, (-hw * .55, yr + .02, body[0][2] + .02), 'Chrome', axis='Y', seg=12))
+        parts.append(box('lip', (W * .8, .12, .03), (0, yf - .03, body[-1][2] + .0), 'Black', bevel=.01))
     if extra: parts += extra()
     ob = join(name, parts)
     return ob
@@ -194,6 +214,62 @@ car('Car_truck', 7.5, 2.2,
     [(3.6, 1.0, .98, 1.35, 1.45), (3.15, 1.0, .96, 1.36, 2.6), (2.0, 1.0, .96, 1.36, 2.62), (1.78, 1.0, .98, 1.36, 2.0)],
     [2.6], .48, extra=truck_extra)
 
+# ---- 追加車種 ----
+car('Car_hatch', 3.95, 1.70,
+    [(-1.97, .80, .34, .92), (-1.9, .84, .30, .96), (-1.0, .85, .28, .97), (0.9, .85, .28, .94), (1.55, .84, .30, .84), (1.97, .78, .36, .68)],
+    [(1.15, .78, .72, .93, .96), (0.3, .77, .64, .93, 1.50), (-1.55, .77, .64, .93, 1.48), (-1.88, .78, .72, .93, 1.05)],
+    [-1.25, 1.25], .31)
+def minivan_extra():
+    return [tube('slide', (sx * .855, -1.6, 1.0), (sx * .855, .35, 1.0), .012, 'Black', 6) for sx in (-1, 1)] + \
+           [box('rspoil', (1.4, .25, .05), (0, -2.2, 1.72), 'Paint', bevel=.02)]
+car('Car_minivan', 4.75, 1.70,
+    [(-2.37, .80, .36, 1.0), (-2.3, .85, .32, 1.04), (1.4, .85, .32, 1.04), (2.05, .84, .34, .95), (2.37, .78, .38, .78)],
+    [(2.0, .80, .76, 1.0, 1.03), (1.0, .80, .70, 1.0, 1.85), (-2.2, .80, .70, 1.0, 1.87), (-2.32, .80, .74, 1.0, 1.4)],
+    [-1.45, 1.45], .32, extra=minivan_extra)
+def sports_extra():
+    p = [box('wing', (1.5, .3, .03), (0, -2.0, 1.05), 'Paint', bevel=.01)]
+    for sx in (-1, 1): p += [box('wst', (.03, .1, .16), (sx * .55, -2.0, .95), 'Black'), cyl('exh2', .045, .14, (sx * .3, -2.21, .3), 'Chrome', axis='Y', seg=12),
+                             box('vent', (.25, .05, .1), (sx * .55, 2.15, .4), 'Black', bevel=.02), box('scoop', (.35, .5, .03), (sx * .25, 1.2, .9), 'Black')]
+    p.append(box('diff', (1.2, .08, .1), (0, -2.18, .3), 'Black', bevel=.02))
+    return p
+car('Car_sports', 4.4, 1.82,
+    [(-2.2, .86, .30, .78), (-2.1, .91, .26, .86), (-1.2, .91, .24, .88), (0.9, .91, .24, .84), (1.6, .90, .25, .72), (2.2, .82, .28, .55)],
+    [(0.9, .80, .74, .84, .86), (0.0, .78, .62, .84, 1.22), (-0.8, .78, .62, .84, 1.22), (-1.85, .82, .76, .84, .88)],
+    [-1.35, 1.35], .33, extra=sports_extra, hlz=.62)
+def ktruck_extra():
+    p = [box('bed', (1.42, 1.95, .06), (0, -.8, .72), 'Black'), box('frame', (1.0, 3.2, .16), (0, 0, .55), 'Black'),
+         box('gateB', (1.44, .04, .3), (0, -1.76, .9), 'Paint', bevel=.01), box('guard', (1.3, .05, .05), (0, .2, 1.75), 'Black')]
+    for sx in (-1, 1):
+        p.append(box('gateS', (.04, 1.95, .3), (sx * .72, -.8, .9), 'Paint', bevel=.01))
+        p.append(box('tl2', (.12, .06, .14), (sx * .62, -1.79, .72), 'Tail'))
+    for k in range(5): p.append(tube('gbar', (-.6 + k * .3, .2, 1.05), (-.6 + k * .3, .2, 1.75), .01, 'Chrome', 4))
+    return p
+car('Car_ktruck', 3.39, 1.47,
+    [(0.2, .72, .33, 1.0), (0.3, .74, .30, 1.02), (1.5, .74, .30, 1.0), (1.7, .70, .34, .85)],
+    [(1.62, .72, .70, .98, 1.0), (1.3, .72, .66, .98, 1.78), (0.32, .72, .66, .98, 1.78), (0.25, .72, .68, .98, 1.2)],
+    [-1.0, 1.05], .27, extra=ktruck_extra, tlz=.72, detail=False)
+def taxi_extra():
+    return [box('andon', (.45, .18, .16), (0, -.1, 1.53), 'Head', bevel=.04), box('andonB', (.5, .22, .03), (0, -.1, 1.45), 'Black'),
+            box('kuusha', (.22, .03, .07), (.45, 1.15, 1.0), 'Tail'), box('stripe', (1.79, 2.6, .05), (0, -.2, .72), 'Black')]
+car('Car_taxi', 4.7, 1.70,
+    [(-2.35, .78, .36, .76), (-2.22, .84, .30, .92), (-1.6, .85, .28, .97), (-0.9, .85, .27, .98), (0.9, .85, .27, .96), (1.5, .85, .28, .88), (2.1, .82, .30, .78), (2.35, .76, .36, .64)],
+    [(1.25, .78, .74, .93, .96), (0.45, .77, .66, .93, 1.45), (-0.65, .77, .66, .93, 1.46), (-1.38, .78, .72, .93, 1.0)],
+    [-1.4, 1.4], .32, extra=taxi_extra)
+def bus_extra():
+    p = []
+    for sx in (-1, 1):
+        p.append(box('bwin', (.02, 8.6, 1.05), (sx * 1.25, -.35, 1.95), 'Glass'))
+        for k in range(9): p.append(box('bpil', (.03, .08, 1.06), (sx * 1.262, -4.6 + k * 1.05, 1.95), 'Black'))
+        p.append(box('bstripe', (.02, 10.3, .14), (sx * 1.252, 0, 1.25), 'Indicator'))
+        p.append(box('bmir', (.06, .1, .32), (sx * 1.45, 5.15, 2.25), 'Black')); p.append(tube('bmarm', (sx * 1.24, 5.2, 2.6), (sx * 1.45, 5.15, 2.4), .02, 'Black', 6))
+    p += [box('bwsh', (2.3, .02, 1.45), (0, 5.26, 1.85), 'Glass'), box('bdest', (1.7, .03, .26), (0, 5.27, 2.75), 'Head'), box('brear', (1.8, .02, .7), (0, -5.27, 2.2), 'Glass'),
+          box('bdoor', (.03, 1.0, 1.95), (-1.255, 4.0, 1.3), 'Glass'), box('bdoor2', (.03, 1.0, 1.95), (-1.255, -.6, 1.3), 'Glass'), box('bac', (1.6, 2.4, .25), (0, -1.0, 3.12), 'Plate', bevel=.05),
+          box('bgr', (1.4, .04, .3), (0, 5.27, .7), 'Black')]
+    return p
+car('Car_bus', 10.5, 2.49,
+    [(-5.25, 1.2, .35, 2.95), (-5.15, 1.245, .32, 3.02), (-4.7, 1.245, .32, 3.05), (4.6, 1.245, .32, 3.05), (5.12, 1.245, .32, 3.0), (5.25, 1.2, .36, 2.9)],
+    None, [-3.0, 2.95], .5, extra=bus_extra, hlz=.68, tlz=.9, detail=False)
+
 # ---------- human ----------
 def sphere(name, r, loc, scale, m, seg=16):
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2 + 2, radius=r)
@@ -208,36 +284,81 @@ def limb(name, pivot, segs, mats):
         parts.append(sphere('jt', r1, (0, 0, z - ln), (1, 1, 1), m, 10)); z -= ln
     return parts, z
 
+def zloft(name, secs, matfn, seg=16, sub=1):
+    """secs: (z, rx, ry, yoff) ellipse rings stacked in z"""
+    bm = bmesh.new(); rings = []
+    for (z, rx, ry, yo) in secs:
+        rings.append([bm.verts.new((math.cos(t) * rx, yo + math.sin(t) * ry, z)) for t in [2 * math.pi * k / seg for k in range(seg)]])
+    for i in range(len(rings) - 1):
+        for k in range(seg):
+            f = bm.faces.new((rings[i][k], rings[i][(k + 1) % seg], rings[i + 1][(k + 1) % seg], rings[i + 1][k])); f.material_index = matfn(i)
+    bm.faces.new(list(reversed(rings[0]))).material_index = matfn(0); bm.faces.new(rings[-1]).material_index = matfn(len(rings) - 2)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = mesh_obj(name, bm)
+    if sub: modifier_apply(ob, 'SUBSURF', levels=sub, render_levels=sub)
+    smooth(ob); return ob
+
+for n, c in [('Mask', (.95, .95, .95)), ('Bag', (.25, .18, .12)), ('Lip', (.7, .4, .38)), ('EyeW', (.92, .92, .9)), ('Randoseru', (.6, .05, .05))]: mat(n, c, 0, .5)
+
 def human():
     root = link(bpy.data.objects.new('Human', None))
-    # torso: pelvis, waist, ribcage, shoulders, neck, collar (a little anatomy so silhouettes read as people)
-    torso = [sphere('pelvis', 1, (0, 0, .95), (.165, .105, .11), 'Bottom'), sphere('waist', 1, (0, 0, 1.08), (.15, .095, .1), 'Top'),
-             sphere('chest', 1, (0, .005, 1.25), (.18, .115, .17), 'Top'), sphere('sh', 1, (0, 0, 1.39), (.215, .1, .075), 'Top'),
-             cyl('neck', .048, .12, (0, 0, 1.49), 'Skin', axis='Z', seg=10), sphere('collar', 1, (0, 0, 1.445), (.075, .065, .03), 'Top')]
-    for sx in (-1, 1): torso.append(sphere('butt', 1, (sx * .07, -.04, .9), (.085, .08, .09), 'Bottom'))
+    # 胴体: 骨盤〜胸郭〜肩までを楕円断面で滑らかにつなぐ (上半身は Top、腰から下は Bottom)
+    secs = [(.80, .150, .100, -.01), (.88, .168, .110, -.015), (.96, .166, .106, -.005), (1.03, .148, .095, 0), (1.10, .150, .100, .005),
+            (1.20, .172, .112, .01), (1.30, .186, .115, .008), (1.38, .19, .1, -.005), (1.43, .15, .085, -.01), (1.465, .07, .06, -.005)]
+    t0 = zloft('torsoMain', secs, lambda i: 1 if i < 2 else 0); add_mat(t0, 'Top', 'Bottom')
+    torso = [t0, cyl('neck', .05, .13, (0, -.005, 1.5), 'Skin', axis='Z', seg=12), sphere('trap', 1, (0, -.02, 1.44), (.13, .06, .04), 'Top', 12),
+             cyl('belt', .158, .035, (0, -.008, 1.0), 'Black', axis='Z', seg=20), sphere('collar', 1, (0, .02, 1.455), (.07, .06, .025), 'Top', 10)]
+    for sx in (-1, 1): torso += [sphere('butt', 1, (sx * .068, -.045, .86), (.085, .08, .09), 'Bottom'), box('pocket', (.004, .1, .12), (sx * .168, 0, .9), 'Bottom')]
     t = join('Torso', torso); t.parent = root
-    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=.25, radius2=.16, depth=.42)
-    sk = mesh_obj('Skirt', bm); add_mat(sk, 'Bottom'); sk.location = (0, 0, .78); smooth(sk); sk = join('Skirt', [sk]); sk.parent = t
-    head = [sphere('hd', 1, (0, 0, 1.62), (.095, .11, .12), 'Skin', 20), sphere('jaw', 1, (0, .025, 1.565), (.075, .08, .06), 'Skin', 14),
-            sphere('hair', 1, (0, -.018, 1.665), (.104, .118, .1), 'Hair', 20), sphere('nose', .016, (0, .108, 1.605), (1, 1.2, 1), 'Skin', 8)]
+    sk = zloft('Skirt', [(.56, .23, .2, 0), (.7, .2, .16, 0), (.86, .165, .115, -.01), (.98, .158, .102, -.005)], lambda i: 0, 16, 1); add_mat(sk, 'Bottom')
+    sk = join('Skirt', [sk]); sk.parent = t
+    # ジャケットの裾 (上着を着ている人用)
+    jk = zloft('Jacket', [(.84, .185, .13, -.005), (1.0, .172, .118, 0), (1.2, .185, .124, .01), (1.38, .2, .112, -.005), (1.44, .14, .09, -.01)], lambda i: 0, 16, 1); add_mat(jk, 'Top')
+    jk = join('Jacket', [jk, box('zip', (.01, .004, .55), (0, .123, 1.12), 'Black')]); jk.parent = t
+    # 頭: 頭蓋+あご+頬、目 (白目+黒目)、鼻、唇、耳、眉
+    head = [sphere('hd', 1, (0, -.005, 1.625), (.092, .108, .118), 'Skin', 24), sphere('jaw', 1, (0, .028, 1.565), (.072, .075, .058), 'Skin', 16),
+            sphere('chin', 1, (0, .062, 1.535), (.032, .025, .025), 'Skin', 10), sphere('nose', 1, (0, .1, 1.598), (.016, .022, .026), 'Skin', 10),
+            sphere('lip', 1, (0, .087, 1.556), (.024, .01, .008), 'Lip', 8)]
     for sx in (-1, 1):
-        head.append(sphere('eye', .011, (sx * .036, .097, 1.635), (1, 1, 1), 'Hair', 8)); head.append(sphere('ear', 1, (sx * .095, 0, 1.615), (.015, .025, .032), 'Skin', 8))
-        head.append(sphere('brow', 1, (sx * .037, .1, 1.66), (.022, .008, .006), 'Hair', 6))
+        head += [sphere('cheek', 1, (sx * .048, .07, 1.59), (.032, .028, .028), 'Skin', 10), sphere('eyeW', 1, (sx * .035, .088, 1.628), (.014, .008, .009), 'EyeW', 10),
+                 sphere('iris', .0065, (sx * .035, .095, 1.628), (1, .6, 1), 'Hair', 8), sphere('ear', 1, (sx * .093, -.005, 1.612), (.014, .026, .033), 'Skin', 8),
+                 sphere('brow', 1, (sx * .036, .094, 1.65), (.022, .007, .005), 'Hair', 6), sphere('lid', 1, (sx * .035, .09, 1.636), (.016, .007, .004), 'Skin', 8)]
     hd = join('Head', head); hd.parent = t
-    hl = join('HairLong', [sphere('hl', 1, (0, -.06, 1.53), (.11, .07, .15), 'Hair', 16)]); hl.parent = hd
+    # 髪型 (ゲーム側でどれか1つ表示)
+    hs = join('Hair', [sphere('hs', 1, (0, -.016, 1.665), (.1, .116, .098), 'Hair', 20), sphere('fr', 1, (0, .06, 1.69), (.08, .05, .035), 'Hair', 12)]); hs.parent = hd
+    hl = join('HairLong', [sphere('hl', 1, (0, -.06, 1.52), (.11, .07, .16), 'Hair', 16)]); hl.parent = hd
+    hb = join('HairBob', [sphere('hb', 1, (0, -.02, 1.6), (.112, .12, .1), 'Hair', 16)]); hb.parent = hd
+    bn = join('HairBun', [sphere('bun', 1, (0, -.1, 1.7), (.05, .05, .05), 'Hair', 12)]); bn.parent = hd
+    cp = join('Cap', [sphere('cap', 1, (0, -.01, 1.7), (.104, .118, .07), 'Bag', 16), box('visor', (.16, .1, .012), (0, .12, 1.69), 'Bag', bevel=.005)]); cp.parent = hd
+    gl = [tube('br', (-.07, .1, 1.632), (.07, .1, 1.632), .003, 'Black', 4)]
+    for sx in (-1, 1): gl += [cyl('lens', .019, .004, (sx * .036, .103, 1.628), 'Black', axis='Y', seg=12), tube('tm', (sx * .07, .1, 1.632), (sx * .093, -.03, 1.63), .003, 'Black', 4)]
+    gls = join('Glasses', gl); gls.parent = hd
+    mk = join('Mask', [sphere('mk', 1, (0, .07, 1.565), (.07, .04, .045), 'Mask', 12)] + [tube('mks', (sx * .06, .06, 1.57), (sx * .09, 0, 1.61), .002, 'Mask', 4) for sx in (-1, 1)]); mk.parent = hd
+    # 鞄類
+    sb = join('ShoulderBag', [box('bag', (.08, .28, .22), (.2, .02, .95), 'Bag', bevel=.03), tube('strap', (.2, .02, 1.06), (-.12, .0, 1.44), .012, 'Bag', 4)]); sb.parent = t
+    bp = join('Backpack', [box('bp', (.3, .14, .4), (0, -.17, 1.2), 'Bag', bevel=.05)] + [tube('bps', (sx * .1, -.1, 1.4), (sx * .11, .1, 1.1), .012, 'Bag', 4) for sx in (-1, 1)]); bp.parent = t
+    rd = join('Randoseru', [box('rd', (.26, .16, .3), (0, -.18, 1.22), 'Randoseru', bevel=.04), box('rdf', (.27, .04, .2), (0, -.27, 1.27), 'Randoseru', bevel=.03),
+                            box('rdc', (.06, .01, .04), (0, -.29, 1.17), 'Chrome')] + [tube('rds', (sx * .09, -.1, 1.4), (sx * .1, .1, 1.1), .014, 'Randoseru', 4) for sx in (-1, 1)]); rd.parent = t
     for side, sx in (('L', -1), ('R', 1)):
-        parts, z = limb('arm', None, [(.28, .05, .042, 'Top')], None)
-        parts.append(sphere('delt', 1, (0, 0, -.02), (.06, .06, .07), 'Top', 10))
+        parts, z = limb('arm', None, [(.28, .052, .042, 'Top')], None)
+        parts.append(sphere('delt', 1, (0, 0, -.025), (.062, .06, .075), 'Top', 10))
         a = join('Arm' + side, parts); a.location = (sx * .205, 0, 1.4); a.parent = t
-        parts, z2 = limb('fore', None, [(.25, .04, .032, 'Skin')], None)
-        parts.append(sphere('hand', 1, (0, .005, z2 - .065), (.028, .042, .07), 'Skin', 10))
-        parts.append(sphere('thumb', 1, (sx * -.02, .03, z2 - .04), (.012, .012, .03), 'Skin', 6))
+        parts, z2 = limb('fore', None, [(.25, .04, .03, 'Skin')], None)
+        hz = z2 - .055
+        parts += [sphere('palm', 1, (0, .004, hz), (.024, .042, .05), 'Skin', 10), sphere('fing', 1, (0, .012, hz - .055), (.021, .036, .04), 'Skin', 10),
+                  sphere('thumb', 1, (sx * -.018, .032, hz + .005), (.011, .011, .03), 'Skin', 6)]
         f = join('ForeArm' + side, parts); f.location = (0, 0, z); f.parent = a
-        parts, z = limb('leg', None, [(.43, .078, .058, 'Bottom')], None)
+        sl = join('Sleeve' + side, [cyl('slv', .045, .2, (0, 0, -.1), 'Top', axis='Z', seg=12)]); sl.parent = f
+        if side == 'R':
+            ph = join('Phone', [box('ph', (.072, .01, .15), (0, .04, hz - .02), 'Black', bevel=.006)]); ph.parent = f
+        parts, z = limb('leg', None, [(.43, .08, .058, 'Bottom')], None)
+        parts.append(sphere('hip', 1, (0, 0, -.03), (.085, .085, .09), 'Bottom', 10))
         l = join('Leg' + side, parts); l.location = (sx * .09, 0, .9); l.parent = root
-        parts, z2 = limb('shin', None, [(.41, .056, .042, 'Bottom')], None)
-        parts.append(box('shoe', (.095, .25, .075), (0, .055, z2 - .03), 'Shoe', bevel=.03))
-        parts.append(box('sole', (.1, .26, .02), (0, .055, z2 - .07), 'Black', bevel=.008))
+        parts, z2 = limb('shin', None, [(.41, .057, .04, 'Bottom')], None)
+        parts.append(sphere('calf', 1, (0, -.02, -.12), (.055, .058, .1), 'Bottom', 10))
+        parts.append(box('shoe', (.095, .24, .075), (0, .05, z2 - .03), 'Shoe', bevel=.03))
+        parts.append(sphere('toe', 1, (0, .16, z2 - .045), (.048, .045, .035), 'Shoe', 10))
+        parts.append(box('sole', (.1, .28, .02), (0, .06, z2 - .07), 'Black', bevel=.008))
         sh = join('Shin' + side, parts); sh.location = (0, 0, z); sh.parent = l
 human()
 

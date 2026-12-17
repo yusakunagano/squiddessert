@@ -1053,6 +1053,12 @@ const CAR_TYPES = {
   kei: { len: 3.4, wid: 1.48, body: [[-1.7, .3], [-1.72, 1.0], [1.45, 1.0], [1.7, .82], [1.7, .3]], cab: [[-1.66, .98], [-1.6, 1.75], [.85, 1.75], [1.5, .98]], cabW: 1.4, wheels: [[-1.15], [1.15]], wr: .28 },
   suv: { len: 4.6, wid: 1.85, body: [[-2.3, .42], [-2.32, 1.05], [-2.1, 1.12], [1.2, 1.12], [2.15, .98], [2.32, .78], [2.3, .42]], cab: [[-2.2, 1.1], [-2.0, 1.78], [.6, 1.8], [1.35, 1.1]], cabW: 1.62, wheels: [[-1.45], [1.45]], wr: .38 },
   truck: { len: 7.5, wid: 2.2, truck: true, wheels: [[-2.5], [-1.5], [2.6]], wr: .48 },
+  hatch: { len: 3.95, wid: 1.7, wheels: [[-1.25], [1.25]], wr: .31, fb: 'sedan', yH: .8 },
+  minivan: { len: 4.75, wid: 1.7, wheels: [[-1.45], [1.45]], wr: .32, fb: 'van', yH: .9 },
+  sports: { len: 4.4, wid: 1.82, wheels: [[-1.35], [1.35]], wr: .33, fb: 'sedan', yH: .62 },
+  ktruck: { len: 3.39, wid: 1.47, wheels: [[-1.0], [1.05]], wr: .27, fb: 'kei', yH: .88 },
+  taxi: { len: 4.7, wid: 1.7, wheels: [[-1.4], [1.4]], wr: .32, fb: 'sedan', yH: .78 },
+  bus: { len: 10.5, wid: 2.49, wheels: [[-3.0], [2.95]], wr: .5, fb: 'truck', yH: .68 },
   van: { len: 4.7, wid: 1.7, body: [[-2.35, .38], [-2.35, 1.0], [2.0, 1.0], [2.35, .82], [2.35, .38]], cab: [[-2.3, .98], [-2.3, 1.95], [1.35, 1.95], [2.1, .98]], cabW: 1.62, wheels: [[-1.5], [1.5]], wr: .32 },
 };
 const GEO_CACHE = {};
@@ -1091,7 +1097,12 @@ function carGeos(type) {
 }
 const SPR_HEAD = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xfff4dc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 // AI car drivers (seen through tinted glass; can wave thanks/お先にどうぞ). [z, y] of head per body type
-const DRV = { sedan: [.05, 1.13], kei: [-.25, 1.3], suv: [-.05, 1.35], van: [-.55, 1.42] };
+const DRV = { sedan: [.05, 1.13], kei: [-.25, 1.3], suv: [-.05, 1.35], van: [-.55, 1.42], hatch: [-.1, 1.15], minivan: [-.45, 1.4], sports: [.25, .98], ktruck: [-.7, 1.38], taxi: [.05, 1.13], bus: [-4.6, 2.05, .75], truck: [-3.0, 1.95, .55] };
+// 車種の出現率 (日本の街中っぽく: 軽とコンパクトが多め)
+const TYPE_MIX = { town: ['kei', 'kei', 'kei', 'hatch', 'hatch', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'ktruck', 'sports'], main: ['kei', 'kei', 'hatch', 'hatch', 'sedan', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'taxi', 'ktruck', 'sports', 'truck', 'bus'], hw: ['sedan', 'sedan', 'suv', 'minivan', 'hatch', 'van', 'sports', 'truck', 'truck', 'truck', 'bus'], narrow: ['kei', 'kei', 'kei', 'hatch', 'ktruck', 'minivan', 'van'], parked: ['kei', 'kei', 'hatch', 'sedan', 'minivan', 'suv', 'van', 'ktruck'] };
+const TAXI_COLS = [0xe8b820, 0x151515, 0x151515, 0x2b4a36, 0xe8e6e0, 0xd8701c];
+const carCol = t => t === 'taxi' ? spickR(TAXI_COLS) : t === 'bus' ? spickR([0xf0f0ec, 0xe8e2d0]) : t === 'ktruck' ? spickR([0xf2f2f0, 0xf2f2f0, 0xa6aaae, 0x1d3a6b]) : t === 'sports' ? spickR([0x8a1418, 0xf2f2f0, 0x111214, 0x1d4fb0, 0xe8b820]) : CAR_COLORS[Math.random() * CAR_COLORS.length | 0];
+const pickType = k => spickR(TYPE_MIX[k]);
 const G_dHead = new THREE.SphereGeometry(.1, 12, 10), G_dHair = new THREE.SphereGeometry(.105, 12, 8, 0, Math.PI * 2, 0, 1.7), G_dBody = new THREE.BoxGeometry(.42, .42, .24), G_dArm = new THREE.BoxGeometry(.07, .26, .07), G_dHand = new THREE.BoxGeometry(.11, .14, .035);
 const DRV_SKIN = [0xe8c2a0, 0xd9a882, 0xc28e68].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .6 })), DRV_HAIR = [0x111111, 0x3a2a1a, 0x777777].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .8 }));
 const DRV_SHIRT = [0x2a3a5a, 0xeeeeee, 0x333333, 0x7a2a2a, 0x4a6a4a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .85 }));
@@ -1107,7 +1118,7 @@ function makeCarMesh(type, color) {
     if (!tail) tail = new THREE.Mesh();
     const bd = new THREE.Group(); bd.position.y = .55; g.add(bd); g.updateMatrixWorld(true); const mv = [];
     m.traverse(o => { if (o.isMesh && o.material !== M_tire && o.material !== M_rim) mv.push(o); }); for (const o of mv) bd.attach(o);
-    const yH = type === 'truck' ? 1.25 : type === 'suv' ? .95 : .78;
+    const yH = T.yH || (type === 'truck' ? 1.25 : type === 'suv' ? .95 : .78);
     const ind = []; for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const sp = new THREE.Sprite(SPR_IND); sp.position.set(sx * (T.wid / 2 - .06), yH - .55 + (sz > 0 ? .02 : -.05), sz * (T.len / 2 + .08)); sp.scale.set(.55, .55, 1); sp.visible = false; sp.userData.side = sx; bd.add(sp); ind.push(sp); }
     const sprites = [];
     for (const sx of [-1, 1]) {
@@ -1115,13 +1126,14 @@ function makeCarMesh(type, color) {
       const t = new THREE.Sprite(SPR_TAIL); t.position.set(sx * (T.wid / 2 - .26), yH + .05, T.len / 2 + .1); t.scale.set(.01, .01, 1); g.add(t); sprites.push(t);
     }
     const D = DRV[type]; let drv = null;
-    if (D) { drv = new THREE.Group(); drv.position.set(.38, D[1] - .55, D[0]); const sk = DRV_SKIN[Math.random() * DRV_SKIN.length | 0];
+    if (D) { drv = new THREE.Group(); drv.position.set(D[2] || .38, D[1] - .55, D[0]); const sk = DRV_SKIN[Math.random() * DRV_SKIN.length | 0];
       const hd = new THREE.Mesh(G_dHead, sk); drv.add(hd); const hr = new THREE.Mesh(G_dHair, DRV_HAIR[Math.random() * 3 | 0]); hr.position.set(0, .04, .02); drv.add(hr);
       const bo = new THREE.Mesh(G_dBody, DRV_SHIRT[Math.random() * DRV_SHIRT.length | 0]); bo.position.set(0, -.3, .05); drv.add(bo);
       const arm = new THREE.Group(); arm.position.set(-.14, -.3, -.22); const fa = new THREE.Mesh(G_dArm, bo.material); fa.position.y = .13; arm.add(fa); const hn = new THREE.Mesh(G_dHand, sk); hn.position.y = .3; arm.add(hn); arm.visible = false; drv.add(arm); drv.userData.arm = arm;
       bd.add(drv); }
     g.userData = { tail, sprites, bd, ind, drv }; return g;
   }
+  if (CAR_TYPES[type].fb) type = CAR_TYPES[type].fb;
   const T = CAR_TYPES[type], G = carGeos(type); const g = new THREE.Group();
   const bodyM = paint(color);
   const add = (geo, mat, sh = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = sh; g.add(m); return m; };
@@ -1195,6 +1207,7 @@ const keys = {};
 const input = { thr: 0, brk: 0, steer: 0, look: 0 };
 
 function newCar(type, color, path, s, vmax, opts = {}) {
+  if (color == null || type === 'taxi' || type === 'bus' || type === 'ktruck' || type === 'sports') color = carCol(type);
   const mesh = makeCarMesh(type, color); dynGroup.add(mesh);
   const T = CAR_TYPES[type];
   const c = { mesh, type, color, path, s, v: vmax * .8, vmax, hl: T.len / 2, hw: T.wid / 2, x: 0, z: 0, h: 0, waiting: false, reckless: !!opts.reckless, oneShot: !!opts.oneShot, prevV: 0, kind: 'car', honk: 0 };
@@ -1209,7 +1222,7 @@ function spawnTraffic() {
     for (const s of ss) {
       if (s > P.len - 5) continue;
       const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 40) continue;
-      const type = hw ? (Math.random() < .3 ? 'truck' : spick(['sedan', 'suv', 'sedan', 'van'])) : spick(['sedan', 'kei', 'kei', 'suv', 'van', 'sedan']);
+      const type = pickType(hw ? 'hw' : (k === 'A' || k === 'B' || k === 'F' || k === 'G') ? 'main' : 'town');
       newCar(type, CAR_COLORS[Math.random() * CAR_COLORS.length | 0], P, s, rr(v0, v1));
     }
   }
@@ -1220,17 +1233,34 @@ function removeCar(c) { dynGroup.remove(c.mesh); const i = cars.indexOf(c); if (
 const PED_SKIN = [0xf1c9a5, 0xe0b090, 0xc99a74], PED_CLOTH = [0x2d3e66, 0x8a2d2d, 0x3a6a3a, 0xd8d0c0, 0x222222, 0xb0603a, 0x6a5a8a, 0xe0c040, 0xffffff], PED_HAIR = [0x1a1410, 0x2a1d14, 0x55402a, 0x888888];
 const G_box = new THREE.BoxGeometry(1, 1, 1), G_sph = new THREE.SphereGeometry(1, 12, 10), G_capsule = new THREE.CapsuleGeometry(1, 1, 4, 8);
 const matCache = {}; const mcol = c => matCache[c] || (matCache[c] = std({ color: c, roughness: .85 }));
-function makeHuman(scale = 1, child = false) {
+const PED_TOPS = { m: [0x2d3e66, 0x222222, 0xd8d0c0, 0x5a6470, 0xffffff, 0x3a4a3a, 0x7a5a3a, 0x1d2a4a], f: [0xd8a0a8, 0xf0e6d8, 0x8a2d2d, 0x6a5a8a, 0xffffff, 0x222222, 0xb0603a, 0x9ab0c8, 0xe0c040] };
+const PED_BOTS = [0x1d2a4a, 0x2a3550, 0x222222, 0x4a4a4a, 0xc8b898, 0x3a3028, 0x5a6a8a];
+const BAG_COLS = [0x2a1d14, 0x111111, 0x6a4a2a, 0x8a1418, 0xd8c8a8, 0x1d2a4a, 0x3a5a3a];
+function makeHuman(scale = 1, child = false, plain = false) {
   if (MODELS.Human) {
-    const h = MODELS.Human.clone(true); const cols = { Skin: mcol(spickR(PED_SKIN)), Top: mcol(spickR(PED_CLOTH)), Bottom: mcol(spickR(PED_CLOTH)), Hair: mcol(spickR(PED_HAIR)), Shoe: mcol(spickR([0x222222, 0xeeeeee, 0x553322])) };
+    const h = MODELS.Human.clone(true);
+    const fem = !child && Math.random() < .48, elder = !child && !plain && Math.random() < .13;
+    const cold = !!(WXc && (WXc.snow || WXc.rain)) || Math.random() < .3;
+    const gray = elder ? spickR([0x9a9a9a, 0xc8c8c8, 0x6e6e6e]) : spickR(PED_HAIR.slice(0, 3).concat([0x4a2a18]));
+    const cols = { Skin: mcol(spickR(PED_SKIN)), Top: mcol(child ? spickR(PED_CLOTH) : spickR(PED_TOPS[fem ? 'f' : 'm'])), Bottom: mcol(spickR(PED_BOTS)), Hair: mcol(gray),
+      Shoe: mcol(spickR([0x222222, 0xeeeeee, 0x553322, 0x3a3a3a])), Bag: mcol(spickR(BAG_COLS)), Randoseru: mcol(spickR([0xa01414, 0x111111, 0x8a2050, 0x5a3a2a, 0x1d3a8a])) };
     h.traverse(o => { if (o.isMesh) { o.material = cols[o.material.name] || o.material; o.castShadow = true; } });
     const limbs = ['ArmL', 'ArmR', 'LegL', 'LegR'].map(n => h.getObjectByName(n));
-    const fem = !child && Math.random() < .45; const sk = h.getObjectByName('Skirt'), hl = h.getObjectByName('HairLong');
-    if (sk) sk.visible = fem && Math.random() < .6; if (hl) hl.visible = fem || (child && Math.random() < .4);
-    const rig = { torso: h.getObjectByName('Torso'), head: h.getObjectByName('Head'), fa: [h.getObjectByName('ForeArmL'), h.getObjectByName('ForeArmR')], sh: [h.getObjectByName('ShinL'), h.getObjectByName('ShinR')], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.85, 1.15), stoop: Math.random() < .12 };
+    const vis = (n, on) => { const o = h.getObjectByName(n); if (o) o.visible = !!on; return o; };
+    // 髪型・服・小物をランダムに組み合わせて一人ひとり違う見た目に
+    const hairStyle = fem ? spickR(['long', 'long', 'bob', 'bun', 'short']) : child ? spickR(['short', 'short', 'bob']) : 'short';
+    vis('HairLong', hairStyle === 'long'); vis('HairBob', hairStyle === 'bob'); vis('HairBun', hairStyle === 'bun'); vis('Hair', true);
+    vis('Skirt', fem && Math.random() < .55);
+    const jacket = !child && (cold ? Math.random() < .75 : Math.random() < .2); vis('Jacket', jacket);
+    const sleeve = jacket || cold || Math.random() < .35; vis('SleeveL', sleeve); vis('SleeveR', sleeve);
+    vis('Cap', !child && !plain && !fem && Math.random() < .14); vis('Glasses', !child && Math.random() < (elder ? .55 : .2)); vis('Mask', !plain && Math.random() < .16);
+    const bagR = Math.random(); vis('ShoulderBag', !child && !plain && bagR < .3); vis('Backpack', !child && !plain && bagR > .82); vis('Randoseru', child && !plain);
+    const phone = !child && !plain && !elder && Math.random() < .12; vis('Phone', phone);
+    const rig = { torso: h.getObjectByName('Torso'), head: h.getObjectByName('Head'), fa: [h.getObjectByName('ForeArmL'), h.getObjectByName('ForeArmR')], sh: [h.getObjectByName('ShinL'), h.getObjectByName('ShinR')], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.85, 1.15) * (elder ? .8 : 1), stoop: elder || Math.random() < .06, elder, phone, fem, br: Math.random() * 6 };
     if (rig.stoop && rig.torso) lean(rig.torso, -.12, .95);
+    const w = fem ? rr(.88, 1) : rr(.95, 1.14); h.scale.set(w, fem ? rr(.95, 1) : rr(.98, 1.04), w * rr(.95, 1.08));
     const g = new THREE.Group(); g.add(h);
-    if (child) { const bp = new THREE.Mesh(G_box, mcol(spickR([0xc01818, 0x222222, 0x8a2050]))); bp.scale.set(.3, .32, .16); bp.position.set(0, 1.22, .18); g.add(bp); const hat = new THREE.Mesh(G_sph, mcol(0xf0d000)); hat.scale.set(.13, .08, .13); hat.position.set(0, 1.71, 0); g.add(hat); }
+    if (child) { const hat = new THREE.Mesh(G_sph, mcol(0xf0d000)); hat.scale.set(.125, .075, .135); hat.position.set(0, 1.7, 0); hat.castShadow = true; rig.head.add(hat); }
     const umb = makeUmbrella(); g.add(umb); umb.visible = !!(WXc && (WXc.rain || WXc.snow)); g.userData.umb = umb;
     g.scale.setScalar(scale); return { g, limbs, umb, rig };
   }
@@ -1262,6 +1292,7 @@ function newPed(x, z, opts = {}) {
   const isAnimal = opts.animal; const m = isAnimal ? makeAnimal(opts.animal) : makeHuman(opts.child ? .72 : rr(.92, 1.05), opts.child);
   dynGroup.add(m.g);
   const p = Object.assign({ mesh: m.g, limbs: m.limbs, rig: m.rig, x, z, h: 0, v: 0, phase: Math.random() * 6, r: isAnimal ? (opts.animal === 'dog' ? .35 : .22) : .32, alive: true, kind: isAnimal ? opts.animal : 'ped', hit: false, y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }, opts);
+  if (p.rig && p.speed && (p.rig.phone || p.rig.elder)) p.speed *= p.rig.elder ? .7 : .8;
   m.g.position.set(x, 0, z); peds.push(p); return p;
 }
 function spawnPeds() {
@@ -1302,7 +1333,7 @@ function makeBike(kind = 'Bike') {
   if (kind !== 'Bike' && MODELS[kind]) return makeRider(kind);
   const g = new THREE.Group(); const b = MODELS.Bike.clone(true); const fm = std({ color: spickR([0x1a5aa8, 0xc02020, 0xeeeeee, 0x222222, 0x2a8a4a, 0xd8c040]), metalness: .4, roughness: .35 });
   b.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Frame' ? fm : n === 'Tire' ? M_tire : n === 'Black' ? M_black : M_chrome; o.castShadow = true; } });
-  g.add(b); const h = makeHuman(1, Math.random() < .2); h.g.position.set(0, .03, .16); g.add(h.g);
+  g.add(b); const h = makeHuman(1, Math.random() < .2, true); h.g.position.set(0, .03, .16); g.add(h.g);
   h.limbs[0].rotation.x = h.limbs[1].rotation.x = .95; if (h.rig && h.rig.fa[0]) { h.rig.fa[0].rotation.x = h.rig.fa[1].rotation.x = .35; lean(h.rig.torso, -.18, .95); h.limbs[0].rotation.x = h.limbs[1].rotation.x = .78; }
   return { g, limbs: h.limbs, rig: h.rig, wf: b.getObjectByName('WheelF'), wb: b.getObjectByName('WheelB'), crank: b.getObjectByName('Crank') };
 }
@@ -1311,7 +1342,7 @@ function makeRider(kind) {
   const moto = kind === 'Moto'; const g = new THREE.Group(); const b = MODELS[kind].clone(true);
   const fm = std({ color: spickR(moto ? [0x111111, 0xc02020, 0x1a3a8a, 0xeeeeee, 0x2a6a2a] : [0xeeeeee, 0x111111, 0xd02020, 0x1a7ad8, 0xe8d020]), metalness: .5, roughness: .3 });
   b.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Frame' ? fm : n === 'Tire' ? M_tire : n === 'Black' ? M_black : n === 'Glass' ? M_glass : n === 'Head' ? M_head : n === 'Tail' ? M_tail : n === 'Indicator' ? M_ind : n === 'Rim' ? M_rim : M_chrome; o.castShadow = true; } });
-  g.add(b); const h = makeHuman(1, false); g.add(h.g); const r = h.rig;
+  g.add(b); const h = makeHuman(1, false, true); g.add(h.g); const r = h.rig;
   const hm = new THREE.Mesh(G_sph, spickR(M_helmet)); hm.scale.set(moto ? .125 : .13, moto ? .135 : .1, moto ? .135 : .16); hm.position.set(0, moto ? 1.63 : 1.7, moto ? 0 : -.01); r.head.add(hm);
   if (moto) { h.g.position.set(0, -.02, .25); lean(r.torso, -.3, .95); lean(r.head, .22, 1.5); for (const k of [2, 3]) { h.limbs[k].rotation.x = 1.25; h.limbs[k].rotation.z = (k === 2 ? 1 : -1) * .18; r.sh[k - 2].rotation.x = -1.6; } h.limbs[0].rotation.x = h.limbs[1].rotation.x = .8; r.fa[0].rotation.x = r.fa[1].rotation.x = .5; }
   else { h.g.position.set(0, -.1, .3); lean(r.torso, -.62, .95); lean(r.head, .5, 1.5); h.limbs[0].rotation.x = h.limbs[1].rotation.x = .42; r.fa[0].rotation.x = r.fa[1].rotation.x = .3; }
@@ -1376,7 +1407,7 @@ function setupEvents() {
   if (Math.random() < .7) EVENTS.push({ type: 'cat', z: rr(-30, -50), done: false });
   EVENTS.push({ type: 'kid', z: -200, x: 175, done: Math.random() < .4 });
   // parked cars on narrow road (left side)
-  for (const z of [-28, -112, -168]) { const c = newCar(spick(['kei', 'sedan', 'van']), CAR_COLORS[Math.random() * 12 | 0], new Path([[-1.95, z + 2], [-1.95, z - 2]]), 2, 0); c.parked = true; c.v = 0; }
+  for (const z of [-28, -112, -168]) { const c = newCar(pickType('parked'), null, new Path([[-1.95, z + 2], [-1.95, z - 2]]), 2, 0); c.parked = true; c.v = 0; }
   // parked delivery truck on main road
   { const c = newCar('van', 0xffffff, new Path([[60, -203.9], [64, -203.9]]), 2, 0); c.parked = true; c.v = 0; c.hazard = true; }
   // 大通りの路上駐車 (左車線をふさぐ)。ドアが急に開く車・ウインカーなしで急に出てくる車がまじる
@@ -1384,7 +1415,7 @@ function setupEvents() {
   const roles = ['door', 'pull', 'door', 'pull'].sort(() => Math.random() - .5);
   PK.forEach(([x, z, ax, dir], i) => {
     const a = ax === 'x' ? [x - 2 * dir, z] : [x, z - 2 * dir], b = ax === 'x' ? [x + 2 * dir, z] : [x, z + 2 * dir];
-    const c = newCar(spick(['sedan', 'kei', 'van', 'suv', 'sedan']), CAR_COLORS[Math.random() * 12 | 0], new Path([a, b]), 2, 0); c.parked = true; c.v = 0; c.hazard = Math.random() < .5;
+    const c = newCar(pickType('parked'), null, new Path([a, b]), 2, 0); c.parked = true; c.v = 0; c.hazard = Math.random() < .5;
     const role = i < roles.length && Math.random() < .75 ? roles[i] : null;
     if (role === 'door') { c.doorEvt = true; addDoor(c); }
     if (role === 'pull') { c.pullEvt = true; c.pullDir = [ax === 'x' ? dir : 0, ax === 'z' ? dir : 0]; }
@@ -1414,7 +1445,7 @@ function mergeEvents(dt) {
   const inAcc = player.x > MG.x0 && player.x < MG.xEnd + 5 && player.z < -507.9 && player.z > -511;
   if (player.x > 300 && player.x < 330 && player.z < -495) voice('merge1', true, 'この先、高速道路に合流します。左側の加速車線を走り、十分に加速してから右へ合流してください');
   if (inAcc && player.x > 372 && !mergeSt.wave) { mergeSt.wave = true; // 本線の後ろから車群を送る (合流の判断が必要になるように)
-    const n = 2 + (Math.random() * 2 | 0); let x = player.x - rr(30, 45); for (let i = 0; i < n; i++, x -= rr(22, 38)) if (x > 304) newCar(spick(['sedan', 'suv', 'van', 'truck', 'sedan']), CAR_COLORS[Math.random() * 12 | 0], PATHS.C1, sOfX(x) + 0, rr(20, 23.5)); }
+    const n = 2 + (Math.random() * 2 | 0); let x = player.x - rr(30, 45); for (let i = 0; i < n; i++, x -= rr(22, 38)) if (x > 304) newCar(spickR(['sedan', 'suv', 'minivan', 'truck', 'hatch', 'sports']), null, PATHS.C1, sOfX(x) + 0, rr(20, 23.5)); }
   if (inAcc && player.x > MG.xSep - 5) voice('merge2', true, '合流区間です。右後方を確認してください');
   if (inAcc && player.x > MG.xSep && player.x < MG.xSep + 40 && !mergeSt.said1) { mergeSt.said1 = true; say('右のミラーと目視で確認ね！ スピード上げて！', 3, null, 1); }
   if (inAcc && player.x > MG.xDash - 40 && !mergeSt.said2) { mergeSt.said2 = true; say('もう車線が終わっちゃう！ 早く入って！', 2.5, null, 0); }
@@ -1432,7 +1463,7 @@ function runEvents(dt) {
       if (d > 4 && d < 34 && Math.abs(px) < 4 && (d / v < 2.3 || d < 13)) {
         e.done = true; const sd = e.side; const zl = e.z + (sd < 0 ? -1.2 : 1.2);
         const P = new Path([[sd * 16, zl], [-sd * 95, zl]]);
-        newCar(spick(['kei', 'sedan', 'van']), CAR_COLORS[Math.random() * 12 | 0], P, 0, 7.5, { reckless: true, oneShot: true });
+        newCar(spickR(['kei', 'sedan', 'van', 'hatch', 'ktruck']), null, P, 0, 7.5, { reckless: true, oneShot: true });
       }
     } else if (e.type === 'priority') {
       // player's side has 止まれ. cross traffic has priority and does NOT stop.
@@ -1442,8 +1473,8 @@ function runEvents(dt) {
         const stopped = stopLines[0] && stopLines[0].stopped;
         const v = Math.max(player.v, .1);
         const willNotStop = (player.v > 4 && d < player.v * player.v / (2 * 5) + 3 || player.v > 2.5 && d < player.v * player.v / (2 * 5) + .4) && !stopped;
-        if (willNotStop && !e.punish) { e.punish = true; const sd = Math.random() < .5 ? -1 : 1; const zl = e.z + (sd < 0 ? -1.2 : 1.2); const eta = (d + 2.5) / v; const start = clamp(eta * 9, 10, 45); newCar(spick(['kei', 'sedan', 'van', 'suv']), CAR_COLORS[Math.random() * 12 | 0], new Path([[sd * start, zl], [-sd * 95, zl]]), 0, 9, { reckless: true, oneShot: true }); }
-        if (stopped && e.t <= 0 && Math.random() < dt * .5) { e.t = rr(5, 9); const sd = Math.random() < .5 ? -1 : 1; const zl = e.z + (sd < 0 ? -1.2 : 1.2); newCar(spick(['kei', 'sedan', 'van']), CAR_COLORS[Math.random() * 12 | 0], new Path([[sd * 45, zl], [-sd * 95, zl]]), 0, 8, { oneShot: true }); }
+        if (willNotStop && !e.punish) { e.punish = true; const sd = Math.random() < .5 ? -1 : 1; const zl = e.z + (sd < 0 ? -1.2 : 1.2); const eta = (d + 2.5) / v; const start = clamp(eta * 9, 10, 45); newCar(spickR(['kei', 'sedan', 'van', 'suv', 'minivan', 'hatch']), null, new Path([[sd * start, zl], [-sd * 95, zl]]), 0, 9, { reckless: true, oneShot: true }); }
+        if (stopped && e.t <= 0 && Math.random() < dt * .5) { e.t = rr(5, 9); const sd = Math.random() < .5 ? -1 : 1; const zl = e.z + (sd < 0 ? -1.2 : 1.2); newCar(spickR(['kei', 'sedan', 'van', 'hatch', 'ktruck']), null, new Path([[sd * 45, zl], [-sd * 95, zl]]), 0, 8, { oneShot: true }); }
       }
       if (d < -6) e.done = true;
     } else if (e.type === 'ball') {
@@ -1476,7 +1507,7 @@ function runEvents(dt) {
   narrowTimer -= dt;
   if (narrowTimer < 0 && player.z > -185 && player.z < 60 && Math.abs(player.x) < 30) {
     narrowTimer = rr(14, 26);
-    if (!cars.some(c => c.narrow)) { const P = mkPath([[-70, -200], [0, -200], [0, 70]], [1.9, 1.3], 5); const c = newCar(spick(['kei', 'kei', 'sedan', 'van']), CAR_COLORS[Math.random() * 12 | 0], P, 0, rr(7, 8.5), { oneShot: true }); c.narrow = true; }
+    if (!cars.some(c => c.narrow)) { const P = mkPath([[-70, -200], [0, -200], [0, 70]], [1.9, 1.3], 5); const c = newCar(pickType('narrow'), null, P, 0, rr(7, 8.5), { oneShot: true }); c.narrow = true; }
   }
 }
 let narrowTimer = 6, stillT = 0, bikeCd = 3;
@@ -2128,6 +2159,8 @@ function animHuman(p, spd, dt) {
     L[2 + k].rotation.x = (sn * th + (run ? .15 : .02)) * a;
     r.sh[k].rotation.x = -((Math.max(0, cs) * kn) + .06 + (run ? .3 : 0)) * a - (1 - a) * .03;
     if (k === 1 && um) { L[1].rotation.x = lerp(L[1].rotation.x, .62, .2); r.fa[1].rotation.x = 1.05; continue; }
+    if (k === 1 && r.phone && !run) { L[1].rotation.x = lerp(L[1].rotation.x, .3, .2); L[1].rotation.z = -.12; r.fa[1].rotation.x = 1.35; r.fa[1].rotation.z = .25; continue; }
+    if (k === 0 && r.phone && !run && um) { L[0].rotation.x = .35; r.fa[0].rotation.x = 1.3; continue; }
     L[k].rotation.x = -sn * ar * a + (1 - a) * Math.sin(gameTime * 1.3 + p.phase) * .02;
     L[k].rotation.z = (k ? -1 : 1) * .06;
     r.fa[k].rotation.x = (run ? 1.4 : .22) * a + .12 + Math.max(0, -sn) * .3 * a;
@@ -2138,7 +2171,12 @@ function animHuman(p, spd, dt) {
   lean(r.torso, -((r.stoop ? .12 : 0) + (run ? .2 : .03 * a) + (a ? 0 : Math.sin(gameTime * 1.7 + p.phase) * .008)), .95);
   r.lookT -= dt; if (r.lookT < 0) { r.lookT = rr(1.5, 5); r.look = Math.random() < .55 ? 0 : rr(-.7, .7); if (Math.hypot(player.x - p.x, player.z - p.z) < 14 && Math.random() < .6) r.look = 99; }
   let lk = r.look; if (lk === 99) { const hd = Math.atan2(player.x - p.x, -(player.z - p.z)); lk = clamp(((hd - p.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -1.1, 1.1); }
+  if (r.phone && !run && lk !== r.look) lk *= .3; // 歩きスマホ: 車が来てもあまり顔を上げない
   r.head.rotation.y = lerp(r.head.rotation.y, -lk - r.torso.rotation.y, 1 - Math.exp(-dt * 4));
+  // 首の傾き (スマホを見る・お年寄りは前かがみ)・呼吸
+  const nod = (r.phone && !run ? -.42 : r.elder ? -.12 : 0) + Math.sin(ph * 2) * .015 * a;
+  r.head.rotation.x = lerp(r.head.rotation.x, nod, 1 - Math.exp(-dt * 3)); const hp = 1.5; r.head.position.y = hp - hp * Math.cos(r.head.rotation.x); r.head.position.z = -hp * Math.sin(r.head.rotation.x);
+  r.br += dt * (run ? 5 : 1.6); r.torso.scale.set(1 + Math.sin(r.br) * .008, 1, 1 + Math.sin(r.br) * .012);
   if (!a) r.inner.rotation.z = Math.sin(gameTime * .6 + p.phase) * .025; else r.inner.rotation.z *= .9;
   p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h;
 }

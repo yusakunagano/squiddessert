@@ -434,6 +434,40 @@ def moto():
     c = join('Crank', [box('peg', (.5, .05, .03), (0, 0, 0), 'Black')]); c.location = (0, -.15, .38); c.parent = root
 moto()
 
+def scooter():  # 原付スクーター (配達ボックス付き)
+    root = link(bpy.data.objects.new('Scooter', None)); R = .24
+    for nm, y in (('WheelF', .6), ('WheelB', -.55)):
+        bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=False, segments=28, radius1=R, radius2=R, depth=.09)
+        tire = mesh_obj('tire', bm); add_mat(tire, 'Tire'); tire.rotation_euler = (0, math.pi / 2, 0); modifier_apply(tire, 'SOLIDIFY', thickness=.07); smooth(tire)
+        rim = cyl('rim', R - .07, .07, (0, 0, 0), 'Rim', seg=18)
+        w = join(nm, [tire, rim]); w.location = (0, y, R); w.parent = root
+    b = [box('floor', (.3, .5, .06), (0, .05, .3), 'Black', bevel=.02), box('body', (.34, .62, .34), (0, -.38, .55), 'Frame', bevel=.1),
+         box('seat', (.28, .55, .09), (0, -.35, .77), 'Black', bevel=.04), box('legsh', (.36, .12, .55), (0, .42, .6), 'Frame', bevel=.06),
+         box('apron', (.3, .25, .2), (0, .55, .4), 'Frame', bevel=.06), box('hcov', (.4, .16, .12), (0, .5, 1.0), 'Frame', bevel=.05),
+         box('hl', (.13, .04, .07), (0, .59, 1.0), 'Head', bevel=.02), box('tl', (.14, .03, .05), (0, -.72, .66), 'Tail', bevel=.01),
+         tube('fork', (0, .5, .9), (0, .6, R), .025, 'Chrome'), tube('bar', (-.33, .47, 1.03), (.33, .47, 1.03), .014, 'Black'),
+         cyl('muff', .04, .35, (.14, -.45, .3), 'Chrome', axis='Y', seg=10), box('rack', (.3, .32, .02), (0, -.72, .84), 'Chrome'),
+         box('dbox', (.42, .4, .38), (0, -.72, 1.05), 'Plate', bevel=.03), box('dboxs', (.43, .41, .06), (0, -.72, 1.0), 'Frame')]
+    for sx in (-1, 1): b += [box('mir', (.06, .02, .05), (sx * .27, .46, 1.24), 'Chrome'), tube('mst', (sx * .24, .47, 1.03), (sx * .27, .46, 1.22), .006, 'Black'),
+                             box('ind', (.05, .04, .03), (sx * .17, .57, 1.0), 'Indicator')]
+    j = join('BikeFrame', b); j.parent = root
+    c = join('Crank', [box('peg', (.05, .05, .03), (0, 0, 0), 'Black')]); c.location = (0, 0, .3); c.parent = root
+scooter()
+
+def bus_stop():  # バス停 (上屋+ベンチ+標識ポール)。原点は上屋中央、+Y が車道側
+    p = [box('roof', (3.6, 1.5, .08), (0, .1, 2.45), 'Chrome', bevel=.02), box('back', (3.4, .03, 1.6), (0, -.55, 1.3), 'Glass'),
+         box('side', (.03, 1.0, 1.6), (-1.7, -.1, 1.3), 'Glass'), box('bench', (2.2, .38, .05), (0, -.32, .45), 'Bark', bevel=.01),
+         box('benchB', (2.2, .04, .3), (0, -.5, .65), 'Bark'), box('ad', (1.1, .05, 1.5), (1.15, -.53, 1.25), 'Head', bevel=.01)]
+    for sx in (-1.75, 1.75):
+        for y in (-.55, .7): p.append(cyl('post', .04, 2.42, (sx, y, 1.21), 'Chrome', axis='Z', seg=10))
+    for sx in (-.9, .9): p.append(box('bl', (.05, .3, .4), (sx, -.32, .23), 'Chrome'))
+    join('BusStop', p)
+    q = [cyl('pole', .04, 2.5, (0, 0, 1.25), 'Chrome', axis='Z', seg=12), cyl('base', .25, .12, (0, 0, .06), 'Curb', axis='Z', seg=16),
+         cyl('disc', .3, .04, (0, 0, 2.3), 'Plate', axis='Y', seg=28), cyl('ring', .31, .03, (0, 0, 2.3), 'Indicator', axis='Y', seg=28),
+         box('tt', (.42, .06, .55), (0, 0, 1.45), 'Plate', bevel=.01)]
+    join('BusPole', q)
+bus_stop()
+
 # ---------- trees / plants ----------
 import random
 random.seed(7)

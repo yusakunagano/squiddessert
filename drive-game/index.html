@@ -1226,6 +1226,9 @@ function spawnTraffic() {
       newCar(type, CAR_COLORS[Math.random() * CAR_COLORS.length | 0], P, s, rr(v0, v1));
     }
   }
+  // 路線バスは必ず各方向に1台
+  for (const k of ['A', 'B']) { if (cars.some(c => c.type === 'bus' && c.path === PATHS[k])) continue; const P = PATHS[k];
+    for (let t = 0; t < 20; t++) { const s = rr(20, P.len * .5); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 50 || cars.some(c => c.path === P && Math.abs(c.s - s) < 25)) continue; newCar('bus', null, P, s, rr(10, 11.5)); break; } }
 }
 function removeCar(c) { dynGroup.remove(c.mesh); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
 
@@ -1236,10 +1239,10 @@ const matCache = {}; const mcol = c => matCache[c] || (matCache[c] = std({ color
 const PED_TOPS = { m: [0x2d3e66, 0x222222, 0xd8d0c0, 0x5a6470, 0xffffff, 0x3a4a3a, 0x7a5a3a, 0x1d2a4a], f: [0xd8a0a8, 0xf0e6d8, 0x8a2d2d, 0x6a5a8a, 0xffffff, 0x222222, 0xb0603a, 0x9ab0c8, 0xe0c040] };
 const PED_BOTS = [0x1d2a4a, 0x2a3550, 0x222222, 0x4a4a4a, 0xc8b898, 0x3a3028, 0x5a6a8a];
 const BAG_COLS = [0x2a1d14, 0x111111, 0x6a4a2a, 0x8a1418, 0xd8c8a8, 0x1d2a4a, 0x3a5a3a];
-function makeHuman(scale = 1, child = false, plain = false) {
+function makeHuman(scale = 1, child = false, plain = false, young = false) {
   if (MODELS.Human) {
     const h = MODELS.Human.clone(true);
-    const fem = !child && Math.random() < .48, elder = !child && !plain && Math.random() < .13;
+    const fem = !child && Math.random() < .48, elder = !child && !plain && !young && Math.random() < .13;
     const cold = !!(WXc && (WXc.snow || WXc.rain)) || Math.random() < .3;
     const gray = elder ? spickR([0x9a9a9a, 0xc8c8c8, 0x6e6e6e]) : spickR(PED_HAIR.slice(0, 3).concat([0x4a2a18]));
     const cols = { Skin: mcol(spickR(PED_SKIN)), Top: mcol(child ? spickR(PED_CLOTH) : spickR(PED_TOPS[fem ? 'f' : 'm'])), Bottom: mcol(spickR(PED_BOTS)), Hair: mcol(gray),
@@ -1289,7 +1292,7 @@ function makeAnimal(type) {
   return { g, limbs: legs };
 }
 function newPed(x, z, opts = {}) {
-  const isAnimal = opts.animal; const m = isAnimal ? makeAnimal(opts.animal) : makeHuman(opts.child ? .72 : rr(.92, 1.05), opts.child);
+  const isAnimal = opts.animal; const m = isAnimal ? makeAnimal(opts.animal) : makeHuman(opts.child ? .72 : rr(.92, 1.05), opts.child, false, opts.young);
   dynGroup.add(m.g);
   const p = Object.assign({ mesh: m.g, limbs: m.limbs, rig: m.rig, x, z, h: 0, v: 0, phase: Math.random() * 6, r: isAnimal ? (opts.animal === 'dog' ? .35 : .22) : .32, alive: true, kind: isAnimal ? opts.animal : 'ped', hit: false, y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }, opts);
   if (p.rig && p.speed && (p.rig.phone || p.rig.elder)) p.speed *= p.rig.elder ? .7 : .8;
@@ -1339,15 +1342,16 @@ function makeBike(kind = 'Bike') {
 }
 // ロードバイク (前傾・ヘルメット) / バイク (またがって座る・フルフェイス)
 function makeRider(kind) {
-  const moto = kind === 'Moto'; const g = new THREE.Group(); const b = MODELS[kind].clone(true);
-  const fm = std({ color: spickR(moto ? [0x111111, 0xc02020, 0x1a3a8a, 0xeeeeee, 0x2a6a2a] : [0xeeeeee, 0x111111, 0xd02020, 0x1a7ad8, 0xe8d020]), metalness: .5, roughness: .3 });
-  b.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Frame' ? fm : n === 'Tire' ? M_tire : n === 'Black' ? M_black : n === 'Glass' ? M_glass : n === 'Head' ? M_head : n === 'Tail' ? M_tail : n === 'Indicator' ? M_ind : n === 'Rim' ? M_rim : M_chrome; o.castShadow = true; } });
+  const scoot = kind === 'Scooter', moto = kind === 'Moto' || scoot; const g = new THREE.Group(); const b = MODELS[kind].clone(true);
+  const fm = std({ color: spickR(scoot ? [0xeeeeee, 0xc02020, 0x2a2a2a, 0x8ab0d0, 0xe8d020] : moto ? [0x111111, 0xc02020, 0x1a3a8a, 0xeeeeee, 0x2a6a2a] : [0xeeeeee, 0x111111, 0xd02020, 0x1a7ad8, 0xe8d020]), metalness: .5, roughness: .3 });
+  b.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Frame' ? fm : n === 'Tire' ? M_tire : n === 'Black' ? M_black : n === 'Glass' ? M_glass : n === 'Head' ? M_head : n === 'Tail' ? M_tail : n === 'Indicator' ? M_ind : n === 'Rim' ? M_rim : n === 'Plate' ? M_plate : M_chrome; o.castShadow = true; } });
   g.add(b); const h = makeHuman(1, false, true); g.add(h.g); const r = h.rig;
   const hm = new THREE.Mesh(G_sph, spickR(M_helmet)); hm.scale.set(moto ? .125 : .13, moto ? .135 : .1, moto ? .135 : .16); hm.position.set(0, moto ? 1.63 : 1.7, moto ? 0 : -.01); r.head.add(hm);
-  if (moto) { h.g.position.set(0, -.02, .25); lean(r.torso, -.3, .95); lean(r.head, .22, 1.5); for (const k of [2, 3]) { h.limbs[k].rotation.x = 1.25; h.limbs[k].rotation.z = (k === 2 ? 1 : -1) * .18; r.sh[k - 2].rotation.x = -1.6; } h.limbs[0].rotation.x = h.limbs[1].rotation.x = .8; r.fa[0].rotation.x = r.fa[1].rotation.x = .5; }
+  if (scoot) { h.g.position.set(0, -.12, .32); lean(r.torso, -.06, .95); lean(r.head, .05, 1.5); for (const k of [2, 3]) { h.limbs[k].rotation.x = 1.45; h.limbs[k].rotation.z = (k === 2 ? 1 : -1) * .08; r.sh[k - 2].rotation.x = -1.35; } h.limbs[0].rotation.x = h.limbs[1].rotation.x = .75; r.fa[0].rotation.x = r.fa[1].rotation.x = .55; }
+  else if (moto) { h.g.position.set(0, -.02, .25); lean(r.torso, -.3, .95); lean(r.head, .22, 1.5); for (const k of [2, 3]) { h.limbs[k].rotation.x = 1.25; h.limbs[k].rotation.z = (k === 2 ? 1 : -1) * .18; r.sh[k - 2].rotation.x = -1.6; } h.limbs[0].rotation.x = h.limbs[1].rotation.x = .8; r.fa[0].rotation.x = r.fa[1].rotation.x = .5; }
   else { h.g.position.set(0, -.1, .3); lean(r.torso, -.62, .95); lean(r.head, .5, 1.5); h.limbs[0].rotation.x = h.limbs[1].rotation.x = .42; r.fa[0].rotation.x = r.fa[1].rotation.x = .3; }
   if (h.g.userData.umb) h.g.userData.umb.visible = false; h.g.userData.umb = null;
-  return { g, limbs: h.limbs, rig: r, moto, sport: !moto, wf: byPre(b, 'WheelF'), wb: byPre(b, 'WheelB'), crank: byPre(b, 'Crank') };
+  return { g, limbs: h.limbs, rig: r, moto, scoot, wr: scoot ? .24 : moto ? .3 : .35, sport: !moto, wf: byPre(b, 'WheelF'), wb: byPre(b, 'WheelB'), crank: byPre(b, 'Crank') };
 }
 function spawnBikes() {
   if (!MODELS.Bike) return;
@@ -1356,15 +1360,73 @@ function spawnBikes() {
 }
 // 大通りの車道を走るロードバイク・バイク。駐車車両をよけて急に出てくる/左からすり抜けてくる
 function spawnRoadRiders() {
-  if (!MODELS.BikeSport) return;
+  if (!MODELS.BikeSport || !MODELS.Moto) return;
   const defs = [[[[-230, -200], [300, -200], [300, -489]], [4.6, 4.6], 'BikeSport', 3, [6.5, 8.5]], [[[300, -489], [300, -200], [-230, -200]], [4.6, 4.6], 'BikeSport', 2, [6.5, 8]],
-                [[[-230, -200], [300, -200], [300, -489]], [3.2, 3.2], 'Moto', 2, [12, 15]], [[[300, -489], [300, -200], [-230, -200]], [3.2, 3.2], 'Moto', 2, [12, 14]]];
+                [[[-230, -200], [300, -200], [300, -489]], [3.2, 3.2], 'Moto', 3, [12, 15]], [[[300, -489], [300, -200], [-230, -200]], [3.2, 3.2], 'Moto', 3, [12, 14]],
+                [[[-230, -200], [300, -200], [300, -489]], [4.0, 4.0], 'Scooter', 3, [8, 9.5]], [[[300, -489], [300, -200], [-230, -200]], [4.0, 4.0], 'Scooter', 3, [8, 9.5]],
+                [[[100, -162], [100, -470]], [1.7], 'Scooter', 1, [7, 8.5]], [[[100, -470], [100, -162]], [1.7], 'Scooter', 1, [7, 8.5]], [[[220, -40], [220, -350], [410, -350]], [1.7, 1.7], 'Moto', 1, [10, 12]],
+                [[[-320, -500], [1680, -500]], [6.6], 'Moto', 3, [22, 26]], [[[1680, -500], [-320, -500]], [6.6], 'Moto', 3, [22, 26]]];
   for (const [pts, off, kind, n, sp] of defs) { const P = mkPath(pts, off, 10); for (let i = 0; i < n; i++) { const s = rr(0, P.len - 20); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 40) continue; addRider(kind, P, s, rr(sp[0], sp[1])); } }
 }
 function addRider(kind, P, s, speed, extra = {}) {
   const m = makeBike(kind); dynGroup.add(m.g); const q = P.at(s);
   const p = Object.assign({ mesh: m.g, limbs: m.limbs, rig: m.rig, bike: m, path: P, s, x: q.x, z: q.z, h: 0, phase: 0, r: m.moto ? .75 : .6, alive: true, kind: 'bike', mode: 'bike', speed, v: speed, road: true, moto: m.moto, sport: m.sport, lat: 0, latT: 0, y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }, extra);
   peds.push(p); return p;
+}
+
+// ================= バス停 =================
+// 中心 x にバスが停まる。side: 歩道がある向き (z方向 ±1)。前ドア=降車、中ドア=乗車
+const BUS_STOPS = [{ id: 0, x: 240, z: -200, side: -1, name: 'みなと小学校前' }, { id: 1, x: 56, z: -200, side: 1, name: 'みなと商店街' }];
+function buildBusStops() {
+  for (const B of BUS_STOPS) {
+    const dir = -B.side; // バスの進行方向 x (歩道 z- 側は東行き)
+    B.dir = dir; B.swZ = B.z + B.side * 7.2; B.curbZ = B.z + B.side * 6.3;
+    const sx = B.x - dir * 1, sz = B.z + B.side * 8.4, px = B.x + dir * 5, pz = B.z + B.side * 6.4;
+    if (addModel('BusStop', sx, sz, 1, B.side < 0 ? Math.PI : 0)) addColl(sx - 1.8, sx + 1.8, sz - .8, sz + .8);
+    if (addModel('BusPole', px, pz, 1, B.side < 0 ? Math.PI : 0)) addColl(px - .2, px + .2, pz - .2, pz + .2);
+    const t = textTex(['バス停', B.name], { bg: '#ffffff', fg: '#1d3a8a', size: 54, w: 256, h: 256 });
+    for (const f of [1, -1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(.28, 28), new THREE.MeshStandardMaterial({ map: t, roughness: .5 })); m.position.set(px, 2.3, pz + f * .03); if (f < 0) m.rotation.y = Math.PI; scene.add(m); }
+    const tt = textTex(['時刻表', '7  05 25 45', '8  05 20 35 50', '9  10 40'], { bg: '#f4f4ee', fg: '#222', size: 30, w: 256, h: 320 }); const m2 = new THREE.Mesh(new THREE.PlaneGeometry(.38, .5), new THREE.MeshStandardMaterial({ map: tt, roughness: .6 })); m2.position.set(px, 1.45, pz - B.side * .035); m2.rotation.y = B.side < 0 ? 0 : Math.PI; scene.add(m2);
+  }
+  // 歩道に停めてあるバイク・原付
+  for (const [x, side, k] of [[24, 1, 'Scooter'], [25.2, 1, 'Scooter'], [118, -1, 'Moto'], [232, 1, 'Scooter'], [276, -1, 'Moto'], [277.3, -1, 'Scooter'], [-40, -1, 'Scooter'], [150, 1, 'Moto']]) {
+    const z = -200 + side * 8.9; if (addModel(k, x, z, 1, rr(-.25, .25))) addColl(x - .35, x + .35, z - .9, z + .9);
+  }
+}
+function pathNearestS(P, x, z) { let best = 1e9, bs = -1; for (let s = 0; s < P.len; s += .5) { const q = P.at(s); const d = Math.hypot(q.x - x, q.z - z); if (d < best) { best = d; bs = s; } } return best < 5 ? bs : -1; }
+function setupBusPaths() {
+  for (const k of ['A', 'B', 'F', 'G']) { const P = PATHS[k]; P.busStops = [];
+    for (const B of BUS_STOPS) { const s = pathNearestS(P, B.x, B.z + B.side * 1.9) - 4; if (s < 0) continue; const q = P.at(s); if (Math.sign(q.tx) !== B.dir) continue; P.busStops.push({ B, s }); } }
+}
+function sidewalkWalk(p, B, x) { p.mode = 'walk'; p.a = { x: x - 35, z: B.swZ + rr(-.4, .4) }; p.b = { x: x + 35, z: p.a.z }; p.dir = Math.random() < .5 ? 1 : -1; }
+function spawnBusWaiter(B) {
+  const x = B.x + rr(-3, 3), z = B.z + B.side * rr(6.9, 7.6);
+  const p = newPed(x, z, { mode: 'busWait', speed: rr(1.1, 1.4), young: Math.random() < .4 }); p.h = B.side > 0 ? 0 : Math.PI; p.busB = B; B.waiting.push(p); return p;
+}
+function spawnBusPeds() { for (const B of BUS_STOPS) { B.waiting = []; const n = 1 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) spawnBusWaiter(B); B.cd = 0; } }
+// バスが停留所に着いた: 前のドアから降りる人、中のドアから乗る人。必要な停車時間を返す
+function busArrive(c, B) {
+  const f = fwdOf(c.h), rt = rightOf(c.h); const door = (fo, lat) => ({ x: c.x + f.x * fo - rt.x * lat, z: c.z + f.z * fo - rt.z * lat });
+  const nOff = Math.random() < .25 ? 0 : 1 + (Math.random() * 3 | 0);
+  for (let k = 0; k < nOff; k++) { const d0 = door(4.0, 1.0), d1 = door(4.0 + rr(-.3, .3), 1.9); const p = newPed(d0.x, d0.z, { mode: 'path', speed: rr(1.1, 1.4), delay: .8 + k * 1.3, young: Math.random() < .5 });
+    p.mesh.visible = false; p.wps = [d1, { x: d1.x + B.dir * rr(-3, 3), z: B.swZ + rr(-.3, .5) }]; p.then = 'walk'; p.busB = B; }
+  const on = B.waiting.splice(0); on.forEach((p, k) => { const d0 = door(-.6, 1.9), d1 = door(-.6, .9); p.mode = 'path'; p.wps = [d0, d1]; p.then = 'board'; p.delay = 1.2 + nOff * .6 + k * 1.4; });
+  if (Math.hypot(c.x - player.x, c.z - player.z) < 60) sfxNoise(.5, .08, 900); // ドアの開く音
+  return Math.max(9, 4 + nOff * 1.3 + on.length * 1.5 + 2);
+}
+function busEvents(dt) {
+  for (const B of BUS_STOPS) { B.cd -= dt; if (B.cd > 0) continue; B.cd = 7;
+    if (B.waiting.length < 3 && Math.hypot(B.x - player.x, B.z - player.z) > 45 && Math.random() < .5) spawnBusWaiter(B); }
+  // 停留所に停まっているバスの後ろについた
+  for (const c of cars) { if (!c.atStop || c.busSaid) continue; const dx = c.x - player.x, dz = c.z - player.z, f = fwdOf(player.h); const al = dx * f.x + dz * f.z;
+    if (al > 6 && al < 30 && Math.abs(dx * -f.z + dz * f.x) < 3) { c.busSaid = true; say(spickR(['バスが停留所で停まってるね。降りた人が後ろから渡ってくるかも', 'バスの乗り降り中だね。追い越すなら対向車をよく見てね']), 3.2, null, 1); } }
+}
+// ================= 中央に立っている若者 =================
+const MEDIANS = [{ x: 252, z: -200, axis: 'x' }, { x: 300, z: -300, axis: 'z' }];
+function spawnMedianYouths() {
+  for (const M0 of MEDIANS) { const n = 2 + (Math.random() * 2 | 0); const grp = { go: Math.random() < .7, said: false, M: M0, members: [] };
+    for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * .75; const x = M0.axis === 'x' ? M0.x + o : M0.x + rr(-.15, .15), z = M0.axis === 'x' ? M0.z + rr(-.15, .15) : M0.z + o;
+      const p = newPed(x, z, { mode: 'median', speed: rr(1.3, 1.7), young: true, grp }); p.h = M0.axis === 'x' ? (Math.random() < .5 ? 0 : Math.PI) : (Math.random() < .5 ? Math.PI / 2 : -Math.PI / 2); p.h += rr(-.6, .6); grp.members.push(p); } }
 }
 // scripted events on narrow roads
 const EVENTS = [];
@@ -1453,7 +1515,7 @@ function mergeEvents(dt) {
   if (!mergeSt.done && player.x > MG.xSep && player.x < MG.xEnd + 30 && player.z > -507.6 && player.z < -501) { mergeSt.done = true; say(player.x < MG.xDash ? '合流できたね。上手！' : 'ぎりぎり合流…ちょっとこわかった', 2.8, null, 1); }
 }
 function runEvents(dt) {
-  updHorn(dt); parkedEvents(dt); mergeEvents(dt);
+  updHorn(dt); parkedEvents(dt); mergeEvents(dt); busEvents(dt);
   const px = player.x, pz = player.z;
   for (const e of EVENTS) {
     if (e.done) continue;
@@ -1608,16 +1670,35 @@ function resetPlayer() {
 
 // ================= weather =================
 const WX = {
-  day: { name: '晴れ（昼）', sunEl: 50, sunAz: 15, sky: true, bg: null, fog: [0xc3d2e0, 220, 2600], hemi: 1.0, sun: 3.2, env: .9, exp: .55, night: false, rain: 0, snow: 0, turb: 2.2, ray: 1.2, grip: 1 },
+  day: { name: '晴れ（昼）', sunEl: 50, sunAz: 15, sky: true, bg: null, fog: [0xc3d2e0, 220, 2600], hemi: 1.0, sun: 3.2, env: .9, exp: .55, night: false, rain: 0, snow: 0, turb: 1.0, ray: 2.6, grip: 1 },
   evening: { name: '夕方', sunEl: 2.5, sunAz: 62, sky: true, bg: null, fog: [0xd8a07a, 160, 2200], hemi: .55, sun: 2.2, env: .5, exp: .62, night: false, rain: 0, snow: 0, turb: 6, ray: 2.5, grip: 1, dusk: true },
   rain: { name: '雨', sunEl: 40, sunAz: 15, sky: false, bg: 0x6c747d, fog: [0x737b84, 25, 420], hemi: .9, sun: .45, env: .45, exp: .9, night: false, rain: 1, snow: 0, grip: .7 },
   snow: { name: '雪', sunEl: 35, sunAz: 15, sky: false, bg: 0xc4cad1, fog: [0xc6ccd3, 18, 260], hemi: 1.15, sun: .5, env: .6, exp: .85, night: false, rain: 0, snow: 1, grip: .38 },
   night: { name: '夜', sunEl: 40, sunAz: 120, sky: false, bg: 0x03060d, fog: [0x04070e, 40, 900], hemi: .07, sun: .12, env: .06, exp: 1.0, night: true, rain: 0, snow: 0, grip: 1 },
   nightRain: { name: '雨の夜', sunEl: 40, sunAz: 120, sky: false, bg: 0x04060a, fog: [0x070a10, 18, 330], hemi: .06, sun: .06, env: .05, exp: 1.05, night: true, rain: 1, snow: 0, grip: .68 },
 };
-let sky, hemi, sunL, rainLines, snowPts, pmrem, envTex;
+let sky, hemi, sunL, rainLines, snowPts, pmrem, envTex, clouds;
 function buildEnv() {
-  sky = new Sky(); sky.scale.setScalar(7000); scene.add(sky);
+  sky = new Sky(); sky.scale.setScalar(7000); sky.renderOrder = -3; scene.add(sky);
+  // 雲: 何層ものノイズ(fbm)で作る雲のドーム。太陽側は明るく縁が光り、底は陰になる。風でゆっくり流れる
+  const cm = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, cover: { value: .45 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, cLit: { value: new THREE.Color(2, 2, 2) }, cShade: { value: new THREE.Color(1, 1, 1) }, horizon: { value: new THREE.Color(1, 1, 1) }, aMax: { value: 1 }, own: { value: 0 }, zen: { value: new THREE.Color(.2, .4, 1) }, hor: { value: new THREE.Color(.8, .9, 1) }, sunGlow: { value: new THREE.Color(1, .9, .7) } },
+    vertexShader: `varying vec3 vDir; void main(){ vec4 wp = modelMatrix * vec4(position, 1.); vDir = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform float t, cover, aMax, own; uniform vec3 sunDir, cLit, cShade, horizon, sunGlow, zen, hor; varying vec3 vDir;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 6; i++){ v += a * n(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + vec2(1.7, 9.2); a *= .5; } return v; }
+      void main(){ vec3 d = normalize(vDir); if (d.y < 0.) discard;
+        vec2 uv = d.xz / (d.y + .12) * .55 + vec2(t * .003, t * .001);
+        float b = fbm(uv * .8); float lo = 1. - cover; float den = smoothstep(lo - .08, lo + .17, b + .16 * (fbm(uv * 3.3 + 5.) - .5));
+        float sh = fbm(uv * .8 + sunDir.xz * .1); float lit = clamp(.6 - (sh - b) * 7. - (den - .5) * .5, 0., 1.);
+        float sunF = pow(max(dot(d, sunDir), 0.), 6.);
+        vec3 col = mix(cShade, cLit, lit) + sunGlow * sunF * (1. - den) * 1.6 + sunGlow * sunF * .35;
+        col = mix(horizon, col, smoothstep(0., .18, d.y));
+        float a = clamp(den, 0., 1.) * aMax * smoothstep(.0, .07, d.y);
+        if (own > .5) { float sd = max(dot(d, sunDir), 0.); vec3 sk = mix(hor, zen, pow(smoothstep(0., .75, d.y), .55)) + sunGlow * (pow(sd, 12.) * .6 + pow(sd, 900.) * 25.);
+          gl_FragColor = vec4(mix(sk, col, a), 1.); } else gl_FragColor = vec4(col, a); }`,
+    side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  clouds = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2 + .05), cm); clouds.renderOrder = -2; clouds.frustumCulled = false; scene.add(clouds);
   hemi = new THREE.HemisphereLight(0xdfeaff, 0x4a4436, 1); scene.add(hemi);
   sunL = new THREE.DirectionalLight(0xffffff, 3); sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048);
   const sc = sunL.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 1; sc.far = 600; sunL.shadow.bias = -.0004; sunL.shadow.normalBias = .04;
@@ -1633,8 +1714,12 @@ function applyWeather(k) {
   weather = k; const W = WX[k]; WXc = W;
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - W.sunEl), THREE.MathUtils.degToRad(W.sunAz));
   sky.visible = W.sky;
-  if (W.sky) { const u = sky.material.uniforms; u.turbidity.value = W.turb; u.rayleigh.value = W.ray; u.mieCoefficient.value = .005; u.mieDirectionalG.value = .8; u.sunPosition.value.copy(sunDir); scene.background = null; }
+  if (W.sky) { const u = sky.material.uniforms; u.turbidity.value = W.turb; u.rayleigh.value = W.ray; u.mieCoefficient.value = k === 'day' ? .0025 : .005; u.mieDirectionalG.value = .8; u.sunPosition.value.copy(sunDir); scene.background = null; }
   else scene.background = new THREE.Color(W.bg);
+  { const C = { day: [.5, [3.4, 3.35, 3.25], [1.15, 1.22, 1.45], [1.6, 1.75, 1.95], 1, [1.6, 1.4, 1.1]], evening: [.45, [3.2, 1.6, .8], [.5, .38, .48], [1.9, 1.1, .7], .97, [3, 1.4, .5]],
+      rain: [.97, [.62, .65, .7], [.32, .34, .38], [.5, .53, .57], 1, [0, 0, 0]], snow: [.93, [.95, .97, 1], [.6, .62, .67], [.78, .8, .84], 1, [0, 0, 0]],
+      night: [.32, [.035, .04, .06], [.012, .015, .025], [.02, .03, .05], .85, [0, 0, 0]], nightRain: [.97, [.05, .05, .055], [.02, .02, .025], [.03, .03, .035], 1, [0, 0, 0]] }[k];
+    const u = clouds.material.uniforms; u.cover.value = C[0]; u.cLit.value.setRGB(...C[1]); u.cShade.value.setRGB(...C[2]); u.horizon.value.setRGB(...C[3]); u.aMax.value = C[4]; u.sunGlow.value.setRGB(...C[5]); u.sunDir.value.copy(sunDir); u.own.value = k === 'day' ? 1 : 0; u.zen.value.setRGB(.17, .38, 1.15); u.hor.value.setRGB(1.25, 1.45, 1.7); }
   scene.fog = new THREE.Fog(W.fog[0], W.fog[1], W.fog[2]);
   hemi.intensity = W.hemi; hemi.color.set(W.night ? 0x5a6a90 : W.dusk ? 0xffc8a0 : 0xdfeaff); hemi.groundColor.set(W.snow ? 0xbfc4c8 : W.night ? 0x1a1a22 : 0x4a4436);
   sunL.intensity = W.sun; sunL.color.set(W.night ? 0x9fb4ff : W.dusk ? 0xffa060 : 0xfff4e6); sunL.castShadow = renderer.shadowMap.enabled && (k === 'day' || k === 'evening');
@@ -2029,7 +2114,7 @@ function updateCars(dt) {
     const c = cars[i]; if (c.parked) { c.mesh.userData.tail.material = c.hazard && (gameTime % 1 < .5) ? M_tailB : M_tail; continue; }
     if (c.waiting) {
       const q = c.path.at(0);
-      if (Math.hypot(q.x - player.x, q.z - player.z) > 140 && !cars.some(o => o !== c && !o.waiting && o.path === c.path && o.s < 18)) { c.waiting = false; c.s = 0; c.v = c.vmax * .7; c.mesh.visible = true; }
+      if (Math.hypot(q.x - player.x, q.z - player.z) > 140 && !cars.some(o => o !== c && !o.waiting && o.path === c.path && o.s < 18)) { c.waiting = false; c.served = {}; c.atStop = null; c.s = 0; c.v = c.vmax * .7; c.mesh.visible = true; }
       continue;
     }
     if (c.wreck) { c.v *= Math.exp(-dt * 4); c.s += c.v * dt; placeCar(c); continue; }
@@ -2037,6 +2122,12 @@ function updateCars(dt) {
     const q2 = c.path.at(c.s + 14); const da = Math.abs(angDiff(headingOf(q.tx, q.tz), headingOf(q2.tx, q2.tz))); if (da > .3) target = Math.min(target, 6.5);
     if (!c.reckless) {
       for (const st of c.path.stops) { const d = st.s - c.s; if (d < -.5 || d > 70) continue; const S = lightState(st.L, st.axis, q.tz, q.tx); if (st.L.jisa && st.turnR && d < 30 && lightState(st.L, st.axis, -q.tz, -q.tx) === 'G' && S === 'G') { target = Math.min(target, Math.max(0, (d + 3 - 1) * .55)); if (d + 3 < 1.2) target = 0; } if (S === 'R' || (S === 'Y' && d > c.v * 1.3 + 2)) { target = Math.min(target, Math.max(0, (d - 1) * .55)); if (d < 1.2) target = 0; } }
+      if (c.type === 'bus' && c.path.busStops) for (const BS of c.path.busStops) { // 停留所に寄せて停まる → 乗り降り → 発車
+        const d = BS.s - c.s; c.served ||= {}; if (c.served[BS.B.id] || d < -2 || d > 70) continue;
+        if (d < 45) c.latT = -1.6; target = Math.min(target, Math.max(0, d * .45)); if (d < .4) target = 0;
+        if (c.v < .15 && d < 1.6) { if (!c.atStop) { c.atStop = BS.B; c.dwell = 0; c.dwellNeed = busArrive(c, BS.B); } c.dwell += dt; target = 0;
+          if (c.dwell > c.dwellNeed && !peds.some(p => p.mode === 'path' && p.then === 'board' && p.busB === BS.B)) { c.served[BS.B.id] = true; c.atStop = null; c.busSaid = false; c.latT = 0; } }
+      }
       const fx = q.tx, fz = q.tz, rx = -q.tz, rz = q.tx; const look = 7 + c.v * 1.7;
       // 一時停止して、ゆっくり頭を出してきた車には道をゆずる (止まり切れる距離があるときだけ)
       if (player.creepLine && Math.abs(player.v) < 3.5 && !player.crashed && !c.goFirst) {
@@ -2111,6 +2202,19 @@ function updatePeds(dt) {
         p.h = headingOf(p.B.x - p.x, p.B.z - p.z);
       }
       if (p.zs === 'go') { const tx = p.B.x - p.x, tz = p.B.z - p.z, td = Math.hypot(tx, tz); if (td < .3) { p.zs = 'done'; } else { mx = tx / td; mz = tz / td; spd = p.speed; } }
+    } else if (p.mode === 'path') { // バスの乗り降りなど: 経由点を順に歩く
+      if (p.delay > 0) { p.delay -= dt; } else { p.mesh.visible = true; const w = p.wps[0]; const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
+        if (d < .25) { p.wps.shift(); if (!p.wps.length) { if (p.then === 'board') { dynGroup.remove(p.mesh); peds.splice(i, 1); continue; } sidewalkWalk(p, p.busB, p.x); } } else { mx = dx / d; mz = dz / d; spd = p.speed; } }
+    } else if (p.mode === 'median') { // 道の真ん中で話している若者 → 車が来ているのに歩き出す
+      const G = p.grp, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), f = fwdOf(player.h), al = dx * f.x + dz * f.z, la = Math.abs(dx * -f.z + dz * f.x);
+      if (!p.mgo) {
+        if (al > 0 && d < 60 && la < 6 && !G.said && player.v > 1) { G.said = true; say(spickR(['道の真ん中に人が立ってる…渡り切れてないみたい。気をつけて', 'あの人たち、中央線のところでしゃべってる。危ないなぁ']), 3, null, 1); }
+        if (G.go && !G.started && al > 7 && la < 6 && player.v > 2.5 && d < Math.max(17, player.v * 2.5)) { G.started = true; const rt = rightOf(player.h);
+          G.members.forEach((m, k) => { m.mgo = true; m.delay = k * rr(.4, .9); m.T = { x: m.x - rt.x * 9.5, z: m.z - rt.z * 9.5 }; }); say(spickR(['えっ、歩き出した！', '若い人たちがこっちの車線に出てくる！']), 2.5, null, 0); }
+        if (!G.started && al < -6 && d > 12) { G.started = true; const rt = rightOf(player.h); G.members.forEach((m, k) => { m.mgo = true; m.delay = 1.5 + k * .6; m.T = { x: m.x + rt.x * 9.5, z: m.z + rt.z * 9.5 }; }); }
+        if (!p.mgo) { p.chat = (p.chat || 0) - dt; if (p.chat < 0) { p.chat = rr(1, 3); p.h += rr(-.5, .5); } }
+      } else if (p.delay > 0) p.delay -= dt;
+      else { const tx = p.T.x - p.x, tz = p.T.z - p.z, td = Math.hypot(tx, tz); if (td < .3) { p.mode = 'walk'; const ax = G.M.axis === 'x'; p.a = ax ? { x: p.x - 40, z: p.z } : { x: p.x, z: p.z - 40 }; p.b = ax ? { x: p.x + 40, z: p.z } : { x: p.x, z: p.z + 40 }; p.dir = 1; } else { mx = tx / td; mz = tz / td; spd = p.speed; } }
     } else if (p.mode === 'stroll') {
       const dz = (p.dirSign || 1); mz = dz; spd = p.speed; if ((dz > 0 && p.z > p.target) || (dz < 0 && p.z < p.target)) p.dirSign = -dz;
     } else if (p.mode === 'leash') {
@@ -2130,8 +2234,8 @@ function updatePeds(dt) {
       p.v = lerp(p.v || p.speed, vT, 1 - Math.exp(-dt * 3));
       p.s += p.v * dt; if (p.passing && p.s >= p.path.len) { dynGroup.remove(p.mesh); peds.splice(i, 1); continue; } if (p.s >= p.path.len) { const st = p.path.at(0); if (Math.hypot(st.x - player.x, st.z - player.z) > 80) p.s = 0; else p.s = p.path.len; }
       const q = p.path.at(p.s); const lt = p.lat || 0; p.x = q.x - q.tz * lt; p.z = q.z + q.tx * lt; p.h = headingOf(q.tx, q.tz) + (p.latT !== undefined ? clamp((p.latT - lt) * .12, -.25, .25) : 0);
-      const B = p.bike; const wr = B.moto ? .3 : .34; if (B.wf) B.wf.rotation.x -= p.v * dt / wr; if (B.wb) B.wb.rotation.x -= p.v * dt / wr; p.phase += p.v * dt / 1.2; if (B.moto) { p.mesh.rotation.z = 0; p.phase = 0; } else if (B.crank) B.crank.rotation.x = -p.phase;
-      if (B.moto) { p.limbs[2].rotation.x = p.limbs[3].rotation.x = 1.25; p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h; p.mesh.rotation.z = clamp(-(p.latT - lt) * .1, -.2, .2); continue; }
+      const B = p.bike; const wr = B.wr || (B.moto ? .3 : .34); if (B.wf) B.wf.rotation.x -= p.v * dt / wr; if (B.wb) B.wb.rotation.x -= p.v * dt / wr; p.phase += p.v * dt / 1.2; if (B.moto) { p.mesh.rotation.z = 0; p.phase = 0; } else if (B.crank) B.crank.rotation.x = -p.phase;
+      if (B.moto) { p.limbs[2].rotation.x = p.limbs[3].rotation.x = B.scoot ? 1.45 : 1.25; p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h; p.mesh.rotation.z = clamp(-(p.latT - lt) * .1, -.2, .2); continue; }
       p.limbs[2].rotation.x = 1.0 + Math.sin(p.phase) * .38; p.limbs[3].rotation.x = 1.0 - Math.sin(p.phase) * .38;
       if (p.rig && p.rig.sh[0]) { p.rig.sh[0].rotation.x = -1.25 + Math.sin(p.phase) * .45; p.rig.sh[1].rotation.x = -1.25 - Math.sin(p.phase) * .45; }
       p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h; continue;
@@ -2325,12 +2429,13 @@ function updateLightsVisual() {
   if (blinkPoints) blinkPoints.material.opacity = (gameTime % 1.6) < .8 ? 1 : .08;
   for (const s of flareSprites) { const k = 1 + Math.sin(gameTime * 9 + s.position.x) * .15 + Math.random() * .1; s.scale.set(6 * k, 10 * k, 1); s.material.opacity = WXc.night ? 1 : .8; }
   if (water) water.material.uniforms.time.value = gameTime;
+  if (clouds) { clouds.position.copy(camera.position); clouds.material.uniforms.t.value = gameTime + 400; }
 }
 
 // ================= game flow =================
 let built = false;
 function buildWorld() {
-  buildEnv(); buildRoads(); buildWires(); buildIntersections(); buildSigns(); buildZebras(); buildMerge(); buildStreetFurniture(); buildSchool(); buildPark(); buildCity(); buildIndustry(); buildGroundAndSea(); buildSkyExtras(); buildNightPoints(); buildCockpit(); buildPaths();
+  buildEnv(); buildRoads(); buildWires(); buildIntersections(); buildSigns(); buildZebras(); buildMerge(); buildStreetFurniture(); buildBusStops(); buildSchool(); buildPark(); buildCity(); buildIndustry(); buildGroundAndSea(); buildSkyExtras(); buildNightPoints(); buildCockpit(); buildPaths(); setupBusPaths();
   // destination marker
   const dm = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 40, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x3ad0ff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); dm.position.set(1500, 20, -612); scene.add(dm); destMarker = dm;
   flushStatic(); built = true;
@@ -2343,7 +2448,7 @@ async function loadModels() {
     const TM = { Leaf: M.green, Leaf2: M.green2, Bark: M.trunk, Sakura: M.sakura, Soil: M.soil, Curb: M.curb };
     const vendLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4f8ff, emissiveIntensity: .9, roughness: .4 });
     const keepM = {}; const TM2 = o => TM[o.material.name] || (o.material.name === 'VendLight' ? vendLight : (keepM[o.material.name] ||= o.material));
-    for (const n of ['Vending', 'CurveMirror', 'ACUnit', 'Nobori', 'Nobori_b', 'ASign', 'Pots', 'Gate', 'Bike']) {
+    for (const n of ['Vending', 'CurveMirror', 'ACUnit', 'Nobori', 'Nobori_b', 'ASign', 'Pots', 'Gate', 'Bike', 'BusStop', 'BusPole', 'Moto', 'Scooter']) {
       const root = MODELS[n]; if (!root) continue; const c = root.clone(true); c.position.set(0, 0, 0); c.updateMatrixWorld(true); const parts = [];
       c.traverse(o => { if (o.isMesh) parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), mat: TM2(o) }); });
       MODEL_PARTS[n] = parts;
@@ -2379,7 +2484,7 @@ function startGame() {
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0; mergeSt = { wave: false, done: false, stopT: 0 };
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
     viewMode = 1; toggleView();
-    spawnTraffic(); spawnPeds(); spawnBikes(); spawnRoadRiders(); setupEvents(); setupRules();
+    spawnTraffic(); spawnPeds(); spawnBusPeds(); spawnMedianYouths(); spawnBikes(); spawnRoadRiders(); setupEvents(); setupRules();
     $('loading').style.display = 'none';
     for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'flex'; $('info').style.display = 'block';
     $('touch').style.display = isTouch ? 'block' : 'none'; $('lookBtns').style.display = 'block'; lookState = 0;
@@ -2464,7 +2569,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
+window.__game = { BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

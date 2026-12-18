@@ -50,6 +50,8 @@ function viewerSetup(){
   }else if (!EDITOR && ['miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
+    const lawn=new URLSearchParams(location.search).get('court')==='grass';
+    if(lawn)surf='grass';
     applySurface();
     vw.az=.78; vw.el=.065; vw.ly=1.47;
     sun.target.position.set(0,0,HL-2); scene.add(sun.target);
@@ -66,6 +68,7 @@ function viewerSetup(){
     if(demo==='miss'||demo==='rim'){vw.az=3.48;vw.ly=.9;vw.dist=innerHeight>innerWidth?6.9:4.1;}
     if(demo==='bv'){vw.az=Math.PI;vw.ly=1.03;vw.dist=innerHeight>innerWidth?3.95:3.55}
     if(demo==='fs'||demo==='receive'){vw.az=3.55;vw.ly=1.1;vw.dist=innerHeight>innerWidth?3.7:3.5}
+    if(lawn){vw.az=.12;vw.el=.23;vw.ly=1.24;vw.dist=5.5;}
     if(demo==='footwork'){
       vw.az=3.32;vw.el=.085;vw.ly=.94;vw.dist=innerHeight>innerWidth?4.25:4.6;
       document.querySelector('[data-act=footwork]').click();

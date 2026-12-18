@@ -134,12 +134,45 @@ function applyProps(){
   try { if (THREE.GLTFLoader && window.STADIUM_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.STADIUM_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { // Blenderで作った会場
     const sbc = document.createElement('canvas'); sbc.width = 512; sbc.height = 184; const sg = sbc.getContext('2d'); sg.fillStyle = '#0d1a2e'; sg.fillRect(0, 0, 512, 184);
     sg.fillStyle = '#ffffff'; sg.font = 'bold italic 64px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('ACE OPEN', 256, 78); sg.fillStyle = '#dfff3a'; sg.font = 'bold 30px sans-serif'; sg.fillText('CENTRE COURT', 256, 140);
+    const finishes=new Map();
     gl.scene.traverse(m => { if (!m.isMesh) return; m.receiveShadow = true; m.material.side = THREE.DoubleSide; if (m.material.name === 'RoofTop' || m.material.name === 'Steel' || m.material.name === 'Concrete') m.castShadow = true; // 屋根と鉄骨の影を落とす
       if (m.material.name === 'ChairW' || m.material.name === 'ChairB') m.castShadow = true;
       const finish={Floor:'#20473e',Wall:'#163651',Steel:'#526075',StepA:'#304354',StepB:'#34495a',Concrete:'#687582',Aisle:'#85919d'}[m.material.name];
-      if(finish){m.material.color.set(finish);m.material.emissive.set(finish).multiplyScalar(.16);}
+      if(finish){finishes.set(m.material,finish);m.material.color.set(finish);m.material.emissive.set(finish).multiplyScalar(.16);}
       if (m.material.name === 'Screen') m.visible = false; });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sbc) })); scr.position.set(0, 8.385, -(HL + 6.2 + 3.2) + 0.06); gl.scene.add(scr);
+    // Draw the pavilion fascia once, on the existing centre-court display.
+    const panel=document.createElement('canvas'); panel.width=1024;panel.height=372;
+    const ctx=panel.getContext('2d');
+    ctx.fillStyle='#103c31';ctx.fillRect(0,0,1024,372);
+    for(let x=0;x<1024;x+=16){
+      ctx.fillStyle='#174639';ctx.fillRect(x,0,2,372);
+    }
+    ctx.fillStyle='#e1c58a';
+    for(const y of [16,350])ctx.fillRect(16,y,992,4);
+    ctx.textAlign='center';ctx.fillStyle='#fff6dd';ctx.font='bold 67px Georgia,serif';
+    ctx.fillText('ACE',180,196);ctx.fillText('OPEN',838,196);
+    ctx.font='25px sans-serif';ctx.fillText('C E N T R E    C O U R T',512,316);
+    ctx.save();ctx.translate(512,153);
+    ctx.fillStyle='#fff9e8';ctx.strokeStyle='#cdab64';ctx.lineWidth=9;
+    ctx.beginPath();ctx.arc(0,0,108,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#173831';
+    for(let i=0;i<60;i++){ctx.rotate(Math.PI/30);ctx.fillRect(-2,-97,4,i%5?6:15);}
+    for(const [angle,length] of [[-1,59],[1.05,83]]){
+      ctx.save();ctx.rotate(angle);ctx.fillRect(-5,-length,10,length+9);ctx.restore();
+    }
+    ctx.restore();
+    const lawnMap=new THREE.CanvasTexture(panel),original=scr.material.map;
+    const colors={Floor:'#305638',Wall:'#124534',Steel:'#396250',StepA:'#193e32',StepB:'#23493b',Concrete:'#bbc2aa',Aisle:'#879587'};
+    styleVenue=kind=>{
+      const lawn=kind==='grass';
+      for(const [mat,regular] of finishes){
+        const tint=lawn?colors[mat.name]:regular;
+        mat.color.set(tint);mat.emissive.set(tint).multiplyScalar(.16);
+      }
+      scr.material.map=lawn?lawnMap:original;
+    };
+    styleVenue(surf);
     scene.remove(oldSt); scene.add(gl.scene); }); } catch (e) {}
 }
 

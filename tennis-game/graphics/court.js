@@ -10,7 +10,7 @@ const courtIn = plane(DW * 2, HL * 2, M('#2f66ad'), 0, 0, 0.028);
 function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は刈り込みのしま
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
-  if (kind === 'grass') { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,.10)' : 'rgba(255,255,255,0)'; g.fillRect(0, i * 32, 256, 32); } for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(0,${Math.random() < 0.5 ? 40 : 0},0,${Math.random() * 0.12})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 3); } }
+  if (kind === 'grass') { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,.17)' : 'rgba(255,255,255,0)'; g.fillRect(i * 32, 0, 32, 256); } for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(0,${Math.random() < 0.5 ? 40 : 0},0,${Math.random() * 0.12})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 3); } }
   else if (kind === 'clay') { for (let i = 0; i < 6000; i++) { const v = Math.random() < 0.5 ? 255 : 60; g.fillStyle = `rgba(${v},${v * 0.8},${v * 0.6},${Math.random() * 0.14})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); } }
   else { for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(9,27,42,${Math.random() * 0.15})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1, 1); } }
   // ムラ：大きくぼんやりした濃淡をつなぎ目なく散らす（使い込んだ表面の質感）
@@ -27,11 +27,21 @@ function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は�
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 const surfTexs = {};
+let styleVenue=null, grassWear=null;
 function applySurface(){
+  if(grassWear)grassWear.visible=surf==='grass';
+  if(styleVenue)styleVenue(surf);
   const S = SURF[surf], t = surfTexs[surf] || (surfTexs[surf] = surfTex(surf));
   for (const [m, col, rep] of [[courtOut, S.out, [4, 6]], [courtIn, S.inn, [3, 7]]]) { m.material.color.set(col);
     if(m.material.map)m.material.map.dispose();
     m.material.map = t.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set(...rep);
+    if(surf==='grass'){
+      const {width,height}=m.geometry.parameters;
+      const repeat=width/(DW*2);
+      m.material.color.set(m===courtIn?'#577c3b':'#405e2f');
+      m.material.map.repeat.set(repeat,height/5);
+      m.material.map.offset.x=(1-repeat)/2;
+    }
     if(surf==='hard')m.material.map.repeat.set(m.geometry.parameters.width/1.85,m.geometry.parameters.height/1.85);
     m.material.bumpMap=m.material.map;
     m.material.bumpScale=surf==='hard'?.002:surf==='grass'?.007:.005; m.material.roughness = surf === 'grass' ? 0.95 : surf === 'clay' ? 0.98 : 0.7; m.material.needsUpdate = true; }
@@ -59,6 +69,19 @@ for(let i=0;i<480;i++){
 }
 const marks=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(wear),transparent:true,depthWrite:false});
 for(const sign of [-1,1])plane(11.6,2.9,marks,0,sign*(HL+.32),.031).rotation.z=sign<0?Math.PI:0;
+// Worn grass follows the players' recovery path on both baselines.
+const turfWear=document.createElement('canvas');
+turfWear.width=1024;turfWear.height=256;
+const turfInk=turfWear.getContext('2d');
+for(let i=0;i<8500;i++){
+  const x=512+(Math.random()+Math.random()-1)*475;
+  const y=115+(Math.random()+Math.random()+Math.random()-1.5)*70;
+  turfInk.fillStyle=i%4?'rgba(150,100,57,.13)':'rgba(203,172,106,.17)';
+  turfInk.fillRect(x,y,2+Math.random()*11,1+Math.random()*5);
+}
+grassWear=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(turfWear),transparent:true,
+  depthWrite:false,visible:surf==='grass'});
+for(const sign of [-1,1])plane(10,2.55,grassWear,0,sign*(HL+.33),.032);
 const lineMat = M('#f3f5ef', { roughness: .84 });
 const LW = 0.05;
 function cline(x1, z1, x2, z2){

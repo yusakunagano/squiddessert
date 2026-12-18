@@ -359,6 +359,7 @@ const M = {
   bridgeBlue: std({ color: 0x3c6ea6, roughness: .55, metalness: .3 }),
   green: std({ color: 0x3b6a2e, roughness: .95, flatShading: true }),
   green2: std({ color: 0x4f7d34, roughness: .95, flatShading: true }),
+  green3: std({ color: 0x24461c, roughness: .95, flatShading: true }),
   trunk: std({ color: 0x5b4331, roughness: 1 }),
   dirt: std({ color: 0xa88e6a, roughness: 1 }),
   park: std({ color: 0x57803c, roughness: 1 }),
@@ -753,7 +754,7 @@ function buildSigns() {
 }
 function addModel(name, x, z, s = 1, ry = 0, y = 0) {
   const P = MODEL_PARTS[name]; if (!P) return false;
-  for (const { geo, mat } of P) { const g = geo.clone(); g.scale(s, s, s); addS(g, mat, x, y, z, ry); }
+  for (const { geo, mat } of P) { const g = geo.clone(); g.scale(s, s, s); addS(g, mat, x, y, z, ry, 0, 0, !mat.userData.noShadow); }
   return true;
 }
 function addTree(x, z, s = 1, coll = true, kind = 'Tree_street') {
@@ -1052,7 +1053,10 @@ const CAR_TYPES = {
   sedan: { len: 4.5, wid: 1.76, body: [[-2.25, .32], [-2.27, .78], [-2.0, .95], [-1.25, .98], [1.05, .96], [2.0, .82], [2.27, .66], [2.25, .32]], cab: [[-1.3, .95], [-.85, 1.42], [.4, 1.45], [1.15, .95]], cabW: 1.48, wheels: [[-1.4], [1.4]], wr: .33 },
   kei: { len: 3.4, wid: 1.48, body: [[-1.7, .3], [-1.72, 1.0], [1.45, 1.0], [1.7, .82], [1.7, .3]], cab: [[-1.66, .98], [-1.6, 1.75], [.85, 1.75], [1.5, .98]], cabW: 1.4, wheels: [[-1.15], [1.15]], wr: .28 },
   suv: { len: 4.6, wid: 1.85, body: [[-2.3, .42], [-2.32, 1.05], [-2.1, 1.12], [1.2, 1.12], [2.15, .98], [2.32, .78], [2.3, .42]], cab: [[-2.2, 1.1], [-2.0, 1.78], [.6, 1.8], [1.35, 1.1]], cabW: 1.62, wheels: [[-1.45], [1.45]], wr: .38 },
-  truck: { len: 7.5, wid: 2.2, truck: true, wheels: [[-2.5], [-1.5], [2.6]], wr: .48 },
+  truck: { len: 7.5, wid: 2.2, truck: true, wheels: [[-2.5], [-1.5], [2.6]], wr: .48, yH: 1.05 },
+  dump: { len: 6.6, wid: 2.3, wheels: [[-2.45], [-1.4], [2.15]], wr: .48, fb: 'truck', yH: 1.05 },
+  tanker: { len: 8.5, wid: 2.3, wheels: [[-3.6], [-2.6], [3.1]], wr: .48, fb: 'truck', yH: 1.05 },
+  tow: { len: 7.2, wid: 2.2, wheels: [[-2.4], [2.45]], wr: .48, fb: 'truck', yH: 1.05 },
   hatch: { len: 3.95, wid: 1.7, wheels: [[-1.25], [1.25]], wr: .31, fb: 'sedan', yH: .8 },
   minivan: { len: 4.75, wid: 1.7, wheels: [[-1.45], [1.45]], wr: .32, fb: 'van', yH: .9 },
   sports: { len: 4.4, wid: 1.82, wheels: [[-1.35], [1.35]], wr: .33, fb: 'sedan', yH: .62 },
@@ -1097,11 +1101,11 @@ function carGeos(type) {
 }
 const SPR_HEAD = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xfff4dc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 // AI car drivers (seen through tinted glass; can wave thanks/お先にどうぞ). [z, y] of head per body type
-const DRV = { sedan: [.05, 1.13], kei: [-.25, 1.3], suv: [-.05, 1.35], van: [-.55, 1.42], hatch: [-.1, 1.15], minivan: [-.45, 1.4], sports: [.25, .98], ktruck: [-.7, 1.38], taxi: [.05, 1.13], bus: [-4.6, 2.05, .75], truck: [-3.0, 1.95, .55] };
+const DRV = { sedan: [.05, 1.13], kei: [-.25, 1.3], suv: [-.05, 1.35], van: [-.55, 1.42], hatch: [-.1, 1.15], minivan: [-.45, 1.4], sports: [.25, .98], ktruck: [-.7, 1.38], taxi: [.05, 1.13], bus: [-4.6, 2.05, .75], truck: [-2.9, 2.2, .5], dump: [-2.45, 2.2, .5], tanker: [-3.4, 2.2, .5], tow: [-2.7, 2.2, .5] };
 // 車種の出現率 (日本の街中っぽく: 軽とコンパクトが多め)
-const TYPE_MIX = { town: ['kei', 'kei', 'kei', 'hatch', 'hatch', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'ktruck', 'sports'], main: ['kei', 'kei', 'hatch', 'hatch', 'sedan', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'taxi', 'ktruck', 'sports', 'truck', 'bus'], hw: ['sedan', 'sedan', 'suv', 'minivan', 'hatch', 'van', 'sports', 'truck', 'truck', 'truck', 'bus'], narrow: ['kei', 'kei', 'kei', 'hatch', 'ktruck', 'minivan', 'van'], parked: ['kei', 'kei', 'hatch', 'sedan', 'minivan', 'suv', 'van', 'ktruck'] };
+const TYPE_MIX = { town: ['kei', 'kei', 'kei', 'hatch', 'hatch', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'ktruck', 'sports'], main: ['kei', 'kei', 'hatch', 'hatch', 'sedan', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'taxi', 'ktruck', 'sports', 'truck', 'dump', 'tow', 'tanker', 'bus'], hw: ['sedan', 'sedan', 'suv', 'minivan', 'hatch', 'van', 'sports', 'truck', 'truck', 'truck', 'tanker', 'tanker', 'dump', 'tow', 'bus'], narrow: ['kei', 'kei', 'kei', 'hatch', 'ktruck', 'minivan', 'van'], parked: ['kei', 'kei', 'hatch', 'sedan', 'minivan', 'suv', 'van', 'ktruck'] };
 const TAXI_COLS = [0xe8b820, 0x151515, 0x151515, 0x2b4a36, 0xe8e6e0, 0xd8701c];
-const carCol = t => t === 'taxi' ? spickR(TAXI_COLS) : t === 'bus' ? spickR([0xf0f0ec, 0xe8e2d0]) : t === 'ktruck' ? spickR([0xf2f2f0, 0xf2f2f0, 0xa6aaae, 0x1d3a6b]) : t === 'sports' ? spickR([0x8a1418, 0xf2f2f0, 0x111214, 0x1d4fb0, 0xe8b820]) : CAR_COLORS[Math.random() * CAR_COLORS.length | 0];
+const carCol = t => t === 'truck' ? spickR([0xf2f2f0, 0xf2f2f0, 0x1d3a6b, 0x2a6a3a, 0x8a1418]) : t === 'dump' ? spickR([0x2a6a3a, 0x1d4fb0, 0xf2f2f0, 0xe8b820, 0x6a7a8a]) : t === 'tanker' ? spickR([0xf2f2f0, 0x1d3a6b, 0x2a6a3a]) : t === 'tow' ? spickR([0xf2f2f0, 0xe8c020, 0xd02020]) : t === 'taxi' ? spickR(TAXI_COLS) : t === 'bus' ? spickR([0xf0f0ec, 0xe8e2d0]) : t === 'ktruck' ? spickR([0xf2f2f0, 0xf2f2f0, 0xa6aaae, 0x1d3a6b]) : t === 'sports' ? spickR([0x8a1418, 0xf2f2f0, 0x111214, 0x1d4fb0, 0xe8b820]) : CAR_COLORS[Math.random() * CAR_COLORS.length | 0];
 const pickType = k => spickR(TYPE_MIX[k]);
 const G_dHead = new THREE.SphereGeometry(.1, 12, 10), G_dHair = new THREE.SphereGeometry(.105, 12, 8, 0, Math.PI * 2, 0, 1.7), G_dBody = new THREE.BoxGeometry(.42, .42, .24), G_dArm = new THREE.BoxGeometry(.07, .26, .07), G_dHand = new THREE.BoxGeometry(.11, .14, .035);
 const DRV_SKIN = [0xe8c2a0, 0xd9a882, 0xc28e68].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .6 })), DRV_HAIR = [0x111111, 0x3a2a1a, 0x777777].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: .8 }));
@@ -1207,7 +1211,7 @@ const keys = {};
 const input = { thr: 0, brk: 0, steer: 0, look: 0 };
 
 function newCar(type, color, path, s, vmax, opts = {}) {
-  if (color == null || type === 'taxi' || type === 'bus' || type === 'ktruck' || type === 'sports') color = carCol(type);
+  if (color == null || ['taxi', 'bus', 'ktruck', 'sports', 'truck', 'dump', 'tanker', 'tow'].includes(type)) color = carCol(type);
   const mesh = makeCarMesh(type, color); dynGroup.add(mesh);
   const T = CAR_TYPES[type];
   const c = { mesh, type, color, path, s, v: vmax * .8, vmax, hl: T.len / 2, hw: T.wid / 2, x: 0, z: 0, h: 0, waiting: false, reckless: !!opts.reckless, oneShot: !!opts.oneShot, prevV: 0, kind: 'car', honk: 0 };
@@ -1239,10 +1243,10 @@ const matCache = {}; const mcol = c => matCache[c] || (matCache[c] = std({ color
 const PED_TOPS = { m: [0x2d3e66, 0x222222, 0xd8d0c0, 0x5a6470, 0xffffff, 0x3a4a3a, 0x7a5a3a, 0x1d2a4a], f: [0xd8a0a8, 0xf0e6d8, 0x8a2d2d, 0x6a5a8a, 0xffffff, 0x222222, 0xb0603a, 0x9ab0c8, 0xe0c040] };
 const PED_BOTS = [0x1d2a4a, 0x2a3550, 0x222222, 0x4a4a4a, 0xc8b898, 0x3a3028, 0x5a6a8a];
 const BAG_COLS = [0x2a1d14, 0x111111, 0x6a4a2a, 0x8a1418, 0xd8c8a8, 0x1d2a4a, 0x3a5a3a];
-function makeHuman(scale = 1, child = false, plain = false, young = false) {
+function makeHuman(scale = 1, child = false, plain = false, young = false, forceElder = false) {
   if (MODELS.Human) {
     const h = MODELS.Human.clone(true);
-    const fem = !child && Math.random() < .48, elder = !child && !plain && !young && Math.random() < .13;
+    const fem = !child && Math.random() < .48, elder = forceElder || (!child && !plain && !young && Math.random() < .13);
     const cold = !!(WXc && (WXc.snow || WXc.rain)) || Math.random() < .3;
     const gray = elder ? spickR([0x9a9a9a, 0xc8c8c8, 0x6e6e6e]) : spickR(PED_HAIR.slice(0, 3).concat([0x4a2a18]));
     const cols = { Skin: mcol(spickR(PED_SKIN)), Top: mcol(child ? spickR(PED_CLOTH) : spickR(PED_TOPS[fem ? 'f' : 'm'])), Bottom: mcol(spickR(PED_BOTS)), Hair: mcol(gray),
@@ -1258,8 +1262,8 @@ function makeHuman(scale = 1, child = false, plain = false, young = false) {
     const sleeve = jacket || cold || Math.random() < .35; vis('SleeveL', sleeve); vis('SleeveR', sleeve);
     vis('Cap', !child && !plain && !fem && Math.random() < .14); vis('Glasses', !child && Math.random() < (elder ? .55 : .2)); vis('Mask', !plain && Math.random() < .16);
     const bagR = Math.random(); vis('ShoulderBag', !child && !plain && bagR < .3); vis('Backpack', !child && !plain && bagR > .82); vis('Randoseru', child && !plain);
-    const phone = !child && !plain && !elder && Math.random() < .12; vis('Phone', phone);
-    const rig = { torso: h.getObjectByName('Torso'), head: h.getObjectByName('Head'), fa: [h.getObjectByName('ForeArmL'), h.getObjectByName('ForeArmR')], sh: [h.getObjectByName('ShinL'), h.getObjectByName('ShinR')], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.85, 1.15) * (elder ? .8 : 1), stoop: elder || Math.random() < .06, elder, phone, fem, br: Math.random() * 6 };
+    const phone = !child && !plain && !elder && Math.random() < .12; vis('Phone', phone); const cane = elder && Math.random() < .6; vis('Cane', cane);
+    const rig = { torso: h.getObjectByName('Torso'), head: h.getObjectByName('Head'), fa: [h.getObjectByName('ForeArmL'), h.getObjectByName('ForeArmR')], sh: [h.getObjectByName('ShinL'), h.getObjectByName('ShinR')], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.85, 1.15) * (elder ? .8 : 1), stoop: elder || Math.random() < .06, elder, phone, cane, fem, br: Math.random() * 6 };
     if (rig.stoop && rig.torso) lean(rig.torso, -.12, .95);
     const w = fem ? rr(.88, 1) : rr(.95, 1.14); h.scale.set(w, fem ? rr(.95, 1) : rr(.98, 1.04), w * rr(.95, 1.08));
     const g = new THREE.Group(); g.add(h);
@@ -1292,7 +1296,7 @@ function makeAnimal(type) {
   return { g, limbs: legs };
 }
 function newPed(x, z, opts = {}) {
-  const isAnimal = opts.animal; const m = isAnimal ? makeAnimal(opts.animal) : makeHuman(opts.child ? .72 : rr(.92, 1.05), opts.child, false, opts.young);
+  const isAnimal = opts.animal; const m = isAnimal ? makeAnimal(opts.animal) : makeHuman(opts.child ? .72 : opts.elder ? rr(.88, .97) : rr(.92, 1.05), opts.child, false, opts.young, opts.elder);
   dynGroup.add(m.g);
   const p = Object.assign({ mesh: m.g, limbs: m.limbs, rig: m.rig, x, z, h: 0, v: 0, phase: Math.random() * 6, r: isAnimal ? (opts.animal === 'dog' ? .35 : .22) : .32, alive: true, kind: isAnimal ? opts.animal : 'ped', hit: false, y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }, opts);
   if (p.rig && p.speed && (p.rig.phone || p.rig.elder)) p.speed *= p.rig.elder ? .7 : .8;
@@ -1315,8 +1319,12 @@ function spawnPeds() {
   // narrow road: dog walker
   const owner = newPed(1.9, -175, { mode: 'stroll', speed: 1.0, target: 50 });
   const dog = newPed(1.4, -174, { animal: 'dog', mode: 'leash', owner, speed: 1 });
+  // 歩道をとてもゆっくり歩くお年寄り
+  for (const r of ROADS) { if (r.kind !== 'town') continue; for (const side of [1, -1]) { const n = Math.max(1, Math.round(r.len / 150)); for (let i = 0; i < n; i++) {
+    const o = side * (r.w / 2 + rr(1.3, 2.4)), s0 = rr(10, r.len - 10); const q = RP(r, s0, o); if (Math.hypot(q.x - player.x, q.z - player.z) < 25) continue;
+    newPed(q.x, q.z, { mode: 'walk', a: RP(r, Math.max(2, s0 - 40), o), b: RP(r, Math.min(r.len - 2, s0 + 40), o), dir: Math.random() < .5 ? 1 : -1, speed: rr(.35, .55), elder: true }); } } }
   // grandma on narrow road
-  newPed(-2.3, -95, { mode: 'stroll', speed: .7, target: -185, dirSign: -1 });
+  newPed(-2.3, -95, { mode: 'stroll', speed: .55, target: -185, dirSign: -1, elder: true });
 }
 const UMB_COLS = [0xe8eef2, 0xe8eef2, 0xe8eef2, 0x1d2a4a, 0x8a1418, 0x2a2a2a, 0x2a6a4a, 0xd88aa8, 0xe0b020];
 const G_canopy = new THREE.ConeGeometry(.55, .28, 12, 1, true), G_stick = new THREE.CylinderGeometry(.012, .012, .9, 6);
@@ -1356,16 +1364,20 @@ function makeRider(kind) {
 function spawnBikes() {
   if (!MODELS.Bike) return;
   const defs = [[[[-230, -200], [306, -200]], [5.1], 2], [[[306, -200], [-230, -200]], [5.1], 2], [[[300, -206], [300, -489]], [5.1], 1], [[[300, -489], [300, -206]], [5.1], 1], [[[0, -190], [0, 68]], [2.0], 1], [[[100, -162], [100, -470]], [4.2], 1]];
-  for (const [pts, off, n] of defs) { const P = new Path(offsetPts(pts, off)); for (let i = 0; i < n; i++) { const s = rr(0, P.len); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 30) continue; const m = makeBike(); dynGroup.add(m.g); peds.push({ mesh: m.g, limbs: m.limbs, rig: m.rig, bike: m, path: P, s, x: q.x, z: q.z, h: 0, phase: 0, r: .6, alive: true, kind: 'bike', mode: 'bike', speed: rr(3.5, 5), y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }); } }
+  // 歩道を走る自転車 (両方向・どの町の道にも)。歩行者がいると減速してよける
+  for (const r of ROADS) { if (r.kind !== 'town') continue; const A = [r.ax, r.az], B = [r.bx, r.bz], o = r.w / 2 + 1.9; const n = Math.max(1, Math.round(r.len / 70));
+    defs.push([[A, B], [o], n, true], [[B, A], [o], n, true]); }
+  for (const [pts, off, n, sw] of defs) { const P = new Path(offsetPts(pts, off)); for (let i = 0; i < n; i++) { const s = rr(0, P.len); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 30) continue; const m = makeBike(); dynGroup.add(m.g); peds.push({ mesh: m.g, limbs: m.limbs, rig: m.rig, bike: m, path: P, s, x: q.x, z: q.z, h: 0, phase: 0, r: .6, alive: true, kind: 'bike', mode: 'bike', speed: sw ? rr(2.8, 4.5) : rr(3.5, 5), sw: !!sw, lat: 0, y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }); } }
 }
 // 大通りの車道を走るロードバイク・バイク。駐車車両をよけて急に出てくる/左からすり抜けてくる
 function spawnRoadRiders() {
   if (!MODELS.BikeSport || !MODELS.Moto) return;
   const defs = [[[[-230, -200], [300, -200], [300, -489]], [4.6, 4.6], 'BikeSport', 3, [6.5, 8.5]], [[[300, -489], [300, -200], [-230, -200]], [4.6, 4.6], 'BikeSport', 2, [6.5, 8]],
-                [[[-230, -200], [300, -200], [300, -489]], [3.2, 3.2], 'Moto', 3, [12, 15]], [[[300, -489], [300, -200], [-230, -200]], [3.2, 3.2], 'Moto', 3, [12, 14]],
-                [[[-230, -200], [300, -200], [300, -489]], [4.0, 4.0], 'Scooter', 3, [8, 9.5]], [[[300, -489], [300, -200], [-230, -200]], [4.0, 4.0], 'Scooter', 3, [8, 9.5]],
+                [[[-230, -200], [300, -200], [300, -489]], [3.2, 3.2], 'Moto', 5, [12, 15]], [[[300, -489], [300, -200], [-230, -200]], [3.2, 3.2], 'Moto', 5, [12, 14]],
+                [[[-230, -200], [300, -200], [300, -489]], [4.0, 4.0], 'Scooter', 5, [8, 9.5]], [[[300, -489], [300, -200], [-230, -200]], [4.0, 4.0], 'Scooter', 5, [8, 9.5]],
+                [[[215, -350], [410, -350]], [1.7], 'Scooter', 1, [7, 8.5]], [[[410, -350], [215, -350]], [1.7], 'Moto', 1, [9, 11]], [[[220, -355], [220, -40]], [1.7], 'Scooter', 1, [7, 8.5]], [[[300, -660], [300, -511]], [1.9], 'Moto', 2, [10, 12]],
                 [[[100, -162], [100, -470]], [1.7], 'Scooter', 1, [7, 8.5]], [[[100, -470], [100, -162]], [1.7], 'Scooter', 1, [7, 8.5]], [[[220, -40], [220, -350], [410, -350]], [1.7, 1.7], 'Moto', 1, [10, 12]],
-                [[[-320, -500], [1680, -500]], [6.6], 'Moto', 3, [22, 26]], [[[1680, -500], [-320, -500]], [6.6], 'Moto', 3, [22, 26]]];
+                [[[-320, -500], [1680, -500]], [6.6], 'Moto', 5, [22, 26]], [[[1680, -500], [-320, -500]], [6.6], 'Moto', 5, [22, 26]], [[[-320, -500], [1680, -500]], [3.0], 'Moto', 2, [25, 28]]];
   for (const [pts, off, kind, n, sp] of defs) { const P = mkPath(pts, off, 10); for (let i = 0; i < n; i++) { const s = rr(0, P.len - 20); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 40) continue; addRider(kind, P, s, rr(sp[0], sp[1])); } }
 }
 function addRider(kind, P, s, speed, extra = {}) {
@@ -1732,7 +1744,7 @@ function applyWeather(k) {
   M.ground.color.set(sn ? 0xf2f4f6 : wet ? 0x8a8e88 : 0xffffff); M.sidewalk.color.set(sn ? 0xf0f2f4 : wet ? 0x8c8c8c : 0xffffff);
   M.park.color.set(sn ? 0xeef1f3 : 0x57803c); M.dirt.color.set(sn ? 0xeef0f2 : wet ? 0x7a6448 : 0xa88e6a);
   for (const m of M.roofs) m.userData.base ??= m.color.getHex(); M.roofs.forEach(m => m.color.set(sn ? 0xf4f6f8 : m.userData.base));
-  M.green.color.set(sn ? 0xdfe6e2 : 0x3b6a2e); M.green2.color.set(sn ? 0xe8eeea : 0x4f7d34); M.white.color.set(sn ? 0xffffff : 0xf0f0ea);
+  M.green.color.set(sn ? 0xdfe6e2 : 0x3b6a2e); M.green2.color.set(sn ? 0xe8eeea : 0x4f7d34); M.green3.color.set(sn ? 0xb8c4bc : 0x24461c); if (M.leafCard) { M.leafCard.color.set(sn ? 0xdde6e0 : 0xffffff); M.sakuraCard.color.set(sn ? 0xf0f0f0 : 0xffffff); } M.white.color.set(sn ? 0xffffff : 0xf0f0ea);
   // night emissives
   const n = W.night ? 1 : W.dusk ? .25 : 0;
   for (const m of FACADE_MATS) { m.emissive.set(n ? 0xffffff : 0x000000); m.emissiveIntensity = W.night ? .6 : .35; }
@@ -1878,6 +1890,12 @@ const COURSES = {
   school: { name: '住宅街 → みなと小学校', desc: '止まれだらけの細い道を抜けて、小学校の前まで。飛び出し注意。約0.6km', start: [-1.1, 30, 0], route: [[0, 40], [0, -200], [100, -200], [100, -290]], dest: { x: 98, z: -290, rx: 4.5, rz: 12, name: 'みなと小学校', place: '学校の前' }, narrow: true },
   factory: { name: '大通り → 工場地帯', desc: '路上駐車・ロードバイク・バイクが多い大通りから、時差式信号を渡って工場へ。約1.0km', start: [-215, -201.9, Math.PI / 2], route: [[-230, -200], [300, -200], [300, -645]], dest: { x: 298, z: -645, rx: 4.5, rz: 12, name: '臨海工場', place: '工場の入口' } },
   night: { name: '🌙 夜景ドライブ（夜限定）', desc: '夜の大通りから高速に合流し、ライトアップされた工場夜景と港を見ながら展望公園へ。対向車のまぶしさ・暗がりの歩行者に注意。約2.2km', start: [-215, -201.9, Math.PI / 2], route: [[-230, -200], [300, -200], [300, -500], [1500, -500], [1500, -612]], dest: { x: 1500, z: -613, rx: 18, rz: 15, name: 'みなと展望公園', place: '駐車場' }, wx: ['night', 'night', 'nightRain'] },
+  bus: { name: '🚌 バス通り → 住宅街', desc: '路線バスの停留所・中央線に立つ若者・原付の多い大通りを西へ。突き当たりを曲がって細い道の住宅街へ。約0.6km', start: [292, -198.1, -Math.PI / 2], route: [[306, -200], [0, -200], [0, -100]], dest: { x: 1.1, z: -100, rx: 4, rz: 12, name: '友だちの家', place: '家の前' }, narrow: true },
+  library: { name: '中央公園通り → みなと図書館', desc: '大通りから中央公園通りへ左折、北へ進んで右折。歩道の自転車・ゆっくり歩くお年寄りに注意。約0.9km', start: [-215, -201.9, Math.PI / 2], route: [[-230, -200], [220, -200], [220, -350], [390, -350]], dest: { x: 385, z: -351.7, rx: 10, rz: 4.5, name: 'みなと図書館', place: '図書館の前' } },
+  snow: { name: '❄ 雪の日の病院通い（雪限定）', desc: '雪で滑りやすい大通りから病院へ。ブレーキは早めに、車間は長めに。約0.6km', start: [-215, -201.9, Math.PI / 2], route: [[-230, -200], [100, -200], [100, -440]], dest: { x: 98.3, z: -440, rx: 4.5, rz: 12, name: 'みなと病院', place: '病院の前' }, wx: ['snow'] },
+  rain: { name: '☔ 雨の朝の工場通勤（雨限定）', desc: '雨の大通りを南へ。タンクローリーやダンプの水しぶき、傘の歩行者に注意して工場まで。約0.45km', start: [298.1, -225, 0], route: [[300, -206], [300, -645]], dest: { x: 298, z: -645, rx: 4.5, rz: 12, name: '臨海工場', place: '工場の入口' }, wx: ['rain', 'rain', 'nightRain'] },
+  sunset: { name: '🌅 夕焼けの海沿いドライブ（夕方限定）', desc: '夕日に染まる海と工場を見ながら高速を走り、展望公園へ。西日のまぶしさに注意。約1.7km', start: [298.1, -225, 0], route: [[300, -206], [300, -500], [1500, -500], [1500, -612]], dest: { x: 1500, z: -613, rx: 18, rz: 15, name: 'みなと展望公園', place: '駐車場' }, wx: ['evening'] },
+  loop: { name: '🔄 まちぐるっと一周 → 小学校', desc: '住宅街 → 大通り → 中央公園通り → 工場通り → また大通り → 小学校。右左折がいっぱいの総合コース。約1.8km', start: [-1.1, 30, 0], route: [[0, 40], [0, -200], [220, -200], [220, -350], [300, -350], [300, -200], [100, -200], [100, -290]], dest: { x: 98, z: -290, rx: 4.5, rz: 12, name: 'みなと小学校', place: '学校の前' }, narrow: true },
   highway: { name: '高速の合流 → 海沿いドライブ', desc: '時差式信号で右折して加速車線から本線へ合流、海を見ながら展望公園へ。約1.7km', start: [298.1, -225, 0], route: [[300, -206], [300, -500], [1500, -500], [1500, -612]], dest: { x: 1500, z: -613, rx: 18, rz: 15, name: 'みなと展望公園', place: '駐車場' } },
 };
 let course = COURSES.park, selCourse = 'random', lastCourse = null;
@@ -1979,6 +1997,7 @@ function updateAudio() {
     rainGain.gain.value = state === 'play' ? (WXc.rain ? .05 + sp * .002 : WXc.snow ? .01 : 0) : 0;
   } catch (e) { }
 }
+function sfxBell() { if (!AC) return; try { for (const t0 of [0, .16]) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = 2650; g.gain.setValueAtTime(.06, AC.currentTime + t0); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + t0 + .35); o.connect(g); g.connect(AC.destination); o.start(AC.currentTime + t0); o.stop(AC.currentTime + t0 + .4); } } catch (e) { } } // 自転車のベル
 function sfxNoise(dur, vol, freq = 1000) { if (!AC) return; try { const s = AC.createBufferSource(); s.buffer = AC.noiseBuf; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq; const g = AC.createGain(); g.gain.setValueAtTime(vol, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + dur); s.connect(f); f.connect(g); g.connect(AC.destination); s.start(); s.stop(AC.currentTime + dur); } catch (e) { } }
 function horn(on) { if (!AC) return; try { if (on && !horn.o) { const g = AC.createGain(); g.gain.value = .08; const a = AC.createOscillator(), b = AC.createOscillator(); a.type = b.type = 'square'; a.frequency.value = 415; b.frequency.value = 494; a.connect(g); b.connect(g); g.connect(AC.destination); a.start(); b.start(); horn.o = [a, b, g]; } else if (!on && horn.o) { horn.o[0].stop(); horn.o[1].stop(); horn.o = null; } } catch (e) { } }
 // 後ろの車がクラクションを鳴らすのは「青なのに3秒以上止まっている」ときだけ (赤信号・一時停止・渋滞待ちでは鳴らさない)
@@ -2230,6 +2249,8 @@ function updatePeds(dt) {
         p.lat = lerp(p.lat || 0, p.latT, 1 - Math.exp(-dt * (p.moto ? 2.2 : 1.6)));
       }
       let vT = blocked ? 0 : p.speed;
+      if (p.sw) { let dodge = 0; for (const o of peds) { if (o === p || !o.alive || o.kind === 'bike' || o.hit) continue; const ox = o.x - p.x, oz = o.z - p.z; if (Math.abs(ox) > 6 || Math.abs(oz) > 6) continue; const a2 = ox * fx + oz * fz; if (a2 < 0 || a2 > 5) continue; const l2 = ox * -fz + oz * fx - (p.lat || 0); if (Math.abs(l2) < .9) { dodge = l2 > 0 ? -.9 : .9; vT = Math.min(vT, 1.6); } }
+        p.lat = lerp(p.lat || 0, clamp(dodge, -1.2, 1.2), 1 - Math.exp(-dt * 2)); if (dodge && !p.bell && Math.hypot(p.x - player.x, p.z - player.z) < 25) { p.bell = true; sfxBell(); } }
       if (p.road) for (const st of p.path.stops) { const d = st.s - p.s; if (d < -.5 || d > 35) continue; const S = lightState(st.L, st.axis, fz, fx); if (S === 'R' || (S === 'Y' && d > p.v * 1.2 + 2)) vT = Math.min(vT, Math.max(0, (d - 1.5) * .7)); }
       p.v = lerp(p.v || p.speed, vT, 1 - Math.exp(-dt * 3));
       p.s += p.v * dt; if (p.passing && p.s >= p.path.len) { dynGroup.remove(p.mesh); peds.splice(i, 1); continue; } if (p.s >= p.path.len) { const st = p.path.at(0); if (Math.hypot(st.x - player.x, st.z - player.z) > 80) p.s = 0; else p.s = p.path.len; }
@@ -2263,6 +2284,7 @@ function animHuman(p, spd, dt) {
     L[2 + k].rotation.x = (sn * th + (run ? .15 : .02)) * a;
     r.sh[k].rotation.x = -((Math.max(0, cs) * kn) + .06 + (run ? .3 : 0)) * a - (1 - a) * .03;
     if (k === 1 && um) { L[1].rotation.x = lerp(L[1].rotation.x, .62, .2); r.fa[1].rotation.x = 1.05; continue; }
+    if (k === 1 && r.cane) { L[1].rotation.x = .18 + Math.max(0, Math.sin(q)) * .12 * a; L[1].rotation.z = -.05; r.fa[1].rotation.x = .25; continue; }
     if (k === 1 && r.phone && !run) { L[1].rotation.x = lerp(L[1].rotation.x, .3, .2); L[1].rotation.z = -.12; r.fa[1].rotation.x = 1.35; r.fa[1].rotation.z = .25; continue; }
     if (k === 0 && r.phone && !run && um) { L[0].rotation.x = .35; r.fa[0].rotation.x = 1.3; continue; }
     L[k].rotation.x = -sn * ar * a + (1 - a) * Math.sin(gameTime * 1.3 + p.phase) * .02;
@@ -2445,7 +2467,16 @@ async function loadModels() {
   try {
     const ld = new GLTFLoader(); let gltf; try { gltf = await ld.loadAsync('./models.glb'); } catch (e) { gltf = await ld.loadAsync('./models.json'); }
     for (const o of [...gltf.scene.children]) MODELS[o.name] = o;
-    const TM = { Leaf: M.green, Leaf2: M.green2, Bark: M.trunk, Sakura: M.sakura, Soil: M.soil, Curb: M.curb };
+    const leafTex = (pal, petal) => { const c = mkCanvas(512, 512), g = c.getContext('2d'); // 葉の房の透過テクスチャ (4種類を田の字に)
+      for (let q = 0; q < 4; q++) { const cx = (q % 2) * 256 + 128, cy = (q >> 1) * 256 + 128;
+        for (let i = 0; i < (petal ? 260 : 190); i++) { const a = Math.random() * 6.28, rr_ = Math.sqrt(Math.random()) * 104 * (.75 + .25 * Math.sin(a * 3 + q)); const x = cx + Math.cos(a) * rr_, y = cy + Math.sin(a) * rr_;
+          const sh = (y - cy) / 120; g.save(); g.translate(x, y); g.rotate(Math.random() * 6.28); const col = pal[Math.random() * pal.length | 0]; g.fillStyle = col; g.globalAlpha = 1;
+          g.beginPath(); if (petal) g.arc(0, 0, 5 + Math.random() * 3, 0, 6.28); else g.ellipse(0, 0, 4 + Math.random() * 2.5, 9 + Math.random() * 5, 0, 0, 6.28); g.fill();
+          g.fillStyle = `rgba(0,0,0,${.12 + Math.max(0, sh) * .25})`; g.fill(); if (!petal) { g.strokeStyle = 'rgba(20,40,10,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -8); g.lineTo(0, 8); g.stroke(); } g.restore(); } }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    M.leafCard = new THREE.MeshStandardMaterial({ map: leafTex(['#3f6e2a', '#4f8232', '#5e9436', '#36602a', '#6aa03c', '#2c5222']), alphaTest: .5, side: THREE.DoubleSide, roughness: .85 }); M.leafCard.userData.noShadow = true;
+    M.sakuraCard = new THREE.MeshStandardMaterial({ map: leafTex(['#f6c6d2', '#f2b4c4', '#fbdbe2', '#eaa6b8', '#ffffff', '#f0bccb'], true), alphaTest: .5, side: THREE.DoubleSide, roughness: .85 }); M.sakuraCard.userData.noShadow = true;
+    const TM = { Leaf: M.green, Leaf2: M.green2, Leaf3: M.green3, LeafCard: M.leafCard, SakuraCard: M.sakuraCard, Bark: M.trunk, Sakura: M.sakura, Soil: M.soil, Curb: M.curb };
     const vendLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4f8ff, emissiveIntensity: .9, roughness: .4 });
     const keepM = {}; const TM2 = o => TM[o.material.name] || (o.material.name === 'VendLight' ? vendLight : (keepM[o.material.name] ||= o.material));
     for (const n of ['Vending', 'CurveMirror', 'ACUnit', 'Nobori', 'Nobori_b', 'ASign', 'Pots', 'Gate', 'Bike', 'BusStop', 'BusPole', 'Moto', 'Scooter']) {

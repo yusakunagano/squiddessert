@@ -203,16 +203,101 @@ car('Car_van', 4.7, 1.7,
     [(2.12, .80, .78, .96, 1.02), (1.35, .80, .74, .98, 1.94), (-2.25, .80, .74, .98, 1.96), (-2.3, .80, .76, .98, 1.5)],
     [-1.5, 1.5], .32)
 
-def truck_extra():
-    parts = [box('cargo', (2.2, 5.0, 2.6), (0, -1.1, 1.95), 'Plate', bevel=.03), box('chassis', (1.8, 7.0, .3), (0, -.2, .62), 'Black')]
-    parts.append(box('cargoband', (2.22, 5.02, .25), (0, -1.1, 1.0), 'Paint'))
-    for y in (-2.6, -1.6):
-        for sx in (-1, 1): parts += wheel('tw', sx * .95, y, .48, .3)
-    return parts
-car('Car_truck', 7.5, 2.2,
-    [(1.75, 1.05, .55, 1.4), (2.8, 1.08, .52, 1.45), (3.5, 1.05, .55, 1.2), (3.75, 1.0, .6, 1.0)],
-    [(3.6, 1.0, .98, 1.35, 1.45), (3.15, 1.0, .96, 1.36, 2.6), (2.0, 1.0, .96, 1.36, 2.62), (1.78, 1.0, .98, 1.36, 2.0)],
-    [2.6], .48, extra=truck_extra)
+
+mat('Steel', (.75, .76, .78), .9, .25); mat('Amber', (1.0, .55, .05), .1, .3); mat('Leaf3', (.1, .24, .08), 0, .9)
+def cabover(W, yF, cabL=1.75, zb=1.0, cabH=1.95, wrF=.48):
+    """日本のキャブオーバー型トラックの運転台 (平らな顔・大きな窓・ミラー・ステップ)"""
+    hw = W / 2; yc = yF - cabL / 2; zt = zb + cabH
+    p = [box('cab', (W, cabL, cabH), (0, yc, zb + cabH / 2), 'Paint', bevel=.1),
+         box('ws', (W * .88, .05, cabH * .42), (0, yF + .01, zb + cabH * .7), 'Glass', bevel=.02),
+         box('wsf', (W * .92, .03, .08), (0, yF + .02, zb + cabH * .47), 'Black'),
+         box('grille', (W * .7, .05, cabH * .2), (0, yF + .02, zb + cabH * .27), 'Black', bevel=.01),
+         box('bump', (W + .04, .22, .32), (0, yF + .06, zb - .1), 'Steel', bevel=.04),
+         box('under', (W * .95, .2, .45), (0, yF - .05, zb - .45), 'Black'),
+         box('defl', (W * .96, cabL * .6, .4), (0, yc - .12, zt + .18), 'Paint', bevel=.12),
+         box('visor', (W * .9, .25, .05), (0, yF + .05, zt - .02), 'Black')]
+    for k in range(4): p.append(box('gbar', (W * .66, .055, .02), (0, yF + .03, zb + cabH * .2 + k * .07), 'Steel'))
+    for sx in (-1, 1):
+        p += [box('sw', (.04, cabL * .5, cabH * .34), (sx * (hw + .005), yF - cabL * .4, zb + cabH * .7), 'Glass'),
+              box('hl', (.38, .06, .2), (sx * (hw - .3), yF + .05, zb + .05), 'Head', bevel=.02), box('ind', (.14, .06, .1), (sx * (hw - .07), yF + .05, zb + .05), 'Indicator'),
+              box('step1', (.14, .45, .05), (sx * (hw - .05), yF - .75, zb - .35), 'Black'), box('step2', (.12, .45, .05), (sx * (hw - .05), yF - .75, zb - .05), 'Steel'),
+              box('dseam', (.006, .01, cabH * .9), (sx * (hw + .004), yF - cabL * .78, zb + cabH * .47), 'Black'),
+              box('dh', (.02, .16, .04), (sx * (hw + .01), yF - cabL * .7, zb + cabH * .45), 'Chrome'),
+              tube('marm', (sx * hw, yF - .2, zb + cabH * .82), (sx * (hw + .32), yF + .05, zb + cabH * .82), .02, 'Black', 6),
+              box('mir', (.07, .14, .42), (sx * (hw + .34), yF + .05, zb + cabH * .68), 'Black', bevel=.02),
+              box('mirU', (.06, .2, .14), (sx * (hw + .2), yF + .18, zb + cabH * .45), 'Black', bevel=.02),
+              box('well', (.3, wrF * 2.4, wrF * 1.2), (sx * (hw - .15), yF - .55, wrF * 1.25), 'Black')]
+    p.append(box('mlamp', (.5, .06, .06), (0, yF + .03, zt - .1), 'Amber'))
+    return p
+
+def heavy_wheels(W, ys, wr, dual):
+    p = []
+    for y in ys:
+        for sx in (-1, 1):
+            p += wheel('w', sx * (W / 2 - .18), y, wr, .28)
+            if dual and y < 0: p += wheel('w2', sx * (W / 2 - .48), y, wr, .26)
+    return p
+
+def chassis(W, y0, y1, h=.75):
+    p = [box('frame', (W * .6, y1 - y0, .25), (0, (y0 + y1) / 2, h), 'Black')]
+    for sx in (-1, 1):
+        p += [tube('guard', (sx * (W / 2 - .04), y0 + 1.0, .65), (sx * (W / 2 - .04), y1 - 2.4, .65), .025, 'Steel', 6),
+              tube('guard2', (sx * (W / 2 - .04), y0 + 1.0, .45), (sx * (W / 2 - .04), y1 - 2.4, .45), .025, 'Steel', 6)]
+    p += [cyl('fuel', .26, .9, (-W / 2 + .3, y1 - 2.8, .62), 'Steel', axis='Y', seg=16), box('batt', (.4, .6, .35), (W / 2 - .3, y1 - 2.8, .6), 'Black')]
+    return p
+
+def rear_lights(W, y, z=.75):
+    p = [box('urb', (W * .9, .1, .12), (0, y - .05, .5), 'Black')]
+    for sx in (-1, 1): p += [box('tl', (.32, .06, .14), (sx * (W / 2 - .3), y - .03, z), 'Tail', bevel=.01), box('tlr', (.12, .07, .1), (sx * (W / 2 - .55), y - .03, z), 'Head'),
+                             box('flap', (.4, .02, .4), (sx * (W / 2 - .33), y + .2, .35), 'Black')]
+    return p
+
+def heavy(name, L, W, body_fn, ys, wr=.48, dual=True, cabL=1.75):
+    yF = L / 2
+    parts = cabover(W, yF, cabL, wrF=wr) + chassis(W, -L / 2, yF - .2) + heavy_wheels(W, ys, wr, dual) + body_fn(W, yF - cabL - .1, -L / 2)
+    join(name, parts)
+
+def box_body(W, y1, y0):  # 箱車 (アルミバン)
+    Lb = y1 - y0; yc = (y0 + y1) / 2; p = [box('cargo', (W + .1, Lb, 2.5), (0, yc, 2.25), 'Plate', bevel=.03)]
+    for k in range(int(Lb / .6)): p += [box('rib', (W + .13, .04, 2.48), (0, y0 + .3 + k * .6, 2.25), 'Steel')]
+    p += [box('band', (W + .14, Lb, .22), (0, yc, 1.15), 'Paint'), box('roofr', (W + .14, Lb, .06), (0, yc, 3.5), 'Steel'),
+          box('door', (.02, .02, 2.3), (0, y0 - .06, 2.25), 'Black')]
+    for sx in (-.3, .3): p.append(tube('lock', (sx, y0 - .07, 1.3), (sx, y0 - .07, 3.2), .015, 'Chrome', 6))
+    return p + rear_lights(W, y0)
+def dump_body(W, y1, y0):  # ダンプ
+    Lb = y1 - y0; yc = (y0 + y1) / 2; zf = 1.25
+    p = [box('floor', (W, Lb, .12), (0, yc, zf), 'Paint'), box('wF', (W, .1, 1.0), (0, y1 - .05, zf + .5), 'Paint'), box('wB', (W, .1, .9), (0, y0 + .05, zf + .45), 'Paint'),
+         box('prot', (W * .9, .9, .08), (0, y1 + .4, zf + 1.15), 'Paint'), box('sub', (W * .7, Lb, .3), (0, yc, zf - .2), 'Black'), cyl('hyd', .1, .8, (0, y1 - .4, zf - .1), 'Chrome', axis='Z', seg=10)]
+    for sx in (-1, 1): p += [box('wS', (.1, Lb, .9), (sx * (W / 2 - .05), yc, zf + .45), 'Paint', bevel=.02), box('rim', (.14, Lb + .1, .08), (sx * (W / 2 - .05), yc, zf + .92), 'Steel')]
+    for k in range(4): p += [box('rb', (W + .04, .08, .85), (0, y0 + .5 + k * (Lb - 1) / 3, zf + .45), 'Paint')]
+    p += [box('load', (W * .85, Lb * .8, .5), (0, yc, zf + .65), 'Soil')]
+    return p + rear_lights(W, y0, .9)
+def tank_body(W, y1, y0):  # タンクローリー
+    Lb = y1 - y0; yc = (y0 + y1) / 2; zc = 2.05; r = 1.0
+    t = cyl('tank', r, Lb - .4, (0, yc, zc), 'Steel', axis='Y', seg=32); t.scale = (1.12, 1, .95)
+    p = [t]
+    for e in (y0 + .2, y1 - .2):
+        sp = sphere('cap', 1, (0, e, zc), (1.12 * r, .3, .95 * r), 'Steel', 24); p.append(sp)
+    p += [box('walk', (.5, Lb - .8, .04), (0, yc, zc + .97), 'Black'), box('sub', (W * .7, Lb, .35), (0, yc, 1.05), 'Black'),
+          box('stripe', (.02, Lb - .6, .18), (W * .56, yc, zc), 'Amber'), box('stripe2', (.02, Lb - .6, .18), (-W * .56, yc, zc), 'Amber'),
+          box('kiken', (.5, .02, .3), (0, y0 - .14, zc + .3), 'Black'), box('kikenY', (.42, .025, .22), (0, y0 - .15, zc + .3), 'Amber')]
+    for k in range(3): p += [cyl('hatch', .22, .1, (0, y0 + 1.2 + k * (Lb - 2.4) / 2, zc + 1.0), 'Steel', axis='Z', seg=14)]
+    for z in range(6): p.append(box('lad', (.3, .03, .03), (0, y0 - .02, 1.2 + z * .3), 'Steel'))
+    for k in range(4): p.append(box('band', (W * 1.0, .06, .1), (0, y0 + .5 + k * (Lb - 1) / 3, 1.25), 'Black'))
+    return p + rear_lights(W, y0)
+def tow_body(W, y1, y0):  # レッカー車 (積載ブーム + リフト)
+    Lb = y1 - y0; yc = (y0 + y1) / 2
+    p = [box('deck', (W, Lb, .15), (0, yc, 1.2), 'Black'), box('rail', (.08, Lb, .25), (W / 2 - .04, yc, 1.4), 'Paint'), box('rail2', (.08, Lb, .25), (-W / 2 + .04, yc, 1.4), 'Paint'),
+         box('tbox', (W, 1.0, 1.0), (0, y1 - .5, 1.8), 'Paint', bevel=.04), box('base', (.7, .7, .5), (0, y0 + 1.5, 1.5), 'Paint'),
+         tube('boom', (0, y0 + 1.5, 1.7), (0, y0 - .3, 3.0), .12, 'Paint', 8), tube('boom2', (0, y0 - .3, 3.0), (0, y0 - .7, 3.1), .09, 'Steel', 8),
+         tube('cable', (0, y0 - .7, 3.05), (0, y0 - .7, 1.2), .012, 'Black', 4), box('hook', (.1, .06, .16), (0, y0 - .7, 1.15), 'Steel'),
+         tube('lift', (0, y0 + .4, .65), (0, y0 - 1.0, .45), .07, 'Black', 8), box('lbar', (1.6, .14, .1), (0, y0 - 1.05, .45), 'Amber'),
+         tube('ram', (0, y0 + 1.3, 1.3), (0, y0 + .1, 2.55), .06, 'Chrome', 8)]
+    for sx in (-1, 1): p += [box('lfork', (.12, .5, .08), (sx * .55, y0 - 1.25, .42), 'Black'), box('wcone', (.12, .3, .3), (sx * (W / 2 - .05), y1 - .5, 2.45), 'Amber')]
+    return p + rear_lights(W, y0, .9)
+def tow_roof():
+    return []
+
 
 # ---- 追加車種 ----
 car('Car_hatch', 3.95, 1.70,
@@ -350,6 +435,7 @@ def human():
         f = join('ForeArm' + side, parts); f.location = (0, 0, z); f.parent = a
         sl = join('Sleeve' + side, [cyl('slv', .045, .2, (0, 0, -.1), 'Top', axis='Z', seg=12)]); sl.parent = f
         if side == 'R':
+            cn = join('Cane', [tube('cane', (0, .06, hz - .02), (0, .1, hz - .86), .012, 'Bark', 6), tube('caneh', (0, .0, hz - .01), (0, .1, hz - .02), .014, 'Bark', 6)]); cn.parent = f
             ph = join('Phone', [box('ph', (.072, .01, .15), (0, .04, hz - .02), 'Black', bevel=.006)]); ph.parent = f
         parts, z = limb('leg', None, [(.43, .08, .058, 'Bottom')], None)
         parts.append(sphere('hip', 1, (0, 0, -.03), (.085, .085, .09), 'Bottom', 10))
@@ -361,6 +447,12 @@ def human():
         parts.append(box('sole', (.1, .28, .02), (0, .06, z2 - .07), 'Black', bevel=.008))
         sh = join('Shin' + side, parts); sh.location = (0, 0, z); sh.parent = l
 human()
+heavy('Car_truck', 7.5, 2.2, box_body, [2.6, -2.3])
+heavy('Car_dump', 6.6, 2.3, dump_body, [2.15, -1.4, -2.45])
+heavy('Car_tanker', 8.5, 2.3, tank_body, [3.1, -2.6, -3.6])
+heavy('Car_tow', 7.2, 2.2, tow_body, [2.45, -2.4])
+# レッカー車の屋根の回転灯 (別オブジェクトにせず後から足す)
+_t = bpy.data.objects['Car_tow']; _lb = box('lbarr', (1.3, .3, .14), (0, 3.6 - .9, 1.0 + 1.95 + .45), 'Amber', bevel=.04); join('Car_tow', [_t, _lb])
 
 # ---------- bicycle ----------
 def bike():
@@ -476,17 +568,49 @@ def blob(name, r, loc, m, rough=.25, sub=1):
     for v in bm.verts:
         k = 1 + random.uniform(-rough, rough); v.co *= k
     ob = mesh_obj(name, bm); ob.location = loc; add_mat(ob, m); smooth(ob); return ob
-def tree(name, leaf, h=4.5, crown=1.8):
-    parts = [cyl('trunk', .13, h * .65, (0, 0, h * .32), 'Bark', axis='Z', seg=10)]
-    for k in range(3):
-        a = k * 2.1; parts.append(tube('br', (0, 0, h * .5), (math.cos(a) * .7, math.sin(a) * .7, h * .78), .06, 'Bark', 6))
-    for k in range(9):
-        a = random.uniform(0, 6.28); d = random.uniform(0, crown * .55)
-        parts.append(blob('lf', crown * random.uniform(.45, .7), (math.cos(a) * d, math.sin(a) * d, h * .72 + random.uniform(-.3, .9)), random.choice(leaf)))
-    ob = join(name, parts); return ob
-tree('Tree_street', ['Leaf', 'Leaf2'])
-tree('Tree_big', ['Leaf', 'Leaf2'], 6.5, 2.6)
-tree('Tree_sakura', ['Sakura', 'Sakura', 'Leaf2'], 4.8, 2.2)
+mat('LeafCard', (1, 1, 1), 0, .8); mat('SakuraCard', (1, 1, 1), 0, .8)
+def leaf_cards(c, r, m, n=5):
+    """葉の房: ランダムな向きの板を重ねる (ゲーム側で葉っぱの透過テクスチャを貼る)"""
+    import mathutils
+    bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
+    for k in range(n):
+        rot = mathutils.Euler((random.uniform(0, 3.14), random.uniform(0, 3.14), random.uniform(0, 6.28))).to_matrix()
+        s_ = r * random.uniform(1.0, 1.25); off = mathutils.Vector((random.uniform(-.3, .3) * r, random.uniform(-.3, .3) * r, random.uniform(-.2, .3) * r))
+        vs = [bm.verts.new(mathutils.Vector(c) + off + rot @ mathutils.Vector((x * s_, y * s_, 0))) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        f = bm.faces.new(vs); u0 = random.choice((0, .5)); v0 = random.choice((0, .5))
+        for lp, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))): lp[uvl].uv = (u0 + u * .5, v0 + v * .5)
+    ob = mesh_obj('cards', bm); add_mat(ob, m); return ob
+
+def tree(name, leaf, h=4.5, crown=1.8, nclump=34):
+    """幹(根張り+テーパー) → 枝分かれ → 枝先に葉の房。外側は明るく内側は暗い葉で立体感を出す"""
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=.11 + h * .02, radius2=.07 + h * .008, depth=h * .62)
+    for v in bm.verts: v.co.x += random.uniform(-.012, .012); v.co.y += random.uniform(-.012, .012)
+    tr = mesh_obj('trunk', bm); add_mat(tr, 'Bark'); tr.location = (0, 0, h * .31); smooth(tr)
+    parts = [tr, cyl('flare', .13 + h * .025, .3, (0, 0, .15), 'Bark', axis='Z', seg=12)]
+    tips = []
+    nb = random.randint(5, 7)
+    for k in range(nb):
+        a = k * 6.28 / nb + random.uniform(-.3, .3); z0 = h * random.uniform(.45, .62); L = crown * random.uniform(.55, .85)
+        e = (math.cos(a) * L, math.sin(a) * L, z0 + L * random.uniform(.55, .95)); parts.append(tube('br', (0, 0, z0), e, .045 + h * .006, 'Bark', 6))
+        for j in range(2):
+            a2 = a + random.uniform(-.7, .7); L2 = crown * random.uniform(.25, .4)
+            e2 = (e[0] + math.cos(a2) * L2, e[1] + math.sin(a2) * L2, e[2] + L2 * random.uniform(.2, .7)); parts.append(tube('tw', e, e2, .025, 'Bark', 5)); tips.append(e2)
+        tips.append(e)
+    top = (0, 0, h * .62 + crown * .9); parts.append(tube('ld', (0, 0, h * .55), top, .05, 'Bark', 6)); tips.append(top)
+    for i in range(nclump):
+        if i < len(tips): c = tips[i]; r = crown * random.uniform(.32, .45)
+        else:
+            u = random.uniform(0, 6.28); v = random.uniform(-.2, 1); rr_ = random.uniform(.3, 1)
+            c = (math.cos(u) * crown * rr_ * math.sqrt(max(0, 1 - v * v)) * 1.05, math.sin(u) * crown * rr_ * math.sqrt(max(0, 1 - v * v)) * 1.05, h * .62 + crown * (.55 + v * .55)); r = crown * random.uniform(.25, .4)
+        dist = math.sqrt(c[0] ** 2 + c[1] ** 2 + (c[2] - h * .62 - crown * .55) ** 2) / crown
+        m = leaf[0] if dist > .7 else (leaf[1] if dist > .4 else 'Leaf3' if leaf[0] != 'Sakura' else leaf[1])
+        if random.random() < .25: m = leaf[2] if len(leaf) > 2 else leaf[1]
+        b = blob('lf', r * .62, c, m, .3, 1); b.scale = (1, 1, random.uniform(.7, .9)); parts.append(b)
+        parts.append(leaf_cards(c, r, 'SakuraCard' if leaf[0] == 'Sakura' and m == 'Sakura' else 'LeafCard'))
+    return join(name, parts)
+tree('Tree_street', ['Leaf2', 'Leaf', 'Leaf'], 4.6, 1.7)
+tree('Tree_big', ['Leaf2', 'Leaf', 'Leaf'], 6.8, 2.6, 48)
+tree('Tree_sakura', ['Sakura', 'Sakura', 'Leaf2'], 4.8, 2.2, 40)
 def conifer():
     parts = [cyl('trunk', .12, 1.5, (0, 0, .75), 'Bark', axis='Z', seg=8)]
     for i, (r, z) in enumerate([(1.4, 1.4), (1.15, 2.3), (.9, 3.1), (.6, 3.8), (.35, 4.4)]):

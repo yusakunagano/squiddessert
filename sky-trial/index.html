@@ -88,10 +88,11 @@ body:has(#menu[style*=flex]) #hud,body:has(#menu:not([style])) #hud,body:has(#me
 <p>PC：矢印/WASDで操縦・スペースで射撃・Xで追尾ミサイル・Cで強化ミサイル・Bでメガボム<br>宇宙ではレーザービーム<br>自機は5機。敵を倒すとミサイルが手に入ることも<br>スマホ：画面をドラッグで操縦（自動射撃）・🚀ボタンでミサイル</p>
 </div>
 <script src="mobile/gl-matrix-min.js"></script>
-<script src="mobile/scene.js"></script>
-<script src="mobile/shading.js"></script>
-<script src="mobile/renderer.js"></script>
+<script src="mobile/scene.js?v=coast1"></script>
+<script src="mobile/shading.js?v=coast1"></script>
+<script src="mobile/renderer.js?v=coast1"></script>
 <script src="mobile/assets.js"></script>
+<script src="mobile/coast.js?v=coast1"></script>
 <script>
 const SFX=(()=>{let A=null,an=null,live=0,baking=0,BUF={},irB=null,pl=0,fxo=null,bx,bn,eng=null,M,mus,fx,rev,dly,nz,dist,on=true,mode='',step=0,nextT=0,timer=null,lastB=0,lastS=0,nb=0;
 try{on=localStorage.getItem('skyMute')!=='1'}catch(e){}
@@ -481,6 +482,15 @@ const sky=new Flight.Mesh(new Flight.SphereGeometry(900,32,16),new Flight.Shader
   }
   if(storm>0.){// 嵐：暗い雲がたれこめる。稲妻で一瞬明るく
    float g=dot(col,vec3(.3,.4,.3));float cl=fbm(d.xz/(abs(h)+.25)*1.5+vec2(time*.02,0.));vec3 sc=vec3(.2,.23,.28)+vec3(.12)*cl;col=mix(col,mix(vec3(g)*.5,sc,.7),storm*.9);}
+  if(sunDir.y<.34){
+   float warmth=1.-smoothstep(.25,.34,sunDir.y);
+   vec2 offset=d.xy-sunDir.xy;
+   float stars=pow(abs(cos(6.*atan(offset.y,offset.x))),18.);
+   col+=warmth*vec3(1.,.58,.2)*(.17*pow(sd,17.)+.54*pow(sd,385.)+stars*pow(sd,117.)*.57);
+   col=mix(col,col*vec3(.82,.92,.99),warmth*(1.-pow(sd,4.)));
+   col=mix(col,vec3(1.,.71,.39),warmth*.46*exp(-abs(h)*6.)*pow(sd,3.));
+   col=mix(col,min(col,vec3(.96,.85,.71)),warmth*.8*(1.-pow(sd,600.)));
+  }
   if(max(night,space)>0.){
    vec2 uv=vec2(atan(d.x,-d.z),asin(clamp(h,-1.,1.)));
    vec3 field=stars(uv,96.,.095)+stars(uv+4.,37.,.072);
@@ -563,11 +573,11 @@ let earthT=0,bhT=0,waterT=0,stormT=0,nightT=0;const TMPC=new Flight.Color();
 const SKYC=new Flight.Color(0xb8dcf8),SPC=new Flight.Color(0x03040c);let seaUntil=-1,seaMode=false,seq=[{st:0,at:0,off:0}],usedSt=new Set(),spaceT=0,aurT=0,laserT=0;
 // ---- 雲：ぼかした板（常にカメラを向く）を何枚も重ねる。近づくと透けて突き抜けられる
 const cloudGeo=new Flight.PlaneGeometry(1,1);
-const cloudMat=new Flight.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{time:WU.time,fogColor:WU.fogColor,fogNear:WU.fogNear,fogFar:WU.fogFar,sunDir:WU.sunDir},
+const cloudMat=new Flight.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{coastMix:{value:0},time:WU.time,fogColor:WU.fogColor,fogNear:WU.fogNear,fogFar:WU.fogFar,sunDir:WU.sunDir},
  vertexShader:`varying vec2 vUv;varying float vSeed,vDepth,vY;
  void main(){vUv=uv;vec4 c=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);vSeed=fract(sin(dot(c.xz,vec2(12.9898,78.233)))*43758.5);
   float s=length(instanceMatrix[0].xyz);vec4 mv=viewMatrix*c;mv.xy+=position.xy*s;vDepth=-mv.z;vY=position.y;gl_Position=projectionMatrix*mv;}`,
- fragmentShader:`uniform vec3 fogColor;uniform float fogNear,fogFar,time;varying vec2 vUv;varying float vSeed,vDepth,vY;${NOISE}
+ fragmentShader:`uniform vec3 fogColor;uniform float coastMix,fogNear,fogFar,time;varying vec2 vUv;varying float vSeed,vDepth,vY;${NOISE}
  void main(){vec2 p=vUv-.5;float r=length(p)*2.;float n=fbm(vUv*2.6+vSeed*17.+time*.015);
   float a=1.-smoothstep(.19,.94,r+(n-.5)*1.18);a*=a*.62;a*=smoothstep(6.,40.,vDepth);
   float sunlit=smoothstep(-.32,.3,vY+p.x*.32+(n-.46)*.85);
@@ -578,13 +588,20 @@ const cloudMat=new Flight.ShaderMaterial({transparent:true,depthWrite:false,unif
    float edge=smoothstep(.55,.95,r+(n-.5)*.5);vec3 lit=mix(vec3(.55,.6,.72),vec3(1.,.99,.96),dif)*(.92+.16*n3);
    col=mix(col,lit,.75);col+=vec3(1.,.95,.85)*edge*dif*.25;float density=1.-smoothstep(.35,1.,r+(n-.5)*.75+(n2-.5)*.35);a=mix(a,density*density*.75*smoothstep(6.,40.,vDepth),.75);}
   col=mix(col,fogColor,smoothstep(fogNear,fogFar,vDepth)*.8);
-  if(a<.004)discard;gl_FragColor=vec4(col,a);}`});
+  if(a<.004)discard;gl_FragColor=vec4(col,a*mix(1.-.61*coastMix,1.,smoothstep(28.,75.,vDepth*.045+vY*4.+cameraPosition.y)));}`});
 const seaShadow={get value(){return sun.shadow.map?.texture||null}};
 function waterMat(amp,deep,shallow){return new Flight.ShaderMaterial({uniforms:{...WU,night:sky.material.uniforms.night,seaShadow,lightMatrix:{value:sun.shadow.matrix},storm:sky.material.uniforms.storm,amp:{value:amp},deep:{value:new Flight.Color(deep)},shallow:{value:new Flight.Color(shallow)}},
- vertexShader:`uniform float time,amp;varying vec3 vW;varying vec3 vN;varying float vH;
+ vertexShader:`uniform float time,amp;varying float shore;
+ uniform vec3 reefs[24];
+ varying vec3 vW;varying vec3 vN;varying float vH;
  void W(vec2 p,vec2 d,float k,float s,float a,inout float h,inout float dx,inout float dz){d=normalize(d);float f=dot(d,p)*k+time*s;h+=a*sin(f);float c=a*k*cos(f);dx+=c*d.x;dz+=c*d.y;}
  void main(){vec4 w=modelMatrix*vec4(position,1.);float h=0.,dx=0.,dz=0.;vec2 p=w.xz;
   W(p,vec2(.3,1.),.045,1.1,1.1,h,dx,dz);W(p,vec2(-.7,.6),.08,1.7,.55,h,dx,dz);W(p,vec2(1.,.15),.13,2.3,.3,h,dx,dz);W(p,vec2(-.2,-1.),.21,3.1,.15,h,dx,dz);
+  shore=90.;
+  if(amp>.95)for(int i=0;i<24;i++){
+   vec3 reef=reefs[i];if(reef.z<.1)break;
+   shore=min(shore,length(p-reef.xy)-reef.z);
+  }
   w.y+=h*amp;vW=w.xyz;vN=normalize(vec3(-dx*amp,1.,-dz*amp));vH=h;gl_Position=projectionMatrix*viewMatrix*w;}`,
  fragmentShader:`
  #if ${HQ?1:0}
@@ -611,7 +628,7 @@ function waterMat(amp,deep,shallow){return new Flight.ShaderMaterial({uniforms:{
   return 0.;
   #endif
  }
- uniform float night;uniform vec3 deep,shallow,fogColor,sunDir;uniform float fogNear,fogFar,time,amp;varying vec3 vW;varying vec3 vN;varying float vH;
+ varying float shore;uniform float night;uniform vec3 deep,shallow,fogColor,sunDir;uniform float fogNear,fogFar,time,amp;varying vec3 vW;varying vec3 vN;varying float vH;
  float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+1.),f.x),f.y);}
  float rp(vec2 q){return ns(q)+.5*ns(q*2.3+vec2(time*.4,-time*.3))+.25*ns(q*5.1-time*.6);}
@@ -635,12 +652,13 @@ function waterMat(amp,deep,shallow){return new Flight.ShaderMaterial({uniforms:{
   vec2 pixelUV=gl_FragCoord.xy/renderSize;
   vec2 delta=n.xz*vec2(.085,.14)*(.35+.65*fr);
   vec4 reflectedLand=texture(reflectionMap,clamp(pixelUV+delta,vec2(.002),vec2(.998)));
-  col=mix(col,reflectedLand.rgb*vec3(.68,.85,.97),reflectedLand.a*min(.89,.15+fr)*(1.-smoothstep(160.,440.,dist)));
+  col=mix(col,reflectedLand.rgb*vec3(.68,.85,.97),reflectedLand.a*min(.75,.12+fr*.78)*(1.-smoothstep(160.,440.,dist)));
   #endif
   float glint=clamp(dot(reflected,sunDir),0.,1.);
-  float light=(1.-storm*.92)*(1.-shade(vW));
+  float light=(1.-storm*.92)*(1.-.53*shade(vW+vec3(chop.x,0.,chop.y)*6.));
   col*=mix(vec3(.46,.61,.72),vec3(1.),light);
-  col+=vec3(1.,.91,.72)*light*(1.25*pow(glint,245.)+.24*pow(glint,32.));
+  col+=vec3(1.,.81,.54)*light*(1.45*pow(glint,315.)+.18*pow(glint,52.));
+  col*=.95+.11*texture(weatherTile,vW.xz*.028+vec2(time*.005)).r;
   if(night>0.){
    // Street lamps along both canal banks, broken up by the moving wave normals.
    float edge=abs(vW.x+chop.x*2.);
@@ -649,6 +667,16 @@ function waterMat(amp,deep,shallow){return new Flight.ShaderMaterial({uniforms:{
    vec3 dark=body*.45+col*vec3(.22,.31,.49)+vec3(.35,.61,1.)*moon;
    dark+=vec3(.91,.41,.095)*(.12+.88*lamps)*smoothstep(11.,36.,edge)*(.48+.45*n0);
    col=mix(col,dark,night);
+  }
+  if(amp>.95){
+   float radius=shore+2.2*(n0-.8)+chop.y*2.;
+   float shallowWater=1.-smoothstep(1.,38.,radius);
+   float surge=sin(radius*1.06+time*2.6+swell*5.);
+   float wash=1.-smoothstep(1.,12.,abs(radius));
+   vec3 lagoon=mix(vec3(.015,.45,.47),vec3(.22,.83,.73),shallowWater);
+   col=mix(col,lagoon*(.59+.42*n0),shallowWater*(1.-fr*.78)*.76);
+   float spray=smoothstep(.68,1.32,n0+.42*surge+.48*chop.x);
+   col=mix(col,vec3(.87,.99,.96),wash*(.15+.82*spray));
   }
   float foam=smoothstep(.97,1.72,vH+.61*(n0-.8)+.38*chop.y)*step(.5,amp);
   foam*=smoothstep(-.47,.35,chop.x+.15);
@@ -696,6 +724,7 @@ const SEG=200,seaGeo=new Flight.PlaneGeometry(1000,SEG,180,40).rotateX(-Math.PI/
 const MD={},PARTS={};const pick=n=>MD[n].clone();
 // 岩肌の細い尾根と侵食段丘。判定と同じ高さ別の半径を基準にし、種類ごとに一度だけ生成する。
 function ridgeMesh(name,variant=0){
+ const tower=name==='karst',coast=tower||name==='island';
  const dome=name==='island'||name==='hill', mesa=name==='mesa', round=name==='mountain_r';
  const cols=HQ?36:22,rows=HQ?22:13,pos=[],idx=[],uv=[];
  const phase=['rock','mountain','mountain_r','mesa','hill','island'].indexOf(name)*1.73+variant*2.64;
@@ -714,7 +743,12 @@ function ridgeMesh(name,variant=0){
    r+=.055*sin(Math.PI*h)*sin(12*h+phase)+.19*spur*(1-h*h);
    r+=Math.pow(h,3)*Math.sqrt(1-h)*(.34+.19*sin(phase)+.15*cos(2*a+phase));
   }
-  r*=1+ridge+(dome?.4:1)*ledge;
+  if(tower){
+   r=Math.pow(1-h, .29)*(.87+.14*sin(phase+2*a+3*h))+.08*(1-h);
+   r*=1+.08*sin(12*a+phase+2*h)+.055*sin(19*a+4*h);
+  }
+  if(name==='island')r*=1+.065*sin(5*a+phase+4*h)+.045*sin(9*a+phase);
+  r*=1+ridge+(tower?.23:dome?.4:1)*ledge;
   const bend=(dome||mesa ? .07 : .155)*sin(h*Math.PI);
   pos.push(r*cos(a)+bend*sin(4*h+phase),j===0?-.065:h+sin(h*Math.PI)*(.032*sin(3*a+phase)+.024*cos(5*a+8*h)),r*sin(a)+bend*cos(7*h));
   uv.push(h,ridge);
@@ -733,6 +767,10 @@ function ridgeMesh(name,variant=0){
  geo.setAttribute('uv',new Flight.Float32BufferAttribute(uv,2));
  geo.setIndex(idx);geo.computeVertexNormals();
  const surface=new Flight.MeshStandardMaterial({roughness:.93});
+ if(coast){
+  Flight.coast.limestone(surface);
+  return [{geo,mat:surface,m:new Flight.Matrix4()},Flight.coast.forest(geo,HQ,variant,tower)]
+ }
  addDetail(surface,'ridge',name);
  return [{geo,mat:surface,m:new Flight.Matrix4()}];
 }
@@ -769,29 +807,10 @@ function roofGeometry(kind){
 }
 function partsOf(n){if(PARTS[n])return PARTS[n];
  const [terrain,variant]=n.split(':');
- if(['rock','mountain','mountain_r','mesa','hill','island'].includes(terrain))return PARTS[n]=ridgeMesh(terrain,Number(variant||0));
+ if(['rock','mountain','mountain_r','mesa','hill','island','karst'].includes(terrain))return PARTS[n]=ridgeMesh(terrain,Number(variant||0));
  const root=MD[n],inv=new Flight.Matrix4();root.updateMatrixWorld(true);inv.copy(root.matrixWorld).invert();
  const a=[];root.traverse(o=>{if(o.isMesh)a.push({geo:o.geometry,mat:o.material,m:new Flight.Matrix4().multiplyMatrices(inv,o.matrixWorld)})});return PARTS[n]=a}
-// 噴流はノズル側を白熱させ、先端ほど透過させる
-const plume=new Flight.ShaderMaterial({side:Flight.DoubleSide,transparent:true,depthWrite:false,blending:Flight.AdditiveBlending,
- uniforms:{time:WU.time},
- vertexShader:`varying float t;uniform float time;
- void main(){
-  t=clamp((4.-position.z)/1.2,0.,1.);
-  vec3 p=position;
-  p.xy=vec2(0.,.05)+(p.xy-vec2(0.,.05))*(1.-.25*t);
-  p.z=2.8+1.2*t+t*(.08*sin(time*45.)+.05*sin(time*71.));
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
- }`,
- fragmentShader:`varying float t;uniform float time;
- void main(){
-  vec3 c=mix(vec3(.3,.65,1.),vec3(1.,.52,.16),smoothstep(.1,.72,t));
-  float pulse=.88+.12*cos(19.*t-time*32.);
-  gl_FragColor=vec4(c+vec3(.65)*exp(-6.*t),pulse*(1.-smoothstep(.15,1.,t)));
- }`});
-function makePlane(kind){const g=new Flight.Group(),m=pick(kind);m.scale.setScalar(.85);
- m.traverse(o=>{if(o.isMesh&&o.material===FLAME)o.material=plume});
- g.add(m);return g}
+const wingVapor=Flight.coast.ribbons(S);
 let P=new Flight.Group();S.add(P);
 
 // ---- 地形セグメント（同じモデルはまとめてインスタンス描画）
@@ -807,7 +826,7 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new Flight.Group(),obs
  const flat=(m,w,x,y=0)=>{const p=new Flight.Mesh(plane,m);p.rotation.x=-Math.PI/2;p.scale.set(w,SEG,1);p.position.set(x,y,zc);p.receiveShadow=true;g.add(p)};
  const water=(geo,m,x)=>{const w=new Flight.Mesh(geo,m);w.position.set(x,0,zc);w.frustumCulled=false;g.add(w)};
  const peak=(n,x,z,r,h)=>{
-  const model=HQ&&(n==='rock'||n==='mountain')?n+':'+(Math.floor(Math.abs(x*3+z))%3):n;
+  const model=n==='island'?n+':'+(Math.floor(Math.abs(x+z))%3):HQ&&(n==='rock'||n==='mountain')?n+':'+(Math.floor(Math.abs(x*3+z))%3):n;
   put(model,x,0,z,r,h,r,Math.random()*6);obs.push({t:'c',p:PROF[n],x,z,r,h})};
  const lms=[],land=(n,x,z,sc,ry=0)=>{lms.push({n,idx:put(n,x,0,z,sc,sc,sc,ry),x,z})};
  const mtn=(x,z,r,h)=>peak(h>45?'mountain':'rock',x,z,r,h);
@@ -819,7 +838,15 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new Flight.Group(),obs
  const cloud=(x,y,z,s)=>{const n=3+(Math.random()*4|0);for(let k=0;k<n;k++){const cx=x+rnd(-1.6,1.6)*s,cz=z+rnd(-1.2,1.2)*s,cy=y+rnd(-.3,.3)*s,cs=s*rnd(.7,1.2);
   for(let q=0;q<4;q++){const ps=cs*rnd(2.2,3.4);cbat.push(new Flight.Matrix4().compose(V(cx+rnd(-.6,.6)*cs,cy+rnd(-.3,.4)*cs,cz+rnd(-.6,.6)*cs),new Flight.Quaternion(),V(ps,ps,ps)))}
   clouds.push({x:cx,y:cy,z:cz,r:cs*1.5})}};
- if(type==='sea'){water(seaGeo,seaMat,0);flat(mat.water,2400,0,-2.6);
+ if(type==='sea'){
+  // Purely scenic peaks stay outside the playable corridor.
+  for(const side of [-1,1])for(let j=0;j<(HQ?5:3);j++){
+   const seed=side*37+i*23+j*13;
+   const x=side*(238+29*j+16*Math.sin(seed)),r=24+9*Math.sin(seed*4);
+   const z=z0-22-j*38,h=68+25*Math.cos(seed*2)+j*16;
+   put('karst:'+((i+j)%(HQ?2:1)),x,0,z,r,h,r*1.28,seed);
+  }
+  water(seaGeo,seaMat,0);flat(mat.water,2400,0,-2.6);
   if(i>0){for(let k=0;k<3;k++){const r=rnd(18,45);peak('island',(Math.random()<.5?-1:1)*rnd(25,200),z0-rnd(0,SEG),r,rnd(8,26))}
    for(let k=0;k<3;k++)mtn((Math.random()<.5?-1:1)*rnd(14,120),z0-rnd(20,SEG-20),rnd(4,9),rnd(10,32));
    for(let k=0;k<2;k++)deco('ship',rnd(-150,150),z0-rnd(0,SEG),rnd(1,1.6));
@@ -920,7 +947,8 @@ function addSeg(){const i=segIdx++,z0=nextZ,zc=z0-SEG/2,g=new Flight.Group(),obs
  if((zi<7||zi===11||zi===12)&&Math.random()<.75){const n=1+(Math.random()*3|0);for(let k=0;k<n;k++)cloud(rnd(-110,110),rnd(22,52),z0-rnd(20,SEG-20),rnd(9,16))}
  if((zi<7||zi===11||zi===12)&&Math.random()<.12)for(let x=-150;x<=150;x+=40)cloud(x+rnd(-10,10),rnd(30,42),z0-rnd(60,140),rnd(12,16));// 雲の層
  const ims={};for(const n in batch){const L=batch[n];for(const part of partsOf(n)){const im=new Flight.InstancedMesh(part.geo,part.mat,L.length);
-  L.forEach((m,k)=>im.setMatrixAt(k,new Flight.Matrix4().multiplyMatrices(m,part.m)));im.frustumCulled=false;im.receiveShadow=true;g.add(im);(ims[n]=ims[n]||[]).push(im)}}
+  L.forEach((m,k)=>im.setMatrixAt(k,new Flight.Matrix4().multiplyMatrices(m,part.m)));im.frustumCulled=false;im.receiveShadow=true;im.userData.outcrop=n.startsWith('karst:');g.add(im);(ims[n]=ims[n]||[]).push(im)}}
+
  if(cbat.length){const cm=new Flight.InstancedMesh(cloudGeo,cloudMat,cbat.length);cbat.forEach((m,k)=>cm.setMatrixAt(k,m));cm.frustumCulled=false;cm.renderOrder=2;g.add(cm)}
  for(const L of lms)if(!L.fix){L.obs=[];L.hp=0}// 名所も壊せるように：近くの当たり判定をまとめて1つの建物に
  for(const o of obs)if((o.t==='b'||o.t==='c')&&!o.bld&&!o.sm&&!o.ast){let b=null,bd=140;for(const L of lms){if(L.fix)continue;const d=Math.hypot(o.x-L.x,o.z-L.z);if(d<bd){bd=d;b=L}}
@@ -1314,11 +1342,15 @@ const farM=(()=>{const pos=[],idx=[];let k=0;const H=x=>{let h=0;for(const [a,f,
   fragmentShader:`uniform vec3 hor;uniform float op;varying vec3 vP;${NOISE}
   void main(){vec2 uv=vec2(vP.x+.43*vP.y,vP.y)*vec2(.018,.009);
    float n=fbm(uv),ridge=fbm(uv+vec2(n*.9,0.));
-   float lit=smoothstep(.28,.67,ridge);
+   float gullies=fbm(uv*4.6+vec2(ridge*2.,n*.7));
+   float lit=smoothstep(.28,.71,ridge+.28*(gullies-.5));
+   float foothill=fbm(vec2(vP.x*.005,1.5));
+   float band=1.-smoothstep(-3.,8.,vP.y-foothill*165.-gullies*16.);
    vec3 rock=mix(vec3(.14,.22,.34),vec3(.54,.6,.64),lit);
    float snow=smoothstep(228.,267.,vP.y+105.*(n-.44)+64.*(ridge-.45));
    vec3 c=mix(rock,mix(vec3(.51,.62,.78),vec3(1.,.98,.94),lit),snow);
-   c=mix(c,hor,.59+.36*(1.-smoothstep(-30.,200.,vP.y)));gl_FragColor=vec4(c,op);}`}));m.renderOrder=-.5;m.frustumCulled=false;S.add(m);return m})();
+   c=mix(c,hor,.58+.36*(1.-smoothstep(-30.,200.,vP.y)));
+   c=mix(c,mix(vec3(.08,.22,.25)+.24*gullies,hor,.83-.31*smoothstep(0.,110.,vP.y)),band);gl_FragColor=vec4(c,op);}`}));m.renderOrder=-.5;m.frustumCulled=false;S.add(m);return m})();
 let balloon=null,balloonDone=false;
 // ---- 味方機：ときどき合流して左右について飛び、前の敵を撃つ。敵の弾に6発当たると撃墜される
 let allies=[],allyCd=20;
@@ -1461,7 +1493,7 @@ $('rkform').addEventListener('submit',async e=>{e.preventDefault();const r=rkPen
 function rkResult(){return{score,dist:Math.floor(-P.position.z),stage:curZone>=0&&ZONES[curZone]?ZONES[curZone][1]:''}}
 function banner(t){const b=$('banner');b.textContent=t;b.classList.remove('on');void b.offsetWidth;b.classList.add('on')}
 // オープニング：タイトルの裏で機体が飛び、カメラが周りを回る。スタートでカメラが後ろへ回り込む
-let demoT=0,introT=0;
+let demoT=0,introT=0,coastal=0,sprayCd=0;
 const trialStage=new URLSearchParams(location.search).get('stage');
 const nightTrial=trialStage==='night',spaceTrial=trialStage==='space';
 document.querySelector('.eyebrow').textContent=nightTrial?'NIGHT · PREVIEW':spaceTrial?'SPACE · PREVIEW':'SKY STRIKE · PREVIEW';
@@ -1500,7 +1532,7 @@ Flight.loadAssets('mobile/fleet.bin',gl=>{gl.scene.children.forEach(o=>MD[o.name
    o.geometry=roofGeometry(name);o.material.vertexColors=true;o.material.needsUpdate=true;
   }
  });
- S.remove(P);P=makePlane('player');S.add(P);reset();const g=$('go');g.disabled=false;g.textContent='START';$('ld').style.display='none'},xh=>{const r=Math.min(.99,xh.total?xh.loaded/xh.total:xh.loaded/6.5e6);$('ldfill').style.width=(r*100)+'%';$('ldtx').textContent=r>=.99?'準備中… もうすぐ遊べます':'ゲームデータを読み込み中… '+Math.floor(r*100)+'%'},e=>{$('go').textContent='LOAD ERROR';$('ldtx').textContent='読み込みに失敗しました。ページを再読み込みしてください'});
+ S.remove(P);P=Flight.coast.fighter(WU.time);S.add(P);reset();const g=$('go');g.disabled=false;g.textContent='START';$('ld').style.display='none'},xh=>{const r=Math.min(.99,xh.total?xh.loaded/xh.total:xh.loaded/6.5e6);$('ldfill').style.width=(r*100)+'%';$('ldtx').textContent=r>=.99?'準備中… もうすぐ遊べます':'ゲームデータを読み込み中… '+Math.floor(r*100)+'%'},e=>{$('go').textContent='LOAD ERROR';$('ldtx').textContent='読み込みに失敗しました。ページを再読み込みしてください'});
 
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value=now/1000;FLAME.uniforms.time.value=WU.time.value;
@@ -1635,10 +1667,34 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value
   if(alive)P.visible=inv<=0||Math.floor(inv*20)%2===0;$('lives').textContent='✈×'+lives+(allies.length?'　味方×'+allies.length:'');
  }
  advanceEffects(dt);updateParts(dt);fx=fx.filter(f=>{f.t+=dt;f.m.scale.setScalar(f.s*(1+f.t*f.grow));f.m.material.opacity=Math.max(0,1-f.t/f.life);if(f.t>f.life){S.remove(f.m);f.m.material.dispose();return false}return true});
- if(run){if(introT>0){introT-=dt;const k=Math.min(1,dt*2.6);C.position.lerp(V(p.x,p.y+5,p.z+16),k);C.lookAt(p.x,p.y+1,p.z-30*(1-introT/1.8))}
-  else{C.position.x+=(p.x-C.position.x)*Math.min(1,dt*8);C.position.y=p.y+5;C.position.z=p.z+16;C.lookAt(C.position.x*.5+p.x*.5,p.y+1,p.z-30)}
+ const atSea=run?curZone===0:demoT>0&&$('menu').style.display!=='none';
+ coastal+=((atSea?1:0)-coastal)*Math.min(1,dt*2.8);
+ cloudMat.uniforms.coastMix.value=coastal;
+ farM.scale.y=1-.27*coastal;
+ const chase=16-coastal*(C.aspect<.6?1.25:3.2);
+ C.fov=70-coastal*(6-clamp((speed-70)*.06,0,4));C.updateProjectionMatrix();
+ C.bank=((C.bank||0)+((run?-P.rotation.z*.105*coastal:0)-(C.bank||0))*Math.min(1,dt*4));
+ for(const trail of wingVapor)trail(P,run&&atSea&&deadT<=0&&introT<=0,dt);
+ if(run&&atSea&&deadT<=0&&p.y<10&&(sprayCd-=dt)<=0){
+  sprayCd=HQ?.022:.045;
+  const amount=(10-p.y)/6;
+  for(const side of [-1,1]){
+   const drop=fxSprite(exhaust,SMOKET,0xd2f6ff,V(p.x+side*2.3,.65,p.z-2),1.92,.36,amount*.76,false);
+   drop.v.set(side*(12+fxNoise()*8),8+fxNoise()*11,1);
+   drop.m.material.rotation=fxNoise()*6;
+  }
+ }
+ if(run){if(introT>0){introT-=dt;const k=Math.min(1,dt*2.6);C.position.lerp(V(p.x,p.y+5,p.z+chase),k);
+   const introAim=1-introT/1.8;
+   const travel=Math.max(0,1-introAim)*36+chase*C.aspect*.12+175*(1-coastal);
+   C.position.x=p.x+clamp(C.position.x-p.x,-travel,travel);
+   C.lookAt(p.x,p.y+1,p.z-30*introAim)}
+  else{C.position.x+=(p.x-C.position.x)*Math.min(1,dt*8);const lag=chase*C.aspect*(C.aspect<.85?.122:.27)+175*(1-coastal);
+   C.position.x=clamp(C.position.x,p.x-lag,p.x+lag);
+   C.position.y=p.y+5;C.position.z=p.z+chase;C.lookAt(C.position.x*.5+p.x*.5,p.y+1,p.z-30)}
   if(shake>0){shake-=dt;const a=Math.min(shake,1.5)*1.6;C.position.x+=rnd(-a,a);C.position.y+=rnd(-a,a)}}
  sun.target.position.set(p.x,25,p.z-110);
+ WU.sunDir.value.set(.42-.14*coastal,.52-.255*coastal,-1).normalize();
  sun.position.copy(sun.target.position).addScaledVector(WU.sunDir.value,460);
  if(HQ)for(const seg of segs){
   const near=seg.z1<p.z+70&&seg.z0>p.z-460;
@@ -1646,13 +1702,13 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value
   seg.g.userData.shadowNear=near;
   for(const child of seg.g.children)if(child.isInstancedMesh&&child.material!==cloudMat){
    child.userData.sh=1;
-   child.castShadow=near&&!child.material.transparent&&child.material.visible;
+   child.castShadow=near&&!child.userData.outcrop&&!child.material.transparent&&child.material.visible;
   }
  }
  sky.position.copy(C.position);
  {// ステージごとの空・霧・明るさへなめらかに移る
-  const st=curZone===10?1:curZone>=7&&curZone<=9?2:curZone===11?3:curZone===13?4:curZone===15?5:0,FC=[0xb8dcf8,0x4d5a6c,0x03040c,0x9fb4d0,0x0d5a70,0x0c1020],rainOn=curZone===1||curZone===12;
-  nightT+=clamp((st===5?1:0)-nightT,-dt*.5,dt*.5);sky.material.uniforms.night.value=nightT;stormT+=clamp((st===1||rainOn?1:0)-stormT,-dt*.4,dt*.4);sun.color.setRGB(1-.49*nightT,.92-.21*nightT,.8+.2*nightT);sun.intensity=(1.15-.83*nightT)*(1-.62*stormT);sky.material.uniforms.storm.value=stormT;weather(dt,p,st===1,rainOn);
+  const st=curZone===10?1:curZone>=7&&curZone<=9?2:curZone===11?3:curZone===13?4:curZone===15?5:0,FC=[(atSea?0x9fc5ce:0xb8dcf8),0x4d5a6c,0x03040c,0x9fb4d0,0x0d5a70,0x0c1020],rainOn=curZone===1||curZone===12;
+  nightT+=clamp((st===5?1:0)-nightT,-dt*.5,dt*.5);sky.material.uniforms.night.value=nightT;stormT+=clamp((st===1||rainOn?1:0)-stormT,-dt*.4,dt*.4);sun.color.setRGB(1+.19*coastal-.49*nightT,.92-.21*nightT,.8+.2*nightT-.17*coastal);sun.intensity=(1.15-.83*nightT)*(1-.62*stormT);sky.material.uniforms.storm.value=stormT;weather(dt,p,st===1,rainOn);
   spaceT+=clamp([0,.45,1,0,0,0][st]-spaceT,-dt*.35,dt*.35);aurT+=clamp((st===3?1:0)-aurT,-dt*.4,dt*.4);
   const u=sky.material.uniforms;u.space.value=spaceT;u.aurora.value=aurT;waterT+=clamp((st===4?1:0)-waterT,-dt*.6,dt*.6);u.water.value=waterT;S.fog.near=WU.fogNear.value=180-150*waterT;S.fog.color.lerp(TMPC.set(rainOn?0x7d8894:FC[st]),Math.min(1,dt*.6));S.background.copy(S.fog.color);
   S.fog.far=WU.fogFar.value+=([800,1300,1400,900,430,700][st]-WU.fogFar.value)*Math.min(1,dt*.5);hemi.intensity+=((rainOn?.66:[.72,.55,.4,.7,.8,.22][st])-hemi.intensity)*Math.min(1,dt*.5);
@@ -1662,6 +1718,15 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value
   u.moonView.value=earthT;u.abyss.value=bhT;
   planet.scale.setScalar(Math.min(1,.56+.4*C.aspect));
   planet.position.set(C.position.x-330*Math.min(1,C.aspect),C.position.y+150,C.position.z-680);for(const s of segs){if(s.g.userData.spin)s.g.userData.spin.rotation.y+=dt*.2;if(s.g.userData.anims)s.g.userData.anims.forEach(f=>f(dt))}}
+ // Sample nearby island footprints once for all adjacent patches of ocean.
+ let reefIndex=0;
+ for(const section of segs)if(section.zone===0)for(const o of section.obs){
+  if(o.t!=='c'||reefIndex>=R.reefs.length)continue;
+  R.reefs[reefIndex++]=o.x;R.reefs[reefIndex++]=o.z;R.reefs[reefIndex++]=o.r;
+ }
+ if(reefIndex<R.reefs.length)R.reefs[reefIndex+2]=0;
+ R.jet=run&&P.visible&&introT<=0?P:null;
+ R.airflow=coastal*clamp((speed-43)/90,0,1);
  if(++shN%20===1)shadowScan();R.adapt(now);R.render(S,C,sun,hemi);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script><button id="snd" style="position:fixed;top:64px;right:12px;z-index:40;font-size:20px;background:rgba(0,0,0,.4);border:1px solid #fff5;border-radius:50%;width:40px;height:40px;color:#fff;cursor:pointer">🔊</button><script>{const q=document.getElementById('qbtn');q.textContent=HQ?'🎨 画質：高画質（タップで軽量に）':'🎨 画質：軽量（タップで高画質に）';q.onclick=()=>{try{localStorage.setItem('sky_q',HQ?'lo':'hi')}catch(e){}location.reload()}}

@@ -165,9 +165,23 @@ in vec2 texCoord;
 uniform sampler2D sceneColor;
 uniform sampler2D glowMap;
 uniform vec2 texel;
-uniform float exposure;
+uniform float exposure,airflow,clock;
+uniform vec4 jets[2];
+float plumeMask(vec2 uv,vec4 axis){
+ vec2 ratio=vec2(texel.y/texel.x,1.);
+ vec2 v=(axis.zw-axis.xy)*ratio,q=(uv-axis.xy)*ratio;
+ float f=clamp(dot(q,v)/max(.00001,dot(v,v)),0.,1.);
+ float r=length(q-f*v);
+ return smoothstep(0.,.24,f)*(1.-smoothstep(.36,1.,f))*(1.-smoothstep(.006,.033,r));
+}
 void main(){
  vec2 p=texCoord,t=texel;
+ #ifndef BLOOM
+ if(airflow>0.){
+  float m=max(plumeMask(p,jets[0]),plumeMask(p,jets[1]));
+  p+=vec2(sin(p.y*656.+clock*29.),cos(p.x*387.-clock*18.))*.00165*m;
+ }
+ #endif
  vec3 a=texture(sceneColor,p).rgb;
  vec3 l=texture(sceneColor,p-vec2(t.x,0.)).rgb;
  vec3 r=texture(sceneColor,p+vec2(t.x,0.)).rgb;
@@ -185,6 +199,11 @@ void main(){
   glow+=texture(glowMap,p+vec2(cos(angle),sin(angle))*t*9.).rgb*.1;
  }
  c+=glow*.25;
+ if(airflow>0.){
+  vec2 ray=p-vec2(.5,.56);
+  float edge=smoothstep(.34,.66,length(ray));
+  c=mix(c,texture(sceneColor,p-.016*ray*airflow).rgb,.38*edge*airflow);
+ }
  c*=exposure;
  vec3 film=clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);
  c=mix(c,film,.42);

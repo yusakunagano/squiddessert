@@ -78,7 +78,10 @@ class Group {
 class PerspectiveCamera extends Group {
  constructor(fov,aspect,near,far){super();Object.assign(this,{fov,aspect,near,far,isCamera:true});this.target=new Vector3(0,0,-1);this.projection=new Matrix4();this.view=new Matrix4()}
  updateProjectionMatrix(){mat4.perspective(this.projection,this.fov*Math.PI/180,this.aspect,this.near,this.far)}
- updateView(){mat4.lookAt(this.view,this.position,this.target,up)}
+ updateView(){mat4.lookAt(this.view,this.position,this.target,up);if(this.bank){
+  const c=Math.cos(this.bank),s=Math.sin(this.bank),v=this.view;
+  for(let i=0;i<16;i+=4){const x=v[i],y=v[i+1];v[i]=x*c-y*s;v[i+1]=x*s+y*c}
+ }}
 }
 class Fog {constructor(c,near,far){this.color=new Color(c);this.near=near;this.far=far}}
 class HemisphereLight extends Group {constructor(color,ground,intensity){super();this.color=new Color(color);this.ground=new Color(ground);this.intensity=intensity}}

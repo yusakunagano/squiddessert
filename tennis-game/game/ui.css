@@ -308,3 +308,14 @@ html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-
   #bKick{right:84px;bottom:6px;width:64px;height:64px;background:rgba(255,120,170,.78)}
   #bCut{right:92px;bottom:80px;background:rgba(190,120,255,.72)}
   #pad{height:205px!important}
+
+#bracket .jpList {
+  position: relative;
+  box-sizing: border-box;
+  height: min(40vh, 360px);
+  min-height: 120px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 4px;
+}
+#bracket .jpList .mt { flex: none; }

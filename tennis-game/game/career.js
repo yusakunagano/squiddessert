@@ -6,12 +6,12 @@ const CR_NAMES = (() => { // 架空の選手100人（毎回同じ顔ぶれ）
   let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, out = [];
   while (out.length < 120) { const n = 'ABCDEFGHIJKLMNOPRSTVW'[Math.floor(rnd() * 21)] + '.' + fam[Math.floor(rnd() * fam.length)]; if (!out.includes(n)) out.push(n); }
   return out; })();
-const JP_N = 30, WD_N = 100, JP_UP = 5; // 日本ツアーは30人。5位以内に入るとワールドツアーへ
+const JP_N = 100, WD_N = 100, JP_UP = 5; // 日本ツアーは100人。5位以内に入るとワールドツアーへ
 const JP_NAMES = (() => { // 日本ツアーの架空の選手（毎回同じ顔ぶれ）
   const fam = ['佐藤','鈴木','高橋','田中','伊藤','渡辺','山本','中村','小林','加藤','吉田','山田','佐々木','山口','松本','井上','木村','林','斎藤','清水','山崎','森','池田','橋本','阿部','石川','前田','藤田','小川','岡田','後藤','長谷川'];
   const giv = ['翔','蓮','大翔','悠真','陽向','湊','樹','颯','蒼','律','健太','拓海','優','直樹','亮','誠','航','海斗','隼','陸'];
   let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, out = [];
-  while (out.length < 40) { const n = fam[Math.floor(rnd() * fam.length)] + ' ' + giv[Math.floor(rnd() * giv.length)]; if (!out.includes(n)) out.push(n); }
+  while (out.length < JP_N - 1) { const n = fam[Math.floor(rnd() * fam.length)] + ' ' + giv[Math.floor(rnd() * giv.length)]; if (!out.includes(n)) out.push(n); }
   return out; })();
 function crBlank(n){ return { rank: n, best: n, w: 0, l: 0, streak: 0 }; }
 function crLoad(){ let d = null; try { d = JSON.parse(localStorage.getItem(CR_KEY)); } catch (e) {}
@@ -33,15 +33,19 @@ function showCareer(){
   const lv = jp ? Math.max(0, Math.min(3, userLv + (o.r <= 3 ? 1 : 0) - (o.r > 20 && userLv > 0 ? 1 : 0))) : (o.r > 60 ? 1 : o.r > 35 ? 2 : o.r > 10 ? 3 : 4);
   career.opp = { rank: o.r, name: o.name, lv, char: Object.assign({}, base, { name: o.name }) };
   const el = document.getElementById('bracket'); menu.classList.add('hidden'); el.classList.remove('hidden');
-  const rows = crTable(t.rank, jp).filter(x => Math.abs(x.r - t.rank) <= 5 || x.r <= 3);
+  const rows = crTable(t.rank, jp).filter(x => jp || Math.abs(x.r - t.rank) <= 5 || x.r <= 3);
   const tabs = d.open ? `<div class="row crTabs"><button data-st="jp" class="${jp ? '' : 'sub'}">日本ツアー</button><button data-st="wd" class="${jp ? 'sub' : ''}">ワールドツアー</button></div>` : '';
   const goal = jp ? (d.open ? '<div class="crGoal">ワールドツアーに挑戦できます！</div>' : `<div class="crGoal">${JP_UP}位以内に入るとワールドツアーへ！</div>`) : '';
   el.innerHTML = `${tabs}<div class="crHead"><small>${jp ? 'JAPAN TOUR' : 'ACE OPEN WORLD TOUR'}</small><h1>${jp ? '日本ランキング' : '世界ランキング'}</h1><div class="crRank"><b>${t.rank}</b><span>位</span></div>
       <div class="crStat">${t.w}勝 ${t.l}敗　最高 ${t.best}位${t.streak > 1 ? `　🔥${t.streak}連勝中` : ''}</div>${d.decay ? `<div class="crDecay">試合をしていない間に ${d.decay} 位さがりました</div>` : ''}${goal}</div>
-    <div class="round crList">${rows.map((x, i) => `${i > 0 && x.r - rows[i - 1].r > 1 ? '<div class="crGap">⋮</div>' : ''}<div class="mt${x.me ? ' me' : ''}${x.r === o.r ? ' opp' : ''}"><span>${x.r}位</span><span>${x.name}</span><span>${x.r === o.r ? '次の相手' : ''}</span></div>`).join('')}</div>
+    <div class="round crList${jp ? ' jpList' : ''}">${rows.map((x, i) => `${i > 0 && x.r - rows[i - 1].r > 1 ? '<div class="crGap">⋮</div>' : ''}<div class="mt${x.me ? ' me' : ''}${x.r === o.r ? ' opp' : ''}"><span>${x.r}位</span><span>${x.name}</span><span>${x.r === o.r ? '次の相手' : ''}</span></div>`).join('')}</div>
     <div>次の相手：<b>${o.name}</b>（${o.r}位${jp ? '・CPU ' + LV_NAME[lv] : ''}）　3セットマッチ（2セット先取・1セット${gamesPerSet}ゲーム）</div>
     ${jp ? '' : '<div class="crGoal" style="opacity:.75;font-size:12px">ワールドツアーには強さの設定はありません。上位の選手ほど強くなります</div>'}
     <div class="row"><button id="brGo">試合開始 <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="brQuit" class="sub">やめる</button></div>`;
+  if (jp) {
+    const list = el.querySelector('.jpList'), me = list.querySelector('.me');
+    list.scrollTop = me.offsetTop - (list.clientHeight - me.offsetHeight) / 2;
+  }
   document.getElementById('brGo').onclick = () => { el.classList.add('hidden'); startMatch(); };
   document.getElementById('brQuit').onclick = () => { crEnd(); el.classList.add('hidden'); toMenu(); };
   el.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { if (d.stage === b.dataset.st) return; d.stage = b.dataset.st; crSave(d); showCareer(); });

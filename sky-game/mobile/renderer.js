@@ -14,7 +14,7 @@ Flight.Renderer=class {
   this.bias=new Float32Array([.5,0,0,0,0,.5,0,0,0,0,.5,0,.5,.5,.5,1]);
   this.projection=glMatrix.mat4.create();glMatrix.mat4.ortho(this.projection,-155,155,-155,155,1,850);
   this.info={render:{calls:0}};this.scale=1;this.samples=0;this.accum=0;this.fast=0;
-  this.viewport=new Float32Array(2);
+  this.reefs=new Float32Array(24*3);this.nozzles=new Float32Array(8);this.viewport=new Float32Array(2);
   if(high)this.depth=this.target(shadowSize,shadowSize,true);
   gl.depthFunc(gl.LEQUAL);
   this.weather=this.noiseTile();
@@ -169,11 +169,22 @@ Flight.Renderer=class {
   const {o,m,group}=item,g=o.geometry,gl=this.gl;
   const {program,custom}=this.variant(m,o.isInstancedMesh,pass);
   const u=this.use(program);
+  if(u['reefs[0]'])gl.uniform3fv(u['reefs[0]'],this.reefs);
   if(u.modelMatrix)gl.uniformMatrix4fv(u.modelMatrix,false,o.matrixWorld);
   if(u.modelViewMatrix||u.normalMatrix){
    glMatrix.mat4.multiply(this.mv,this.camera.view,o.matrixWorld);
    if(u.modelViewMatrix)gl.uniformMatrix4fv(u.modelViewMatrix,false,this.mv);
    if(u.normalMatrix)gl.uniformMatrix3fv(u.normalMatrix,false,glMatrix.mat3.normalFromMat4(this.norm,this.mv)||this.norm)
+  }
+  if(u.paintMap){
+   let map=this.maps.get(m.paintMap);
+   if(!map){
+    map=gl.createTexture();this.maps.set(m.paintMap,map);this.sampler(u.paintMap,4,map);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,m.paintMap);
+    gl.generateMipmap(gl.TEXTURE_2D)
+   }
+   this.sampler(u.paintMap,4,map)
   }
   if(u.baseColor)gl.uniform3fv(u.baseColor,m.color);
   if(pass==='main'){
@@ -249,6 +260,22 @@ Flight.Renderer=class {
    const u=this.use(glow?this.bloom:this.grade);
    this.sampler(u.sceneColor,0,this.sceneBuffer.texture);
    if(!glow){this.sampler(u.glowMap,1,this.glow.texture);gl.uniform1f(u.exposure,1.08)}
+   if(!glow){
+    // Project both hot jet axes into the post-process pass, even when banked.
+    if(this.jet){
+     const {mat4,vec3}=glMatrix,point=this.norm.subarray(0,3);
+     mat4.multiply(this.mv,this.camera.projection,this.camera.view);
+     mat4.multiply(this.mv,this.mv,this.jet.matrixWorld);
+     for(let i=0;i<4;i++){
+      vec3.set(point,i<2?-.52:.52,.05,i%2?5.6:2.8);
+      vec3.transformMat4(point,point,this.mv);
+      this.nozzles[i*2]=point[0]*.5+.5;this.nozzles[i*2+1]=point[1]*.5+.5;
+     }
+    }
+    gl.uniform4fv(u['jets[0]'],this.nozzles);
+    gl.uniform1f(u.airflow,this.jet?this.airflow:0);
+    gl.uniform1f(u.clock,performance.now()*.001)
+   }
    const scale=glow?1.65:1;gl.uniform2f(u.texel,scale/this.viewport[0],scale/this.viewport[1]);
    gl.drawArrays(gl.TRIANGLES,0,3)
   }

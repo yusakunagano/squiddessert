@@ -14,6 +14,25 @@ function replayFrame(dt){
   let acc = 0, i = 0; while (i < r.frames.length - 1 && acc + r.frames[i].dt < r.t) { acc += r.frames[i].dt; i++; }
   const f = r.frames[i], apply = (fr) => { players.forEach((p, j) => { const a = fr.ps[j]; if (a) RP_KEYS.forEach((k, n) => { p[k] = a[n]; }); }); ball.x = fr.b[0]; ball.y = fr.b[1]; ball.z = fr.b[2]; };
   apply(f);
+  // Sample between captured frames for smooth 0.45x playback. Timers that reset
+  // at contact and discrete state (shot, grip, labels) stay on their own frame.
+  const next=r.frames[i+1];
+  if(next){
+    const mix=Math.min(1,Math.max(0,(r.t-acc)/Math.max(.0001,f.dt)));
+    const clocks=['st','jumpT','lungeT','fallT'];
+    players.forEach((p,j)=>{
+      const a=f.ps[j],b=next.ps[j];
+      if(!a||!b)return;
+      RP_KEYS.forEach((key,n)=>{
+        if(!Number.isFinite(a[n])||!Number.isFinite(b[n]))return;
+        if(clocks.includes(key)){
+          if(b[n]<a[n]||b[n]-a[n]>.12)return;
+        }else if(!['x','y','vxs','vys','walk','mv','prep'].includes(key))return;
+        p[key]=a[n]+mix*(b[n]-a[n]);
+      });
+    });
+    for(const [n,key] of ['x','y','z'].entries())ball[key]+=mix*(next.b[n]-f.b[n]);
+  }
   if (r.t >= r.len || r.skip) { apply(r.live); camera.fov = r.live.fov; camera.updateProjectionMatrix(); replay = null; el.classList.add('hidden'); document.getElementById('rpSkip').classList.add('hidden'); msgEl.style.visibility = ''; timer = 0.4; }
 }
 function loop(now){

@@ -37,7 +37,7 @@ function viewSign(){ return human && human.team === 1 ? -1 : 1; }
 let camBase = { fov: 50, y: 6.2, z: HL + 8.5, ly: 0.6, lz: -5 }, camX = 0;
 function placeCamera(tx){
   if (VIEWER) { if (window.__vwReady) viewerCamera(); return; }
-  camX += (tx - camX) * 0.08;
+  camX += (tx - camX) * (1-Math.exp(-5*Math.min(.05,frameDt)));
   const m = viewSign(); // 奥側チームの人は反対側から見る
   camera.position.set(camX * m, camBase.y, camBase.z * m);
   camera.lookAt(camX * 0.35 * m, camBase.ly, camBase.lz * m);
@@ -58,9 +58,18 @@ addEventListener('resize', resize);
 function replayCamera(){ // 打った人・相手・ボールが入るよう、少し引いて斜め横から追う
   if (!replay || replay.wait > 0 || !replay.live || !ball) return;
   const m = viewSign(), hp = human || players[0], op = players.find(p => p.team !== hp.team) || hp;
-  const bz = Math.max(0.5, ball.z), ref = Math.abs(ball.y - hp.y) < Math.abs(ball.y - op.y) ? hp : op; // ボールに近い方の人を中心に
-  const cx = ball.x * 0.5 + ref.x * 0.5, cy = ball.y * 0.5 + ref.y * 0.5, sep = Math.hypot(ball.x - ref.x, ball.y - ref.y);
-  const dist = Math.max(6.5, sep * 1.1 + 4);
+  // Cross the net continuously instead of jumping between player centres.
+  const bz=Math.max(.5,ball.z);
+  const near=Math.abs(ball.y-hp.y),far=Math.abs(ball.y-op.y);
+  const weight=THREE.MathUtils.smoothstep(near-far,-6,6);
+  const refX=hp.x+(op.x-hp.x)*weight,refY=hp.y+(op.y-hp.y)*weight;
+  const span=Math.min(Math.hypot(ball.x-hp.x,ball.y-hp.y),Math.hypot(ball.x-op.x,ball.y-op.y));
+  const targetX=ball.x*.68+refX*.32,targetY=ball.y*.68+refY*.32;
+  const desired=Math.max(6.5,span*1.1+4);
+  const rig=replay.cameraRig??={x:targetX,z:targetY,d:desired};
+  const k=1-Math.exp(-Math.min(frameDt,.05)*15);
+  rig.x+=(targetX-rig.x)*k;rig.z+=(targetY-rig.z)*k;rig.d+=(desired-rig.d)*k;
+  const {x:cx,z:cy,d:dist}=rig;
   camera.fov = 42; camera.updateProjectionMatrix();
   camera.position.set(cx + dist * 0.8 * m, 3 + dist * 0.18, cy + dist * 0.6 * m);
   camera.lookAt(cx, 0.9 + bz * 0.25, cy);

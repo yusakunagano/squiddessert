@@ -40,22 +40,25 @@ function render3d(){
   // 選手リグの同期
   for (let i = rigs.length - 1; i >= 0; i--) if (!players.includes(rigs[i].p)) { scene.remove(rigs[i].g); rigs[i].label && rigs[i].label.remove(); rigs.splice(i, 1); }
   for (const p of players) if (!rigs.find(r => r.p === p)) rigs.push(buildRig(p));
+  const viewWidth=cv.clientWidth,viewHeight=cv.clientHeight;
   for (const R of rigs) {
     if (state === 'over' && R.p.throwT !== undefined) { R.p.throwT += frameDt; R.p.st += frameDt; } // 試合後の投げつけは、試合の計算が止まっても動かす
     updateRig(R);
     { const q = R.p, st = Math.floor((q.walk || 0) / Math.PI); if (R.stepN !== undefined && st !== R.stepN && (q.mv || 0) > 0.35 && !replay && (state === 'rally' || state === 'serve')) playStep((q === human ? 1 : 0.45) * Math.min(1, q.mv)); R.stepN = st; }
+    if(VIEWER)continue;
     const p = R.p, el = labelFor(R);
     tmpV.set(p.x, 2.05, p.y).project(camera);
-    const sx = (tmpV.x + 1) / 2 * cv.clientWidth, sy = (1 - tmpV.y) / 2 * cv.clientHeight;
+    const sx = (tmpV.x + 1) / 2 * viewWidth, sy = (1 - tmpV.y) / 2 * viewHeight;
     let html = '';
     if (p.label > 0) {
       const col = p.tag === '詰まった！' ? '#ff6b6b' : p.tag === '正面…' ? '#c9c9c9' : p.tag ? '#ff9f1c' : (p.shot === 'jk' || p.shot === 'bjk') ? '#ff3b3b' : p.shot === 'sm' ? '#ff5fd2' : p.shot && p.shot[0] === 'b' ? '#5fd0ff' : '#ffd23f';
       html += `<div style="color:${col};opacity:${Math.min(1, p.label * 2)};transform:translateY(${-(0.9 - p.label) * 20}px)">${p.serveSwing && (p.st ?? 9) < 1.2 ? p.tag : (SHOT_NAME[p.shot] || '') + (p.tag ? ' ' + p.tag : '')}</div>`;
     }
-    if (VIEWER) html=''; else if (p === human) html += '<svg class="chev pMark" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
+    if (p === human) html += '<svg class="chev pMark" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
     else if (online && p.isHuman) html += `<div style="color:#fff;font-size:12px;opacity:.85">P${p.seat + 1}</div>`;
     else if (!online && p.char) html += `<div style="color:#fff;font-size:11px;opacity:.8">${p.char.name}</div>`;
-    el.innerHTML = html; el.style.left = sx + 'px'; el.style.top = sy + 'px';
+    if(R.lastLabel!==html){el.innerHTML=html;R.lastLabel=html;}
+    el.style.left = sx + 'px'; el.style.top = sy + 'px';
   }
   if (ball) {
     ballMesh.position.set(ball.x, Math.max(0, ball.z) + 0.055, ball.y);

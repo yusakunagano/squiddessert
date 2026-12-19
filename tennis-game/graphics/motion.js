@@ -34,7 +34,7 @@ function rallyMotion(p){
   }
   if(!point||time< -wind||time>=finish+recovery)return null;
   const backVolley=key==='bv'||key==='bvs';
-  const q=backVolley?POSES.bv:POSES[key],ready=volley?READY_NET:READY;
+  const q=backVolley?POSES.bv:POSES[key],ready=volley&&Math.abs(p.y)<7?READY_NET:READY;
   const start=awaiting?prepPose(p):q.back2;
   const low=Math.min(.18,Math.max(0,(1-point.y)*.31));
   const hit={...q.hit,cr:(q.hit.cr||0)+low,bend:(q.hit.bend||0)+low*.75};
@@ -321,7 +321,7 @@ function updateRig(R){
   const backswing=state==='serve' && p===servingPlayer() ? (tossing?1-serveEase((tossT-.035)/.365):1):0;
   const serviceFeet=state==='serve' && p===servingPlayer() || svTime!==null;
   const idle = (1-(cp.rally?.drive||0)) * Math.max(0, 1 - mv / 0.35) * (serviceFeet ? serveEase(((svTime ?? 0)-.36)/.38) : 1);
-  { const ftT = state === 'rally' && !receiving && Math.abs(p.y) >= HL / 2 && (p.st ?? 9) > 0.9 ? 1 : 0; p.ftK = (p.ftK || 0) + (ftT - (p.ftK || 0)) * 0.08; } // ストロークの待ち：左右に体重を移しながら足踏み
+  { const ftT = state === 'rally' && !receiving && Math.abs(p.y) >= HL / 2 && (p.st ?? 9) > 0.9 ? 1 : 0; p.ftK = (p.ftK || 0) + (ftT - (p.ftK || 0)) * (1-Math.exp(-5*motionDt)); } // ストロークの待ち：左右に体重を移しながら足踏み
 
   const crouch = 0.035 * idle;
   // エアKのジャンプ：空中では脚をピンと伸ばし、着地でひざを深く曲げて衝撃を受ける
@@ -422,10 +422,29 @@ function updateRig(R){
   }
   { // サーブ中（ボールつき〜振り切るまで）は、顔をずっと相手コートへ向ける
     const svLook = (state === 'serve' && p === servingPlayer()) || (p.shot === 'sm' && p.fromPose === SERVE_DROP && (p.st ?? 9) < 1.3);
-    R.lookK = (R.lookK || 0) + ((svLook ? 1 : 0) - (R.lookK || 0)) * 0.15;
+    R.lookK = (R.lookK || 0) + ((svLook ? 1 : 0) - (R.lookK || 0)) * (1-Math.exp(-10*motionDt));
     if (R.lookK > 0.01) { const hp0 = R.head.position, tz = -Math.sign(p.y || 1) * HL, tx = 0;
       const want = Math.atan2(-(tx - hp0.x), -(tz - hp0.z)); let cur = R.head.rotation.y, dlt = want - cur; dlt = Math.atan2(Math.sin(dlt), Math.cos(dlt));
       const yv = cur + dlt * R.lookK; for (const o of [R.head, R.hair, R.hairB, R.hairX]) if (o && o !== R.hairX) o.rotation.y = yv; } }
+  // Track the incoming ball, hold the contact point briefly, then follow the exit.
+  const holdPoint=cp.rally && cp.rally.time>=0 && cp.rally.time<.115;
+  const eye=R.head.position;
+  const focus=holdPoint?cp.rally.point:null;
+  const dx=(focus?focus.x:ball?.x)-eye.x,dz=(focus?focus.z:ball?.y)-eye.z;
+  const dy=(focus?focus.y:ball?.z)-eye.y;
+  const track=state==='rally' && !serviceFeet && !EDITOR && ft>=FALL_T &&
+    Number.isFinite(dx+dy+dz) && Math.abs(dx)<18 && dz*sg<.32;
+  const wrapAngle=x=>Math.atan2(Math.sin(x),Math.cos(x));
+  const local=track?wrapAngle(Math.atan2(-dx,-dz)-R.head.rotation.y):0;
+  const gazeYaw=THREE.MathUtils.clamp(local,-.82,.82);
+  const gazePitch=track?THREE.MathUtils.clamp(Math.atan2(dy,Math.hypot(dx,dz)),-.36,.42):0;
+  const followEyes=1-Math.exp(-motionDt*(track?15:8));
+  R.eyeYaw=(R.eyeYaw||0)+(gazeYaw-(R.eyeYaw||0))*followEyes;
+  R.eyePitch=(R.eyePitch||0)+(gazePitch-(R.eyePitch||0))*followEyes;
+  for(const obj of [R.head,R.hair,R.hairB]){
+    if(obj){obj.rotation.y+=R.eyeYaw;obj.rotation.x+=R.eyePitch;}
+  }
+  if(R.hairX && p.char.hair!=='long' && p.char.hair!=='bun')R.hairX.quaternion.copy(R.head.quaternion);
   if(R.band){
     R.band.position.set(0,.063,.004).applyQuaternion(R.head.quaternion).add(R.head.position);
     R.band.quaternion.copy(R.head.quaternion);
@@ -486,6 +505,13 @@ function updateRig(R){
         Ht.lerp(grip,serveEase(1-Math.abs(svTime)/.09));
       }
     }
+    // Catch up to the ready pose in shoulder space, independent of the run speed.
+    if(i===1 && !upperGrip && R.freeArm && st0>.16 && st0<.78 &&
+       /^(fv|bv)/.test(p.shot||'') && !p.prep && ft>=FALL_T){
+      const target=Ht.clone().sub(S0);
+      target.sub(R.freeArm).clampLength(0,3.6*motionDt*hsc);
+      Ht.copy(S0).add(R.freeArm).add(target);
+    }
     const dir = new V3().subVectors(Ht, S0); let d = dir.length(); dir.normalize();
     const ekA = (i === 0 ? pose.er : pose.el) || 0, maxD = L1 + L2 - (ekA > 0.97 ? 1e-5 : 0.002); // 伸ばし切るときは完全にまっすぐ
     if (ekA > 0) d += (L1 + L2 - d) * Math.min(1, ekA / 0.97); else if (ekA < 0) d *= 1 + 0.75 * ekA; // ひじを伸ばす／たたむ（肩と手の距離を変える）
@@ -519,6 +545,10 @@ function updateRig(R){
     if (R.body) { const n = (sa > 0) !== !!p.lefty ? 'R' : 'L'; /* 左利きは鏡写しなので、体のモデルの左右の骨も入れ替える */ R.bj['sho' + n] = S0; R.bj['elb' + n] = E; R.bj['wri' + n] = H; R.bref['p' + n] = pole.clone(); }
     setLimb(R.ua[i], S0, E); setLimb(R.fa[i], E, H); setLimb(R.sleeves[i], S0, S0.clone().lerp(E, 0.45));
     // 拳：手首の先に、前腕の向きにそろえた握りこぶし
+    if(i===1){
+      R.freeArm??=new V3();
+      R.freeArm.subVectors(H,S0);
+    }
     const fd = new V3().subVectors(H, E).normalize();
     R.fists[i].position.copy(H).addScaledVector(fd, 0.0); R.fists[i].userData.fd = fd;
     handsW.push(H);
@@ -643,8 +673,7 @@ function updateRig(R){
       gy.applyAxisAngle(yAx,twist);gz.applyAxisAngle(yAx,twist);
     }
     // Aim from the actual grip, including the offset of the fingers from the wrist.
-    const strokeTime=cp.rally?.forehand||cp.rally?.stretch||cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.time:null;
-    const alignTime=strokeTime;
+    const alignTime=cp.rally&&!cp.rally.slice?cp.rally.time:null;
     if(alignTime!==null && Math.abs(alignTime)<.065){
       const point=cp.rally.point;
       if(point){
@@ -702,7 +731,9 @@ function updateRig(R){
   // 脚
   const sprintK = cp.sprint || 0, stride = cp.sideStep ? 0 : Math.sin(ph) * 0.28 * mv * (1 + 0.45 * sprintK + 0.35 * (cp.hustle || 0)), lift = 0.1 * mv * (1 + 0.8 * sprintK + 0.6 * (cp.hustle || 0));
   [[-0.1, 1], [0.1, -1]].forEach(([la, k], i) => {
-    const hip = W(la, 0, 0.75);
+    // Let the hip sockets rotate with the pelvis while the planted shoe stays fixed.
+    const pivot=kinetic?hand*hipTurn:0;
+    const hip=W(la*Math.cos(pivot),-la*Math.sin(pivot),.75);
     const ff = stride * k + (i === 0 ? (pose.sl || 0) : (pose.sr || 0)), fu = Math.max(0, Math.sin(ph) * k) * lift + (i === 1 ? (pose.kr || 0) : (pose.kl || 0));
     const ssw = cp.sideStep ? 1.4 + 0.9 * Math.sin(ph) : 0; // サイドステップ：足を開いて閉じる
     const wide = 1.15 + (wideOK ? 3.2 : 2.2) * idle + 1.0 * rK + ssw; // 最初の構えと、コートの前半分（ボレーの位置）でスタンスを大きく広げる
@@ -785,8 +816,15 @@ function updateRig(R){
     const contact=R.contacts[i];
     contact.position.copy(shoe.position).addScaledVector(ahead,.03);contact.position.y=.046;
     contact.rotation.z=toe;
-    contact.material.opacity=.68*Math.exp(-14*Math.max(0,foot.y-.05));
-    const roll=gait&&gait.swing.i===i?.32*gait.arc*(1-gait.swing.u)*Math.min(1,gait.speed/2):0;
+
+    // Toe-off and heel-first landing, without rotating the foot through the surface.
+    const stepping=gait&&gait.swing.i===i;
+    const roll=stepping?gait.arc*(.36-.56*gait.swing.u)*Math.min(1,gait.speed/2):0;
+    if(stepping && gait.swing.u>=1 && gait.speed>.9 && typeof leaveClayMark==='function')
+      leaveClayMark(shoe,toe,gait.load);
+    const shadowHeight=Math.max(0,sole-.03);
+    contact.scale?.setScalar(R.kW*(1+Math.min(.48,shadowHeight*1.6)));
+    contact.material.opacity=.76*Math.exp(-12*shadowHeight);
     shoe.rotation.set(roll,toe+Math.PI,0,'YXZ'); // つま先を前に
   });
   if(gait&&gait.swing.u>=1)gait.swing=null;

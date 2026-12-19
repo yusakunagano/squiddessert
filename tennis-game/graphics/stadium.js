@@ -208,19 +208,23 @@ function applyProps(){
     }
     gl.scene.add(pavilion);
     const canopy=gl.scene.children.filter(m=>['RoofTop','Steel'].includes(m.material?.name));
-    let grove;
+    let grove,gallery;
     styleVenue=kind=>{
-      const lawn=kind==='grass';
+      const lawn=kind==='grass',clay=kind==='clay';
+      padding.material.color.set(clay?'#14372f':lawn?'#164536':'#163651');
+      if(clay&&!gallery){gallery=clayGallery();gl.scene.add(gallery);}
+      if(gallery)gallery.visible=clay;
+      const clayColors={Floor:'#813e30',Wall:'#10362d',Steel:'#45494a',StepA:'#4b4947',StepB:'#424340',Concrete:'#aa9c8c',Aisle:'#938577'};
       for(const [mat,regular] of finishes){
-        const tint=lawn?colors[mat.name]:regular;
+        const tint=lawn?colors[mat.name]:clay?clayColors[mat.name]:regular;
         mat.color.set(tint);mat.emissive.set(tint).multiplyScalar(.16);
       }
       if(lawn&&!grove){grove=grassGrove();pavilion.add(grove);}
       pavilion.visible=lawn;
       for(const part of canopy)part.visible=!lawn;
-      seats.material.color.set(lawn?'#64b76d':'#ffffff');
+      seats.material.color.set(lawn?'#64b76d':clay?'#ccae91':'#ffffff');
       scr.position.set(0,lawn?9.47:8.385,lawn?-21.78:-(HL+9.4)+.06);
-      scr.scale.setScalar(lawn?.62:1);
+      scr.scale.setScalar(lawn?.62:clay?.77:1);
       scr.material.map=lawn?lawnMap:original;
     };
     styleVenue(surf);
@@ -228,13 +232,14 @@ function applyProps(){
 }
 
 // 点が入った時の観客：1.6秒ほど、ひとりひとり少しずつずれて体を上下・左右に揺らす
+const cheerTilt=new THREE.Quaternion(),cheerAxis=new V3(0,0,1);
 let _cm, _cq, _cv, _c1, _cy;
 function crowdCheer(){
   if (!_cm) { _cm = new THREE.Matrix4(); _cq = new THREE.Quaternion(); _cv = new THREE.Vector3(); _c1 = new THREE.Vector3(1, 1, 1); _cy = new THREE.Vector3(0, 1, 0); }
   const C = STAFF.crowd, B = STAFF.crowdBase; if (!C || !B || STAFF.cheerT == null) return;
   const t = gtime - STAFF.cheerT, D = 1.6, done = t > D, f = done ? 0 : Math.sin(Math.PI * Math.min(1, t / D)) ;
   B.bodies.forEach((b, i) => { const a = B.amp[i] * f, up = Math.max(0, Math.sin(t * 11 + B.ph[i])) * 0.13 * a, sw = Math.sin(t * 7 + B.ph[i]) * 0.12 * a;
-    _cq.setFromAxisAngle(_cy, b[3]); const rz = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sw); _cq.multiply(rz);
+    _cq.setFromAxisAngle(_cy,b[3]).multiply(cheerTilt.setFromAxisAngle(cheerAxis,sw));
     C[0].setMatrixAt(i, _cm.compose(_cv.set(b[0], b[1] + up, b[2]), _cq, _c1));
     const h = B.heads[i]; C[1].setMatrixAt(i, _cm.compose(_cv.set(h[0] + Math.cos(b[3]) * sw * 0.25, h[1] + up, h[2] - Math.sin(b[3]) * sw * 0.25), _cq, _c1)); });
   C[0].instanceMatrix.needsUpdate = C[1].instanceMatrix.needsUpdate = true;
@@ -307,4 +312,51 @@ function grassGrove(){
   geo.setIndex(indices);
   const tex=new THREE.CanvasTexture(atlas);
   return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,vertexColors:true,alphaTest:.36,side:THREE.DoubleSide}));
+}
+
+// A recessed glazed gallery between the upper and lower seating decks.
+function clayGallery(){
+  const group=new THREE.Group(),parts=[];
+  const add=(x,y,z,w,h,d,color,angle=0)=>parts.push([x,y,z,w,h,d,color,angle]);
+  const stone='#c4b7a6',shade='#263134',trim='#d8cbbb',green='#123e34';
+  for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){
+    const sin=Math.sin(angle),cos=Math.cos(angle),side=Math.abs(sin)>.5;
+    const depth=side?21.2:22.4;
+    const bay=(x,y,z,w,h,d,c)=>add(x*cos+(z-depth)*sin,y,-x*sin+(z-depth)*cos,w,h,d,c,angle);
+    bay(0,5.06,-.6,44,1.96,1.25,shade);
+    bay(0,4.14,.32,44,.37,1.05,stone);
+    bay(0,4.36,.74,44,.08,.15,trim);
+    bay(0,6.16,-.45,44,.29,2.5,stone);
+    bay(0,5.96,.34,44,.12,.88,shade);
+    for(let j=-14;j<14;j++){
+      const x=(j+.5)*1.56;
+      bay(x,5.16,.06,1.5,1.54,.05,['#385059','#293e45','#364b51','#47616a'][Math.abs(j*7)%4]);
+      bay(x,5.65,.1,1.49,.22,.04,'#526871');
+      bay(x-.78,5.16,.13,.055,1.58,.13,shade);
+      if(j%4===0)bay(x-.78,5.14,.37,.19,1.72,.68,trim);
+      bay(x,4.58,.72,1.56,.045,.05,shade);
+      bay(x,4.45,.72,.038,.29,.04,shade);
+    }
+  }
+  // Low banks of benches and access tunnels beyond the baseline.
+  for(const sign of [-1,1]){
+    const x=sign*7.05;
+    for(const z of [-3.35,3.35]){
+      add(x,.4,z,.69,.12,3.45,'#926448');
+      add(x+sign*.28,.69,z,.12,.56,3.45,'#734632');
+      for(const dz of [-1.36,1.36])add(x,.21,z+dz,.58,.42,.095,green);
+    }
+    add(sign*6.55,1.28,-17.56,2.35,2.56,.3,'#101c20');
+    for(const dx of [-1.24,1.24])add(sign*6.55+dx,1.29,-17.26,.18,2.58,.95,green);
+    add(sign*6.55,2.61,-17.24,2.68,.2,1.01,green);
+    add(sign*6.55,2.42,-17.31,.84,.048,.13,'#ede2c4');
+  }
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),M('#ffffff'),parts.length);
+  const tmp=new THREE.Object3D();
+  parts.forEach(([x,y,z,w,h,d,color,angle],i)=>{
+    tmp.position.set(x,y,z);tmp.rotation.y=angle;tmp.scale.set(w,h,d);tmp.updateMatrix();
+    mesh.setMatrixAt(i,tmp.matrix);mesh.setColorAt(i,new THREE.Color(color));
+  });
+  mesh.frustumCulled=false;mesh.receiveShadow=true;group.add(mesh);
+  return group;
 }

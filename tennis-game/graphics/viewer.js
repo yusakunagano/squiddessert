@@ -51,7 +51,7 @@ function viewerSetup(){
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     const lawn=new URLSearchParams(location.search).get('court')==='grass';
-    if(lawn)surf='grass';else if(demo==='rhythm')surf='clay';
+    if(lawn)surf='grass';else if(demo==='rhythm'||new URLSearchParams(location.search).get('court')==='clay')surf='clay';
     applySurface();
     vw.az=.78; vw.el=.065; vw.ly=1.47;
     sun.target.position.set(0,0,HL-2); scene.add(sun.target);

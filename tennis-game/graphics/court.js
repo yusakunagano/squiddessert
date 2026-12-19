@@ -16,10 +16,10 @@ function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は�
   // ムラ：大きくぼんやりした濃淡をつなぎ目なく散らす（使い込んだ表面の質感）
   for (let i = 0; i < 26; i++) { const x = Math.random() * 256, y = Math.random() * 256, rr = 20 + Math.random() * 60, dark = Math.random() < 0.55, a = kind === 'grass' ? 0.035 : kind === 'clay' ? 0.045 : 0.03;
     for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rr); gr.addColorStop(0, dark ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + ox - rr, y + oy - rr, rr * 2, rr * 2); } }
-  if(kind==='hard'){
+  if(kind==='hard'||kind==='clay'){
     const pixels=g.getImageData(0,0,256,256),d=pixels.data;
     for(let i=0;i<d.length;i+=4){
-      const grain=17*(Math.random()+Math.random())-3;
+      const grain=(kind==='clay'?29:17)*(Math.random()+Math.random())-3;
       for(let k=0;k<3;k++)d[i+k]-=grain;
     }
     g.putImageData(pixels,0,0);
@@ -27,14 +27,21 @@ function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は�
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 const surfTexs = {};
-let styleVenue=null, grassWear=null;
+let styleVenue=null, grassWear=null, clayMarks=null;
 function applySurface(){
+  if(clayMarks){clayMarks.visible=surf==='clay';clayMarks.count=0;}
   if(grassWear)grassWear.visible=surf==='grass';
   if(styleVenue)styleVenue(surf);
   const S = SURF[surf], t = surfTexs[surf] || (surfTexs[surf] = surfTex(surf));
   for (const [m, col, rep] of [[courtOut, S.out, [4, 6]], [courtIn, S.inn, [3, 7]]]) { m.material.color.set(col);
     if(m.material.map)m.material.map.dispose();
     m.material.map = t.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set(...rep);
+    if(surf==='clay'){
+      const {width,height}=m.geometry.parameters;
+      m.material.color.set(m===courtIn?'#924630':'#813e2c');
+      m.material.map.repeat.set(width/2.7,height/2.7);
+      m.material.map.offset.set(-width/5.4,-height/5.4);
+    }
     if(surf==='grass'){
       const {width,height}=m.geometry.parameters;
       const repeat=width/(DW*2);
@@ -132,3 +139,29 @@ const contactMap=(()=>{
 })();
 const ballBlob = new THREE.Mesh(new THREE.PlaneGeometry(.26,.26), new THREE.MeshBasicMaterial({ map: contactMap, color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false }));
 ballBlob.rotation.x = -Math.PI / 2; scene.add(ballBlob);
+
+// Pool the last 64 clay impressions. Only write a mark when the sole lands.
+const leaveClayMark=(()=>{
+  const tile=document.createElement('canvas');tile.width=64;tile.height=160;
+  const ctx=tile.getContext('2d');
+  for(let i=0;i<180;i++){
+    const x=32+(Math.random()-.5)*57,z=Math.random()*145;
+    ctx.fillStyle=i%5?'#612b1e':'#fac198';
+    ctx.globalAlpha=(.15+Math.random()*.6)*Math.sin(Math.PI*z/145);
+    ctx.fillRect(x,z,1+Math.random()*2,2+12*Math.random());
+  }
+  const material=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(tile),transparent:true,opacity:.45,depthWrite:false});
+  clayMarks=new THREE.InstancedMesh(new THREE.PlaneGeometry(.18,.45),material,64);
+  clayMarks.count=0;clayMarks.visible=surf==='clay';clayMarks.frustumCulled=false;
+  scene.add(clayMarks);
+  const stamp=new THREE.Object3D();let next=0;
+  return (shoe,angle,load)=>{
+    if(!clayMarks.visible||Math.abs(shoe.y)>.15||Math.abs(shoe.z)>HL+3.5)return;
+    if(!clayMarks.count)next=0;
+    stamp.rotation.set(-Math.PI/2,angle,0,'YXZ');
+    stamp.scale.set(1,.65+load,1);stamp.position.set(shoe.x,.033,shoe.z);
+    stamp.updateMatrix();clayMarks.setMatrixAt(next,stamp.matrix);
+    next=(next+1)%64;clayMarks.count=Math.min(64,clayMarks.count+1);
+    clayMarks.instanceMatrix.needsUpdate=true;
+  };
+})();

@@ -190,10 +190,6 @@ function applyProps(){
     }
     // Planting outside the stands and at the base of the back wall.
     for(const side of [-1,1]){
-      for(let i=0;i<56;i++){
-        const x=side*(16+i%9*1.75),y=10+Math.sin(i*7.4)*2.4,z=-27+Math.cos(i*1.9)*3;
-        foliage.push([x,y,z,2.7,3.3,2.35,['#235532','#436e32','#5c833c','#326039'][i%4]]);
-      }
       block(side*3.6,.21,-15.05,2.9,.42,.46,pine);
       for(let i=0;i<39;i++){
         const x=side*(2.28+i*.069);
@@ -212,12 +208,14 @@ function applyProps(){
     }
     gl.scene.add(pavilion);
     const canopy=gl.scene.children.filter(m=>['RoofTop','Steel'].includes(m.material?.name));
+    let grove;
     styleVenue=kind=>{
       const lawn=kind==='grass';
       for(const [mat,regular] of finishes){
         const tint=lawn?colors[mat.name]:regular;
         mat.color.set(tint);mat.emissive.set(tint).multiplyScalar(.16);
       }
+      if(lawn&&!grove){grove=grassGrove();pavilion.add(grove);}
       pavilion.visible=lawn;
       for(const part of canopy)part.visible=!lawn;
       seats.material.color.set(lawn?'#64b76d':'#ffffff');
@@ -241,4 +239,72 @@ function crowdCheer(){
     const h = B.heads[i]; C[1].setMatrixAt(i, _cm.compose(_cv.set(h[0] + Math.cos(b[3]) * sw * 0.25, h[1] + up, h[2] - Math.sin(b[3]) * sw * 0.25), _cq, _c1)); });
   C[0].instanceMatrix.needsUpdate = C[1].instanceMatrix.needsUpdate = true;
   if (done) STAFF.cheerT = null; // 元の位置に戻したら止める
+}
+
+// Distant trees: bake four branching silhouettes into a single cutout atlas.
+// Keep separate rows in world space for parallax when the camera moves.
+function grassGrove(){
+  let seed=2819;
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  const atlas=document.createElement('canvas');
+  atlas.width=atlas.height=1024;
+  const g=atlas.getContext('2d');
+  g.lineCap='round';
+  for(let k=0;k<4;k++){
+    g.save();g.translate((k%2)*512,Math.floor(k/2)*512);
+    const lean=rand()*48-24, clusters=[];
+    const branch=(x,y,X,Y,w)=>{
+      g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+(X-x)*.64,y+(Y-y)*.28,X,Y);
+      g.lineWidth=w;g.strokeStyle='#382f23';g.stroke();
+      g.lineWidth=w*.23;g.strokeStyle='#856c48';g.stroke();
+    };
+    let x=256,y=500;
+    for(let j=0;j<10;j++){
+      const u=j/10,tx=256+lean*u+rand()*12-6,ty=455-j*40;
+      branch(x,y,tx,ty,17-1.5*j);x=tx;y=ty;
+      if(j===0)continue;
+      for(const sign of [-1,1]){
+        const span=(k===2?145:180)*Math.sin((.16+.8*u)*Math.PI)*(.72+.28*rand());
+        const bx=x+sign*span*.56,by=y-32-rand()*28;
+        branch(x,y,bx,by,8-6*u);
+        for(let n=0;n<6;n++){
+          const cx=bx+sign*span*(rand()-.42),cy=Math.max(65,by-65*rand()+22);
+          branch(bx,by,cx,cy,1.6);
+          clusters.push([cx,cy,25+rand()*27,rand()*.3]);
+        }
+      }
+    }
+    clusters.sort((a,b)=>b[1]-a[1]);
+    for(const [cx,cy,r,shade] of clusters){
+      const light=.32+.38*(1-cy/450)+shade;
+      for(let j=0;j<100;j++){
+        const angle=rand()*Math.PI*2,d=Math.sqrt(rand()),dx=Math.cos(angle)*d,dy=Math.sin(angle)*d;
+        const value=Math.max(.04,light-.31*dy-.12*dx+rand()*.33-.38);
+        const size=(1.35-d)*9+rand()*4;
+        g.fillStyle='rgb('+Math.round(18+94*value)+','+Math.round(46+122*value)+','+Math.round(27+32*value+k*3)+')';
+        g.beginPath();g.ellipse(cx+dx*r,cy+dy*r*.8,size,size*.65,angle,0,Math.PI*2);g.fill();
+      }
+    }
+    g.restore();
+  }
+  const pos=[],uv=[],indices=[],colors=[];
+  for(const side of [-1,1])for(let row=0;row<2;row++)for(let i=0;i<10;i++){
+    const x=side*(6.6+i*3.3+rand()*1.7), z=-33-row*6+rand()*1.7;
+    const top=12.4+Math.min(i,4)*.86+rand()*3+row*1.4;
+    const half=3.6+rand()*2.3, base=top-half*2.35;
+    const k=Math.floor(rand()*4),u=(k%2)*.5,v=Math.floor(k/2)*.5;
+    const start=pos.length/3, brightness=.82+rand()*.25;
+    for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
+      pos.push(x+(a*2-1)*half,b?top:base,z+side*(a*2-1)*half*.39);
+      uv.push(u+.002+a*.496,v+.002+b*.496);
+      colors.push(brightness,brightness,brightness+row*.16);
+    }
+    indices.push(start,start+1,start+2,start,start+2,start+3);
+  }
+  const geo=new THREE.BufferGeometry();
+  for(const [name,data,n] of [['position',pos,3],['uv',uv,2],['color',colors,3]])
+    geo.setAttribute(name,new THREE.Float32BufferAttribute(data,n));
+  geo.setIndex(indices);
+  const tex=new THREE.CanvasTexture(atlas);
+  return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,vertexColors:true,alphaTest:.36,side:THREE.DoubleSide}));
 }

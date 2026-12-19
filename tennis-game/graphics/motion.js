@@ -109,8 +109,13 @@ function computePose(p){
   let yaw = Math.max(-1, Math.min(1, latV / 5)) * 0.6 * (1 - sprint) + runYaw * sprint;
   // 横に動くときはサイドステップ（体は正面を向いたまま、足を開いて閉じる）。ネット前ではいつも、後ろでもゆっくりのときは
   const netPos = Math.abs(p.y) < 7;
-  const sideStep = (p.mv || 0) > 0.2 && Math.abs(latV) > Math.abs(fwdV) * 1.2 && (netPos || spd < 2.2) && state === 'rally';
-  if (sideStep) yaw = Math.max(-0.25, Math.min(0.25, latV * 0.08));
+  // Recover facing the net. Open the hips progressively only for a long chase.
+  const recovery=/^(fs|bs|fv|bv)/.test(p.shot||'')&&!p.serveSwing
+    ? serveEase(((p.st??9)-.085)/.22)*(1-serveEase(((p.st??9)-.78)/.52)):0;
+  const cross=serveEase((Math.abs(latV)-Math.abs(fwdV)*.85)/Math.max(.25,spd*.6));
+  const shuffle=state==='rally'?cross*(netPos?1:1-serveEase((spd-1.65)/2.55)*(1-.84*recovery)):0;
+  const sideStep=shuffle>.48;
+  yaw+=(Math.max(-.32,Math.min(.32,latV*.09))-yaw)*shuffle;
   const handY = p.lefty ? -1 : 1;
   if (state === 'serve' && p === servingPlayer()) yaw = 0.9 * handY;
   else if (p.prepType === 'sm' && (p.prep || 0) > 0.03 && (p.st ?? 9) > 0.7) yaw = 0.9 * p.prep * handY; // スマッシュの構えも横向き
@@ -121,6 +126,12 @@ function computePose(p){
   const rally=rallyMotion(p);
   const tracked=p.hitPt && !p.serveSwing && /^(fs|bs|fv|bv)/.test(p.shot||'');
   if(rally){
+    if(recovery && !rally.stretch){
+      const run=serveEase((spd-.3)/2.2)*recovery;
+      const ready=rally.volley?READY_NET:READY;
+      rally.pose=lerpPose(rally.pose,ready,.62*run*serveEase((rally.time-.14)/.29),true);
+      rally.drive*=1-.68*run;
+    }
     return {pose:rally.pose,yaw:yaw*(1-rally.drive),ph,mv,sprint,sideStep,hustle,rally};
   }
   const jumpBack=(p.akPlanned&&p.akSide==='b')||(VIEWER&&vw.act==='bjk');
@@ -177,6 +188,8 @@ function computePose(p){
   } else if ((p.prep || 0) > 0.03 && POSES[p.prepType]) {
     pose = prepPose(p);
     if (isServe && lastHitter && lastHitter !== p && p.prepType[1] === 's' && !(p.isHuman && p.inp && (p.inp.power || p.inp.lob || p.inp.drop || p.inp.slice))) pose = lerpPose(READY, pose, 0.6); // リターンはテイクバックも小さく
+  } else if (recovery>.03 && state==='rally' && mv>.15){
+    pose=netPos?READY_NET:READY;
   } else if (mv > 0.35) {
     // ラケットを軽く引く。横走りの逆腕は足の接地に合わせて後で調整する。
     if (sideStep && netPos) { pose = READY_NET; return { pose, yaw, ph, mv, sprint, sideStep }; }
@@ -232,20 +245,22 @@ function courtSteps(R,enabled,h,sg,hand){
   const gap=Math.hypot(p.x-support.x,p.y-support.z);
   const urgency=serveEase((gap/h-.31)/.19);
   const period=step.first?Math.min(.113,duration):v<.25?.136:duration;
-  step.u=Math.min(1,step.u+dt*(1+1.45*urgency)/period);
+  step.u=Math.min(1,step.u+dt*(1+.83*urgency)/period);
   const arc=Math.sin(Math.PI*step.u);
+  // Keep a softly flexed knee between successive steps.
+  const bounce=arc*arc;
   const across=sg*hand*(step.i===0?1:-1);
-  g.dx=h*(.085*g.ax+.014*g.vx+.035*across*arc);
+  g.dx=h*(.085*g.ax+.014*g.vx+.032*across*bounce);
   g.dz=h*(.085*g.az+.014*g.vz);
-  g.down=.082*g.load+.026*(1-arc)+.018*Math.min(1,v/3);
+  g.down=.082*g.load+.024*(1-bounce)+.018*Math.min(1,v/3);
   g.speed=v;g.duration=duration;g.arc=arc;
   return g;
 }
 function placeStep(g,i,foot,toe,h,side,p){
   const anchor=g.feet[i],step=g.swing;
   if(i===step.i){
-    const u=step.u,t=serveEase(u),v=g.speed;
-    const travel=Math.min(g.duration*(1.48-u),.42*h/Math.max(.1,v));
+    const u=step.u,t=.6*serveEase(u)+.4*u,v=g.speed;
+    const travel=Math.min(g.duration*(1.48-u),(.36*h+Math.max(0,.55-u)*v*g.duration)/Math.max(.1,v));
     const moving=serveEase((v-.08)/1.45);
     const width=(.144+.075*g.load)*h;
     // Land beyond the hips when braking, keeping the outside leg loaded.
@@ -254,7 +269,7 @@ function placeStep(g,i,foot,toe,h,side,p){
     goal.lerp(foot,1-moving);
     goal.y=.05*h;
     anchor.point.lerpVectors(step.from,goal,t);
-    anchor.point.y+=g.arc*h*(.043+.084*Math.min(1,v/4));
+    anchor.point.y+=g.arc*g.arc*h*(.04+.066*Math.min(1,v/4));
     anchor.toe=step.angle+t*Math.atan2(Math.sin(toe-step.angle),Math.cos(toe-step.angle));
   }
   foot.copy(anchor.point);
@@ -268,7 +283,8 @@ function updateRig(R){
   const svFast=svTime!==null && svTime>=-.21 && svTime<.24;
   const motionDt=Math.min(.05,frameDt*(VIEWER?(vw.speed??1):1));
   const lock=serveEase(((cp.rally?.reach||0)-.04)/.89);
-  const kk=svFast?1:1-(1-lock)*Math.exp(-motionDt*(inSwing||cp.rally?26:14)); // 毎フレーム少しずつ追いかけて、角をまるめる
+  const follow=cp.rally?1-serveEase((cp.rally.time-.11)/.4):0;
+  const kk=svFast?1:1-(1-lock)*Math.exp(-motionDt*(14+12*(cp.rally?follow:inSwing?1:0))); // 毎フレーム少しずつ追いかけて、角をまるめる
   const tl = tgt.l === 'grip' ? null : tgt.l;
   if (!R.sm) R.sm = { h: tgt.h.slice(), l: (tl || [tgt.h[0] - 0.02, tgt.h[1] - 0.04, tgt.h[2] - 0.1]).slice(), tw: 0, cr: 0, sl: 0, sr: 0, kr: 0, kl: 0, bend: 0, eu: 0, yw: 0, hy: 0, hp: 0, wr: 0, wl: 0, er: 0, el: 0, wf: 0, setBV:0, finishBV:0, yaw: cp.yaw };
   const sm = R.sm, ap = (a, b) => { for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * kk; };
@@ -280,7 +296,14 @@ function updateRig(R){
   const shaft=new V3(sideSign(p.team)*bx,by,-sideSign(p.team)*bf).normalize();
   ap(sm.l, tl || [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1]);
   for (const k of ['tw', 'cr', 'sl', 'sr', 'kr', 'kl', 'bend', 'eu', 'yw', 'hy', 'hp', 'wr', 'wl', 'er', 'el', 'wf', 'setBV', 'finishBV']) sm[k] += ((tgt[k] || 0) - sm[k]) * kk;
-  sm.yaw += (cp.yaw - sm.yaw) * (svTime!==null ? 1 : 1 - Math.exp(-frameDt * 12));
+  // Damped yaw retains angular velocity through a change of direction.
+  if(svTime!==null || !motionDt){sm.yaw=cp.yaw;sm.turnRate=0;}
+  else {
+    const k=22+18*lock, decay=Math.exp(-k*motionDt);
+    const delta=sm.yaw-cp.yaw, v=sm.turnRate||0, slope=v+k*delta;
+    sm.yaw=cp.yaw+(delta+slope*motionDt)*decay;
+    sm.turnRate=(v-k*slope*motionDt)*decay;
+  }
   const pose = { h: sm.h, l: tl ? sm.l : 'grip', tw: sm.tw, cr: sm.cr, sl: sm.sl, sr: sm.sr, kr: sm.kr, kl: sm.kl, bend: sm.bend, eu: sm.eu, yw: sm.yw, hy: sm.hy, hp: sm.hp, wr: sm.wr, wl: sm.wl, er: sm.er, el: sm.el, wf: sm.wf, setBV:sm.setBV, finishBV:sm.finishBV };
   if (!tl) sm.l = [sm.h[0] - 0.02, sm.h[1] - 0.04, sm.h[2] - 0.1];
   const hand = p.lefty ? -1 : 1, hsc = (p.char ? p.char.h : 1.8) / 1.8; // 左利きは左右反転、身長で大きさを変える
@@ -320,7 +343,9 @@ function updateRig(R){
     ? idle*serveEase(1-(p.prep||0)) : 0;
   const hop=split ? .027*split*Math.max(0,1-((incoming-.073)/.073)**2) : 0;
   const cushion=split ? .054*split*serveEase((incoming-.115)/.072)*(1-serveEase((incoming-.187)/.153)) : 0;
-  const bob = hop-cushion-landK + (gait?rebound-gait.down:Math.abs(Math.sin(ph)) * 0.04 * mv) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
+  const strideY=gait?rebound-gait.down:Math.abs(Math.sin(ph))*.04*mv;
+  R.strideY=(R.strideY??strideY)+(strideY-(R.strideY??strideY))*(1-Math.exp(-motionDt*32));
+  const bob = hop-cushion-landK + (serviceFeet?strideY:R.strideY) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
   const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9, lean = !(p.fallT<FALL_T) && lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
@@ -633,10 +658,11 @@ function updateRig(R){
     for (const v of [yAx, gy, gz, xAx, zAx]) Mx(v); // 左利きはここで鏡写しに戻す
     if (p.lefty) xAx.negate(); // 鏡写しで裏返った座標軸を、回転として使えるように直す（ラケットは左右対称）
     // Limit wrist roll during recovery, rotating the fingers and shaft together.
-    if(!serviceFeet && st0>.17 && /^(fs|bs|fv|bv)/.test(p.shot||'') && ft>=FALL_T && R.lastGrip){
+    if(!serviceFeet && st0>.17 && /^(fs|bs|fv|bv)/.test(p.shot||'') && ft>=FALL_T && R.lastGrip && !p.akPlanned && !cp.rally?.stretch){
       const goal=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx,yAx,zAx));
       const angle=R.lastGrip.angleTo(goal);
-      const rate=8+15*(1-serveEase((st0-.17)/.21));
+      // A previous shot must never slow down the next incoming swing.
+      const rate=cp.rally?.time<=0?Infinity:5.6+16*(1-serveEase((st0-.17)/.21));
       if(angle>rate*motionDt){
         const correction=R.lastGrip.clone().slerp(goal,rate*motionDt/angle).multiply(goal.invert());
         for(const axis of [xAx,yAx,zAx,gy,gz])axis.applyQuaternion(correction);

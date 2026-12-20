@@ -138,7 +138,7 @@ Flight.coast=(()=>{
   return {geo:mesh(pos,idx,uv),mat,m:new F.Matrix4()}
  }
  function limestone(surface){
-  surface.color.set(0x6b7960);
+  surface.relief='CRAG';surface.color.set(0x6b7960);
   surface.onBeforeCompile=sh=>{
    sh.fragmentShader='uniform sampler2D weatherTile;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
     vec2 cliff=vec2(worldPoint.x+worldPoint.z*.67,worldPoint.y+worldPoint.z*.13);

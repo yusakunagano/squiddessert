@@ -2,11 +2,11 @@
 const vw = { az: 0.6, el: 0.25, dist: 5.5, act: 'ready', t: 0, speed: 1, loop: true, ph: 0, drag: null };
 const VW_ACTS = [
   ['receive','リターン待ち'], ['ready', '構え（後ろ）'], ['net', '構え（ネット前）'], ['runR', '右へ走る'], ['runL', '左へ走る'], ['runF', '前へ走る'],
-  ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['footwork','切り返し'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォアボレー'], ['bv', 'バックボレー'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
+  ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['footwork','切り返し'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォア・ミドル'], ['fvlow','フォア・ロー'], ['bv', 'バックボレー'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
   ['sm', 'スマッシュ'], ['jk', 'エアK'], ['bjk', 'ジャンプバック'], ['serveF', 'フラットサーブ'], ['serveS', 'スライスサーブ'], ['serveK', 'キックサーブ'],
   ['reach', 'ギリギリで返す'], ['whiff', '届かない（空振り）'], ['fall', '転ぶ'],
 ];
-const VW_LEN = { rhythm:2.42, miss:2.1,rim:2.85, receive:3, footwork:4.8, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
+const VW_LEN = { rhythm:2.42, miss:2.1,rim:2.85, receive:3, footwork:4.8, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
 function viewerSetup(){
   document.getElementById('menu').classList.add('hidden');
   hud.classList.add('hidden');
@@ -47,7 +47,7 @@ function viewerSetup(){
     const id=new URLSearchParams(location.search).get('player');
     applyChar(human,CHARS.find(c=>c.id===id)||myChar);
     vwStart('ready');vw.portrait=true;vw.az=Math.PI;vw.el=.025;vw.dist=1.17;
-  }else if (!EDITOR && ['rhythm','miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
+  }else if (!EDITOR && ['rhythm','miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','fvlow','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     const lawn=new URLSearchParams(location.search).get('court')==='grass';
@@ -66,6 +66,7 @@ function viewerSetup(){
     if(demo==='jk'){vw.az=4.12;vw.ly=1.19;vw.dist=innerHeight>innerWidth?4.65:4.9}
     if(demo==='sm'){vw.az=3.55;vw.ly=1.25;vw.dist=innerHeight>innerWidth?4.65:5.05}
     if(demo==='miss'||demo==='rim'){vw.az=3.48;vw.ly=.9;vw.dist=innerHeight>innerWidth?6.9:4.1;}
+    if(demo==='fv'||demo==='fvlow'){vw.az=1.48;vw.el=.085;vw.ly=.9;vw.dist=innerHeight>innerWidth?5.95:3.7}
     if(demo==='bv'){vw.az=Math.PI;vw.ly=1.03;vw.dist=innerHeight>innerWidth?3.95:3.55}
     if(demo==='fs'||demo==='receive'){vw.az=3.55;vw.ly=1.1;vw.dist=innerHeight>innerWidth?3.7:3.5}
     if(lawn){vw.az=.12;vw.el=.23;vw.ly=1.24;vw.dist=5.5;}
@@ -88,7 +89,7 @@ function vwReset(p){
   Object.assign(p, { x: 0, y: HL - 2, mv: 0, walk: 0, vxs: 0, vys: 0, st: 9, prep: 0, prepType: null, shot: null, jumpT: 9, lungeT: 9, fallT: 9, label: 0, tag: '', serveSwing: false, fromPose: null });
   state = 'rally'; tossing = false; timer = 0; tossT = 0; ball.x = 99;
 }
-function vwStart(act){ server=act==='receive'?1:0; vw.act = act; vw.t = 0; vw.fired = {}; vwReset(human); if (act === 'net' || act === 'side' || act === 'fv' || act === 'bv' || act === 'bvc') human.y = 3.2; }
+function vwStart(act){ server=act==='receive'?1:0; vw.act = act; vw.t = 0; vw.fired = {}; vwReset(human); if (act === 'net' || act === 'side' || act === 'fvlow' || act === 'fv' || act === 'bv' || act === 'bvc') human.y = 3.2; }
 function vwOnce(key){ if (vw.fired[key]) return false; vw.fired[key] = true; return true; }
 function viewerUpdate(dt){
   if (EDITOR) return; // ポーズ編集中は止めたまま
@@ -111,7 +112,7 @@ function viewerUpdate(dt){
     p.prepType = prepType;
     if(shot!=='sm'){
       const volley=shot[1]==='v',dx=shot==='bvc'?0:(shot[0]==='f'?1:-1)*(volley?.68:.84);
-      const q=p.previewContact=new V3(p.x+dx,volley?1.32:1.02,p.y-(volley?.77:.56));
+      const q=p.previewContact=new V3(p.x+dx,a==='fvlow'?.42:volley?1.32:1.02,p.y-(a==='fvlow'?.96:volley?.77:.56));
       const dt=t-hitAt;
       ball.x=q.x-dt*1.3;ball.y=q.z-Math.abs(dt)*14;
       ball.z=q.y-.075+dt*(dt<0?(volley?-1:1.6):3.1)-4.9*dt*dt;
@@ -156,6 +157,7 @@ function viewerUpdate(dt){
     case 'runL': run(-3.3, 0, 3.3); break;
     case 'runF': run(0, -3.3, 3.3); break;
     case 'side': run(Math.sin(t * 2.2) > 0 ? 1.6 : -1.6, 0, 1.6); break;
+    case 'fvlow': stroke('fv','fv',.8); break;
     case 'fs': case 'bs1': case 'bs': case 'fsl': case 'bsl': case 'fv': case 'bv': case 'bvc': case 'sm': stroke(a, a, 0.8); break;
     case 'jk': case 'bjk':
       p.prepType = a === 'jk' ? 'fs' : 'bs';

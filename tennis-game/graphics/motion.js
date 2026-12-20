@@ -14,7 +14,7 @@ function rallyMotion(p){
   if(!/^(fs|bs|bs1|fsl|bsl|fv|bv|bvc|fvs|bvs)$/.test(key))return null;
   const volley=key[1]==='v',slice=key.endsWith('sl');
   const compact=volley||(!awaiting?p.compact:isServe&&!preview);
-  const wind=volley?.135:compact?.17:.235,finish=volley?.18:compact?.29:.39;
+  const wind=key==="fv"?.19:volley?.135:compact?.17:.235,finish=volley?.18:compact?.29:.39;
   const recovery=volley?.28:compact?.32:.41;
   let time=p.st,point=p.hitPt;
   if(awaiting){
@@ -36,7 +36,9 @@ function rallyMotion(p){
   const backVolley=key==='bv'||key==='bvs';
   const q=backVolley?POSES.bv:POSES[key],ready=volley&&Math.abs(p.y)<7?READY_NET:READY;
   const start=awaiting?prepPose(p):q.back2;
-  const low=Math.min(.18,Math.max(0,(1-point.y)*.31));
+  const low=key==='fv'?0:Math.min(.18,Math.max(0,(1-point.y)*.31));
+  // Blend by contact height relative to the player's stature.
+  const depth=key==='fv'?serveEase((1.1-point.y*1.8/(p.char?.h||1.8))/.68):0;
   const hit={...q.hit,cr:(q.hit.cr||0)+low,bend:(q.hit.bend||0)+low*.75};
   const mid=compact&&!volley?lerpPose(hit,q.mid,.68):q.mid;
   const end=backVolley?{...q.fol,h:key==='bvs'?[-.09,.67,.9]:q.fol.h}:compact?lerpPose(hit,q.fol,volley?.86:.54):q.fol;
@@ -63,6 +65,17 @@ function rallyMotion(p){
       pose=u<.83?lerpPose(mid,wrap,(u-.58)/.25,true):lerpPose(wrap,end,(u-.83)/.17);
     }else pose=u<.58?lerpPose(hit,mid,u/.58,true):lerpPose(mid,end,(u-.58)/.42,true);
   }else pose=lerpPose(end,ready,(time-finish)/recovery);
+  if(key==='fv'){
+    const load=serveEase((time+wind)/wind)*(1-serveEase((time-.11)/.35));
+    pose.cr+=load*(.27*depth);
+    pose.bend+=load*(.32*depth);
+    pose.h[2]-=.31*depth*load;
+    if(Array.isArray(pose.l)){
+      pose.l[0]-=.39*load;
+      pose.l[1]-=.39*load;
+      pose.l[2]+=.08*load;
+    }
+  }
   // Load the legs before accelerating, then let the hips lead the shoulder turn.
   if(!volley&&!slice){
     const load=serveEase((time+wind)/(.54*wind))*(1-serveEase((time+.46*wind)/(.46*wind)));
@@ -76,8 +89,8 @@ function rallyMotion(p){
   // Plant the opposite foot before contact and keep it loaded through the finish.
   const lead=key[0]==='f'?'sl':'sr';
   pose[lead]=Math.max(pose[lead]||0,(volley?.36:.235)*drive);
-  const reach=serveEase(1-Math.abs(time)/(time<0?wind*.72:volley?.15:.14));
-  return {pose,drive,point,reach,volley,slice,time,foreVolley:key==="fv",forehand:key==='fs',backVolley,oneHand:key==='bs1',twoHands:key==='bs'};
+  const reach=serveEase(1-Math.abs(time)/(time<0?wind*.72:key==='fv'?.15+.12*depth:volley?.15:.14));
+  return {pose,drive,point,reach,volley,slice,time,depth,foreVolley:key==="fv",forehand:key==='fs',backVolley,oneHand:key==='bs1',twoHands:key==='bs'};
 }
 
 function airForehand(p){
@@ -370,8 +383,9 @@ function updateRig(R){
   else {
     const t=cp.rally.time;
     if(!R.volleyBase || t<R.volleyBase.time-.05)
-      R.volleyBase={x:p.x,y:p.y,begin:Math.max(-.135,t),feet:R.plants?.map(v=>v.clone())};
+      R.volleyBase={x:p.x,y:p.y,begin:Math.max(-.19,t),feet:R.plants?.map(v=>v.clone())};
     R.volleyBase.time=t;
+    stepZ+=fz*.127*cp.rally.depth*hsc*drive;
     stepX+=sg*hand*.085*hsc*drive;
   }
   // Right-handed one-hander: step across to the left, then pivot over that shoe.
@@ -497,7 +511,10 @@ function updateRig(R){
       const {point,reach,volley,slice}=cp.rally;
       const time=cp.rally.stretch?0:cp.rally.time;
       const axis=point.clone().sub(S0);
-      if(volley)axis.y+=.32;
+      if(cp.rally.foreVolley){
+        // Set the grip below the head for a chest-high block, flatten for a low pickup.
+        axis.y=Math.hypot(axis.x,axis.z)*(.62-.94*cp.rally.depth);
+      }else if(volley)axis.y+=.32;
       axis.normalize();
       const grip=point.clone().addScaledVector(axis,-.48);
       grip.z+=fz*time*(volley?1.15:cp.rally.twoHands&&time>0?1.2:3.1);
@@ -608,7 +625,7 @@ function updateRig(R){
       const time=cp.rally.stretch?0:cp.rally.time;
       const path=point.clone().sub(Hp);
       path.z+=fz*time*(volley?1.6:4.2);
-      path.y+=time*(slice?-2:volley?-.45:3);
+      path.y+=time*(cp.rally.foreVolley?-.45+.93*cp.rally.depth:slice?-2:volley?-.45:3);
       if(path.lengthSq()>.001){
         const swing=new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(yAx,Mx(path).normalize()),reach);
         for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(swing);
@@ -791,12 +808,18 @@ function updateRig(R){
     const planted=R.plants[i];
     if(blockStep){
       const base=R.volleyBase,t=base.time;
-      const enter=serveEase((t-base.begin)/.15),exit=serveEase((t-(i===0?.14:.30))/(i===0?.27:.16));
+      const depth=cp.rally.depth;
+      const enter=serveEase((t-base.begin)/(.205-.035*depth)),exit=serveEase((t-(i===0?.14:.30))/(i===0?.27:.16));
       const lock=(1-exit)*(1-serveEase((Math.hypot(p.x-base.x,p.y-base.y)/hsc-.12)/.25));
       const start=base.feet?.[i]||foot;
-      const target=new V3(base.x+sg*hand*.035*hsc,.05*hsc,base.y+fz*.38*hsc);
+      const target=new V3(base.x+sg*hand*.035*hsc,.05*hsc,base.y+fz*(.38+.23*depth)*hsc);
       const step=i===0?start.clone().lerp(target,enter):start.clone();
       if(i===0)step.y+=.066*hsc*Math.sin(Math.PI*enter);
+      else {
+        const follow=serveEase((t-.015)/.15)*(1-serveEase((t-.165)/.18));
+        step.y+=.129*hsc*follow*(1-depth);
+        step.z-=fz*hsc*.08*follow*(1-depth);
+      }
       foot.lerp(step,lock);
       foot.y+=(i===0?.045:.021)*hsc*Math.sin(Math.PI*exit);
       const angle=(sg===1?0:Math.PI)-hand*(i===0?.27:.48);

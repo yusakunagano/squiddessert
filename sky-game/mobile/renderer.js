@@ -152,6 +152,9 @@ Flight.Renderer=class {
   if(u.viewMatrix)gl.uniformMatrix4fv(u.viewMatrix,false,c.view);
   if(u.cameraPosition)gl.uniform3fv(u.cameraPosition,c.position);
   if(u.lightVP)gl.uniformMatrix4fv(u.lightVP,false,this.lightVP);
+  if(u.lightNoise)this.sampler(u.lightNoise,3,this.weather);
+  if(u.climate)gl.uniform2f(u.climate,this.combat.transmission,this.combat.time);
+  if(u['bursts[0]'])gl.uniform4fv(u['bursts[0]'],this.combat.lights);
   if(u.lightDir)gl.uniform3fv(u.lightDir,this.lightDir);
   if(u.shadowProjection)gl.uniformMatrix4fv(u.shadowProjection,false,this.sun.shadow.matrix);
   if(u.shadowDepth)this.sampler(u.shadowDepth,0,this.depth.texture);
@@ -272,6 +275,8 @@ Flight.Renderer=class {
       this.nozzles[i*2]=point[0]*.5+.5;this.nozzles[i*2+1]=point[1]*.5+.5;
      }
     }
+    gl.uniform4fv(u.shock,this.combat.wave);
+    gl.uniform3fv(u.sunScreen,this.combat.sun);
     gl.uniform4fv(u['jets[0]'],this.nozzles);
     gl.uniform1f(u.airflow,this.jet?this.airflow:0);
     gl.uniform1f(u.clock,performance.now()*.001)
@@ -284,6 +289,7 @@ Flight.Renderer=class {
   this.info.render.calls=0;this.camera=camera;this.sun=sun;this.fog=scene.fog;
   camera.updateView();scene.updateMatrixWorld();
   this.lightDir=sun.position.clone().sub(sun.target.position).normalize();
+  this.combat.project(camera,this.lightDir);
   this.sunlight=sun.color.clone().multiplyScalar(sun.intensity);
   this.ambient=hemi.color.clone().multiplyScalar(hemi.intensity);
   this.ground=hemi.ground.clone().multiplyScalar(hemi.intensity);

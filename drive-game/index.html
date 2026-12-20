@@ -429,7 +429,10 @@ function hApply(g) {
   g.computeBoundingBox(); const b = g.boundingBox; if (!hZoneHit(b.min.x, b.max.x, b.min.z, b.max.z)) return g;
   const ey = b.max.y - b.min.y, eh = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
   if (ey < .6 || eh > 6) { g = hSubdiv(g, ey < .6 ? 5 : 4); const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + H(P.getX(i), P.getZ(i))); }
-  else g.translate(0, H((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2), 0);
+  else { // 建物・小物: 坂の高い側に合わせて置き、地面に接する下の面は各頂点の地面まで伸ばす (=基礎ができて浮かない)
+    let hm = H((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2); for (const x of [b.min.x, b.max.x]) for (const z of [b.min.z, b.max.z]) hm = Math.max(hm, H(x, z));
+    const P = g.attributes.position, y0 = b.min.y, grounded = y0 < .35;
+    for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setY(i, grounded && y < y0 + .06 ? H(P.getX(i), P.getZ(i)) + y - .12 : y + hm); } }
   return g;
 }
 // 歩道の上か (縁石で一段高い .15m)
@@ -1608,7 +1611,7 @@ function mergeEvents(dt) {
   if (!mergeSt.done && player.x > MG.xSep && player.x < MG.xEnd + 30 && player.z > -507.6 && player.z < -501) { mergeSt.done = true; say(player.x < MG.xDash ? '合流できたね。上手！' : 'ぎりぎり合流…ちょっとこわかった', 2.8, null, 1); }
 }
 function runEvents(dt) {
-  updHorn(dt); parkedEvents(dt); mergeEvents(dt); busEvents(dt);
+  updHorn(dt); parkedEvents(dt); mergeEvents(dt); busEvents(dt); updatePolice(dt);
   const px = player.x, pz = player.z;
   for (const e of EVENTS) {
     if (e.done) continue;
@@ -2149,6 +2152,7 @@ function readInput(dt) {
 // ================= physics =================
 function updatePlayer(dt) {
   trackSafe(dt);
+  if (player.lock) { input.thr = 0; input.brk = 1; input.steer = 0; }
   const W = WXc, grip = W.grip;
   if (!player.crashed) {
     // longitudinal
@@ -2186,7 +2190,7 @@ function updatePlayer(dt) {
   // 縁石の段差 (歩道は .15m 高い) → 乗り上げるとガタンと揺れる
   { const sw = onSidewalk(player.x, player.z), curbT = sw ? .15 : 0;
     if ((player.curb ?? 0) !== curbT && Math.abs(player.v) > .4) { shake = Math.max(shake, .35 + Math.min(.6, Math.abs(player.v) / 10)); sfxNoise(.2, .35, 220);
-      if (sw && gameTime - (player.swSaid || -99) > 15) { player.swSaid = gameTime; viol++; showMsg('歩道に乗り上げた！', 2, '#ff9a5a'); say('ガタン！ 段差に乗り上げたよ！ 歩道を走っちゃダメ', 3, null, 2); } }
+      if (sw && gameTime - (player.swSaid || -99) > 15) { player.swSaid = gameTime; addViol('歩道に乗り上げ'); showMsg('歩道に乗り上げた！', 2, '#ff9a5a'); say('ガタン！ 段差に乗り上げたよ！ 歩道を走っちゃダメ', 3, null, 2); } }
     player.curb = curbT; player.cy = lerp(player.cy ?? curbT, curbT, 1 - Math.exp(-dt * 22)); }
   const f1 = fwdOf(player.h), r1 = rightOf(player.h), hF = H(player.x + f1.x * 1.4, player.z + f1.z * 1.4), hB = H(player.x - f1.x * 1.4, player.z - f1.z * 1.4), hR = H(player.x + r1.x * .8, player.z + r1.z * .8), hL = H(player.x - r1.x * .8, player.z - r1.z * .8);
   player.y = (hF + hB) / 2 + player.cy;
@@ -2197,8 +2201,8 @@ function updatePlayer(dt) {
   const sPitch = spring(player.sus, 'p', clamp(pa * Math.sign(player.v || 1) * .009, -.05, .025), dt, 45, 7), sRoll = spring(player.sus, 'r', clamp(pyr * player.v * .009, -.045, .045), dt, 45, 7);
   if (playerModel && playerModel.userData.bd) { playerModel.userData.bd.rotation.x = sPitch; playerModel.userData.bd.rotation.z = sRoll; }
   if (viewMode) { const ly = -input.look * 1.4; camera.position.set(Math.sin(ly) * 6.8, 2.5, Math.cos(ly) * 6.8); camera.rotation.set(-.17, ly, 0); }
-  else { const lk = Math.abs(input.look); camera.position.set(.37 + input.look * .07 + (shake > 0 ? rr(-1, 1) * shake * .04 : 0), 1.22 + lk * .03 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0), .12 - lk * .34);
-  camera.rotation.y = -input.look * 1.15 - player.steer * .12; camera.rotation.x = -.1 + sPitch * .8; camera.rotation.z = sRoll * .7; }
+  else { const lk = Math.abs(input.look); camera.position.set(.37 + input.look * (input.look < 0 ? .3 : .17) + (shake > 0 ? rr(-1, 1) * shake * .04 : 0), 1.22 + lk * .07 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0), .12 - lk * .62); // 覗き込む: 体を前に乗り出して横を見る
+  camera.rotation.y = -input.look * 1.5 - player.steer * .12; camera.rotation.x = -.1 - lk * .05 + sPitch * .8; camera.rotation.z = sRoll * .7; }
   wheelMesh.rotation.z = -player.steer * 7.5;
   if (shake > 0) shake -= dt;
 }
@@ -2307,7 +2311,7 @@ function updatePeds(dt) {
         if (p.dart && ahead && player.v > 3 && d < Math.max(13, player.v * 1.9) && d > 7) { p.zs = 'go'; p.speed = p.child ? 3.2 : 2.6; say(p.child ? '子どもが飛び出してきた！' : '人が飛び出してきた！', 2.5, null, 0); }
         else if (!p.dart && ahead && d < 30 && Math.abs(player.v) < 1.2) { p.zs = 'go'; }
         else if (!p.dart && ahead && d < 40 && d > 20 && player.v > 6 && !p.said) { p.said = true; say('横断歩道で人が待ってるよ。止まってあげて', 3, null, 1); }
-        else if (!p.dart && !ahead && d < 8 && !p.viol && player.v > 2) { p.viol = true; viol++; showMsg('横断歩行者妨害！', 2.5, '#ff5a3c'); }
+        else if (!p.dart && !ahead && d < 8 && !p.viol && player.v > 2) { p.viol = true; addViol('横断歩行者妨害'); showMsg('横断歩行者妨害！', 2.5, '#ff5a3c'); }
         p.h = headingOf(p.B.x - p.x, p.B.z - p.z);
       }
       if (p.zs === 'go') { const tx = p.B.x - p.x, tz = p.B.z - p.z, td = Math.hypot(tx, tz); if (td < .3) { p.zs = 'done'; } else { mx = tx / td; mz = tz / td; spd = p.speed; } }
@@ -2437,20 +2441,23 @@ function hitPed(p) {
   if (sp > 4) { splatBlood(human ? 1.4 : .6); if (human) crackGlass(); }
   shake = .6;
   const reason = p.moto ? 'バイクと衝突してしまった…' : p.sport ? 'ロードバイクの人をはねてしまった…' : p.kind === 'bike' ? '自転車の人をはねてしまった…' : human ? (p.child ? '子どもをはねてしまった…' : '人をはねてしまった…') : p.kind === 'dog' ? '犬をひいてしまった…' : '猫をひいてしまった…';
+  if (human) { if (p.kind === 'bike') TALLY.riders++; else if (p.child) TALLY.kids++; else TALLY.people++; } else TALLY.animals++;
   say(human ? 'いやああっ！！！' : 'うそ…！ そんな…', 4, null, 0);
   crash(reason, 'ped');
 }
 function crash(reason, kind) {
-  if (player.crashed) return; player.crashed = true; shake = Math.max(shake, .7);
+  if (player.crashed) return; window.__lastCrash = reason + "@" + (player.x|0) + "," + (player.z|0); player.crashed = true; shake = Math.max(shake, .7);
   if (kind !== 'ped') { sfxNoise(1.2, .9, 1800); sfxNoise(.6, .6, 300); crackGlass(); burst(player.x + fwdOf(player.h).x * 2.3, .8, player.z + fwdOf(player.h).z * 2.3, 0xcfd8dc, 80, 3); }
   if (kind === 'ped') $('tint').style.opacity = .35;
   try { speechSynthesis && speechSynthesis.cancel(); } catch (e) { }
-  misses++;
-  if (misses > MAX_MISS) { setTimeout(() => endGame(false, reason), kind === 'ped' ? 2600 : 1800); return; }
-  showMsg(`${reason}　ミス ${misses}/${MAX_MISS}`, 2.6, '#ff8a7a');
+  misses++; if (kind !== 'ped') addViol('事故（衝突）');
+  showMsg(reason, 2.6, '#ff8a7a');
   setTimeout(() => respawn(), kind === 'ped' ? 2600 : 1800);
 }
-const MAX_MISS = 3; let misses = 0, safeHist = [], safeT = 0;
+let misses = 0, safeHist = [], safeT = 0;
+// 結果画面用の集計 (途中で終わらず、最後にまとめて表示)
+const TALLY = { people: 0, kids: 0, riders: 0, animals: 0, arrests: 0, vlog: {} };
+function addViol(name, n = 1) { viol += n; TALLY.vlog[name] = (TALLY.vlog[name] || 0) + n; }
 function trackSafe(dt) {
   if (player.crashed) return; safeT += dt; if (safeT < .5) return; safeT = 0;
   safeHist.push({ x: player.x, z: player.z, h: player.h }); if (safeHist.length > 30) safeHist.shift();
@@ -2464,9 +2471,66 @@ function respawn() {
   for (let i = peds.length - 1; i >= 0; i--) { const q = peds[i]; if (q.hit || Math.hypot(q.x - cx, q.z - cz) < 25 || Math.hypot(q.x - pt.x, q.z - pt.z) < 15) { dynGroup.remove(q.mesh); peds.splice(i, 1); } }
   Object.assign(player, { x: pt.x, z: pt.z, h: pt.h, v: 0, vl: 0, steer: 0, crashed: false });
   gearText = 'D'; drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; shake = 0;
-  const left = MAX_MISS - misses + 1;
-  showMsg(left > 1 ? `少し前から再開します（あと${left - 1}回ミスOK）` : '少し前から再開します（次はゲームオーバー）', 3, '#ffe08a');
-  say(left > 1 ? 'だ、大丈夫…？ 落ち着いていこう' : 'もう次はないよ…慎重にね', 4, null, 0);
+  showMsg('少し前から再開します', 3, '#ffe08a');
+  say(spickR(['だ、大丈夫…？ 落ち着いていこう', '……気を取り直して、慎重にね', '最後まで行こう。でも次は気をつけて']), 4, null, 0);
+}
+
+// ================= パトカー: 制限速度+20km/h 以上で追いかけてきて、捕まる =================
+const police = { state: 'idle', mesh: null, trail: [], trailT: 0, over: 0, cd: 0, x: 0, z: 0, h: 0, v: 0, k: 0, near: 0, t: 0, siren: null };
+const M_pbar = std({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 2.5 }), SPR_PR = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff2010, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+function makePoliceMesh() {
+  const g = makeCarMesh('sedan', 0x0c0c0e); const bd = g.userData.bd;
+  const white = std({ color: 0xf4f4f2, roughness: .3, metalness: .3 });
+  for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(.03, .42, 2.6), white); w.position.set(sx * .885, .2, -.1); bd.add(w); }
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.55, .03, 1.1), white); hood.position.set(0, .43, -1.7); bd.add(hood);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.2, .04, 1.2), white); roof.position.set(0, .91, .2); bd.add(roof);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.1, .14, .3), M_pbar); bar.position.set(0, 1.0, .1); bd.add(bar);
+  const sp = [-1, 1].map(sx => { const s_ = new THREE.Sprite(SPR_PR); s_.position.set(sx * .42, 1.02, .1); s_.scale.set(1.6, 1.6, 1); bd.add(s_); return s_; });
+  const t = textTex(['警察'], { bg: '#f4f4f2', fg: '#111', size: 120, w: 256, h: 128 });
+  for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.9, .32), new THREE.MeshBasicMaterial({ map: t })); m.position.set(sx * .905, .22, .1); m.rotation.y = sx * Math.PI / 2; bd.add(m); }
+  g.userData.psp = sp; return g;
+}
+function sirenOn(on) { if (!AC) return; try { if (on && !police.siren) { const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'triangle'; o.frequency.value = 700; gn.gain.value = 0; o.connect(gn); gn.connect(AC.destination); o.start(); police.siren = { o, gn }; }
+  else if (!on && police.siren) { police.siren.o.stop(); police.siren = null; } } catch (e) { } }
+function policeReset() { if (police.mesh) dynGroup.remove(police.mesh); police.mesh = null; police.state = 'idle'; police.trail.length = 0; police.over = 0; police.cd = 8; sirenOn(false); player.lock = false; }
+function trailDist(i) { let d = 0; const T = police.trail; for (let k = T.length - 1; k > i; k--) d += Math.hypot(T[k].x - T[k - 1].x, T[k].z - T[k - 1].z); return d; }
+function updatePolice(dt) {
+  const T = police.trail, kmh = Math.abs(player.v) * 3.6;
+  police.trailT -= dt; if (police.trailT <= 0 && !player.crashed) { police.trailT = .2; T.push({ x: player.x, z: player.z }); if (T.length > 900) { T.shift(); police.k = Math.max(0, police.k - 1); } }
+  police.cd -= dt;
+  if (police.state === 'idle') {
+    police.over = kmh > curLimit + 20 && !player.crashed ? police.over + dt : Math.max(0, police.over - dt * 2);
+    if (police.over > 1.5 && police.cd <= 0 && T.length > 40) { // 後ろ (約80m) からサイレンを鳴らして出てくる
+      let i = T.length - 1, d = 0; while (i > 0 && d < 80) { d += Math.hypot(T[i].x - T[i - 1].x, T[i].z - T[i - 1].z); i--; }
+      police.k = i; police.x = T[i].x; police.z = T[i].z; police.v = Math.abs(player.v) + 4; police.state = 'chase'; police.t = 0; police.near = 0;
+      if (!police.mesh) police.mesh = makePoliceMesh(); dynGroup.add(police.mesh); sirenOn(true);
+      showMsg('🚨 パトカーが追いかけてくる！', 3, '#ff5a5a'); say('えっ、パトカー！？ スピード出しすぎたからだよ…止まろう！', 3.5, null, 0); setTimeout(() => speak('前の車、左に寄って止まりなさい', 1.1, .8), 1200);
+    }
+    return;
+  }
+  const m = police.mesh, dx = player.x - police.x, dz = player.z - police.z, dist = Math.hypot(dx, dz);
+  if (police.state === 'chase') {
+    police.t += dt;
+    // プレイヤーより必ず速い (逃げても追いつかれる)
+    const vT = Math.max(Math.abs(player.v) + 9, 16); police.v = lerp(police.v, Math.min(vT, 62), 1 - Math.exp(-dt * 1.5));
+    if (dist > 12) { let mv = police.v * dt; while (mv > 0 && police.k < T.length - 1) { const a = T[police.k + 1], ax = a.x - police.x, az = a.z - police.z, l = Math.hypot(ax, az); if (l <= mv) { police.x = a.x; police.z = a.z; police.k++; mv -= l; } else { police.x += ax / l * mv; police.z += az / l * mv; police.h = headingOf(ax, az); mv = 0; } } }
+    else { const f = fwdOf(player.h), tx = player.x - f.x * 7, tz = player.z - f.z * 7; police.x = lerp(police.x, tx, 1 - Math.exp(-dt * 2.5)); police.z = lerp(police.z, tz, 1 - Math.exp(-dt * 2.5)); police.h = player.h; }
+    if (dist < 14) police.near += dt; else police.near = Math.max(0, police.near - dt * .5);
+    if (police.near > 2.2 || (dist < 18 && Math.abs(player.v) < 1.5) || police.t > 45) { // 捕まった
+      police.state = 'caught'; police.t = 0; player.lock = true; TALLY.arrests++; addViol('スピード違反（検挙）');
+      showMsg('🚓 スピード違反で捕まりました', 4, '#ff5a5a'); speak('スピード違反です。免許証を見せてください', 1, .8);
+      say(spickR(['あーあ、捕まっちゃった…', 'だから言ったのに…罰金だね', '反則金、高いよ…']), 4, null, 0);
+    }
+  } else if (police.state === 'caught') {
+    police.t += dt; const f = fwdOf(player.h); police.x = lerp(police.x, player.x - f.x * 8, 1 - Math.exp(-dt * 2)); police.z = lerp(police.z, player.z - f.z * 8, 1 - Math.exp(-dt * 2)); police.h = player.h; police.v = 0;
+    if (police.t > 2.5) sirenOn(false);
+    if (police.t > 7) { police.state = 'leave'; police.t = 0; player.lock = false; police.cd = 35; police.over = 0; say('気をつけて行こうね。制限速度は守ってね', 3, null, 1); }
+  } else if (police.state === 'leave') { police.t += dt; police.v = Math.min(14, police.v + dt * 3); const f = fwdOf(police.h); police.x += f.x * police.v * dt * -1; police.z += f.z * police.v * dt * -1;
+    if (police.t > 6) { dynGroup.remove(m); police.state = 'idle'; } }
+  // 表示
+  m.position.set(police.x, H(police.x, police.z), police.z); m.rotation.y = -police.h;
+  const on = police.state !== 'leave' && Math.floor(gameTime * 6) % 2; m.userData.psp[0].visible = !!on; m.userData.psp[1].visible = !on && police.state !== 'leave';
+  if (police.siren) { const ph = (gameTime * .9) % 1; police.siren.o.frequency.value = ph < .5 ? 650 + ph * 2 * 350 : 1000 - (ph - .5) * 2 * 350; police.siren.gn.gain.value = clamp(.12 - dist * .0012, .01, .12); }
 }
 // rule checks
 const stopLines = [];
@@ -2486,8 +2550,8 @@ function checkRules(dt) {
     if (s.type === 'stop' && along > -10 && along < 0 && Math.abs(player.v) < .4) s.stopped = true;
     if (s.prev !== null && s.prev < 0 && along >= 0 && movingDir && player.v > 0) {
       if (s.type === 'stop' && s.stopped) { player.creepLine = s; player.creepUntil = gameTime + 10; }
-      if (s.type === 'stop' && !s.stopped) { viol++; showMsg('一時停止違反！', 2.5, '#ff5a3c'); say('今の「止まれ」、止まらなかったでしょ！', 3, null, 0); }
-      if (s.type === 'light') { const S = lightState(s.L, s.axis, s.dz, s.dx); if (S === 'R') { viol++; showMsg('信号無視！', 2.5, '#ff5a3c'); say('ちょっと！ 信号、赤だったよ！', 3, null, 0); } }
+      if (s.type === 'stop' && !s.stopped) { addViol('一時停止違反'); showMsg('一時停止違反！', 2.5, '#ff5a3c'); say('今の「止まれ」、止まらなかったでしょ！', 3, null, 0); }
+      if (s.type === 'light') { const S = lightState(s.L, s.axis, s.dz, s.dx); if (S === 'R') { addViol('信号無視'); showMsg('信号無視！', 2.5, '#ff5a3c'); say('ちょっと！ 信号、赤だったよ！', 3, null, 0); } }
       s.stopped = false;
     }
     if (along < -12) s.stopped = false;
@@ -2495,7 +2559,7 @@ function checkRules(dt) {
     s.prev = along;
   }
   const r = roadAt(player.x, player.z); curLimit = r ? r.limit : curLimit;
-  if (Math.abs(player.v) * 3.6 > curLimit + 15) { overspeedT += dt; if (overspeedT > 4) { overspeedT = -6; viol += .5; showMsg('スピード出しすぎ！', 2, '#ff9a3c'); say(spickR(['ねえ、スピード出しすぎだよ！', 'こわいってば、ゆっくり！']), 3, null, 3); } } else overspeedT = Math.max(0, overspeedT - dt);
+  if (Math.abs(player.v) * 3.6 > curLimit + 15) { overspeedT += dt; if (overspeedT > 4) { overspeedT = -6; addViol('スピードの出しすぎ'); showMsg('スピード出しすぎ！', 2, '#ff9a3c'); say(spickR(['ねえ、スピード出しすぎだよ！', 'こわいってば、ゆっくり！']), 3, null, 3); } } else overspeedT = Math.max(0, overspeedT - dt);
 }
 let curLimit = 30;
 
@@ -2602,7 +2666,7 @@ function startGame() {
     
     const ck = selCourse === 'random' ? spickR(Object.keys(COURSES).filter(k => k !== lastCourse)) : selCourse; lastCourse = ck; course = COURSES[ck]; ROUTE = course.route;
     let wk = course.wx ? spickR(course.wx) : selWx === 'random' ? spickR(Object.keys(WX).filter(k => k !== lastWx)) : selWx; lastWx = wk; applyWeather(wk);
-    clearDynamic(); resetPlayer(); [player.x, player.z, player.h] = course.start; placeGoal(); misses = 0; safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
+    clearDynamic(); resetPlayer(); [player.x, player.z, player.h] = course.start; placeGoal(); misses = 0; Object.assign(TALLY, { people: 0, kids: 0, riders: 0, animals: 0, arrests: 0, vlog: {} }); policeReset(); safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0; mergeSt = { wave: false, done: false, stopT: 0 };
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
     viewMode = 1; toggleView();
@@ -2621,12 +2685,15 @@ function startGame() {
 }
 function endGame(win, reason) {
   if (state !== 'play') return; state = win ? 'clear' : 'over';
-  horn(false);
+  horn(false); sirenOn(false);
   const t = Math.floor(gameTime - startT);
-  $('oTitle').textContent = win ? '🎉 到着！' : '💥 ゲームオーバー';
+  $('oTitle').textContent = win ? (TALLY.people + TALLY.kids + TALLY.riders ? '到着…（結果）' : '🎉 到着！') : '💥 ゲームオーバー';
   $('oTitle').style.color = win ? '#7dffb0' : '#ff6a5a';
-  const vtxt = viol ? `違反：${Math.round(viol * 2) / 2} 回` : '違反：なし（すばらしい！）';
-  $('oText').innerHTML = win ? `${course.dest.name}に無事到着しました。<br>タイム：${Math.floor(t / 60)}分${t % 60}秒　${vtxt}<br>${viol ? '次は違反ゼロをめざそう' : '助手席のミナ「運転じょうずだね！」'}` : `${reason}<br><small>天気：${WXc.name}　走行時間：${Math.floor(t / 60)}分${t % 60}秒</small>`;
+  const killed = TALLY.people + TALLY.kids + TALLY.riders, vl = Object.entries(TALLY.vlog).sort((a, b) => b[1] - a[1]);
+  const row = (k, v, red) => `<tr><td style="text-align:left;padding:2px 14px 2px 0">${k}</td><td style="text-align:right;font-weight:800;color:${red && v ? '#ff7a6a' : '#fff'}">${v}</td></tr>`;
+  const tbl = `<table style="margin:10px auto;font-size:15px;border-collapse:collapse">${row('🧍 ひいてしまった人', killed + ' 人', true)}${killed ? row('　（うち子ども ' + TALLY.kids + '・自転車/バイク ' + TALLY.riders + '）', '') : ''}${row('🐾 ひいてしまった動物', TALLY.animals + ' 匹', true)}${row('🚓 警察に捕まった', TALLY.arrests + ' 回', true)}${row('⚠️ 違反の合計', Math.round(viol) + ' 回', true)}${vl.map(([k, v]) => row('　・' + k, Math.round(v) + ' 回')).join('')}</table>`;
+  const comment = killed ? '助手席のミナ「……もう二度と運転させないからね」' : TALLY.arrests ? '助手席のミナ「スピードの出しすぎ、ほんとに気をつけて」' : viol ? '次は違反ゼロをめざそう' : '助手席のミナ「運転じょうずだね！ 完璧！」';
+  $('oText').innerHTML = win ? `${course.dest.name}に到着しました。<br>タイム：${Math.floor(t / 60)}分${t % 60}秒${tbl}${comment}` : `${reason}<br><small>天気：${WXc.name}　走行時間：${Math.floor(t / 60)}分${t % 60}秒</small>`;
   $('over').style.display = 'flex'; $('touch').style.display = 'none'; $('lookBtns').style.display = 'none'; bubble.style.display = 'none'; $('snack').style.display = 'none';
   if (win) speak('目的地に到着しました。おつかれさまでした');
 }
@@ -2691,7 +2758,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
+window.__game = { endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

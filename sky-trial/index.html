@@ -1616,6 +1616,33 @@ function reset(){
  parts.forEach(q=>S.remove(q.m));parts=[];[...pickups,...falling.map(f=>({m:f.piv}))].forEach(o=>S.remove(o.m));bullets=[];eb=[];enemies=[];missiles=[];pickups=[];falling=[];ammo=6;lives=5;deadT=0;bossN=0;superAmmo=1;shuttles.forEach(s=>S.remove(s.m));shuttles=[];reticle.visible=false;beam.visible=false;seaMode=false;seaUntil=-1;seq=[{st:0,at:0,off:0}];usedSt=new Set();spaceT=aurT=laserT=0;trans=null;hwDone=0;parkDone=0;balloonDone=false;if(balloon)S.remove(balloon);balloon=null;stormT=nightT=0;nukeAmmo=1;nukeGot=false;if(nuke){if(nuke.m)S.remove(nuke.m);if(nuke.ring)S.remove(nuke.ring);if(nuke.mush)S.remove(nuke.mush.g)}nuke=null;partCap=380;bigs.forEach(b=>S.remove(b.m));bigs=[];sea.reset();allies.forEach(a=>S.remove(a.m));allies=[];allyCd=20;earthT=bhT=0;
  P.position.set(0,12,0);tx=0;ty=12;gapX=0;bomberCd=25;nextBoss=3000;score=0;hp=100;speed=70;curZone=-1;inv=2;for(let k=0;k<5;k++)addSeg()}
 function showZone(t){const z=$('zone');z.textContent=t;z.style.opacity=1;clearTimeout(showZone.t);showZone.t=setTimeout(()=>z.style.opacity=0,2200)}
+// Sample the flight path, including thin obstacles crossed between frames.
+let contactFrame=0;
+function terrainContact(p,ox,oy,oz){
+ const frame=++contactFrame,dx=p.x-ox,dy=p.y-oy,dz=p.z-oz;
+ const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy,dz)/2));
+ for(const s of segs){
+  if(p.z>s.z0+60||oz<s.z1-60)continue;
+  for(const o of s.obs){
+   if(o.z>oz+60||o.z<p.z-60)continue;
+   for(let i=1;i<=steps;i++){
+    const t=i/steps,y=oy+dy*t;
+    if(!hit(o,ox+dx*t,y,oz+dz*t,1.2))continue;
+    const entering=o.contactFrame!==frame-1;
+    o.contactFrame=frame;
+    if(o.bld&&!o.broken)breakBuilding(s,o,y);
+    else if(o.sm&&!o.broken)smash(s,o);
+    else if(Math.random()<.15)boom(p.clone().add(V(rnd(-2,2),rnd(-1,1),-3)),.8,0xb0a89a,3,.6);
+    if(entering&&inv<=0){
+     dmg(25);
+     if(!run||deadT>0)return;
+     showZone('衝突　HP −25')
+    }
+    break
+   }
+  }
+ }
+}
 function dmg(n){if(inv>0||deadT>0)return;SFX.hit();hp-=n;inv=.5;boom(P.position,1.5,0xffffff);combat.hurt=1;shake=Math.max(shake,.7);if(hp<=0)die()}
 // 撃墜されても残機があればその場から再開
 function die(){lives--;boom(P.position,6);if(lives<=0){over();return}deadT=1.3;P.visible=false;showZone(`💥 撃墜！ 残り ${lives} 機`)}
@@ -1725,10 +1752,10 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value
   const a=demoT*.22+.6;C.position.set(p.x+Math.sin(a)*26,p.y+4+Math.sin(demoT*.3)*3,p.z+Math.cos(a)*26);C.lookAt(p.x,p.y,p.z);}
  if(run){speed=Math.min(140,speed+dt*.8);
   if(deadT>0){deadT-=dt;if(deadT<=0)respawn()}
-  const alive=deadT<=0;
+  let alive=deadT<=0;
   const ax=alive&&(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),ay=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0);
   if(ax||ay){tx=clamp(tx+ax*75*dt,-LIM_X,LIM_X);ty=clamp(ty+ay*35*dt,BOT,TOP)}
-  const ox=p.x,oy=p.y;
+  const ox=p.x,oy=p.y,oz=p.z;
   p.x+=(tx-p.x)*Math.min(1,dt*5);p.y+=(ty-p.y)*Math.min(1,dt*6);p.z-=speed*dt;
   if(curZone===9&&alive){// ブラックホールの重力で中心へ引き寄せられる
    const bx=bh.position.x;tx+=clamp(bx-p.x,-1,1)*22*dt*bhT;ty+=(TOP-ty)*.15*dt*bhT;tx=clamp(tx,-LIM_X,LIM_X);ty=clamp(ty,BOT,TOP);
@@ -1741,10 +1768,11 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;WU.time.value
   const cs=segs.find(s=>p.z<=s.z0&&p.z>s.z1);
   if(cs&&cs.zone!==curZone){if(cs.zone>=7&&cs.zone<=9&&!(curZone>=7&&curZone<=9))setTimeout(()=>banner('LASER BEAM 解禁'),2500);curZone=cs.zone;if(!boss)showZone(ZONES[curZone][1])}
   // 地形との衝突
-  // 山やビルに当たってもダメージなし。ビルは突っ込むと折れる、地面すれすれでは持ち上がる
   if(alive&&!trans&&p.y<BOT&&curZone!==7&&curZone!==9&&curZone!==10){p.y=BOT;ty=Math.max(ty,BOT)}
-  if(alive)for(const s of segs)if(p.z<s.z0+40&&p.z>s.z1-40)for(const o of s.obs)if(Math.abs(o.z-p.z)<60&&hit(o,p.x,p.y,p.z,1.2)){
-   if(o.bld&&!o.broken)breakBuilding(s,o,p.y);else if(o.sm&&!o.broken)smash(s,o);else if(Math.random()<dt*20)boom(p.clone().add(V(rnd(-2,2),rnd(-1,1),-3)),.8,0xb0a89a,3,.6);break}
+  if(alive&&!trans&&introT<=0){
+   terrainContact(p,ox,oy,oz);
+   alive=run&&deadT<=0
+  }
   // 宇宙ではレーザービーム。押している間、前方の敵・ボス・小惑星を焼き切る
   // レーザーは1.5秒照射→0.5秒途切れる（途切れている間は機銃）
   SFX.engine(run&&alive?1:0,curZone===13);SFX.music(boss&&!boss.dying?'boss':curZone>=7&&curZone<=9?'space':curZone===13?'sea':curZone===15?'night':'main');const inSpace=curZone>=7&&curZone<=9,firing=alive&&(keys.Space||auto&&touch);laserT=firing&&inSpace?laserT+dt:0;const laserOn=firing&&inSpace&&laserT%2<1.5;

@@ -1,4 +1,37 @@
 // Shared WebGL 2 programs. Procedural material snippets in the game run before lighting.
+Flight.burstGLSL=`
+uniform vec4 bursts[3];
+uniform sampler2D lightNoise;
+uniform vec2 climate;
+vec3 skyTransmission(vec3 p){
+ vec2 q=p.xz+p.y*vec2(.47,-1.2);
+ if(climate.x>0.){
+  vec2 low=texture(lightNoise,q*.000048+climate.y*vec2(.00047,.00012)).rg;
+  float detail=texture(lightNoise,q*.00016+climate.y*.00082).r;
+  float shade=smoothstep(.33,.74,low.r*.57+low.g*.21+detail*.22);
+  return 1.-climate.x*shade*vec3(.31,.24,.15);
+ }
+ if(climate.x<0.){
+  float a=texture(lightNoise,q*.0024+climate.y*.001).r;
+  float b=texture(lightNoise,q*.0031-climate.y*.0014).g;
+  return vec3(.72,.89,.96)+vec3(.28,.67,.75)*(1.-smoothstep(.0,.145,abs(a+b-1.)));
+ }
+ return vec3(1.);
+}
+vec3 bounceFlash(vec3 p,vec3 n){
+ vec3 light=vec3(0.);
+ for(int i=0;i<3;i++){
+  float radius=bursts[i].w;
+  if(radius==0.)continue;
+  vec3 toLight=bursts[i].xyz-p;
+  float r2=dot(toLight,toLight);
+  float falloff=max(0.,1.-r2/(radius*radius));
+  float facing=.21+.79*max(0.,dot(n,toLight)*inversesqrt(r2+.02));
+  vec3 tint=radius<0.?vec3(.12,.76,1.):vec3(1.,.38,.08);
+  light+=tint*falloff*falloff*facing;
+ }
+ return light;
+}`;
 Flight.shading = {
  vertexHeader:`
 precision highp float;
@@ -48,6 +81,7 @@ void main(){
  gl_PointSize=clamp(pointScale/max(1.,-eye.z),1.,20.);
 }`,
  fragment:`
+${Flight.burstGLSL}
 in vec3 surfaceNormal,worldPoint,vertexTint;
 in vec2 texCoord;
 uniform vec3 baseColor,emission,skyLight,groundLight,keyLight,lightDir,haze;
@@ -100,7 +134,8 @@ void main(){
  vec3 fres=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
  vec3 ambient=c*sky*(.76-.38*metal);
  vec3 direct=(c*(1.-metal*.65)+spec)*keyLight*nl*shadow;
- c=ambient+direct+environment*fres*bounce*(1.-.6*rough)+emission;
+ vec3 local=bounceFlash(worldPoint,N)*(.23+c*1.4+fres*.7);
+ c=(ambient+direct+environment*fres*bounce*(1.-.6*rough))*skyTransmission(worldPoint)+emission+local;
  c=pow(max(c,vec3(0.)),vec3(.84));
  #endif
  float dist=length(worldPoint-cameraPosition);
@@ -166,7 +201,8 @@ uniform sampler2D sceneColor;
 uniform sampler2D glowMap;
 uniform vec2 texel;
 uniform float exposure,airflow,clock;
-uniform vec4 jets[2];
+uniform vec4 jets[2],shock;
+uniform vec3 sunScreen;
 float plumeMask(vec2 uv,vec4 axis){
  vec2 ratio=vec2(texel.y/texel.x,1.);
  vec2 v=(axis.zw-axis.xy)*ratio,q=(uv-axis.xy)*ratio;
@@ -177,6 +213,12 @@ float plumeMask(vec2 uv,vec4 axis){
 void main(){
  vec2 p=texCoord,t=texel;
  #ifndef BLOOM
+ if(shock.w>0.){
+  vec2 ratio=vec2(t.y/t.x,1.),offset=(p-shock.xy)*ratio;
+  float radius=length(offset),delta=radius-shock.z;
+  float ring=1.-smoothstep(.0,.012+.067*shock.z,abs(delta));
+  p+=offset/max(.001,radius)/ratio*(.013*ring*shock.w);
+ }
  if(airflow>0.){
   float m=max(plumeMask(p,jets[0]),plumeMask(p,jets[1]));
   p+=vec2(sin(p.y*656.+clock*29.),cos(p.x*387.-clock*18.))*.00165*m;
@@ -198,7 +240,21 @@ void main(){
   float angle=float(i)*1.0472;
   glow+=texture(glowMap,p+vec2(cos(angle),sin(angle))*t*9.).rgb*.1;
  }
- c+=glow*.25;
+ c+=glow*.24;
+ // Sample the quarter-resolution glow toward the projected sun. Dark silhouettes
+ // interrupt the shafts, and the effect stays off in space and at night.
+ if(sunScreen.z>0.){
+  vec2 ray=sunScreen.xy-p;
+  float radius=length(ray*vec2(t.y/t.x,1.));
+  float source=smoothstep(.52,1.,texture(glowMap,sunScreen.xy).g);
+  float fade=(1.-smoothstep(.12,.66,radius))*source;
+  if(fade>.002){
+   float lit=0.;
+   for(int i=1;i<=6;i++)lit+=texture(glowMap,p+ray*float(i)*.128).g;
+   c+=vec3(1.,.74,.41)*fade*(lit*.026+.032);
+  }
+ }
+
  if(airflow>0.){
   vec2 ray=p-vec2(.5,.56);
   float edge=smoothstep(.34,.66,length(ray));

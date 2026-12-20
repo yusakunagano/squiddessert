@@ -768,7 +768,7 @@ function cmirWarn(c) { const el = $('cmirWarn'); if (!el) return; const on = !!c
 const pipMat = new THREE.MeshBasicMaterial({ toneMapped: false, depthTest: false, depthWrite: false });
 const pipGeo = new THREE.CircleGeometry(.5, 48); { const uv = pipGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); }
 const pipMesh = new THREE.Mesh(pipGeo, pipMat), pipRing = new THREE.Mesh(new THREE.RingGeometry(.5, .56, 48), new THREE.MeshBasicMaterial({ color: 0xff7a00, depthTest: false, depthWrite: false }));
-function pipRect() { const W = innerWidth, H = innerHeight, d = Math.min(W * .34, H * .26, 230); return [W * .03, Math.max(H * .17, 160), d]; }
+function pipRect() { const W = innerWidth, H = innerHeight, d = Math.min(W * .5, H * .36, 360); return [W * .03, Math.max(H * .17, 160), d]; }
 function renderCurveMirrors() {
   if (!CMIR.length) return; const f = fwdOf(player.h);
   const cand = CMIR.map(c => { const dx = c.x - player.x, dz = c.z - player.z, d = Math.hypot(dx, dz); return { c, d, ok: d < 55 && (dx * f.x + dz * f.z) > 2 && (-dx * c.nx - dz * c.nz) / d > .3 }; }).filter(o => o.ok).sort((a, b) => a.d - b.d).slice(0, 3);
@@ -1430,9 +1430,9 @@ function spawnBikes() {
   if (!MODELS.Bike) return;
   const defs = [[[[-230, -200], [306, -200]], [5.1], 2], [[[306, -200], [-230, -200]], [5.1], 2], [[[300, -206], [300, -489]], [5.1], 1], [[[300, -489], [300, -206]], [5.1], 1], [[[0, -190], [0, 68]], [2.0], 1], [[[100, -162], [100, -470]], [4.2], 1]];
   // 歩道を走る自転車 (両方向・どの町の道にも)。歩行者がいると減速してよける
-  for (const r of ROADS) { if (r.kind !== 'town') continue; const A = [r.ax, r.az], B = [r.bx, r.bz], o = r.w / 2 + 1.9; const n = Math.max(1, Math.round(r.len / 70));
+  for (const r of ROADS) { if (r.kind !== 'town') continue; const A = [r.ax, r.az], B = [r.bx, r.bz], o = r.w / 2 + 1.9; const n = Math.max(1, Math.round(r.len / 35));
     defs.push([[A, B], [o], n, true], [[B, A], [o], n, true]); }
-  for (const [pts, off, n, sw] of defs) { const P = new Path(offsetPts(pts, off)); for (let i = 0; i < n; i++) { const s = rr(0, P.len); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 30) continue; const m = makeBike(); dynGroup.add(m.g); peds.push({ mesh: m.g, limbs: m.limbs, rig: m.rig, bike: m, path: P, s, x: q.x, z: q.z, h: 0, phase: 0, r: .6, alive: true, kind: 'bike', mode: 'bike', speed: sw ? rr(2.8, 4.5) : rr(3.5, 5), sw: !!sw, lat: 0, y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }); } }
+  for (const [pts, off, n, sw] of defs) { const P = new Path(offsetPts(pts, off)); for (let i = 0; i < n * 2; i++) { const s = rr(0, P.len); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 30) continue; const m = makeBike(); dynGroup.add(m.g); peds.push({ mesh: m.g, limbs: m.limbs, rig: m.rig, bike: m, path: P, s, x: q.x, z: q.z, h: 0, phase: 0, r: .6, alive: true, kind: 'bike', mode: 'bike', speed: sw ? rr(2.8, 4.5) : rr(3.5, 5), sw: !!sw, lat: 0, y: 0, vy: 0, vx: 0, vz: 0, spin: 0 }); } }
 }
 // 大通りの車道を走るロードバイク・バイク。駐車車両をよけて急に出てくる/左からすり抜けてくる
 function spawnRoadRiders() {
@@ -1443,7 +1443,7 @@ function spawnRoadRiders() {
                 [[[215, -350], [410, -350]], [1.7], 'Scooter', 1, [7, 8.5]], [[[410, -350], [215, -350]], [1.7], 'Moto', 1, [9, 11]], [[[220, -355], [220, -40]], [1.7], 'Scooter', 1, [7, 8.5]], [[[300, -660], [300, -511]], [1.9], 'Moto', 2, [10, 12]],
                 [[[100, -162], [100, -470]], [1.7], 'Scooter', 1, [7, 8.5]], [[[100, -470], [100, -162]], [1.7], 'Scooter', 1, [7, 8.5]], [[[220, -40], [220, -350], [410, -350]], [1.7, 1.7], 'Moto', 1, [10, 12]],
                 [[[-320, -500], [1680, -500]], [6.6], 'Moto', 5, [22, 26]], [[[1680, -500], [-320, -500]], [6.6], 'Moto', 5, [22, 26]], [[[-320, -500], [1680, -500]], [3.0], 'Moto', 2, [25, 28]]];
-  for (const [pts, off, kind, n, sp] of defs) { const P = mkPath(pts, off, 10); for (let i = 0; i < n; i++) { const s = rr(0, P.len - 20); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 40) continue; addRider(kind, P, s, rr(sp[0], sp[1])); } }
+  for (const [pts, off, kind, n, sp] of defs) { const P = mkPath(pts, off, 10); for (let i = 0; i < Math.ceil(n * 1.8); i++) { const s = rr(0, P.len - 20); const q = P.at(s); if (Math.hypot(q.x - player.x, q.z - player.z) < 40) continue; addRider(kind, P, s, rr(sp[0], sp[1])); } }
 }
 function addRider(kind, P, s, speed, extra = {}) {
   const m = makeBike(kind); dynGroup.add(m.g); const q = P.at(s);
@@ -1664,7 +1664,7 @@ function runEvents(dt) {
       const sx = player.x - f.x * 28 + L.x * lat, sz = player.z - f.z * 28 + L.z * lat, ex = player.x + f.x * 45 + L.x * lat, ez = player.z + f.z * 45 + L.z * lat;
       const blocked = cars.some(c => c.parked && Math.abs((c.x - player.x) * L.x + (c.z - player.z) * L.z) < 2 && Math.abs((c.x - player.x) * f.x + (c.z - player.z) * f.z) < 45);
       if (!blocked && roadAt(sx, sz) && roadAt(ex, ez)) {
-        bikeCd = rr(25, 45); const m = makeBike(); dynGroup.add(m.g); const P = new Path([[sx, sz], [ex, ez]]);
+        bikeCd = rr(12, 24); const m = makeBike(); dynGroup.add(m.g); const P = new Path([[sx, sz], [ex, ez]]);
         peds.push({ mesh: m.g, limbs: m.limbs, rig: m.rig, bike: m, path: P, s: 0, x: sx, z: sz, h: player.h, phase: 0, r: .55, alive: true, kind: 'bike', mode: 'bike', speed: rr(4, 5.5), passing: true, y: 0, vy: 0, vx: 0, vz: 0, spin: 0 });
         setTimeout(() => { if (state === 'play') say('あ、後ろから自転車が来てるよ。左に気をつけて', 3.5, null, 2); }, 1200);
       }

@@ -2201,8 +2201,8 @@ function updatePlayer(dt) {
   const sPitch = spring(player.sus, 'p', clamp(pa * Math.sign(player.v || 1) * .009, -.05, .025), dt, 45, 7), sRoll = spring(player.sus, 'r', clamp(pyr * player.v * .009, -.045, .045), dt, 45, 7);
   if (playerModel && playerModel.userData.bd) { playerModel.userData.bd.rotation.x = sPitch; playerModel.userData.bd.rotation.z = sRoll; }
   if (viewMode) { const ly = -input.look * 1.4; camera.position.set(Math.sin(ly) * 6.8, 2.5, Math.cos(ly) * 6.8); camera.rotation.set(-.17, ly, 0); }
-  else { const lk = Math.abs(input.look); camera.position.set(.37 + input.look * (input.look < 0 ? .3 : .17) + (shake > 0 ? rr(-1, 1) * shake * .04 : 0), 1.22 + lk * .07 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0), .12 - lk * .62); // 覗き込む: 体を前に乗り出して横を見る
-  camera.rotation.y = -input.look * 1.5 - player.steer * .12; camera.rotation.x = -.1 - lk * .05 + sPitch * .8; camera.rotation.z = sRoll * .7; }
+  else { const lk = Math.abs(input.look); camera.position.set(.37 + input.look * (input.look < 0 ? .5 : .32) + (shake > 0 ? rr(-1, 1) * shake * .04 : 0), 1.22 + lk * .1 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0), .12 - lk * .95); // 覗き込む: 体を前に乗り出して横を見る
+  camera.rotation.y = -input.look * 1.7 - player.steer * .12; camera.rotation.x = -.1 - lk * .05 + sPitch * .8; camera.rotation.z = sRoll * .7; }
   wheelMesh.rotation.z = -player.steer * 7.5;
   if (shake > 0) shake -= dt;
 }

@@ -2430,7 +2430,7 @@ function checkCollisions() {
   if (player.crashed) return;
   const po = { x: player.x, z: player.z, h: player.h, hw: player.hw, hl: player.hl };
   for (const c of cars) {
-    if (c.waiting || Math.abs((c.y || 0) - (player.y || 0)) > 3) continue; if (Math.abs(c.x - player.x) > 12 || Math.abs(c.z - player.z) > 12) continue;
+    if (c.waiting || Math.abs((c.y || 0) - (player.y || 0)) > 3) continue; if (gameTime - startT < 4 && !c.parked) continue; if (Math.abs(c.x - player.x) > 12 || Math.abs(c.z - player.z) > 12) continue;
     const co = { x: c.x, z: c.z, h: c.h, hw: c.hw, hl: c.hl };
     if (obbHit(po, co)) { c.wreck = true; crash(c.parked ? '止まっている車にぶつかってしまった…' : c.reckless ? '「止まれ」を無視した車と衝突…！' : '他の車と衝突してしまった…', 'car'); return; }
     if (nearCd <= 0 && !c.parked && Math.abs(c.v - 0) + Math.abs(player.v) > 6) { const ex = { ...co, hw: c.hw + .6, hl: c.hl + .8 }; if (obbHit(po, ex)) { nearCd = 6; say(spickR(['危なっ！！', 'ひゃっ…！ 今のギリギリだったよ！', 'こわいこわい！']), 2.5, null, 0); } }
@@ -2683,6 +2683,11 @@ function placeGoal() {
   const d = course.dest, park = d.rx > 10; goalG.visible = !park; if (park) return;
   goalG.position.set(d.x, H(d.x, d.z), d.z); goalG.userData.pad.scale.set(d.rx * 2, d.rz * 2, 1); const sx = d.rx + .9; goalG.userData.sg.position.x = goalG.userData.pole.position.x = -sx * Math.sign(course.route.at(-1)[1] - course.route.at(-2)[1] || 1) * 0 + (course.route.at(-1)[0] === course.route.at(-2)[0] ? -sx : 0);
 }
+function clearStartArea() { // スタート直後にぶつからないよう、周りの走行車・バイクをどかす
+  const f = fwdOf(player.h), keep = o => { const dx = o.x - player.x, dz = o.z - player.z, along = dx * f.x + dz * f.z, d = Math.hypot(dx, dz); return !(d < 90 && along > -90 && along < 35); };
+  for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i]; if (c.parked || keep(c)) continue; dynGroup.remove(c.mesh); cars.splice(i, 1); }
+  for (let i = peds.length - 1; i >= 0; i--) { const q = peds[i]; if (q.kind !== 'bike' || !q.road || keep(q)) continue; dynGroup.remove(q.mesh); peds.splice(i, 1); }
+}
 function startGame() {
   $('menu').style.display = 'none'; $('over').style.display = 'none'; $('loading').style.display = 'flex';
   setTimeout(async () => {
@@ -2694,7 +2699,7 @@ function startGame() {
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0; mergeSt = { wave: false, done: false, stopT: 0 };
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
     viewMode = 1; toggleView();
-    spawnTraffic(); spawnPeds(); spawnBusPeds(); spawnMedianYouths(); spawnBikes(); spawnRoadRiders(); setupEvents(); setupRules();
+    spawnTraffic(); spawnPeds(); spawnBusPeds(); spawnMedianYouths(); spawnBikes(); spawnRoadRiders(); clearStartArea(); setupEvents(); setupRules();
     $('loading').style.display = 'none';
     for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'flex'; $('info').style.display = 'block';
     $('touch').style.display = isTouch ? 'block' : 'none'; $('lookBtns').style.display = 'block'; lookState = 0;

@@ -18,6 +18,29 @@ Flight.Renderer=class {
   if(high)this.depth=this.target(shadowSize,shadowSize,true);
   gl.depthFunc(gl.LEQUAL);
   this.weather=this.noiseTile();
+  if(high){
+   this.crag=this.surfaceTile('crag');
+   this.groundMap=this.surfaceTile('ground')
+  }
+ }
+ // A neutral texel keeps the procedural materials visible while photos stream in.
+ surfaceTile(name){
+  const gl=this.gl,tile=gl.createTexture(),image=new Image();
+  gl.bindTexture(gl.TEXTURE_2D,tile);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([128,128,128,255]));
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  image.onload=()=>{
+   const prev=gl.getParameter(gl.TEXTURE_BINDING_2D);
+   const flipped=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+   gl.bindTexture(gl.TEXTURE_2D,tile);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+   gl.generateMipmap(gl.TEXTURE_2D);
+   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flipped);
+   gl.bindTexture(gl.TEXTURE_2D,prev)
+  };
+  image.src='mobile/'+name+'.jpg';
+  return tile
  }
  // Periodic noise with hardware filtering. Uses a separate seed from the game simulation.
  noiseTile(){
@@ -104,6 +127,7 @@ Flight.Renderer=class {
   else if(m.isShaderMaterial){sh.vertexShader=m.vertexShader;sh.fragmentShader=m.fragmentShader;sh.uniforms=m.uniforms}
   else{
    if(this.high)flags+='#define SHADOWS\n';
+   if(this.high&&m.relief)flags+='#define '+m.relief+'\n';
    if(m.isMeshBasicMaterial)flags+='#define UNLIT\n';
    if(m.vertexColors)flags+='#define VERTEX_TINT\n';
    for(const name in m.defines)flags+='#define '+name+'\n';
@@ -152,6 +176,8 @@ Flight.Renderer=class {
   if(u.viewMatrix)gl.uniformMatrix4fv(u.viewMatrix,false,c.view);
   if(u.cameraPosition)gl.uniform3fv(u.cameraPosition,c.position);
   if(u.lightVP)gl.uniformMatrix4fv(u.lightVP,false,this.lightVP);
+  if(u.cragTile)this.sampler(u.cragTile,5,this.crag);
+  if(u.groundTile)this.sampler(u.groundTile,6,this.groundMap);
   if(u.lightNoise)this.sampler(u.lightNoise,3,this.weather);
   if(u.climate)gl.uniform2f(u.climate,this.combat.transmission,this.combat.time);
   if(u['bursts[0]'])gl.uniform4fv(u['bursts[0]'],this.combat.lights);

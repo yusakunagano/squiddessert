@@ -204,7 +204,15 @@ function stepBall(dt, dead){
     }
   }
   if (ball.z <= 0) {
-    ball.z = 0; ball.curve = 0; const S = SURF[surf]; const bz = (ball.spin === 'kick' ? 1.05 * S.kick : ball.spin === 'slice' ? 0.42 : 0.62) * S.bz; ball.vz = -ball.vz * bz; const keep = Math.min(0.95, (ball.spin === 'slice' ? 0.58 * S.slice : ball.spin === 'kick' ? 0.72 : ball.volley ? 0.55 : 0.68) * S.keep); ball.vx *= keep; ball.vy *= keep; ball.spin = null;
+    ball.z = 0; ball.curve = 0;
+    const S = SURF[surf], kick = ball.spin === 'kick', slice = ball.spin === 'slice';
+    if (kick) {
+      // Use one surface response for topspin. Limit the apex while preserving pace.
+      const apex = 1.82 * S.kick;
+      ball.vz = Math.min(-ball.vz * .77 * Math.sqrt(S.kick), Math.sqrt(2 * G * apex));
+    } else ball.vz *= -(slice ? .42 : .62) * S.bz;
+    const keep = Math.min(.95, (slice ? .58 * S.slice : kick ? .79 : ball.volley ? .55 : .68) * S.keep);
+    ball.vx *= keep; ball.vy *= keep; ball.spin = null;
     bounces++; playBounce();
     const opp = 1 - lastHitter.team;
     if (bounces === 1) {

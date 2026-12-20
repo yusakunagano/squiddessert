@@ -77,7 +77,7 @@ function rallyMotion(p){
   const lead=key[0]==='f'?'sl':'sr';
   pose[lead]=Math.max(pose[lead]||0,(volley?.36:.235)*drive);
   const reach=serveEase(1-Math.abs(time)/(time<0?wind*.72:volley?.15:.14));
-  return {pose,drive,point,reach,volley,slice,time,forehand:key==='fs',backVolley,oneHand:key==='bs1',twoHands:key==='bs'};
+  return {pose,drive,point,reach,volley,slice,time,foreVolley:key==="fv",forehand:key==='fs',backVolley,oneHand:key==='bs1',twoHands:key==='bs'};
 }
 
 function airForehand(p){
@@ -363,6 +363,16 @@ function updateRig(R){
     const dx=widePoint.x-p.x,dz=widePoint.z-p.y,d=Math.hypot(dx,dz);
     const load=drive*Math.min(cp.rally.stretch?.46:.29,Math.max(0,d-(cp.rally.twoHands?.39+.62*hsc:.46+.61*hsc)))/Math.max(.01,d);
     stepX=dx*load;stepZ=dz*load;
+  }
+  // Keep the support shoe down as the opposite foot steps into the volley.
+  const blockStep=cp.rally?.foreVolley && !gait && !serviceFeet && ft>=FALL_T && jt0>.85;
+  if(!blockStep) R.volleyBase=null;
+  else {
+    const t=cp.rally.time;
+    if(!R.volleyBase || t<R.volleyBase.time-.05)
+      R.volleyBase={x:p.x,y:p.y,begin:Math.max(-.135,t),feet:R.plants?.map(v=>v.clone())};
+    R.volleyBase.time=t;
+    stepX+=sg*hand*.085*hsc*drive;
   }
   // Right-handed one-hander: step across to the left, then pivot over that shoe.
   const one=cp.rally?.oneHand;
@@ -779,7 +789,20 @@ function updateRig(R){
     // Set the lead shoe before contact. Keep running footfalls in court space.
     R.plants??=[];
     const planted=R.plants[i];
-    if(!gait && !serviceFeet && !plant && jt0>.85 && ft>=FALL_T && lt>.8 &&
+    if(blockStep){
+      const base=R.volleyBase,t=base.time;
+      const enter=serveEase((t-base.begin)/.15),exit=serveEase((t-(i===0?.14:.30))/(i===0?.27:.16));
+      const lock=(1-exit)*(1-serveEase((Math.hypot(p.x-base.x,p.y-base.y)/hsc-.12)/.25));
+      const start=base.feet?.[i]||foot;
+      const target=new V3(base.x+sg*hand*.035*hsc,.05*hsc,base.y+fz*.38*hsc);
+      const step=i===0?start.clone().lerp(target,enter):start.clone();
+      if(i===0)step.y+=.066*hsc*Math.sin(Math.PI*enter);
+      foot.lerp(step,lock);
+      foot.y+=(i===0?.045:.021)*hsc*Math.sin(Math.PI*exit);
+      const angle=(sg===1?0:Math.PI)-hand*(i===0?.27:.48);
+      toe+=lock*(i===0?enter:0)*Math.atan2(Math.sin(angle-toe),Math.cos(angle-toe));
+    }
+    if(!blockStep && !gait && !serviceFeet && !plant && jt0>.85 && ft>=FALL_T && lt>.8 &&
        cp.rally && !cp.rally.stretch && planted && planted.distanceTo(foot)<1.15*hsc){
       const lead=i===(p.prepType?.startsWith('b')?1:0);
       const hold=lead && Math.abs(cp.rally.time)<.06;
@@ -924,11 +947,11 @@ const POSES = {
     mid:{tw:.46,yw:.08,h:[.3,.41,1.24],l:'grip',cr:.05,sr:.35,sl:.03,kl:.08,bsAxis:[.54,.81,.24]},
     fol:{tw:.95,yw:.23,h:[.32,.16,1.45],l:'grip',cr:.02,sr:.32,sl:.15,kl:.14,eu:.36,bsAxis:[-.47,.32,-.82]}
   },
-  fv: { back1: { tw: 0.75, h: [0.62, -0.1, 1.25], l: [-0.1, 0.45, 1.1], bend: 0.3, cr: 0.06, sl: -0.1, sr: 0.31, kl: 0, kr: 0, eu: 0.26 }, // 教えてもらったテイクバック
-        back2: { tw: 0.7, h: [0.65, -0.18, 1.25], l: [-0.1, 0.45, 1.1], cr: 0.12, sl: 0.15 },
-        hit:   { tw: 0.1, h: [0.5, 0.5, 1.15], l: [-0.3, 0.3, 1.0], cr: 0.14, sl: 0.4 }, // 打つときに左足を出す
-        mid:   { tw: 0.05, h: [0.45, 0.58, 1.1], l: [-0.33, 0.25, 0.98], cr: 0.12, sl: 0.42 },
-        fol:   { tw: 0.0, h: [0.42, 0.6, 1.05], l: [-0.35, 0.2, 0.95], cr: 0.1, sl: 0.42 } },
+  fv: { back1: { tw:.36,h:[.38,.36,1.16],l:[-.11,.45,1.12],bend:.39,cr:.14,eu:.22 },
+        back2: { tw:.49,h:[.50,.31,1.24],l:[-.18,.43,1.15],bend:.34,cr:.16,eu:.24 },
+        hit:   { tw:.27,h:[.51,.55,1.15],l:[-.32,.31,1.1],bend:.32,cr:.15,eu:.17 },
+        mid:   { tw:.21,h:[.48,.63,1.12],l:[-.36,.24,1.06],bend:.32,cr:.16 },
+        fol:   { tw:.17,h:[.44,.65,1.07],l:[-.34,.23,1.02],bend:.34,cr:.15 } },
   // バックボレー：体を斜め（横向き寄り）にして、ラケットを左肩の前に立て左手を添える → 右足を踏み込み、左手は後ろへ開いてバランスをとる。打ち終わりも体は正面を向かない
   bv: {
     back1:{tw:-.55,h:[-.21,.39,1.08],l:[-.29,.39,1.26],cr:.18,bend:.24,setBV:1},

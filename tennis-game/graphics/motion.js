@@ -507,7 +507,7 @@ function updateRig(R){
   }
   const setProgress=fv?serveEase((fv.time+.23)/.18):0;
   const normal=(fv||hold) && new V3(R.volleyLine||0,.06+.22*(fv?.depth||0)*setProgress,fz).normalize();
-  const angle=.12+setProgress*(.61+1.12*(fv?.depth||0));
+  const angle=.12+setProgress*(.41+1.32*(fv?.depth||0));
   const blockAxis=(fv||hold) && new V3(rx*(p.lefty?-1:1)*Math.sin(angle),Math.cos(angle),0).projectOnPlane(normal).normalize();
   const carry=fv?Math.min(.15,fv.time*1.34):0;
 
@@ -537,6 +537,10 @@ function updateRig(R){
       }else if(volley)axis.y+=.32;
       axis.normalize();
       const grip=point.clone().addScaledVector(axis,-.48);
+      if(fv){
+        const span=Math.hypot(.48,.067*R.kW,.012*R.kW);
+        grip.sub(point).addScaledVector(normal,-.064*R.kW).setLength(span).add(point);
+      }
       grip.z+=fv?fz*carry:fz*time*(volley?1.15:cp.rally.twoHands&&time>0?1.2:3.1);
       grip.y+=time*(fv?-.13+.41*fv.depth:slice?-1.7:volley?-.35:2.45);
       if(i===1)grip.copy(handsW[0]).addScaledVector(point.clone().sub(handsW[0]).normalize(),.09);
@@ -573,6 +577,13 @@ function updateRig(R){
     const eu = i === 0 ? (pose.eu || 0) : 0;
     const pole = new V3().subVectors(W(sa * (2.2 - 0.6 * eu), -0.35 + 0.1 * eu, 0.2 + 2.6 * eu), W(0, 0, 1.25));
     if(i===1&&R.runBlend>.001) pole.lerp(W(-.39,-.87,.74).sub(S0),R.runBlend);
+    if(i===0 && hold){
+      const lateral=new V3().crossVectors(blockAxis,normal).multiplyScalar(p.lefty?-1:1);
+      const along=normal.clone().multiplyScalar(.88).addScaledVector(lateral,-.47);
+      // Pick the elbow bend plane that lets the forearm continue into the palm.
+      const inside=along.projectOnPlane(dir).negate().normalize();
+      pole.lerp(inside,hold);
+    }
     pole.addScaledVector(dir, -pole.dot(dir)); if (pole.lengthSq() < 1e-6) pole.set(0, -1, 0); pole.normalize();
     // Carry the elbow bend plane through near-straight arm configurations.
     R.bendPlane??=[];
@@ -727,7 +738,14 @@ function updateRig(R){
     if(hold){
       const face=Mx(normal.clone()).projectOnPlane(yAx).normalize();
       const turn=hold*Math.atan2(face.dot(xAx),face.dot(zAx));
-      for(const v of [xAx,zAx,gy,gz])v.applyAxisAngle(yAx,turn);
+      for(const v of [xAx,zAx])v.applyAxisAngle(yAx,turn);
+      // Local -Z of the mirrored hand is the thumb pad (+gz here).
+      // Keep the wrist extended along the forearm, with the thumb on the incoming side.
+      const across=THREE.MathUtils.clamp(-fdR.clone().projectOnPlane(yAx).normalize().dot(xAx),.38,.92);
+      const palm=zAx.clone().multiplyScalar(Math.sqrt(1-across*across)).addScaledVector(xAx,-across);
+      const roll=Math.atan2(palm.dot(gz),palm.dot(gy));
+      gy.applyAxisAngle(yAx,roll*hold);
+      gz.crossVectors(yAx,gy).normalize();
     }
     const alignTime=cp.rally&&!cp.rally.slice?cp.rally.time:null;
     if(fv || (alignTime!==null && Math.abs(alignTime)<.065)){
@@ -1001,8 +1019,8 @@ const POSES = {
     fol:{tw:.95,yw:.23,h:[.32,.16,1.45],l:'grip',cr:.02,sr:.32,sl:.15,kl:.14,eu:.36,bsAxis:[-.47,.32,-.82]}
   },
   fv: { back1: { tw:.36,h:[.38,.36,1.16],l:[-.11,.45,1.12],bend:.39,cr:.14,eu:.22 },
-        back2: { tw:.68,h:[.46,.34,1.12],l:[-.18,.43,1.15],bend:.34,cr:.16,eu:.24 },
-        hit:   { tw:.42,h:[.51,.55,1.15],l:[-.32,.31,1.1],bend:.32,cr:.15,eu:.17 },
+        back2: { tw:.86,h:[.48,.34,1.12],l:[-.18,.43,1.15],bend:.34,cr:.16,eu:.24 },
+        hit:   { tw:.59,h:[.51,.55,1.15],l:[-.32,.31,1.1],bend:.32,cr:.15,eu:.17 },
         mid:   { tw:.21,h:[.48,.63,1.12],l:[-.36,.24,1.06],bend:.32,cr:.16 },
         fol:   { tw:.17,h:[.44,.65,1.07],l:[-.34,.23,1.02],bend:.34,cr:.15 } },
   // バックボレー：体を斜め（横向き寄り）にして、ラケットを左肩の前に立て左手を添える → 右足を踏み込み、左手は後ろへ開いてバランスをとる。打ち終わりも体は正面を向かない

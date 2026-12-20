@@ -390,6 +390,55 @@ const FACADE_MATS = [...Object.values(FAC), ...Object.values(FAC2), ...SHOPF];
 
 // ================= static batching =================
 const batches = new Map();
+// ================= 地形の高さ (坂道・起伏 / 高架の高速道路) =================
+// HILLS: 丘(+)とくぼ地(-)。交差点や大通り・高速の平面部分は高さ0になるよう半径を決めてある
+const HILLS = [{ x: 0, z: -90, R: 105, A: 6 }, { x: 300, z: -350, R: 125, A: 7.5 }, { x: 100, z: -385, R: 95, A: -2.6 }];
+const VIA = { x0: 600, x1: 790, x2: 1210, x3: 1400, h: 9, z: -500, hw: 11.9 }; // 高架区間 (x0→x1 上りスロープ, x2→x3 下り)
+let HL = 'auto'; // 'ground' のときは高架を無視して地面の高さだけ (橋脚・高架下の道路用)
+const sstep = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+function hGround(x, z) { let h = 0; for (const k of HILLS) { const dx = x - k.x, dz = z - k.z, d2 = (dx * dx + dz * dz) / (k.R * k.R); if (d2 < 1) { const t = 1 - d2; h += k.A * t * t; } } return h; }
+function hHw(x) { if (x <= VIA.x0 || x >= VIA.x3) return 0; if (x < VIA.x1) return VIA.h * sstep((x - VIA.x0) / (VIA.x1 - VIA.x0)); if (x > VIA.x2) return VIA.h * sstep((VIA.x3 - x) / (VIA.x3 - VIA.x2)); return VIA.h; }
+const onVia = (x, z) => Math.abs(z - VIA.z) < VIA.hw && x > VIA.x0 && x < VIA.x3;
+function H(x, z, layer = HL) { return layer !== 'ground' && onVia(x, z) ? hHw(x) : hGround(x, z); }
+function hZoneHit(x0, x1, z0, z1) {
+  for (const k of HILLS) if (x1 > k.x - k.R && x0 < k.x + k.R && z1 > k.z - k.R && z0 < k.z + k.R) return true;
+  return HL !== 'ground' && x1 > VIA.x0 && x0 < VIA.x3 && z1 > VIA.z - VIA.hw && z0 < VIA.z + VIA.hw;
+}
+// 高さのある場所にかかる三角形を細かく分割 (長い道路の帯も坂に沿って曲がるように)
+function hSubdiv(g, L) {
+  const P = g.attributes.position.array, N = g.attributes.normal ? g.attributes.normal.array : null, U = g.attributes.uv ? g.attributes.uv.array : null;
+  const oP = [], oN = [], oU = []; const L2 = L * L;
+  const emit = (a, b, c) => { for (const v of [a, b, c]) { oP.push(v.p[0], v.p[1], v.p[2]); if (N) oN.push(v.n[0], v.n[1], v.n[2]); if (U) oU.push(v.u[0], v.u[1]); } };
+  const mid = (a, b) => ({ p: [(a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2, (a.p[2] + b.p[2]) / 2], n: N ? [(a.n[0] + b.n[0]) / 2, (a.n[1] + b.n[1]) / 2, (a.n[2] + b.n[2]) / 2] : null, u: U ? [(a.u[0] + b.u[0]) / 2, (a.u[1] + b.u[1]) / 2] : null });
+  const d2 = (a, b) => (a.p[0] - b.p[0]) ** 2 + (a.p[2] - b.p[2]) ** 2;
+  const rec = (a, b, c, depth) => {
+    const x0 = Math.min(a.p[0], b.p[0], c.p[0]), x1 = Math.max(a.p[0], b.p[0], c.p[0]), z0 = Math.min(a.p[2], b.p[2], c.p[2]), z1 = Math.max(a.p[2], b.p[2], c.p[2]);
+    const ab = d2(a, b), bc = d2(b, c), ca = d2(c, a), m = Math.max(ab, bc, ca);
+    if (depth > 26 || m < L2 || !hZoneHit(x0, x1, z0, z1)) { emit(a, b, c); return; }
+    if (m === ab) { const q = mid(a, b); rec(a, q, c, depth + 1); rec(q, b, c, depth + 1); }
+    else if (m === bc) { const q = mid(b, c); rec(a, b, q, depth + 1); rec(a, q, c, depth + 1); }
+    else { const q = mid(c, a); rec(a, b, q, depth + 1); rec(q, b, c, depth + 1); }
+  };
+  const V = i => ({ p: [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], n: N ? [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]] : null, u: U ? [U[i * 2], U[i * 2 + 1]] : null });
+  for (let i = 0; i < P.length / 3; i += 3) rec(V(i), V(i + 1), V(i + 2), 0);
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(oP, 3)); if (N) o.setAttribute('normal', new THREE.Float32BufferAttribute(oN, 3)); if (U) o.setAttribute('uv', new THREE.Float32BufferAttribute(oU, 2));
+  return o;
+}
+// 静的ジオメトリを地形に合わせる: 平たいもの/長いもの → 頂点ごとに沿わせる、建物や小物 → 中心の高さだけ持ち上げる
+function hApply(g) {
+  g.computeBoundingBox(); const b = g.boundingBox; if (!hZoneHit(b.min.x, b.max.x, b.min.z, b.max.z)) return g;
+  const ey = b.max.y - b.min.y, eh = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+  if (ey < .6 || eh > 6) { g = hSubdiv(g, ey < .6 ? 5 : 4); const P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + H(P.getX(i), P.getZ(i))); }
+  else g.translate(0, H((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2), 0);
+  return g;
+}
+// 歩道の上か (縁石で一段高い .15m)
+const pedY = p => H(p.x, p.z) + (onSidewalk(p.x, p.z) ? .15 : 0);
+function onSidewalk(x, z) {
+  for (const r of ROADS) { if (r.kind !== 'town') continue; const dx = x - r.ax, dz = z - r.az; const s0 = dx * r.d.x + dz * r.d.z; if (s0 < 0 || s0 > r.len) continue; const o = dx * r.L.x + dz * r.L.z, ao = Math.abs(o);
+    if (ao < r.w / 2 + .05 || ao > r.w / 2 + r.sw) continue; const iv = o > 0 ? (r._ivL ||= freeIv(r, r.gapsL)) : (r._ivR ||= freeIv(r, r.gapsR)); if (iv.some(([a, b]) => s0 > a && s0 < b)) return true; }
+  return false;
+}
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _eu = new THREE.Euler(), _one = new THREE.Vector3(1, 1, 1), _v = new THREE.Vector3();
 function addS(geo, mat, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, shadow = true) {
   let g = geo.index ? geo.toNonIndexed() : geo.clone();
@@ -397,6 +446,7 @@ function addS(geo, mat, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, shadow = tr
   for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   _eu.set(rx, ry, rz); _q.setFromEuler(_eu); _v.set(x, y, z); _m4.compose(_v, _q, _one); g.applyMatrix4(_m4);
+  g = hApply(g);
   const key = mat.uuid + (shadow ? 's' : 'n');
   if (!batches.has(key)) batches.set(key, { mat, shadow, list: [] });
   batches.get(key).list.push(g);
@@ -408,7 +458,7 @@ function flushStatic() {
       if (!mg) continue;
       mg.computeBoundingSphere();
       const mesh = new THREE.Mesh(mg, b.mat); mesh.castShadow = b.shadow && !b.mat.transparent; mesh.receiveShadow = !b.mat.transparent;
-      mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.userData.static = true;
       scene.add(mesh);
     }
   }
@@ -716,9 +766,9 @@ function renderCurveMirrors() {
   for (const c of CMIR) if (c.live && !cand.some(o => o.c === c)) { c.live = false; c.mat.map = null; c.mat.color.set(0x9aa0a6); c.mat.needsUpdate = true; }
   if (!cand.length) return; const o = cand[cmirFrame++ % cand.length], c = o.c;
   if (!c.live) { c.live = true; c.mat.map = c.rt.texture; c.mat.color.set(0xe6e9ec); c.mat.needsUpdate = true; }
-  const ex = player.x, ez = player.z; let dx = c.x - ex, dy = CMH - 1.2, dz = c.z - ez; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+  const ex = player.x, ez = player.z; let dx = c.x - ex, dy = c.m.position.y - 1.2 - (player.y || 0), dz = c.z - ez; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
   const dn = dx * c.nx + dz * c.nz; const rx = dx - 2 * dn * c.nx, rz = dz - 2 * dn * c.nz; // reflect the eye ray off the mirror
-  cmirCam.position.set(c.x, CMH, c.z); cmirCam.lookAt(c.x + rx * 10, CMH - dy * 10 - .6, c.z + rz * 10);
+  const cy = c.m.position.y; cmirCam.position.set(c.x, cy, c.z); cmirCam.lookAt(c.x + rx * 10, cy - dy * 10 - .6, c.z + rz * 10);
   const pv = playerModel ? playerModel.visible : false; if (playerModel) playerModel.visible = true; c.m.visible = false;
   renderer.setRenderTarget(c.rt); renderer.render(scene, cmirCam); renderer.setRenderTarget(null);
   c.m.visible = true; if (playerModel) playerModel.visible = pv;
@@ -1199,10 +1249,11 @@ function buildPaths() {
   PATHS.C1 = mkPath([[-320, -500], [1680, -500]], [6.2]); PATHS.C2 = mkPath([[-320, -500], [1680, -500]], [2.6]);
   PATHS.D1 = mkPath([[1680, -500], [-320, -500]], [6.2]); PATHS.D2 = mkPath([[1680, -500], [-320, -500]], [2.6]);
   PATHS.F = mkPath([[300, -660], [300, -200], [-230, -200]], [1.9, 1.9]); PATHS.G = mkPath([[-230, -200], [300, -200], [300, -660]], [1.9, 1.9]);
+  PATHS.X = new Path(roundPts([[998.2, -770], [998.2, -494], [1001.8, -494], [1001.8, -770]], 1.8)); PATHS.X.ground = true;
   PATHS.N100 = mkPath([[100, -162], [100, -470]], [1.7]); PATHS.S100 = mkPath([[100, -470], [100, -162]], [1.7]);
   PATHS.N220 = mkPath([[220, -40], [220, -350], [410, -350]], [1.7, 1.7]); PATHS.S220 = mkPath([[410, -350], [220, -350], [220, -40]], [1.7, 1.7]);
 }
-const SPAWN = { F: [6, 11, 12.5], G: [3, 11, 12.5], A: [10, 11.5, 13], B: [10, 11.5, 13], C1: [5, 21, 24], C2: [4, 25, 28], D1: [5, 21, 24], D2: [4, 25, 28], N100: [2, 10, 11], S100: [2, 10, 11], N220: [3, 10, 11.5], S220: [3, 10, 11.5] };
+const SPAWN = { X: [3, 8, 10], F: [6, 11, 12.5], G: [3, 11, 12.5], A: [10, 11.5, 13], B: [10, 11.5, 13], C1: [5, 21, 24], C2: [4, 25, 28], D1: [5, 21, 24], D2: [4, 25, 28], N100: [2, 10, 11], S100: [2, 10, 11], N220: [3, 10, 11.5], S220: [3, 10, 11.5] };
 
 // ================= game state =================
 const cars = [], peds = [], effects = [];
@@ -1217,7 +1268,9 @@ function newCar(type, color, path, s, vmax, opts = {}) {
   const c = { mesh, type, color, path, s, v: vmax * .8, vmax, hl: T.len / 2, hw: T.wid / 2, x: 0, z: 0, h: 0, waiting: false, reckless: !!opts.reckless, oneShot: !!opts.oneShot, prevV: 0, kind: 'car', honk: 0 };
   placeCar(c); cars.push(c); return c;
 }
-function placeCar(c) { const q = c.path.at(c.s); const lt = c.lat || 0; c.x = q.x - q.tz * lt; c.z = q.z + q.tx * lt; c.h = headingOf(q.tx, q.tz); c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = -c.h - (c.latV || 0) * .05; }
+function placeCar(c) { const q = c.path.at(c.s); const lt = c.lat || 0; c.x = q.x - q.tz * lt; c.z = q.z + q.tx * lt; c.h = headingOf(q.tx, q.tz);
+  const ly = c.path.ground ? 'ground' : 'auto', hf = H(c.x + q.tx * c.hl * .7, c.z + q.tz * c.hl * .7, ly), hb = H(c.x - q.tx * c.hl * .7, c.z - q.tz * c.hl * .7, ly); c.y = (hf + hb) / 2;
+  c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.order = 'YXZ'; c.mesh.rotation.y = -c.h - (c.latV || 0) * .05; c.mesh.rotation.x = Math.atan2(hf - hb, c.hl * 1.4); }
 function spawnTraffic() {
   for (const k in SPAWN) {
     const [n, v0, v1] = SPAWN[k]; const P = PATHS[k]; const hw = k[0] === 'C' || k[0] === 'D';
@@ -1386,6 +1439,34 @@ function addRider(kind, P, s, speed, extra = {}) {
   peds.push(p); return p;
 }
 
+
+// ================= 高架の高速道路 + 高架下をくぐる道 (立体交差) =================
+const RX = (() => { const r = { ax: 1000, az: -489.5, bx: 1000, bz: -770, w: 7, kind: 'under', sw: 0, idx: 30, horiz: false, gaps: [], gapsL: [], gapsR: [] }; r.len = Math.hypot(r.bx - r.ax, r.bz - r.az); r.d = { x: 0, z: -1 }; r.L = { x: r.d.z, z: -r.d.x }; return r; })();
+function buildViaduct() {
+  // 床版 (道路の下のコンクリートの厚み) と 高欄 (コンクリートの壁)
+  for (let x = VIA.x0 + 10; x < VIA.x3 - 10; x += 40) { const x2 = Math.min(x + 40, VIA.x3 - 10);
+    box((x + x2) / 2, -.8, VIA.z, x2 - x, 1.5, 24.4, M.concrete, true);
+    for (const sd of [1, -1]) { box((x + x2) / 2, .45, VIA.z + sd * 12.0, x2 - x, 1.0, .35, M.concrete, true); box((x + x2) / 2, -1.45, VIA.z + sd * 12.15, x2 - x, .25, .6, M.darkConc, false); } }
+  // 橋脚 (地面から床版の下まで)。高架下の道路の上には立てない
+  HL = 'ground';
+  for (let x = VIA.x0 + 40; x < VIA.x3 - 30; x += 34) { const h = hHw(x) - 1.55; if (h < 1.2 || Math.abs(x - RX.ax) < 12) continue;
+    box(x, h / 2, VIA.z, 2.2, h, 2.6, M.concrete, true); box(x, h - .6, VIA.z, 2.6, 1.2, 22, M.concrete, true); box(x, h / 2, VIA.z + 9.5, 1.6, h, 1.6, M.concrete, true); box(x, h / 2, VIA.z - 9.5, 1.6, h, 1.6, M.concrete, true); }
+  // 高架の手前と奥にある、道路をまたぐ部分の橋脚
+  for (const x of [RX.ax - 12, RX.ax + 12]) { const h = hHw(x) - 1.55; for (const dz of [-9.5, 0, 9.5]) box(x, h / 2, VIA.z + dz, 1.8, h, 1.8, M.concrete, true); box(x, h - .6, VIA.z, 2.4, 1.2, 22, M.concrete, true); }
+  // 高架下の道路 (海沿いの小さな広場まで)
+  rectOn(RX, 0, RX.len, -RX.w / 2, RX.w / 2, .03, M.road, 9); rectOn(RX, 0, RX.len, -.08, .08, .07, M.yellow);
+  rectOn(RX, 0, RX.len, RX.w / 2 - .4, RX.w / 2 - .25, .07, M.white); rectOn(RX, 0, RX.len, -RX.w / 2 + .25, -RX.w / 2 + .4, .07, M.white);
+  flat(RX.ax, RX.az + 6, 14, 10, .025, M.road, 9);
+  HL = 'auto';
+  // 高架の案内板
+  addSign(VIA.x0 + 30, VIA.z - 13, -Math.PI / 2, textTex(['高架区間', 'この先 上り坂'], { bg: '#1a6b3a', size: 56 }), 3.2, 1.4, 4.2, 4.6);
+}
+// 地面の高さに合わせて、まとめずに置いたもの (看板・カーブミラー・街灯の光など) を持ち上げる
+function hLiftScene(skip) {
+  for (const o of scene.children) { if (skip.has(o) || o.userData.static || o.userData.hDone) continue;
+    if (o.isPoints) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + H(P.getX(i), P.getZ(i))); P.needsUpdate = true; continue; }
+    if (o.isMesh || o.isSprite || o.isGroup) o.position.y += H(o.position.x, o.position.z); o.userData.hDone = true; }
+}
 // ================= バス停 =================
 // 中心 x にバスが停まる。side: 歩道がある向き (z方向 ±1)。前ドア=降車、中ドア=乗車
 const BUS_STOPS = [{ id: 0, x: 240, z: -200, side: -1, name: 'みなと小学校前' }, { id: 1, x: 56, z: -200, side: 1, name: 'みなと商店街' }];
@@ -1473,7 +1554,7 @@ function setupEvents() {
   for (const Z of ZEBRAS) { const r = Z.r; const A = RP(r, Z.s + rr(-1, 1), r.w / 2 + 1.4), B = RP(r, Z.s + rr(-1, 1), -r.w / 2 - 1.6);
     const dart = Math.random() < .5; const p = newPed(A.x, A.z, { mode: 'zebra', A, B, zs: 'wait', child: dart && Math.random() < .6, speed: rr(1.1, 1.4) }); p.dart = dart;
     if (dart) { const k = RP(r, Z.s - 6, r.w / 2 + .8); p.x = k.x; p.z = k.z; p.A = k; } // 駐車車両のかげに隠れている
-    p.h = headingOf(B.x - p.x, B.z - p.z); p.mesh.position.set(p.x, 0, p.z); }
+    p.h = headingOf(B.x - p.x, B.z - p.z); p.mesh.position.set(p.x, pedY(p), p.z); }
   // dash-out cars at x1 (always) and x2 (60%)
   EVENTS.push({ type: 'priority', z: -70, done: false, t: 0 });
   if (Math.random() < .1) EVENTS.push({ type: 'dash', z: -140, done: false, side: Math.random() < .5 ? -1 : 1 });
@@ -2077,6 +2158,8 @@ function updatePlayer(dt) {
     else if (rev) a = -input.thr * 2.2 * Math.min(1, grip + .25);
     else a = input.thr * (player.v < 8 ? 3.4 : player.v < 20 ? 2.4 : 1.3) * Math.min(1, grip + .25);
     a -= player.v * .02 + Math.sign(player.v) * .15; if (!input.thr && !input.brk) a -= Math.sign(player.v) * .35;
+    { const f0 = fwdOf(player.h); const sl = (H(player.x + f0.x * 1.4, player.z + f0.z * 1.4) - H(player.x - f0.x * 1.4, player.z - f0.z * 1.4)) / 2.8; a -= 9.8 * sl * .9; // 坂: 上りは重く、下りは勝手に速くなる
+      if (Math.abs(sl) > .035 && Math.abs(player.v) > 3 && gameTime > (player.slopeSaid || 0)) { player.slopeSaid = gameTime + 60; say(sl > 0 ? '上り坂だね。アクセルちょっと強めに' : '下り坂だよ。スピード出すぎないようにブレーキで調整してね', 3, null, 2); } }
     const pv = player.v; player.v += a * dt; if (input.brk && Math.sign(pv) !== Math.sign(player.v)) player.v = 0; if (!rev && player.v < 0 && !input.brk) player.v = Math.min(0, player.v + 3 * dt); if (player.v < -5) player.v = -5;
     if (!input.thr && !input.brk && Math.abs(player.v) < .2) player.v = 0;
     // steering
@@ -2100,7 +2183,14 @@ function updatePlayer(dt) {
     if (sp > 18) { crash(hitStatic.kind === 'bld' ? '建物に激突してしまった…' : '壁・柵に激突してしまった…', 'wall'); }
     else { if (sp > 5) { sfxNoise(.3, .4, 600); showMsg('ガリッ…！ こすった', 1.5, '#ff9a5a'); say('ちょっと！ こすったよ！', 2.5, null, 4); } player.v = -player.v * .15; }
   } else { player.x = nx; player.z = nz; }
-  carGroup.position.set(player.x, 0, player.z); carGroup.rotation.y = -player.h;
+  // 縁石の段差 (歩道は .15m 高い) → 乗り上げるとガタンと揺れる
+  { const sw = onSidewalk(player.x, player.z), curbT = sw ? .15 : 0;
+    if ((player.curb ?? 0) !== curbT && Math.abs(player.v) > .4) { shake = Math.max(shake, .35 + Math.min(.6, Math.abs(player.v) / 10)); sfxNoise(.2, .35, 220);
+      if (sw && gameTime - (player.swSaid || -99) > 15) { player.swSaid = gameTime; viol++; showMsg('歩道に乗り上げた！', 2, '#ff9a5a'); say('ガタン！ 段差に乗り上げたよ！ 歩道を走っちゃダメ', 3, null, 2); } }
+    player.curb = curbT; player.cy = lerp(player.cy ?? curbT, curbT, 1 - Math.exp(-dt * 22)); }
+  const f1 = fwdOf(player.h), r1 = rightOf(player.h), hF = H(player.x + f1.x * 1.4, player.z + f1.z * 1.4), hB = H(player.x - f1.x * 1.4, player.z - f1.z * 1.4), hR = H(player.x + r1.x * .8, player.z + r1.z * .8), hL = H(player.x - r1.x * .8, player.z - r1.z * .8);
+  player.y = (hF + hB) / 2 + player.cy;
+  carGroup.position.set(player.x, player.y, player.z); carGroup.rotation.order = 'YXZ'; carGroup.rotation.y = -player.h; carGroup.rotation.x = Math.atan2(hF - hB, 2.8); carGroup.rotation.z = Math.atan2(hR - hL, 1.6);
   // cockpit bob
   const sv = Math.min(1, Math.abs(player.v) / 12); const bob = Math.sin(gameTime * 13) * .002 * sv + (Math.random() - .5) * .0016 * sv + Math.sin(gameTime * 31) * .0004;
   const pa = (player.v - (player.pv ?? player.v)) / Math.max(dt, 1e-3); player.pv = player.v; const pyr = angDiff(player.ph ?? player.h, player.h) / Math.max(dt, 1e-3); player.ph = player.h; player.sus = player.sus || {};
@@ -2127,7 +2217,7 @@ function carSuspension(c, dt) {
 function updateCars(dt) {
   // obstacle list
   const _pf = fwdOf(player.h); const OB = [{ x: player.x, z: player.z, r: 1.0, ent: player }, { x: player.x + _pf.x * 1.7, z: player.z + _pf.z * 1.7, r: .9, ent: player }];
-  for (const c of cars) if (!c.waiting) OB.push({ x: c.x, z: c.z, r: c.hw, ent: c, len: c.hl });
+  for (const c of cars) if (!c.waiting) OB.push({ x: c.x, z: c.z, r: c.hw, ent: c, len: c.hl, y: c.y || 0 });
   for (const p of peds) if (p.alive && !p.ball) OB.push({ x: p.x, z: p.z, r: p.r + .4, ent: p });
   for (let i = cars.length - 1; i >= 0; i--) {
     const c = cars[i]; if (c.parked) { c.mesh.userData.tail.material = c.hazard && (gameTime % 1 < .5) ? M_tailB : M_tail; continue; }
@@ -2160,7 +2250,7 @@ function updateCars(dt) {
           if (c.v < .6 && !c.thanked) { c.thanked = true; c.waveT = 3.2; say(spickR(['止まってくれたよ。手で「どうぞ」ってしてくれてる', '譲ってくれたね。ありがとう〜']), 3, null, 2); } } }
       } else if (c.yieldP) c.yieldP = false;
       for (const o of OB) {
-        if (o.ent === c) continue; const dx = o.x - c.x, dz = o.z - c.z; const al = dx * fx + dz * fz; if (al <= 0 || al > look + c.hl + 3) continue;
+        if (o.ent === c || Math.abs((o.y ?? (o.ent === player ? player.y || 0 : 0)) - (c.y || 0)) > 3) continue; const dx = o.x - c.x, dz = o.z - c.z; const al = dx * fx + dz * fz; if (al <= 0 || al > look + c.hl + 3) continue;
         const la = dx * rx + dz * rz; if (Math.abs(la) > c.hw + o.r * .8 + .2) continue;
         const gap = al - c.hl - (o.len || o.r); target = Math.min(target, Math.max(0, (gap - 2.5) * .6));
         if (o.ent === player && gap < 12 && c.v < 1 && hornOk() && Math.random() < dt * .35) { carHorn(); if (!c.honked) { c.honked = true; say('後ろの車に鳴らされちゃった…青だよ、進もう', 2.5, null, 3); } }
@@ -2196,7 +2286,7 @@ function updatePeds(dt) {
       p.vy -= 9.8 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt;
       if (p.y <= 0) { p.y = 0; if (p.vy < -2) { p.vy *= -.25; sfxNoise(.15, .2, 300); } else p.vy = 0; p.vx *= .8; p.vz *= .8; if (!p.pool) { p.pool = makePool(p.x, p.z, p.kind === 'ped' ? 1 : .5); } }
       p.mesh.rotation.x += p.spin * dt; if (p.y === 0 && Math.abs(p.vx) + Math.abs(p.vz) < .5) { p.spin *= .9; p.mesh.rotation.x = lerp(p.mesh.rotation.x, Math.round(p.mesh.rotation.x / Math.PI) * Math.PI + Math.PI / 2 * .98, .1); }
-      p.mesh.position.set(p.x, p.y + (p.y === 0 ? .12 : 0), p.z);
+      p.mesh.position.set(p.x, p.y + (p.y === 0 ? .12 : 0) + pedY(p), p.z);
       if (p.pool && p.pool.scale.x < 2.6 * (p.kind === 'ped' ? 1 : .5)) p.pool.scale.addScalar(dt * .5);
       continue;
     }
@@ -2256,11 +2346,11 @@ function updatePeds(dt) {
       p.s += p.v * dt; if (p.passing && p.s >= p.path.len) { dynGroup.remove(p.mesh); peds.splice(i, 1); continue; } if (p.s >= p.path.len) { const st = p.path.at(0); if (Math.hypot(st.x - player.x, st.z - player.z) > 80) p.s = 0; else p.s = p.path.len; }
       const q = p.path.at(p.s); const lt = p.lat || 0; p.x = q.x - q.tz * lt; p.z = q.z + q.tx * lt; p.h = headingOf(q.tx, q.tz) + (p.latT !== undefined ? clamp((p.latT - lt) * .12, -.25, .25) : 0);
       const B = p.bike; const wr = B.wr || (B.moto ? .3 : .34); if (B.wf) B.wf.rotation.x -= p.v * dt / wr; if (B.wb) B.wb.rotation.x -= p.v * dt / wr; p.phase += p.v * dt / 1.2; if (B.moto) { p.mesh.rotation.z = 0; p.phase = 0; } else if (B.crank) B.crank.rotation.x = -p.phase;
-      if (B.moto) { p.limbs[2].rotation.x = p.limbs[3].rotation.x = B.scoot ? 1.45 : 1.25; p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h; p.mesh.rotation.z = clamp(-(p.latT - lt) * .1, -.2, .2); continue; }
+      if (B.moto) { p.limbs[2].rotation.x = p.limbs[3].rotation.x = B.scoot ? 1.45 : 1.25; p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.h; p.mesh.rotation.z = clamp(-(p.latT - lt) * .1, -.2, .2); continue; }
       p.limbs[2].rotation.x = 1.0 + Math.sin(p.phase) * .38; p.limbs[3].rotation.x = 1.0 - Math.sin(p.phase) * .38;
       if (p.rig && p.rig.sh[0]) { p.rig.sh[0].rotation.x = -1.25 + Math.sin(p.phase) * .45; p.rig.sh[1].rotation.x = -1.25 - Math.sin(p.phase) * .45; }
-      p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h; continue;
-    } else if (p.mode === 'ball') { p.x += p.vx * dt; p.mesh.children[0].rotation.z -= p.vx * dt / .12; if (p.x > 5) { p.vx = 0; } p.mesh.position.set(p.x, 0, p.z); continue; }
+      p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.h; continue;
+    } else if (p.mode === 'ball') { p.x += p.vx * dt; p.mesh.children[0].rotation.z -= p.vx * dt / .12; if (p.x > 5) { p.vx = 0; } p.mesh.position.set(p.x, pedY(p), p.z); continue; }
     else if (p.mode === 'run') {
       if (p.vx) { mx = Math.sign(p.vx); spd = Math.abs(p.vx); if ((p.vx > 0 && p.x > p.stopX) || (p.vx < 0 && p.x < p.stopX)) { p.mode = 'idle'; } }
       if (p.vz) { mz = Math.sign(p.vz); spd = Math.abs(p.vz); if ((p.vz > 0 && p.z > p.stopZ) || (p.vz < 0 && p.z < p.stopZ)) { p.mode = 'idle'; } }
@@ -2271,7 +2361,7 @@ function updatePeds(dt) {
     if (p.kind === 'ped' && p.rig && p.rig.sh[0]) { animHuman(p, spd, dt); continue; }
     if (p.kind === 'ped') { const um = p.mesh.userData.umb && p.mesh.userData.umb.visible; p.limbs[0].rotation.x = sw; p.limbs[1].rotation.x = um ? 1.25 : -sw; p.limbs[2].rotation.x = -sw; p.limbs[3].rotation.x = sw; }
     else { p.limbs[0].rotation.x = sw; p.limbs[1].rotation.x = -sw; p.limbs[2].rotation.x = -sw; p.limbs[3].rotation.x = sw; }
-    p.mesh.position.set(p.x, Math.abs(Math.sin(p.phase)) * .02 * spd, p.z); p.mesh.rotation.y = -p.h;
+    p.mesh.position.set(p.x, Math.abs(Math.sin(p.phase)) * .02 * spd + pedY(p), p.z); p.mesh.rotation.y = -p.h;
   }
 }
 // natural gait: knees bend in swing, elbows bend, pelvis bob twice per stride, shoulder counter-twist, head looks around
@@ -2304,11 +2394,11 @@ function animHuman(p, spd, dt) {
   r.head.rotation.x = lerp(r.head.rotation.x, nod, 1 - Math.exp(-dt * 3)); const hp = 1.5; r.head.position.y = hp - hp * Math.cos(r.head.rotation.x); r.head.position.z = -hp * Math.sin(r.head.rotation.x);
   r.br += dt * (run ? 5 : 1.6); r.torso.scale.set(1 + Math.sin(r.br) * .008, 1, 1 + Math.sin(r.br) * .012);
   if (!a) r.inner.rotation.z = Math.sin(gameTime * .6 + p.phase) * .025; else r.inner.rotation.z *= .9;
-  p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h;
+  p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.h;
 }
 const G_pool = new THREE.CircleGeometry(1, 20);
 const M_pool = new THREE.MeshStandardMaterial({ map: TEX.splat, transparent: true, depthWrite: false, roughness: .15, metalness: .1, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -6 });
-function makePool(x, z, s) { const m = new THREE.Mesh(G_pool, M_pool); m.rotation.x = -Math.PI / 2; m.position.set(x, .13, z); m.scale.setScalar(.3 * s); dynGroup.add(m); return m; }
+function makePool(x, z, s) { const m = new THREE.Mesh(G_pool, M_pool); m.rotation.x = -Math.PI / 2; m.position.set(x, .13 + H(x, z) + (onSidewalk(x, z) ? .15 : 0), z); m.scale.setScalar(.3 * s); dynGroup.add(m); return m; }
 function burst(x, y, z, color, n, spd) {
   const pos = new Float32Array(n * 3), vel = []; for (let i = 0; i < n; i++) { pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; vel.push([rr(-1, 1) * spd, rr(.3, 1.2) * spd, rr(-1, 1) * spd]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -2322,7 +2412,7 @@ function checkCollisions() {
   if (player.crashed) return;
   const po = { x: player.x, z: player.z, h: player.h, hw: player.hw, hl: player.hl };
   for (const c of cars) {
-    if (c.waiting) continue; if (Math.abs(c.x - player.x) > 12 || Math.abs(c.z - player.z) > 12) continue;
+    if (c.waiting || Math.abs((c.y || 0) - (player.y || 0)) > 3) continue; if (Math.abs(c.x - player.x) > 12 || Math.abs(c.z - player.z) > 12) continue;
     const co = { x: c.x, z: c.z, h: c.h, hw: c.hw, hl: c.hl };
     if (obbHit(po, co)) { c.wreck = true; crash(c.parked ? '止まっている車にぶつかってしまった…' : c.reckless ? '「止まれ」を無視した車と衝突…！' : '他の車と衝突してしまった…', 'car'); return; }
     if (nearCd <= 0 && !c.parked && Math.abs(c.v - 0) + Math.abs(player.v) > 6) { const ex = { ...co, hw: c.hw + .6, hl: c.hl + .8 }; if (obbHit(po, ex)) { nearCd = 6; say(spickR(['危なっ！！', 'ひゃっ…！ 今のギリギリだったよ！', 'こわいこわい！']), 2.5, null, 0); } }
@@ -2432,12 +2522,12 @@ function updateParticles(dt) {
   if (rainLines.visible) {
     const pos = rainLines.geometry.attributes.position.array, D = rainLines.userData.d; const vx = -f.x * player.v * .03, vz = -f.z * player.v * .03;
     for (let i = 0; i < D.length; i++) { const d = D[i]; d[1] -= 22 * dt; if (d[1] < 0) { d[1] = rr(20, 30); d[0] = rr(-40, 40); d[2] = rr(-40, 40); }
-      d[0] -= f.x * player.v * dt * 0; let x = cx + d[0] + f.x * 20, z = cz + d[2] + f.z * 20; const j = i * 6; pos[j] = x; pos[j + 1] = d[1]; pos[j + 2] = z; pos[j + 3] = x + vx; pos[j + 4] = d[1] + .7; pos[j + 5] = z + vz; }
+      d[0] -= f.x * player.v * dt * 0; let x = cx + d[0] + f.x * 20, z = cz + d[2] + f.z * 20; const j = i * 6; const py = player.y || 0; pos[j] = x; pos[j + 1] = d[1] + py; pos[j + 2] = z; pos[j + 3] = x + vx; pos[j + 4] = d[1] + .7 + py; pos[j + 5] = z + vz; }
     rainLines.geometry.attributes.position.needsUpdate = true;
   }
   if (snowPts.visible) {
     const pos = snowPts.geometry.attributes.position.array, D = snowPts.userData.d;
-    for (let i = 0; i < D.length; i++) { const d = D[i]; d[1] -= 1.6 * dt; if (d[1] < 0) { d[1] = rr(18, 25); d[0] = rr(-35, 35); d[2] = rr(-35, 35); } const j = i * 3; pos[j] = cx + d[0] + f.x * 15 + Math.sin(gameTime + d[3]) * .6; pos[j + 1] = d[1]; pos[j + 2] = cz + d[2] + f.z * 15 + Math.cos(gameTime * .8 + d[3]) * .6; }
+    for (let i = 0; i < D.length; i++) { const d = D[i]; d[1] -= 1.6 * dt; if (d[1] < 0) { d[1] = rr(18, 25); d[0] = rr(-35, 35); d[2] = rr(-35, 35); } const j = i * 3; pos[j] = cx + d[0] + f.x * 15 + Math.sin(gameTime + d[3]) * .6; pos[j + 1] = d[1] + (player.y || 0); pos[j + 2] = cz + d[2] + f.z * 15 + Math.cos(gameTime * .8 + d[3]) * .6; }
     snowPts.geometry.attributes.position.needsUpdate = true;
   }
 }
@@ -2457,9 +2547,10 @@ function updateLightsVisual() {
 // ================= game flow =================
 let built = false;
 function buildWorld() {
-  buildEnv(); buildRoads(); buildWires(); buildIntersections(); buildSigns(); buildZebras(); buildMerge(); buildStreetFurniture(); buildBusStops(); buildSchool(); buildPark(); buildCity(); buildIndustry(); buildGroundAndSea(); buildSkyExtras(); buildNightPoints(); buildCockpit(); buildPaths(); setupBusPaths();
+  buildEnv(); buildRoads(); buildWires(); buildIntersections(); buildSigns(); buildZebras(); buildMerge(); buildStreetFurniture(); buildBusStops(); buildViaduct(); buildSchool(); buildPark(); buildCity(); buildIndustry(); buildGroundAndSea(); buildSkyExtras(); buildNightPoints(); buildCockpit(); buildPaths(); setupBusPaths();
   // destination marker
   const dm = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 40, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x3ad0ff, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); dm.position.set(1500, 20, -612); scene.add(dm); destMarker = dm;
+  hLiftScene(new Set([sky, clouds, water, stars, moon, rainLines, snowPts, hemi, sunL, sunL.target, dynGroup, carGroup, destMarker].filter(Boolean)));
   flushStatic(); built = true;
 }
 let destMarker;
@@ -2502,7 +2593,7 @@ function placeGoal() {
     const t = textTex(['目的地'], { bg: '#1f9a55', size: 64, w: 256, h: 110 }); const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .7), std({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .25 })); sg.position.y = 2.6; goalG.add(sg); goalG.userData.sg = sg;
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.3), M.signPole); pole.position.y = 1.15; goalG.add(pole); goalG.userData.pole = pole; scene.add(goalG); }
   const d = course.dest, park = d.rx > 10; goalG.visible = !park; if (park) return;
-  goalG.position.set(d.x, 0, d.z); goalG.userData.pad.scale.set(d.rx * 2, d.rz * 2, 1); const sx = d.rx + .9; goalG.userData.sg.position.x = goalG.userData.pole.position.x = -sx * Math.sign(course.route.at(-1)[1] - course.route.at(-2)[1] || 1) * 0 + (course.route.at(-1)[0] === course.route.at(-2)[0] ? -sx : 0);
+  goalG.position.set(d.x, H(d.x, d.z), d.z); goalG.userData.pad.scale.set(d.rx * 2, d.rz * 2, 1); const sx = d.rx + .9; goalG.userData.sg.position.x = goalG.userData.pole.position.x = -sx * Math.sign(course.route.at(-1)[1] - course.route.at(-2)[1] || 1) * 0 + (course.route.at(-1)[0] === course.route.at(-2)[0] ? -sx : 0);
 }
 function startGame() {
   $('menu').style.display = 'none'; $('over').style.display = 'none'; $('loading').style.display = 'flex';

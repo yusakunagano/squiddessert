@@ -88,7 +88,18 @@ uniform vec3 baseColor,emission,skyLight,groundLight,keyLight,lightDir,haze;
 uniform vec2 fogRange;
 uniform float opacity,metal,rough,environment;
 uniform mat4 shadowProjection;
-uniform sampler2D shadowDepth;
+uniform sampler2D shadowDepth,cragTile,groundTile;
+#ifdef CRAG
+// R/G encode tangent slopes. Blend in world space to avoid seams on steep faces.
+vec4 rockSample(vec3 p,vec3 n){
+ vec3 w=n*n;w*=w;w/=max(.001,w.x+w.y+w.z);
+ vec3 x=texture(cragTile,vec2(p.z,-p.y)).rgb-.5;
+ vec3 y=texture(cragTile,p.xz).rgb-.5;
+ vec3 z=texture(cragTile,vec2(p.x,-p.y)).rgb-.5;
+ vec3 grad=w.x*vec3(0.,x.g,x.r)+w.y*vec3(y.r,0.,-y.g)+w.z*vec3(z.r,z.g,0.);
+ return vec4(grad-n*dot(n,grad),dot(w,vec3(x.b,y.b,z.b)));
+}
+#endif
 float visibility(vec3 p){
  #ifdef SHADOWS
  vec3 q=(shadowProjection*vec4(p,1.)).xyz;
@@ -117,6 +128,24 @@ void main(){
  #include <normal_fragment_maps>
  vec3 N=normalize(normal*mat3(viewMatrix)),V=normalize(cameraPosition-worldPoint);
  if(dot(N,V)<0.)N=-N;
+ #ifdef CRAG
+ vec4 detailRock=rockSample(worldPoint*.047,N);
+ float relief=1.-smoothstep(85.,340.,length(cameraPosition-worldPoint));
+ float strength=relief*(1.-.41*smoothstep(.4,.9,N.y));
+ N=normalize(N+detailRock.xyz*strength*1.65);
+ c*=clamp(1.+strength*detailRock.w*1.84,.32,1.63);
+ #endif
+ #ifdef GRASS
+ float cover=texture(groundTile,worldPoint.xz*.039).g;
+ float variation=texture(groundTile,worldPoint.zx*.008).g;
+ float patchiness=.65*cover+.35*variation;
+ c*=clamp(.14+1.66*patchiness,.35,1.52);
+ c=mix(c,vec3(.31,.22,.135),smoothstep(.56,.8,patchiness)*.51);
+ #endif
+ #ifdef MASONRY
+ vec2 brickUV=vec2(abs(N.x)>abs(N.z)?worldPoint.z:worldPoint.x,-worldPoint.y);
+ c*=clamp(.26+texture(groundTile,brickUV*.092).r*1.58,.5,1.5);
+ #endif
  vec3 H=normalize(lightDir+V),R=reflect(-V,N);
  float nv=max(dot(N,V),.001),nl=max(dot(N,lightDir),0.);
  float shadow=visibility(worldPoint+N*.17);
@@ -140,6 +169,14 @@ void main(){
  #endif
  float dist=length(worldPoint-cameraPosition);
  float air=smoothstep(fogRange.x,fogRange.y,dist);
+ #ifdef SHADOWS
+ if(climate.x>0.&&fogRange.x<1e5){
+  float valley=1.-smoothstep(0.,74.,worldPoint.y);
+  float scatter=smoothstep(32.,470.,dist)*(.12+.23*valley);
+  float glare=pow(max(dot(normalize(worldPoint-cameraPosition),lightDir),0.),8.);
+  c=mix(c,haze*vec3(.8,.92,1.06)+vec3(.36,.21,.09)*glare,scatter);
+ }
+ #endif
  c=mix(c,haze,air);
  gl_FragColor=vec4(c,opacity);
  #include <tonemapping_fragment>

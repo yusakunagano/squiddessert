@@ -72,6 +72,9 @@ Flight.worlds=(()=>{
    diffuseColor.rgb*=.69+.29*grain+.14*row;`
  };
  function detail(m,kind,clock){
+  if(['talus','sandstone','reef'].includes(kind))m.relief='CRAG';
+  if(kind==='meadow')m.relief='GRASS';
+  if(kind==='masonry')m.relief='MASONRY';
   m.onBeforeCompile=sh=>{
    sh.uniforms.t=clock;
    sh.fragmentShader='uniform sampler2D weatherTile;uniform float t;\n'+sh.fragmentShader.replace('#include <color_fragment>',`

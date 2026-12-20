@@ -68,7 +68,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
   <div class="tb" id="tB" style="right:14px;bottom:18px;width:96px;height:84px;background:rgba(220,60,60,.35)">ブレーキ</div>
   <div class="tb" id="tA" style="display:none"></div><div class="tb" id="tL" style="display:none"></div><div class="tb" id="tR" style="display:none"></div>
   <div class="tb" id="tH" style="right:14px;bottom:150px;width:60px;height:46px;font-size:15px">📯</div>
-  <div class="tb" id="tG" style="right:84px;bottom:150px;width:112px;height:46px;font-size:16px">D ⇄ R</div>
+  <div class="tb" id="tG" style="display:none;right:84px;bottom:150px;width:112px;height:46px;font-size:16px">D ⇄ R</div>
 </div>
 <div id="menu" class="screen">
   <h1>みなとドライブ 3D</h1>
@@ -2132,7 +2132,7 @@ addEventListener('touchend', e => { for (const t of e.changedTouches) lookEnd('t
 addEventListener('touchcancel', e => { for (const t of e.changedTouches) lookEnd('t' + t.identifier, t.clientX); }, { passive: true });
 for (const [id, v] of [['lkL', -1], ['lkR', 1]]) { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); lookHold = v; el.classList.add('on'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { lookHold = 0; el.classList.remove('on'); }); }
 // virtual analog stick (ゲーム機のスティック風): ↑前進 ↓ブレーキ→止まったら後退, ←→ハンドル
-const stick = { id: null, x: 0, y: 0, hold: 0 };
+const stick = { id: null, x: 0, y: 0, hold: 0 }; let kHold = 0;
 { const el = $('stick'), kn = $('knob'); const R = 62;
   const mv = e => { const b = el.getBoundingClientRect(); let dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height / 2); const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } stick.x = dx / R; stick.y = -dy / R; kn.style.transform = `translate(${dx}px,${dy}px)`; };
   el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); stick.id = e.pointerId; el.setPointerCapture(e.pointerId); mv(e); });
@@ -2145,7 +2145,10 @@ function readInput(dt) {
     input.steer = Math.sign(sx) * Math.pow(Math.abs(sx), 1.4);
     const fwd = gearText === 'D' ? sy : -sy; // +: go in gear direction
     const stopped = Math.abs(player.v) < .4;
-    if (fwd < -.35 && stopped) { stick.hold += dt; if (stick.hold > .55) { stick.hold = 0; toggleGear(); } } else stick.hold = 0;
+    // 自動切替: 止まって下に倒し続けるとバック、止まって上に倒すと前進
+    if (stopped && gearText === 'D' && sy < -.35) { stick.hold += dt; if (stick.hold > .45) { stick.hold = 0; toggleGear(); } }
+    else if (stopped && gearText === 'R' && sy > .35) { stick.hold = 0; toggleGear(); }
+    else stick.hold = 0;
     input.thr = lerp(input.thr, Math.max(0, fwd), 1 - Math.exp(-dt * 6)); input.brk = fwd < 0 && !stopped ? Math.min(1, -fwd * 1.2) : (fwd < 0 ? 1 : 0);
     if (touch.B) input.brk = 1;
     input.look = lerp(input.look, (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) || lookHold, 1 - Math.exp(-dt * 5));
@@ -2153,7 +2156,9 @@ function readInput(dt) {
   }
   const up = keys.ArrowUp || keys.KeyW || touch.A, dn = keys.ArrowDown || keys.KeyS || touch.B;
   const l = keys.ArrowLeft || keys.KeyA || touch.L, r = keys.ArrowRight || keys.KeyD || touch.R;
-  input.thr = lerp(input.thr, up ? 1 : 0, 1 - Math.exp(-dt * 6)); input.brk = dn ? 1 : 0;
+  { const stopped = Math.abs(player.v) < .4; if (stopped && gearText === 'D' && (keys.ArrowDown || keys.KeyS) && !up) { kHold += dt; if (kHold > .45) { kHold = 0; toggleGear(); } } else if (stopped && gearText === 'R' && up) { kHold = 0; toggleGear(); } else kHold = 0; }
+  const kd = keys.ArrowDown || keys.KeyS, goK = gearText === 'R' ? kd : up, brK = touch.B || (gearText === 'R' ? up : kd);
+  input.thr = lerp(input.thr, goK ? 1 : 0, 1 - Math.exp(-dt * 6)); input.brk = brK ? 1 : 0;
   input.steer = (r || l) ? (r ? 1 : 0) - (l ? 1 : 0) : dragSteer;
   const lk = (keys.KeyE || keys.KeyQ) ? (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) : lookHold; input.look = lerp(input.look, lk, 1 - Math.exp(-dt * 5));
 }

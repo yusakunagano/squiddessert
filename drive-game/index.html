@@ -28,6 +28,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #bubble .btns{margin-top:8px;display:flex;gap:8px}
 #bubble button{font-size:15px;padding:6px 14px;border-radius:20px;border:none;font-weight:700;cursor:pointer}
 #bubble .yes{background:#ff9a3c;color:#fff}#bubble .no{background:#ddd;color:#333}
+#sig{right:16px;bottom:96px;display:none;gap:5px;padding:5px 7px;border-radius:16px;background:#20262b;border:1px solid #59636b}#sig i{width:18px;height:18px;border-radius:50%;background:#3a4248}#sig.G i:nth-child(1){background:#1fe6a4;box-shadow:0 0 9px #1fe6a4}#sig.Y i:nth-child(2){background:#ffb61e;box-shadow:0 0 9px #ffb61e}#sig.R i:nth-child(3){background:#ff3b2b;box-shadow:0 0 9px #ff3b2b}
 #snack{left:24%;bottom:-30px;font-size:160px;display:none;filter:drop-shadow(0 8px 12px rgba(0,0,0,.6));transform:rotate(-12deg)}
 .screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px;box-sizing:border-box}
 #menu{background:linear-gradient(160deg,#0b1d33 0%,#1f4a6e 55%,#e0894a 100%)}
@@ -49,7 +50,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #lookBtns .tb{z-index:7;position:fixed;background:rgba(0,0,0,.25)}
 .tb{position:absolute;pointer-events:auto;border-radius:18px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.45);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
 .tb.on{background:rgba(255,255,255,.4)}
-@media (max-width:640px){#msg{font-size:21px;white-space:normal;width:88vw;top:31%}#bubble{top:84px;max-width:61vw;font-size:15px}#nav{left:auto;right:8px;transform:none;min-width:0;padding-right:12px}#viewBtn{top:84px!important}#spd{top:138px!important}}
+@media (max-width:640px){#msg{font-size:21px;white-space:normal;width:88vw;top:31%}#bubble{top:84px;max-width:61vw;font-size:15px}#nav{left:auto;right:8px;transform:none;min-width:0;padding-right:12px}#viewBtn{top:84px!important}#spd{top:138px!important}#sig{bottom:auto;top:200px;right:12px}}
 </style>
 </head>
 <body>
@@ -61,6 +62,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 <div id="info" class="hud"></div>
 <div id="spd" class="hud"><div id="limit">30</div><div id="spdNum">0</div><div id="spdUnit">km/h</div></div>
 <div id="msg" class="hud"></div>
+<div id="sig" class="hud"><i></i><i></i><i></i></div>
 <div id="bubble" class="hud"><div class="who">助手席のミナ</div><div id="bText"></div><div class="btns" id="bBtns"><button class="yes" id="bYes">食べる</button><button class="no" id="bNo">いらない</button></div></div>
 <div id="snack" class="hud">🍙</div>
 <div id="lookBtns" style="display:none"><div class="tb lk" id="lkL" style="left:8px;top:40%;width:54px;height:70px;font-size:14px">◀<br>見る</div><div class="tb lk" id="lkR" style="right:8px;top:40%;width:54px;height:70px;font-size:14px">見る<br>▶</div><div class="tb" id="viewBtn" style="right:8px;top:56px;width:64px;height:40px;font-size:14px">視点</div></div>
@@ -503,9 +505,9 @@ const dynGroup = new THREE.Group(); scene.add(dynGroup);
 const G_lampCircle = new THREE.CircleGeometry(.14, 20);
 const G_housing = new THREE.BoxGeometry(1.25, .42, .25);
 const G_visor = new THREE.CylinderGeometry(.17, .17, .18, 16, 1, true, 0, Math.PI);
-function signalHead(L, axis, dirx, dirz, px, pz, py) {
+function signalHead(L, axis, dirx, dirz, px, pz, py, polX = px, polZ = pz) {
   // head faces -dir (toward approaching traffic)
-  const g = new THREE.Group(); g.position.set(px, py, pz); g.rotation.y = Math.atan2(-dirx, -dirz);
+  const g = new THREE.Group(); g.position.set(px, py + H(polX, polZ), pz); g.rotation.y = Math.atan2(-dirx, -dirz); g.userData.sig = { L, axis, dirx, dirz }; // dynGroup は地形の持ち上げの対象外なので、ここで支柱の足元の高さを足す
   const hm = new THREE.Mesh(G_housing, M.darkMetal); g.add(hm);
   const cols = ['G', 'Y', 'R']; const mk = L.jisa && axis === L.jisa.axis && Math.sign(axis === 'ns' ? dirz : dirx) === (L.jisa.dz ?? L.jisa.dx) ? 'jisa' : axis;
   if (mk === 'jisa') { const t = textTex(['時差式'], { bg: '#f4f4f0', fg: '#1a3a9a', size: 64, w: 256, h: 96 }); const pl = new THREE.Mesh(new THREE.PlaneGeometry(.75, .28), std({ map: t, roughness: .6 })); pl.position.set(0, -.42, .12); g.add(pl); }
@@ -516,7 +518,7 @@ function signalHead(L, axis, dirx, dirz, px, pz, py) {
   dynGroup.add(g);
 }
 function pedSignal(L, axis, px, pz, faceX, faceZ) {
-  const g = new THREE.Group(); g.position.set(px, 2.6, pz); g.rotation.y = Math.atan2(faceX, faceZ);
+  const g = new THREE.Group(); g.position.set(px, 2.6 + H(px, pz), pz); g.rotation.y = Math.atan2(faceX, faceZ);
   g.add(new THREE.Mesh(new THREE.BoxGeometry(.32, .62, .18), M.darkMetal));
   const a = new THREE.Mesh(new THREE.PlaneGeometry(.24, .24), L.mats[axis].pR); a.position.set(0, .14, .095); g.add(a);
   const b = new THREE.Mesh(new THREE.PlaneGeometry(.24, .24), L.mats[axis].pG); b.position.set(0, -.14, .095); g.add(b);
@@ -646,9 +648,9 @@ function buildIntersections() {
       const sC = (ax === 'ew' ? (L.x - r.ax) * Math.sign(r.bx - r.ax) : (L.z - r.az) * Math.sign(r.bz - r.az));
       for (const sd of [-1, 1]) {
         const sCW = sC + sd * (hB + 3.5); if (sCW < 0 || sCW > r.len) continue; // no road this side
-        if (r.kind === 'hw') continue;
+        const hw = r.kind === 'hw'; // 高速側は横断歩道なし・信号と停止線だけ
         // crosswalk stripes across road
-        for (let o = -r.w / 2 + .5; o < r.w / 2 - .3; o += 1.0) rectOn(r, sCW - 1.8, sCW + 1.8, o, o + .5, .09, M.white);
+        if (!hw) for (let o = -r.w / 2 + .5; o < r.w / 2 - .3; o += 1.0) rectOn(r, sCW - 1.8, sCW + 1.8, o, o + .5, .09, M.white);
         // stop line on the lane approaching (vehicles traveling toward center)
         const sStop = sC + sd * (hB + 6.2); const laneSide = sd < 0 ? 1 : -1; // approaching in +d direction from sd<0 => left lane is +L
         rectOn(r, sStop - .2, sStop + .2, 0, laneSide * (r.w / 2 - .3), .09, M.white);
@@ -660,8 +662,9 @@ function buildIntersections() {
         cyl(pp.x, 0, pp.z, .12, 6.2, M.signPole);
         const ph = RP(r, sPole, leftO * (r.w / 2 - 2.6));
         const ap = RP(r, sPole, leftO * (r.w / 2 - 1.2)); box((pp.x + ph.x) / 2, 5.9, (pp.z + ph.z) / 2, Math.abs(pp.x - ph.x) + .1, .1, Math.abs(pp.z - ph.z) + .1, M.signPole);
-        signalHead(L, ax, dx, dz, ph.x, ph.z, 5.65);
+        signalHead(L, ax, dx, dz, ph.x, ph.z, 5.65, pp.x, pp.z);
         addColl(pp.x - .15, pp.x + .15, pp.z - .15, pp.z + .15);
+        if (hw) continue;
         // ped signals on both ends of this crosswalk (peds cross along other axis -> green when other axis vehicles green)
         for (const os of [-1, 1]) { const q = RP(r, sCW + sd * 2.6, os * (r.w / 2 + 1.6)); cyl(q.x, 0, q.z, .07, 2.4, M.signPole); const fx = -r.L.x * os, fz = -r.L.z * os; pedSignal(L, other, q.x, q.z, fx, fz); }
         CROSSWALKS.push({ L, r, s: sCW, axis: other });
@@ -2565,6 +2568,8 @@ function horn(on) { if (!AC) return; try { if (on && !horn.o) { const g = AC.cre
 // 後ろの車がクラクションを鳴らすのは「青なのに3秒以上止まっている」ときだけ (赤信号・一時停止・渋滞待ちでは鳴らさない)
 let greenStillT = 0;
 function playerLight() { for (const s of stopLines) { if (s.type !== 'light') continue; const rx = player.x - s.x, rz = player.z - s.z, along = rx * s.dx + rz * s.dz, lat = Math.abs(rx * s.dz - rz * s.dx); if (lat < s.half + 1 && along > -30 && along < 4) return lightState(s.L, s.axis, s.dz, s.dx); } return null; }
+let sigHud = null;
+function updSigHud() { let S = null; if (state === 'play') { const f = fwdOf(player.h); for (const s of stopLines) { if (s.type !== 'light') continue; const rx = player.x - s.x, rz = player.z - s.z, along = rx * s.dx + rz * s.dz, lat = Math.abs(rx * s.dz - rz * s.dx); if (lat < s.half + 1 && along > -55 && along < .5 && f.x * s.dx + f.z * s.dz > .5) { S = lightState(s.L, s.axis, s.dz, s.dx); break; } } } if (S === sigHud) return; sigHud = S; const e = $('sig'); e.className = 'hud ' + (S || ''); e.style.display = S ? 'flex' : 'none'; }
 function hornOk() { return greenStillT > 3; }
 function updHorn(dt) { const L = playerLight(); const blockedAhead = cars.some(c => !c.waiting && Math.hypot(c.x - player.x, c.z - player.z) < 9 && ((c.x - player.x) * fwdOf(player.h).x + (c.z - player.z) * fwdOf(player.h).z) > 0);
   greenStillT = Math.abs(player.v) < .3 && L === 'G' && !blockedAhead ? greenStillT + dt : 0; }
@@ -3083,6 +3088,7 @@ function setupRules() {
   // stop sign: narrow road into main (moving north)
   stopLines.push({ type: 'stop', x: 0, z: -66.6, dx: 0, dz: -1, half: 3 }, { type: 'stop', x: 0, z: -73.4, dx: 0, dz: 1, half: 3 });
   for (const L of LIGHTS) for (const ax of ['ew', 'ns']) { const r = L.roads[ax]; if (!r) continue; const other = ax === 'ew' ? 'ns' : 'ew'; const hB = L.hw[other]; for (const sd of [-1, 1]) { const dx = ax === 'ew' ? -sd : 0, dz = ax === 'ns' ? -sd : 0; stopLines.push({ type: 'light', L, axis: ax, x: L.x + (ax === 'ew' ? sd * (hB + 6.2) : 0), z: L.z + (ax === 'ns' ? sd * (hB + 6.2) : 0), dx, dz, half: L.hw[ax] }); } }
+  for (let i = stopLines.length - 1; i >= 0; i--) if (stopLines[i].type === 'light' && !roadAt(stopLines[i].x, stopLines[i].z)) stopLines.splice(i, 1); // 道のない側の判定は消す
   for (const s of stopLines) { s.prev = null; s.stopped = false; }
 }
 let overspeedT = 0;
@@ -3140,6 +3146,7 @@ function updateParticles(dt) {
   }
 }
 function updateLightsVisual() {
+  updSigHud();
   for (const L of LIGHTS) for (const ax of (L.jisa ? ['ew', 'ns', 'jisa'] : ['ew', 'ns'])) {
     const S = ax === 'jisa' ? lightState(L, L.jisa.axis, L.jisa.dz || 0, L.jisa.dx || 0) : lightState(L, ax); const m = L.mats[ax]; const k = WXc.night ? 3 : 2.2;
     m.G.emissiveIntensity = S === 'G' ? k : 0; m.Y.emissiveIntensity = S === 'Y' ? k : 0; m.R.emissiveIntensity = S === 'R' ? k : 0;
@@ -3237,6 +3244,7 @@ function startGame() {
     $('loading').style.display = 'none';
     for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'flex'; $('info').style.display = 'block';
     $('touch').style.display = isTouch ? 'block' : 'none'; $('lookBtns').style.display = 'block'; lookState = 0;
+    if (isTouch && innerWidth > 640) { $('sig').style.bottom = 'auto'; $('sig').style.top = '146px'; }
     if (isTouch) { $('spd').style.bottom = 'auto'; $('spd').style.top = '86px'; $('spd').style.right = '12px'; $('spdNum').style.fontSize = '40px'; }
     state = 'play'; showMsg('コース：' + course.name.replace(/（.*）/, '') + '　天気：' + WXc.name, 3.5, '#ffffff');
     if (!AC) initAudio(); else AC.resume && AC.resume();
@@ -3334,7 +3342,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { VEG, landmark, freeB, occupied, reserved, NAV_BLD, makeHuman, setDetail, HCHARS, animHuman, amb, startAmb, TALLY, makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
+window.__game = { VEG, landmark, freeB, occupied, reserved, NAV_BLD, makeHuman, setDetail, HCHARS, animHuman, amb, startAmb, TALLY, makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, stopLines, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

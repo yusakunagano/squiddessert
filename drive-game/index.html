@@ -80,7 +80,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
   <div class="help">PC：↑/W アクセル　↓/S ブレーキ　R バック切替　←→/AD ハンドル　H クラクション　V 視点切替　Q/E・画面を左右になぞる で左右を見る<br>スマホ：画面のボタンで操作（D⇄R でバック）　｜　ナビの案内にしたがって走ろう</div>
 </div>
 <div id="over" class="screen"><h2 id="oTitle"></h2><p id="oText"></p><div class="row"><button class="big" id="retryBtn">もう一度</button><button class="big sec" id="menuBtn">コース・天気を変える</button></div></div>
-<div id="loading">街をつくっています…</div>
+<div id="loading"><div style="width:min(80vw,320px);text-align:center"><div id="loadTxt">街をつくっています…</div><div style="height:6px;margin:18px 0;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden"><div id="loadBar" style="height:100%;width:0;background:#3ad07a"></div></div><button id="loadBtn" style="display:none;margin:0 auto;padding:12px 26px;font-size:17px;border:0;border-radius:10px;background:#3ad07a;color:#06301a">もう一度読み込む</button></div></div>
 
 <script type="importmap">
 { "imports": { "three": "./lib/three.module.min.js" } }
@@ -3162,13 +3162,23 @@ function buildWorld() {
   flushStatic(); built = true;
 }
 let destMarker;
+// ---------- モデルの読み込み: 小さなファイルに分け、失敗したら読み直す。全部そろうまでゲームは始めない ----------
+const PACK_N = {"cockpit": 4, "models": 1, "human": 2, "cars1": 2, "cars2": 2, "cars3": 2, "cars4": 2, "cars5": 1}, PACKS = {}, PART = {};
+let loadDone = 0, loadAll = 0; const showLoad = t => { $('loadTxt').textContent = t; $('loadBar').style.width = (loadAll ? loadDone / loadAll * 100 : 0) + '%'; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function getPart(name, k) { const key = name + '.' + k; if (PART[key]) return PART[key]; let err; for (let t = 0; t < 5; t++) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 45000); try { const r = await fetch(`./m/${key}.json`, { signal: ac.signal, cache: t ? 'reload' : 'default' }); if (!r.ok) throw new Error(key + ' HTTP ' + r.status); const j = await r.json(); if (!j.d || j.d.length !== j.len) throw new Error(key + ' incomplete'); loadDone++; showLoad('街と車を読み込んでいます…'); return PART[key] = j; } catch (e) { err = e; await wait(400 * 2 ** t); } finally { clearTimeout(tm); } } throw err; }
+// 16bitに丸めた頂点を元に戻し、メモリ上で GLB に組み立てて GLTFLoader に渡す
+async function buildPack(name) { const ps = []; for (let k = 0; k < PACK_N[name]; k++) ps.push(PART[name + '.' + k]); const bin = atob(ps.map(p => p.d).join('')), U = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) U[i] = bin.charCodeAt(i); const { g, q } = ps[0], js = { ...g, bufferViews: [], accessors: g.accessors.map(a => ({ ...a })) }; let size = 0; const out = [];
+  q.forEach(([o, n, c, ty, lo, d], i) => { const N = n * c; let A; if (ty === 'n') { const S = new Int16Array(U.buffer, o, N); A = new Float32Array(N); for (let k = 0; k < N; k++) A[k] = S[k] / 32767; } else if (ty === 'f') { const S = new Uint16Array(U.buffer, o, N); A = new Float32Array(N); for (let k = 0; k < N; k++) A[k] = lo[k % c] + S[k] / 65535 * d[k % c]; } else if (ty === 'c') { A = new Uint8Array(U.buffer, o, N); js.accessors[i].componentType = 5121; } else A = lo === 5125 ? new Uint32Array(U.buffer, o, N) : new Uint16Array(U.buffer, o, N);
+    js.accessors[i].bufferView = i; js.accessors[i].byteOffset = 0; js.bufferViews.push({ buffer: 0, byteOffset: size, byteLength: A.byteLength }); out.push([size, A]); size += (A.byteLength + 3) & ~3; });
+  js.buffers = [{ byteLength: size }]; let J = new TextEncoder().encode(JSON.stringify(js)); const jl = (J.length + 3) & ~3, B = new ArrayBuffer(12 + 8 + jl + 8 + size), V = new DataView(B), W = new Uint8Array(B); V.setUint32(0, 0x46546C67, true); V.setUint32(4, 2, true); V.setUint32(8, B.byteLength, true); V.setUint32(12, jl, true); V.setUint32(16, 0x4E4F534A, true); W.fill(32, 20, 20 + jl); W.set(J, 20); V.setUint32(20 + jl, size, true); V.setUint32(24 + jl, 0x004E4942, true); for (const [o, A] of out) W.set(new Uint8Array(A.buffer, A.byteOffset, A.byteLength), 28 + jl + o);
+  PACKS[name] = await new GLTFLoader().parseAsync(B, ''); for (let k = 0; k < PACK_N[name]; k++) delete PART[name + '.' + k]; }
+const addPack = n => { for (const o of [...PACKS[n].scene.children]) MODELS[o.name] = o; };
+async function fetchPacks() { const jobs = []; loadDone = 0; for (const n in PACK_N) if (!PACKS[n]) for (let k = 0; k < PACK_N[n]; k++) jobs.push([n, k]); loadAll = jobs.length; showLoad('街と車を読み込んでいます…'); let i = 0, bad = null; await Promise.all([0, 1, 2].map(async () => { while (i < jobs.length && !bad) { const [n, k] = jobs[i++]; if (PART[n + '.' + k]) loadDone++; try { await getPart(n, k); } catch (e) { bad = e; } } })); if (bad) throw bad; for (const n in PACK_N) if (!PACKS[n]) await buildPack(n); for (const n of ['Cockpit', 'Wheel']) if (!PACKS.cockpit.scene.getObjectByName(n)) throw new Error('missing ' + n); }
 async function loadModels() {
   try {
-    const ld = new GLTFLoader(); let gltf; try { gltf = await ld.loadAsync('./models.glb'); } catch (e) { gltf = await ld.loadAsync('./models.json'); }
-    for (const o of [...gltf.scene.children]) MODELS[o.name] = o;
-    try { loadHumanParts((await new GLTFLoader().loadAsync('./human.json')).scene); } catch (e) { console.warn('human.json could not be loaded', e); }
-    try { for (const o of [...(await ld.loadAsync('./cockpit.json')).scene.children]) MODELS[o.name] = o; } catch (e) { console.warn('cockpit.json could not be loaded', e); }
-    await Promise.all([1, 2, 3, 4, 5].map(async k => { try { for (const o of [...(await new GLTFLoader().loadAsync(`./cars${k}.json`)).scene.children]) MODELS[o.name] = o; } catch (e) { console.warn('cars could not be loaded', k, e); } }));
+    addPack('models');
+    loadHumanParts(PACKS.human.scene); addPack('cockpit'); for (const k of [1, 2, 3, 4, 5]) addPack('cars' + k);
     const leafTex = (pal, petal) => { const c = mkCanvas(512, 512), g = c.getContext('2d'); // 葉の房の透過テクスチャ (4種類を田の字に)
       for (let q = 0; q < 4; q++) { const cx = (q % 2) * 256 + 128, cy = (q >> 1) * 256 + 128;
         for (let i = 0; i < (petal ? 260 : 190); i++) { const a = Math.random() * 6.28, rr_ = Math.sqrt(Math.random()) * 104 * (.75 + .25 * Math.sin(a * 3 + q)); const x = cx + Math.cos(a) * rr_, y = cy + Math.sin(a) * rr_;
@@ -3211,10 +3221,11 @@ function clearStartArea() { // スタート直後にぶつからないよう、�
   for (let i = cars.length - 1; i >= 0; i--) { const c = cars[i]; if (c.parked || keep(c)) continue; dynGroup.remove(c.mesh); cars.splice(i, 1); }
   for (let i = peds.length - 1; i >= 0; i--) { const q = peds[i]; if (q.kind !== 'bike' || !q.road || keep(q)) continue; dynGroup.remove(q.mesh); peds.splice(i, 1); }
 }
+$('loadBtn').addEventListener('click', () => startGame());
 function startGame() {
   $('menu').style.display = 'none'; $('over').style.display = 'none'; $('loading').style.display = 'flex';
   setTimeout(async () => {
-    if (!built) { await loadModels(); buildWorld(); }
+    if (!built) { try { $('loadBtn').style.display = 'none'; await fetchPacks(); } catch (e) { console.warn('model load failed', e); showLoad('通信がうまくいかず、車のデータを読み込めませんでした'); $('loadBtn').style.display = 'block'; return; } showLoad('街をつくっています…'); await wait(40); await loadModels(); buildWorld(); }
     
     const ck = selCourse === 'random' ? spickR(Object.keys(COURSES).filter(k => k !== lastCourse)) : selCourse; lastCourse = ck; course = COURSES[ck]; ROUTE = course.route;
     let wk = course.wx ? spickR(course.wx) : selWx === 'random' ? spickR(Object.keys(WX).filter(k => k !== lastWx)) : selWx; lastWx = wk; applyWeather(wk);

@@ -149,47 +149,50 @@ function normalFrom(hc, strength = 2) {
   }
   og.putImageData(img, 0, 0); return texFrom(out, false);
 }
-function asphaltTex(base, cracks, old) {
-  const S = 1024; const c = mkCanvas(S, S), g = c.getContext('2d'), hc = mkCanvas(S, S), hg = hc.getContext('2d');
-  g.fillStyle = base; g.fillRect(0, 0, S, S); hg.fillStyle = '#808080'; hg.fillRect(0, 0, S, S);
-  // large tonal blotches
-  for (let i = 0; i < 60; i++) { const x = Math.random() * S, y = Math.random() * S, r = 40 + Math.random() * 160; const gd = g.createRadialGradient(x, y, 0, x, y, r); const l = Math.random() < .5; gd.addColorStop(0, l ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)'); gd.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gd; g.fillRect(x - r, y - r, r * 2, r * 2); }
-  // aggregate stones
-  for (let i = 0; i < 90000; i++) {
-    const x = Math.random() * S, y = Math.random() * S, r = Math.random() < .9 ? .6 + Math.random() * 1.2 : 1.5 + Math.random() * 2.2; const v = Math.random();
-    g.fillStyle = v < .5 ? `rgba(20,20,22,${.3 + Math.random() * .4})` : v < .85 ? `rgba(150,150,145,${.25 + Math.random() * .35})` : `rgba(${170 + Math.random() * 40 | 0},${150 + Math.random() * 30 | 0},${130 + Math.random() * 20 | 0},.35)`;
-    g.fillRect(x, y, r, r); hg.fillStyle = `rgba(255,255,255,${.15 + Math.random() * .3})`; hg.fillRect(x, y, r, r);
-  }
-  // repair patches (newer darker asphalt with seams)
-  for (let i = 0; i < (old ? 4 : 2); i++) { const x = Math.random() * S, y = Math.random() * S, w = 80 + Math.random() * 220, h = 60 + Math.random() * 160; g.fillStyle = 'rgba(15,15,18,.2)'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(10,10,10,.35)'; g.lineWidth = 2; g.strokeRect(x, y, w, h); hg.strokeStyle = '#606060'; hg.lineWidth = 3; hg.strokeRect(x, y, w, h); }
-  // ひび割れ: 細く枝分かれしながら、だいたい一方向へ伸びる
-  { const crack = (x, y, a, len, w) => { for (let k = 0; k < len; k++) { a += (Math.random() - .5) * .9; const nx = x + Math.cos(a) * 7, ny = y + Math.sin(a) * 7, lw = w * (1 - k / len * .6); g.strokeStyle = `rgba(16,15,15,${.35 + Math.random() * .3})`; g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); hg.strokeStyle = '#484848'; hg.lineWidth = lw + .6; hg.beginPath(); hg.moveTo(x, y); hg.lineTo(nx, ny); hg.stroke(); x = nx; y = ny; if (w > .8 && Math.random() < .06) crack(x, y, a + (Math.random() < .5 ? 1 : -1) * (.6 + Math.random() * .6), len * .4 | 0, w * .6); } };
-    for (let i = 0; i < cracks * .7; i++) crack(Math.random() * S, Math.random() * S, Math.random() * 7, 20 + Math.random() * 40, old ? 1 + Math.random() * 1.3 : .9); }
-  // oil stains
-  for (let i = 0; i < 8; i++) { const x = Math.random() * S, y = Math.random() * S, r = 15 + Math.random() * 45; const gd = g.createRadialGradient(x, y, 0, x, y, r); gd.addColorStop(0, 'rgba(10,10,12,.35)'); gd.addColorStop(1, 'rgba(10,10,12,0)'); g.fillStyle = gd; g.fillRect(x - r, y - r, r * 2, r * 2); }
-  return { map: texFrom(c), normal: normalFrom(hc, 3) };
-}
+// ================= 路面: 細かい骨材のアスファルト・歩道・縁石・補修跡 =================
+function asphaltTex(tone, old) { // 3m四方に 4〜10mm の骨材
+  const S = 1024, c = mkCanvas(S, S), g = c.getContext('2d'), hc = mkCanvas(S, S), hg = hc.getContext('2d'), im = g.createImageData(S, S), hm = hg.createImageData(S, S), D = im.data, E = hm.data;
+  for (let i = 0; i < S * S; i++) { const v = tone * (.72 + Math.random() * .16), k = i * 4; D[k] = v; D[k + 1] = v; D[k + 2] = v * 1.01; D[k + 3] = 255; E[k] = E[k + 1] = E[k + 2] = 70 + Math.random() * 30; E[k + 3] = 255; }
+  const n = old ? 105000 : 90000; for (let i = 0; i < n; i++) { const x = Math.random() * S | 0, y = Math.random() * S | 0, r = Math.random() < .86 ? .8 + Math.random() * .7 : 1.6 + Math.random() * 1.1, q = Math.random(), v = tone * (q < .12 ? 1.35 + Math.random() * .35 : .82 + Math.random() * .38), w = Math.random() * .07 - .025, h = 130 + Math.random() * 110; const R = Math.ceil(r); for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const d = Math.hypot(a, b); if (d > r) continue; const k = (((y + b + S) % S) * S + (x + a + S) % S) * 4, e = 1 - d / (r + .6) * .25; D[k] = v * e * (1 + w); D[k + 1] = v * e; D[k + 2] = v * e * (1 - w); E[k] = E[k + 1] = E[k + 2] = h * (1 - d / (r + .5) * .5); } }
+  g.putImageData(im, 0, 0); hg.putImageData(hm, 0, 0); return { map: texFrom(c), normal: normalFrom(hc, old ? 1.7 : 1.3) }; }
+function paverTex(kind) { const S = 1024, c = mkCanvas(S, S), g = c.getContext('2d'), hc = mkCanvas(S, S), hg = hc.getContext('2d'), R = (a, b) => a + Math.random() * (b - a); g.fillStyle = '#5f5b52'; g.fillRect(0, 0, S, S); hg.fillStyle = '#383838'; hg.fillRect(0, 0, S, S);
+  const block = (x, y, w, h, col, j) => { for (const ox of [0, -S]) { g.fillStyle = col; g.beginPath(); g.roundRect(x + ox + j, y + j, w - 2 * j, h - 2 * j, 5); g.fill(); const gd = g.createLinearGradient(0, y + j, 0, y + h - j); gd.addColorStop(0, 'rgba(255,255,255,.13)'); gd.addColorStop(.12, 'rgba(255,255,255,0)'); gd.addColorStop(.86, 'rgba(0,0,0,0)'); gd.addColorStop(1, 'rgba(0,0,0,.20)'); g.fillStyle = gd; g.fill(); const t = R(-14, 14) | 0; for (const [i, v] of [[0, 150], [2.5, 195], [5, 222]]) { const q = v + t; hg.fillStyle = `rgb(${q},${q},${q})`; hg.beginPath(); hg.roundRect(x + ox + j + i, y + j + i, w - 2 * j - 2 * i, h - 2 * j - 2 * i, 5); hg.fill(); } } };
+  if (kind === 0) { const bw = 128, bh = 64; for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) { const q = Math.random(), b = q < .13 ? [139, 112, 96] : q < .30 ? [141, 134, 122] : [164, 158, 146], v = R(.92, 1.07); block(x * bw + (y % 2) * bw / 2, y * bh, bw, bh, `rgb(${b.map(k => k * v | 0)})`, 3); } }
+  else { const b0 = 1024 / 5; for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { const v = R(.94, 1.05), b = (x + y) % 5 === 0 ? [140, 137, 130] : [166, 163, 155]; block(x * b0, y * b0, b0, b0, `rgb(${b.map(k => k * v | 0)})`, 3); } }
+  const im = g.getImageData(0, 0, S, S), D = im.data; for (let i = 0; i < S * S; i++) { const v = 1 + (Math.random() - .5) * .17 - (Math.random() < .02 ? .2 : 0), k = i * 4; D[k] *= v; D[k + 1] *= v; D[k + 2] *= v; } g.putImageData(im, 0, 0); noise(hg, S, S, 40000, .12);
+  for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(40,38,34,${R(.12, .32)})`; g.beginPath(); g.ellipse(R(0, S), R(0, S), R(5, 13), R(4, 10), R(0, 3), 0, 7); g.fill(); } // ガムの跡
+  for (let i = 0; i < 60; i++) { const y = (Math.random() * 16 | 0) * 64; g.fillStyle = `rgba(74,88,46,${R(.1, .35)})`; g.fillRect(R(0, S), y - 2, R(20, 110), 4); } // 目地の苔
+  return { map: texFrom(c), normal: normalFrom(hc, 2.6) }; }
+function concTex(joint) { const S = 512, c = mkCanvas(S, S), g = c.getContext('2d'); g.fillStyle = '#a9a69d'; g.fillRect(0, 0, S, S); const im = g.getImageData(0, 0, S, S), D = im.data; for (let i = 0; i < S * S; i++) { const v = 1 + (Math.random() - .5) * .18 - (Math.random() < .012 ? .35 : 0), k = i * 4; D[k] *= v; D[k + 1] *= v; D[k + 2] *= v; } g.putImageData(im, 0, 0); for (let i = 0; i < 26; i++) { const x = Math.random() * S, y = Math.random() * S, r = 20 + Math.random() * 90, gd = g.createRadialGradient(x, y, 0, x, y, r); gd.addColorStop(0, `rgba(50,46,38,${Math.random() * .22})`); gd.addColorStop(1, 'rgba(50,46,38,0)'); g.fillStyle = gd; g.fillRect(0, 0, S, S); } if (joint) for (const k of [0, S / 2]) for (const [w, a] of [[9, .22], [3, .75]]) { g.fillStyle = `rgba(28,26,22,${a})`; g.fillRect(k + 4 - w / 2, 0, w, S); g.fillRect(0, k + 4 - w / 2, S, w); } return texFrom(c); }
+// 白線: ところどころ剥げて下のアスファルトが見える
+function lineTex() { const S = 512, c = mkCanvas(S, S), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); for (let i = 0; i < 9000; i++) { const v = 150 + Math.random() * 90 | 0; g.fillStyle = `rgba(${v},${v},${v - 6},.35)`; g.fillRect(Math.random() * S, Math.random() * S, 1 + Math.random() * 3, 1 + Math.random() * 3); } g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 1500; i++) { const r = Math.random() < .93 ? 1 + Math.random() * 2.2 : 3 + Math.random() * 6, x = Math.random() * S, y = Math.random() * S; g.beginPath(); for (let a = 0; a < 7; a++) g.lineTo(x + Math.cos(a * .9) * r * (.5 + Math.random()), y + Math.sin(a * .9) * r * (.5 + Math.random())); g.fill(); } for (let i = 0; i < 16; i++) { let x = Math.random() * S, y = Math.random() * S, a = Math.random() * 7; g.lineWidth = 1 + Math.random() * 1.6; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 14; k++) { a += (Math.random() - .5) * 1.1; x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineTo(x, y); } g.stroke(); } return texFrom(c); }
+const softTex = v => { const c = mkCanvas(64, 64), g = c.getContext('2d'), gd = g.createLinearGradient(0, 0, v ? 0 : 64, v ? 64 : 0); for (let i = 0; i <= 8; i++) { const t = i / 8, a = Math.pow(Math.sin(t * Math.PI), 1.5); gd.addColorStop(t, `rgba(0,0,0,${a})`); } g.fillStyle = gd; g.fillRect(0, 0, 64, 64); return texFrom(c); };
+// 路面の上の跡: 0,1 ひび / 2 シール材 / 3 補修(新) / 4 補修(掘削跡) / 5 油 / 6 タイヤ痕 / 7 落ち葉 / 8 マンホール / 9 消火栓 / 10 バルブ / 11 「40」/ 12 「30」/ 13 角マンホール / 14 しみ / 15 路肩の砂
+function decalTex() { const T = 512, c = mkCanvas(T * 4, T * 4), g = c.getContext('2d'), R = (a, b) => a + Math.random() * (b - a); const cell = (i, fn) => { g.save(); g.beginPath(); g.rect((i % 4) * T, (i >> 2) * T, T, T); g.clip(); g.translate((i % 4) * T, (i >> 2) * T); fn(); g.restore(); };
+  const crack = (x, y, a, n, w, col, br) => { for (let k = 0; k < n; k++) { a += R(-.5, .5); const nx = x + Math.cos(a) * 9, ny = y + Math.sin(a) * 9; if (nx < 20 || ny < 20 || nx > T - 20 || ny > T - 20) return; const lw = w * (1 - .7 * k / n) * R(.7, 1.3); for (const [o, s, m] of [[1.2, 'rgba(210,205,195,.16)', 1.5], [0, col, 1]]) { g.strokeStyle = s; g.lineWidth = lw * m; g.beginPath(); g.moveTo(x + o, y + o); g.lineTo(nx + o, ny + o); g.stroke(); } x = nx; y = ny; if (Math.random() < br) crack(x, y, a + (Math.random() < .5 ? 1 : -1) * R(.7, 1.5), n * .5 | 0, w * .7, col, br); } };
+  g.lineCap = 'round'; cell(0, () => { for (let i = 0; i < 4; i++) crack(R(60, 450), R(60, 450), R(0, 6), 40, 2.6, 'rgba(18,17,16,.85)', .13); }); cell(1, () => { crack(30, 250, 0, 60, 3.4, 'rgba(18,17,16,.85)', .09); });
+  cell(2, () => { for (let i = 0; i < 2; i++) { let x = 25, y = R(150, 360), a = 0; g.strokeStyle = 'rgba(16,16,18,.9)'; g.beginPath(); g.moveTo(x, y); g.lineWidth = R(9, 13); while (x < 485) { a = a * .7 + R(-.45, .45); x += Math.cos(a) * 12; y += Math.sin(a) * 12; g.lineTo(x, y); } g.stroke(); } });
+  const grain = (x0, y0, w, h, v0, v1, a) => { for (let i = 0; i < w * h / 6; i++) { const v = R(v0, v1) | 0; g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(R(x0, x0 + w), R(y0, y0 + h), R(1, 3), R(1, 3)); } };
+  cell(3, () => { g.fillStyle = 'rgba(44,44,46,.66)'; g.fillRect(16, 16, 480, 480); grain(16, 16, 480, 480, 25, 90, .5); g.strokeStyle = 'rgba(16,16,17,.8)'; g.lineWidth = 5; g.strokeRect(16, 16, 480, 480); });
+  cell(4, () => { g.fillStyle = 'rgba(92,91,88,.42)'; g.fillRect(16, 16, 480, 480); grain(16, 16, 480, 480, 60, 150, .4); g.strokeStyle = 'rgba(20,20,20,.8)'; g.lineWidth = 4; g.strokeRect(16, 16, 480, 480); });
+  const blob = (x, y, r, col, a) => { const gd = g.createRadialGradient(x, y, 0, x, y, r); gd.addColorStop(0, `rgba(${col},${a})`); gd.addColorStop(.6, `rgba(${col},${a * .6})`); gd.addColorStop(1, `rgba(${col},0)`); g.fillStyle = gd; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
+  cell(5, () => { for (let i = 0; i < 22; i++) blob(256 + R(-120, 120), 256 + R(-120, 120), R(15, 85), '12,12,14', R(.12, .4)); }); cell(14, () => { for (let i = 0; i < 16; i++) blob(R(110, 400), R(110, 400), R(20, 100), '46,42,34', R(.08, .26)); });
+  cell(6, () => { for (const x of [110, 385]) { const gd = g.createLinearGradient(0, 0, 0, T); gd.addColorStop(0, 'rgba(14,14,15,0)'); gd.addColorStop(.3, 'rgba(14,14,15,.5)'); gd.addColorStop(.85, 'rgba(14,14,15,.62)'); gd.addColorStop(1, 'rgba(14,14,15,0)'); g.fillStyle = gd; for (let k = 0; k < 5; k++) g.fillRect(x + k * 11, 0, 8, T); } });
+  cell(7, () => { for (let i = 0; i < 90; i++) { const a = R(0, 6.28), r = Math.pow(Math.random(), .7) * 230; g.save(); g.translate(256 + Math.cos(a) * r, 256 + Math.sin(a) * r); g.rotate(R(0, 6.28)); const L = R(7, 14); g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(2, 3, L * .55, L, 0, 0, 7); g.fill(); g.fillStyle = `hsl(${R(24, 85)},${R(28, 55)}%,${R(22, 42)}%)`; g.beginPath(); g.moveTo(0, -L); g.quadraticCurveTo(L * .9, 0, 0, L); g.quadraticCurveTo(-L * .9, 0, 0, -L); g.fill(); g.restore(); } });
+  const iron = () => { const gd = g.createLinearGradient(0, 0, T, T); gd.addColorStop(0, '#5d5a56'); gd.addColorStop(.5, '#454340'); gd.addColorStop(1, '#383633'); return gd; };
+  cell(8, () => { g.fillStyle = 'rgba(120,118,112,.75)'; g.beginPath(); g.arc(256, 256, 250, 0, 7); g.fill(); g.fillStyle = '#171615'; g.beginPath(); g.arc(256, 256, 216, 0, 7); g.fill(); g.fillStyle = iron(); g.beginPath(); g.arc(256, 256, 207, 0, 7); g.fill(); const seg = (r0, r1, n, o) => { for (let i = 0; i < n; i++) { const a = (i + o) / n * 6.283, d = 6.283 / n * .36; for (const [q, s] of [[3, '#24221f'], [0, '#6d6963']]) { g.fillStyle = s; g.beginPath(); g.arc(256 + q, 256 + q, r1, a - d, a + d); g.arc(256 + q, 256 + q, r0, a + d, a - d, true); g.fill(); } } }; seg(178, 198, 44, 0); seg(146, 168, 30, .5); seg(112, 136, 24, 0); seg(78, 102, 16, .5); g.strokeStyle = '#6d6963'; g.lineWidth = 6; g.beginPath(); g.arc(256, 256, 66, 0, 7); g.stroke(); for (let k = 0; k < 3; k++) { g.beginPath(); for (let x = -46; x <= 46; x += 4) g.lineTo(256 + x, 232 + k * 24 + Math.sin(x * .14) * 7); g.stroke(); } g.fillStyle = '#121110'; for (const s of [-1, 1]) g.fillRect(256 + s * 190 - 8, 246, 16, 20); });
+  cell(9, () => { g.fillStyle = '#d2a51c'; g.fillRect(20, 90, 472, 332); g.fillStyle = 'rgba(110,108,104,1)'; g.fillRect(52, 122, 408, 268); g.fillStyle = '#151413'; g.fillRect(76, 146, 360, 220); g.fillStyle = iron(); g.fillRect(82, 152, 348, 208); g.fillStyle = '#6b6761'; for (let y = 0; y < 6; y++) for (let x = 0; x < 11; x++) g.fillRect(92 + x * 31, 160 + y * 33, 20, 20); g.fillStyle = '#d2a51c'; g.fillRect(150, 226, 212, 58); g.fillStyle = '#2a2826'; g.font = '900 46px "Noto Sans CJK JP","Noto Sans JP",sans-serif'; g.textAlign = 'center'; g.fillText('消火栓', 256, 272); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 240; i++) g.fillRect(R(20, 492), Math.random() < .5 ? R(90, 122) : R(390, 422), R(2, 9), R(2, 7)); });
+  cell(10, () => { g.fillStyle = 'rgba(120,118,112,.8)'; g.beginPath(); g.arc(256, 256, 240, 0, 7); g.fill(); g.fillStyle = '#26406a'; g.beginPath(); g.arc(256, 256, 190, 0, 7); g.fill(); g.strokeStyle = '#8aa0bc'; g.lineWidth = 14; g.beginPath(); g.arc(256, 256, 160, 0, 7); g.stroke(); g.fillStyle = '#9ab0c8'; g.font = '900 150px sans-serif'; g.textAlign = 'center'; g.fillText('W', 256, 310); });
+  for (const [i, t] of [[11, '40'], [12, '30']]) cell(i, () => { g.fillStyle = '#e2ae22'; g.save(); g.translate(256, 480); g.scale(1, 1.42); g.font = '900 400px "Arial Narrow",Arial,sans-serif'; g.textAlign = 'center'; g.fillText(t, 0, 0, 440); g.restore(); g.globalCompositeOperation = 'destination-out'; for (let i2 = 0; i2 < 2600; i2++) g.fillRect(R(0, T), R(0, T), R(1, 5), R(1, 4)); });
+  cell(13, () => { g.fillStyle = 'rgba(125,122,114,.85)'; g.fillRect(20, 20, 472, 472); g.fillStyle = '#1b1a18'; g.fillRect(48, 48, 416, 416); g.fillStyle = iron(); g.fillRect(56, 56, 400, 400); g.strokeStyle = '#6b6761'; g.lineWidth = 9; for (let k = -400; k < 420; k += 34) { g.beginPath(); g.moveTo(Math.max(60, 60 + k), Math.max(60, 60 - k)); g.lineTo(Math.min(452, 452 + k), Math.min(452, 452 - k)); g.stroke(); } });
+  cell(15, () => { for (let i = 0; i < 6000; i++) { const y = 256 + (Math.random() + Math.random() + Math.random() - 1.5) * 150; g.fillStyle = `rgba(${R(95, 150) | 0},${R(84, 128) | 0},${R(62, 98) | 0},${R(.12, .45)})`; g.fillRect(R(20, 490), y, R(1, 4), R(1, 3)); } });
+  const t = texFrom(c); t.anisotropy = 8; return t; }
 function puddleTex() { // G channel = roughness for wet road
   const S = 512, c = mkCanvas(S, S), g = c.getContext('2d'); g.fillStyle = 'rgb(0,140,0)'; g.fillRect(0, 0, S, S);
   for (let i = 0; i < 12000; i++) { g.fillStyle = `rgba(0,${120 + Math.random() * 120 | 0},0,.5)`; g.fillRect(Math.random() * S, Math.random() * S, 2, 2); }
   for (let i = 0; i < 10; i++) { const x = Math.random() * S, y = Math.random() * S, rx = 20 + Math.random() * 60, ry = 10 + Math.random() * 30; const gd = g.createRadialGradient(x, y, 0, x, y, rx); gd.addColorStop(0, 'rgb(0,8,0)'); gd.addColorStop(.75, 'rgba(0,10,0,.9)'); gd.addColorStop(1, 'rgba(0,140,0,0)'); g.fillStyle = gd; g.beginPath(); g.ellipse(x, y, rx, ry, Math.random() * 3, 0, 7); g.fill(); }
   return texFrom(c, false);
 }
-function paverTex() { // interlocking concrete pavers, staggered, two tones (gray + brick)
-  const S = 512, c = mkCanvas(S, S), g = c.getContext('2d'), hc = mkCanvas(S, S), hg = hc.getContext('2d');
-  g.fillStyle = '#6a6762'; g.fillRect(0, 0, S, S); hg.fillStyle = '#303030'; hg.fillRect(0, 0, S, S);
-  const bw = 64, bh = 32; // 20x10cm when tile = 1.6m
-  for (let y = 0; y < S / bh; y++) for (let x = -1; x < S / bw + 1; x++) {
-    const X = x * bw + (y % 2) * bw / 2, Y = y * bh; const brick = ((x * 7 + y * 3) % 11) < 2;
-    const v = brick ? [150 + Math.random() * 20, 92 + Math.random() * 15, 78 + Math.random() * 12] : [168 + Math.random() * 26, 164 + Math.random() * 24, 156 + Math.random() * 22];
-    g.fillStyle = `rgb(${v[0] | 0},${v[1] | 0},${v[2] | 0})`; g.fillRect(X + 2, Y + 2, bw - 4, bh - 4);
-    hg.fillStyle = '#c8c8c8'; hg.fillRect(X + 2, Y + 2, bw - 4, bh - 4); hg.fillStyle = '#e0e0e0'; hg.fillRect(X + 5, Y + 5, bw - 10, bh - 10);
-  }
-  noise(g, S, S, 30000, .14);
-  for (let i = 0; i < 10; i++) { const x = Math.random() * S, y = Math.random() * S, r = 10 + Math.random() * 40; g.fillStyle = 'rgba(30,30,25,.12)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } // gum/dirt stains
-  return { map: texFrom(c), normal: normalFrom(hc, 4) };
-}
-function curbTex() { const c = mkCanvas(256, 64), g = c.getContext('2d'); g.fillStyle = '#c3c1ba'; g.fillRect(0, 0, 256, 64); noise(g, 256, 64, 4000, .15); g.fillStyle = 'rgba(0,0,0,.35)'; for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 2, 64); g.fillStyle = 'rgba(60,55,40,.18)'; g.fillRect(0, 44, 256, 20); return texFrom(c); }
 function tactileTex() { const c = mkCanvas(128, 128), g = c.getContext('2d'), hc = mkCanvas(128, 128), hg = hc.getContext('2d'); g.fillStyle = '#e8b81c'; g.fillRect(0, 0, 128, 128); hg.fillStyle = '#202020'; hg.fillRect(0, 0, 128, 128); for (let k = 0; k < 4; k++) { g.fillStyle = '#c99a10'; g.fillRect(k * 32 + 4, 0, 4, 128); hg.fillStyle = '#ffffff'; hg.fillRect(k * 32 + 6, 0, 20, 128); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(k * 32 + 8, 0, 3, 128); } noise(g, 128, 128, 1500, .15); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, 128, 2); return { map: texFrom(c), normal: normalFrom(hc, 3) }; }
 function wornLineTex() { const c = mkCanvas(64, 256), g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 256); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(70,70,72,${Math.random() * .6})`; g.fillRect(Math.random() * 64, Math.random() * 256, 1 + Math.random() * 4, 1 + Math.random() * 3); } return texFrom(c); }
 function manholeTex() { const c = mkCanvas(128, 128), g = c.getContext('2d'); g.clearRect(0, 0, 128, 128); g.fillStyle = '#3a3a3a'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#5a5a58'; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#4d4d4b'; g.lineWidth = 3; for (let r = 12; r < 58; r += 11) { g.beginPath(); g.arc(64, 64, r, 0, 7); g.stroke(); } for (let a = 0; a < 6.28; a += .52) { g.beginPath(); g.moveTo(64 + Math.cos(a) * 12, 64 + Math.sin(a) * 12); g.lineTo(64 + Math.cos(a) * 56, 64 + Math.sin(a) * 56); g.stroke(); } noise(g, 128, 128, 1500, .2); return texFrom(c); }
@@ -233,7 +236,7 @@ function splatTex() {
   return texFrom(c);
 }
 const TEX = {
-  asphalt: asphaltTex('#47484a', 10, false), asphaltOld: asphaltTex('#5a5a58', 34, true), paver: paverTex(), curb: curbTex(), tactile: tactileTex(), worn: wornLineTex(), manhole: manholeTex(), grate: grateTex(), puddle: puddleTex(), wall: blockWallTex(), ground: groundTex(),
+  asphalt: asphaltTex(94, false), asphaltOld: asphaltTex(116, true), paver: paverTex(0), paver2: paverTex(1), curb: concTex(true), decal: decalTex(), line: lineTex(), softH: softTex(1), softV: softTex(0), tactile: tactileTex(), worn: wornLineTex(), manhole: manholeTex(), grate: grateTex(), puddle: puddleTex(), wall: blockWallTex(), ground: groundTex(),
   glow: glowTex(), glowSoft: glowTex('rgba(255,255,255,.9)', 'rgba(255,255,255,.12)'), stop: stopSignTex(), splat: splatTex(),
   stripes: stripeTex('#d8382d', '#f2f2f2', 10), corrBlue: corrugatedTex('#6d8aa6'), corrGray: corrugatedTex('#a7aaa8'), corrGreen: corrugatedTex('#7b9a86'),
 };
@@ -246,8 +249,12 @@ const M = {
   sidewalk: std({ map: TEX.paver.map, normalMap: TEX.paver.normal, roughness: .9 }),
   curb: std({ map: TEX.curb, roughness: .85 }),
   tactile: std({ map: TEX.tactile.map, normalMap: TEX.tactile.normal, roughness: .6 }),
-  gutter: std({ color: 0x9c9a94, roughness: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-  wear: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .13, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+  sidewalk2: std({ map: TEX.paver2.map, normalMap: TEX.paver2.normal, roughness: .9 }),
+  gutter: std({ map: TEX.curb, color: 0xd2cfc6, roughness: .9 }),
+  wearH: new THREE.MeshBasicMaterial({ map: TEX.softH, color: 0x0a0a0c, transparent: true, opacity: .20, depthWrite: false }), wearV: new THREE.MeshBasicMaterial({ map: TEX.softV, color: 0x0a0a0c, transparent: true, opacity: .20, depthWrite: false }),
+  wear: { name: 'wear' }, // rectOn が向きに合わせて wearH / wearV に置き換える
+  lineW: std({ map: TEX.line, color: 0xecebe4, roughness: .72, alphaTest: .5 }), lineY: std({ map: TEX.line, color: 0xdfa51c, roughness: .72, alphaTest: .5 }),
+  decal: std({ map: TEX.decal, transparent: true, depthWrite: false, roughness: .88 }),
   manhole: std({ map: TEX.manhole, transparent: true, roughness: .45, metalness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
   grate: std({ map: TEX.grate, roughness: .5, metalness: .6, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
   white: std({ map: TEX.worn, color: 0xf0f0ea, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -442,7 +449,9 @@ function freeIv(r, gaps, extra = 0) {
   if (cur < r.len) out.push([cur, r.len]); return out.filter(i => i[1] - i[0] > .5);
 }
 function rectOn(r, s0, s1, o0, o1, y, mat, tile = 0) {
-  if (!tile && (mat === M.white || mat === M.yellow)) tile = 1.6;
+  if (mat === M.white) mat = M.lineW; else if (mat === M.yellow) mat = M.lineY; else if (mat === M.wear) mat = r.horiz ? M.wearH : M.wearV;
+  if (!tile && (mat === M.lineW || mat === M.lineY)) tile = 1.6;
+  if (s1 - s0 > 30) { const n = Math.ceil((s1 - s0) / 24); for (let k = 0; k < n; k++) rectOn(r, s0 + k * 24, Math.min(s1, s0 + k * 24 + 24), o0, o1, y, mat, tile); return; } // 長い帯は短く区切る (スマホで奥行きの計算がずれて車の上に出るのを防ぐ)
   const sm = (s0 + s1) / 2, om = (o0 + o1) / 2, p = RP(r, sm, om); const ls = Math.abs(s1 - s0), lo = Math.abs(o1 - o0);
   flat(p.x, p.z, r.horiz ? ls : lo, r.horiz ? lo : ls, y, mat, tile);
 }
@@ -539,28 +548,49 @@ function rectFree(minX, maxX, minZ, maxZ, margin = 1.5) {
 }
 function occupy(minX, maxX, minZ, maxZ, coll = true) { occupied.push({ minX, maxX, minZ, maxZ }); if (coll) addColl(minX, maxX, minZ, maxZ, 'bld'); }
 
+// 路面・歩道の跡。y は路面と白線のあいだ
+function decal(x, z, sx, sz, ry, y, i) { const g = new THREE.PlaneGeometry(sx, sz); g.rotateX(-Math.PI / 2); const U = g.attributes.uv; for (let k = 0; k < 4; k++) U.setXY(k, ((i % 4) + .004 + U.getX(k) * .992) / 4, 1 - ((i >> 2) + .004 + (1 - U.getY(k)) * .992) / 4); addS(g, M.decal, x, y, z, ry, 0, 0, false); }
+const alongRy = r => -Math.atan2(r.d.x, -r.d.z);
+function roadMarks(r, a, b) { const y = .038 + r.idx * .004, ry = alongRy(r), nr = r.kind === 'narrow', hw = r.w / 2 - .8, R = Math.random, old = nr ? 1.7 : 1; const at = (s, o) => RP(r, s, o);
+  for (let s = a + rr(3, 10); s < b - 3; s += rr(7, 17) / old) { const p = at(s, rr(-hw, hw) * .85); decal(p.x, p.z, rr(1.6, 3.4), rr(1.6, 3.4), R() * 6.3, y, R() < .5 ? 0 : 1); }
+  for (let s = a + rr(8, 30); s < b - 6; s += rr(26, 60) / old) { const p = at(s, rr(-hw, hw) * .8); decal(p.x, p.z, rr(3, 4.6), rr(3, 4.6), ry + Math.PI / 2 + rr(-.2, .2), y + .0008, 2); }
+  for (let s = a + rr(10, 40); s < b - 8; s += rr(38, 80) / old) { const p = at(s, rr(-hw + .6, hw - .6)); decal(p.x, p.z, rr(.9, 2.2), rr(1.6, 4.8), ry, y - .0016, R() < .5 ? 3 : 4); } // 掘り返した補修跡
+  if (!nr) { const L = b - a; if (L > 60) for (const sd of [1, -1]) { let o = sd * (hw - 1.0), s = a + rr(12, 25), n = Math.min(6, L / 14 | 0); for (let k = 0; k < n; k++) { const p = at(s + k * 4.75, o); decal(p.x, p.z, .9, 4.8, ry, y - .0016, 3); } } // 水道管の長い埋め戻し
+    for (const sd of [1, -1]) for (let s = a + 24; s < b - 12; s += 95) { const p = at(sd > 0 ? s : b + a - s, sd * r.w / 4.0); decal(p.x, p.z, 1.5, 3.6, ry + (sd > 0 ? 0 : Math.PI), .069 + r.idx * .004, r.limit === 30 ? 12 : 11); } // 制限速度の路面標示
+    for (const [s, sd] of [[b - 6, 1], [a + 6, -1]]) for (let k = 0; k < 3; k++) { const p = at(s - sd * rr(-2, 14), sd * r.w / 4 + rr(-.4, .4)); decal(p.x, p.z, rr(1, 2), rr(1.4, 2.6), R() * 6, y + .0016, 5); } // 停止位置の油じみ
+    for (const [s, sd] of [[b - 9, 1], [a + 9, -1]]) if (R() < .6) { const p = at(s, sd * r.w / 4); decal(p.x, p.z, 1.9, rr(5, 9), ry + (sd > 0 ? 0 : Math.PI), y + .0024, 6); }
+    for (let s = a + rr(20, 40); s < b - 5; s += rr(60, 90)) { const p = at(s, (R() < .5 ? 1 : -1) * (hw - .1)); decal(p.x, p.z, .95, .95, ry + Math.PI / 2, y + .003, 9); } }
+  for (let s = a + rr(5, 20); s < b - 3; s += rr(24, 48)) { const p = at(s, rr(-hw, hw)); decal(p.x, p.z, .26, .26, ry, y + .003, 10); } }
+function roadDirt(r, a, b, side) { const e = r.w / 2, ry = alongRy(r) + Math.PI / 2; for (let s = a + rr(2, 8); s < b - 3; s += rr(5, 12)) { const p = RP(r, s, side * (e - rr(.25, .5))); decal(p.x, p.z, rr(2, 4), .7, ry, .068 + r.idx * .004, 15); }
+  for (let s = a + rr(2, 9); s < b - 2; s += rr(6, 14)) { const p = RP(r, s, side * (e + rr(.8, r.sw - .6))); decal(p.x, p.z, rr(1, 2.2), rr(1, 2.2), rr(0, 6), .154, 14); }
+  for (let s = a + 18; s < b - 3; s += 24) for (let k = 0; k < 2; k++) { const w = k === 0, p = RP(r, s + rr(-1.5, 1.5), side * (e + (w ? 1.3 : -.35))); decal(p.x, p.z, w ? 2.4 : 2.2, w ? 1.8 : .75, w ? rr(0, 6) : ry, w ? .156 : .0695 + r.idx * .004, 7); } // 街路樹の下の落ち葉
+  for (let s = a + rr(8, 20); s < b - 3; s += rr(22, 45)) { const p = RP(r, s, side * (e + 2.3)); decal(p.x, p.z, .62, .62, ry, .158, 13); } }
+// 縁石: 角を落とした断面、60cmごとの目地
+function curbOn(r, a, b, o0, side) { const pf = [[0, 0], [.018, .135], [.05, .172], [.09, .18], [.18, .18], [.185, .149]]; for (let s = a; s < b; s += 24) { const e = Math.min(b, s + 24), P = [], N = [], U = []; let vv = 0; for (let i = 0; i < pf.length - 1; i++) { const [u0, y0] = pf[i], [u1, y1] = pf[i + 1], l = Math.hypot(u1 - u0, y1 - y0), A = RP(r, s, o0 + side * u0), B = RP(r, e, o0 + side * u0), C = RP(r, e, o0 + side * u1), D = RP(r, s, o0 + side * u1); const n = [-(y1 - y0) / l * r.L.x * side, (u1 - u0) / l, -(y1 - y0) / l * r.L.z * side]; const q = [[A, y0, 0, vv], [B, y0, e - s, vv], [C, y1, e - s, vv + l], [D, y1, 0, vv + l]]; const e1 = [B.x - A.x, 0, B.z - A.z], e2 = [D.x - A.x, y1 - y0, D.z - A.z]; const cx = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const ok = cx[0] * n[0] + cx[1] * n[1] + cx[2] * n[2] > 0; for (const k of ok ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { P.push(q[k][0].x, q[k][1], q[k][0].z); N.push(...n); U.push(r.horiz ? q[k][2] / 1.2 : .06 + q[k][3] / 1.2, r.horiz ? .06 + q[k][3] / 1.2 : q[k][2] / 1.2); } vv += l; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); addS(g, M.curb, 0, 0, 0, 0, 0, 0, false); } }
 function buildRoads() {
   for (const r of ROADS) {
     const mat = r.kind === 'narrow' ? M.roadOld : M.road;
-    rectOn(r, r.kind === 'hw' ? 0 : -(r.kind === 'narrow' ? 0 : 0), r.len, -r.w / 2, r.w / 2, .02 + r.idx * .004, mat, 9);
+    rectOn(r, r.kind === 'hw' ? 0 : -(r.kind === 'narrow' ? 0 : 0), r.len, -r.w / 2, r.w / 2, .02 + r.idx * .004, mat, 3);
     const iv = freeIv(r, r.gaps);
     const yM = .07 + r.idx * .004;
     if (r.kind === 'town') {
       for (const [a, b] of iv) {
         rectOn(r, a, b, -.08, .08, yM, M.yellow); // center line (no passing)
-        for (const sd of [1, -1]) for (const wo of [1.05, 2.75]) rectOn(r, a, b, sd * (wo - .3), sd * (wo + .3), yM - .002, M.wear);
-        for (let ms = a + rr(5, 20); ms < b - 2; ms += rr(30, 55)) { const p = RP(r, ms, (Math.random() < .5 ? 1 : -1) * 1.9); flat(p.x, p.z, .9, .9, yM + .001, M.manhole); }
+        for (const sd of [1, -1]) for (const wo of [1.05, 2.75]) rectOn(r, a, b, sd * (wo - .55), sd * (wo + .55), yM - .002, M.wear);
+        roadMarks(r, a, b);
+        for (let ms = a + rr(5, 20); ms < b - 2; ms += rr(30, 55)) { const p = RP(r, ms, (Math.random() < .5 ? 1 : -1) * 1.9); decal(p.x, p.z, .95, .95, 0, yM - .012, 8); }
         rectOn(r, a, b, r.w / 2 - .45, r.w / 2 - .3, yM, M.white); rectOn(r, a, b, -r.w / 2 + .3, -r.w / 2 + .45, yM, M.white);
       }
       // sidewalks per side
       for (const [side, gaps] of [[1, r.gapsL], [-1, r.gapsR]]) {
         for (const [a, b] of freeIv(r, gaps)) {
           const o0 = side * r.w / 2, o1 = side * (r.w / 2 + r.sw);
-          boxOn(r, a, b, o0, o0 + side * .25, 0, .18, M.curb);
-          boxOn(r, a, b, o0 + side * .25, o1, 0, .148, M.darkConc);
-          rectOn(r, a, b, o0 + side * .25, o1, .15, M.sidewalk, 1.6);
+          curbOn(r, a, b, o0, side);
+          boxOn(r, a, b, o0 + side * .18, o1, 0, .146, M.darkConc);
+          rectOn(r, a, b, o0 + side * .18, o1, .15, r.idx % 2 ? M.sidewalk2 : M.sidewalk, r.idx % 2 ? 1.5 : 1.6); rectOn(r, a, b, o1 - side * .16, o1, .153, M.gutter, 1.2); roadDirt(r, a, b, side);
           rectOn(r, a + .5, b - .5, o0 + side * .75, o0 + side * 1.05, .152, M.tactile, .3);
-          rectOn(r, a, b, o0, o0 - side * .45, .06 + r.idx * .004, M.gutter);
+          rectOn(r, a, b, o0, o0 - side * .45, .06 + r.idx * .004, M.gutter, 1.2); rectOn(r, a, b, o0 - side * .75, o0 + side * .10, .064 + r.idx * .004, M.wear);
           for (let gs = a + 7; gs < b - 1; gs += 15) rectOn(r, gs, gs + .8, o0 - side * .05, o0 - side * .42, .07 + r.idx * .004, M.grate);
         }
       }
@@ -570,7 +600,7 @@ function buildRoads() {
         for (const sd of [1, -1]) {
           rectOn(r, a, b, sd * .75, sd * .9, yM, M.white); rectOn(r, a, b, sd * 7.9, sd * 8.05, yM, M.white);
           for (let s = a + 2; s < b - 6; s += 14) rectOn(r, s, s + 6, sd * 4.3, sd * 4.45, yM, M.white);
-          for (const wo of [1.7, 3.5, 5.3, 7.1]) rectOn(r, a, b, sd * (wo - .3), sd * (wo + .3), yM - .002, M.wear);
+          for (const wo of [1.7, 3.5, 5.3, 7.1]) rectOn(r, a, b, sd * (wo - .5), sd * (wo + .5), yM - .002, M.wear);
         }
       }
       for (const [side, gaps] of [[1, r.gapsL], [-1, r.gapsR]]) for (const [a, b] of freeIv(r, gaps)) {
@@ -587,7 +617,7 @@ function buildRoads() {
       // utility poles
       for (let s = 8; s < r.len; s += 28) { if (r.gaps.some(g => s > g[0] - 3 && s < g[1] + 3)) continue; const side = (Math.floor(s / 28) % 2) ? 1 : -1; const p = RP(r, s, side * (r.w / 2 - .12)); polesN.push(p); cyl(p.x, 0, p.z, .16, 9, M.pole); box(p.x, 8.2, p.z, r.horiz ? .1 : 1.4, .1, r.horiz ? 1.4 : .1, M.pole); addColl(p.x - .16, p.x + .16, p.z - .16, p.z + .16); }
       // white edge lines
-      for (const [a, b] of iv) { rectOn(r, a, b, r.w / 2 - .5, r.w / 2 - .4, yM, M.white); rectOn(r, a, b, -r.w / 2 + .4, -r.w / 2 + .5, yM, M.white); rectOn(r, a, b, -.9, .9, yM - .002, M.wear); for (let ms = a + rr(5, 20); ms < b - 2; ms += rr(25, 45)) { const p = RP(r, ms, rr(-1, 1)); flat(p.x, p.z, .75, .75, yM + .001, M.manhole); } }
+      for (const [a, b] of iv) { rectOn(r, a, b, r.w / 2 - .5, r.w / 2 - .4, yM, M.white); rectOn(r, a, b, -r.w / 2 + .4, -r.w / 2 + .5, yM, M.white); for (const wo of [-1.5, 0, 1.5]) rectOn(r, a, b, wo - .5, wo + .5, yM - .002, M.wear); roadMarks(r, a, b); for (let ms = a + rr(5, 20); ms < b - 2; ms += rr(25, 45)) { const p = RP(r, ms, rr(-1, 1)); decal(p.x, p.z, .8, .8, 0, yM - .012, Math.random() < .7 ? 8 : 13); } }
     } else if (r.kind === 'park') {
       rectOn(r, 0, r.len, r.w / 2 - .3, r.w / 2 - .15, yM, M.white); rectOn(r, 0, r.len, -r.w / 2 + .15, -r.w / 2 + .3, yM, M.white);
     }
@@ -758,10 +788,11 @@ const NAV_BLD = [];
 const WET_BLACK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); WET_BLACK.needsUpdate = true;
 const wetU = { on: { value: 0 }, tex: { value: WET_BLACK }, mat: { value: new THREE.Matrix4() }, y: { value: 0 }, t: { value: 0 }, noi: { value: TEX.puddle }, snow: { value: 0 } };
 let wetRT = null, wetFrame = 0; const wetCam = new THREE.PerspectiveCamera();
-function wetPatch(m, k, sk = .95) { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { wOn: wetU.on, wTex: wetU.tex, wMat: wetU.mat, wY: wetU.y, wT: wetU.t, wNoi: wetU.noi, wSnow: wetU.snow });
+function wetPatch(m, k, sk = .95, mac = .3) { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { wOn: wetU.on, wTex: wetU.tex, wMat: wetU.mat, wY: wetU.y, wT: wetU.t, wNoi: wetU.noi, wSnow: wetU.snow });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float wOn, wY, wT, wSnow; uniform sampler2D wTex, wNoi; uniform mat4 wMat;\nfloat wh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }')
       .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec2 q = vWp.xz; float m1 = wn(q * .09 + 3.), m2 = wn(q * .55), m3 = wn(q * 2.7 + 9.); diffuseColor.rgb *= 1. + ${mac.toFixed(2)} * ((m1 - .5) * 1.0 + (m2 - .5) * .55 + (m3 - .5) * .35); diffuseColor.rgb *= mix(vec3(1.), vec3(1.05, 1.0, .92), smoothstep(.45, .8, wn(q * .2 + 40.)) * ${(mac * 1.6).toFixed(2)}); } // 場所ごとの色むら
         if (wSnow > .5) { float sn = wn(vWp.xz * .35) * .45 + wn(vWp.zx * 1.3 + 7.) * .3 + wn(vWp.xz * 6.) * .25; // 積もった雪 (車道は踏まれてまだら)
           float cv = ${sk.toFixed(2)} * mix(${(sk * sk).toFixed(2)}, 1., smoothstep(.3, .6, sn)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .84, .9) * (.94 + .1 * sn), cv); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = max(roughnessFactor, .38);')
@@ -776,8 +807,8 @@ function wetPatch(m, k, sk = .95) { m.onBeforeCompile = sh => { Object.assign(sh
         for (int i = 0; i < 9; i++) { float o = (float(i) + jit) / 9. * 2. - 1.; float w = exp(-o * o * 2.5); rf += min(texture2D(wTex, uv + vec2(o * sp * .06, o * sp)).rgb, vec3(6.)) * w; ws += w; }
         rf /= ws; float F = .03 + .97 * pow(1. - ndv, 5.); float K = F * mix(${(k * .62).toFixed(2)}, ${k.toFixed(2)}, pud) * smoothstep(130., 60., dist) * smoothstep(1.2, .2, abs(vWp.y - wY));
         outgoingLight = mix(outgoingLight * mix(1., .55, pud), rf, clamp(K, 0., .95)); }
-      #include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'wet' + k + '_' + sk; m.needsUpdate = true; }
-for (const [m, k, sk] of [[M.road, 1, .72], [M.roadOld, .95, .78], [M.sidewalk, .7, .95], [M.white, .6, .3], [M.yellow, .6, .45], [M.tactile, .5, .7], [M.gutter, .8, .9], [M.ground, .02, 1], [M.park, .02, 1], [M.curb, .3, .9]]) wetPatch(m, k, sk);
+      #include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'wet' + k + '_' + sk + '_' + mac; m.needsUpdate = true; }
+for (const [m, k, sk, mac] of [[M.road, 1, .72, .38], [M.roadOld, .95, .78, .46], [M.sidewalk, .7, .95, .42], [M.sidewalk2, .7, .95, .42], [M.decal, 1, .72, 0], [M.lineW, .6, .3, .3], [M.lineY, .6, .45, .3], [M.white, .6, .3, 0], [M.yellow, .6, .45, 0], [M.tactile, .5, .7, .45], [M.gutter, .8, .9, .55], [M.ground, .02, 1], [M.park, .02, 1], [M.curb, .3, .9, .5]]) wetPatch(m, k, sk, mac);
 const _rp = new THREE.Vector3(), _rn = new THREE.Vector3(0, 1, 0), _rv = new THREE.Vector3(), _rt = new THREE.Vector3(), _rl = new THREE.Vector3(), _rm = new THREE.Matrix4(), _pl = new THREE.Plane(), _cp = new THREE.Vector4(), _cq = new THREE.Vector4();
 function renderWet() {
   if (!WXc.rain || state === 'menu' || QT.refl <= 0) return;
@@ -819,7 +850,7 @@ function bakeFar(p) {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.applyMatrix4(mm.multiplyMatrices(inv, o.matrixWorld)); L.push(g); });
   if (!L.length) return null; const mg = mergeGeometries(L); if (!mg) return null; const f = new THREE.Mesh(mg, M_far); f.rotation.order = p.mesh.rotation.order; f.castShadow = true; f.userData.ped = p; return f;
 }
-let SMALL = null; const smallMat = m => (SMALL ||= new Set([M.trunk, M.green, M.green2, M.green3, M.leafCard, M.sakuraCard, M.wear, M.manhole, M.grate, M.tactile, M.balc, M.gutter])).has(m);
+let SMALL = null; const smallMat = m => (SMALL ||= new Set([M.trunk, M.green, M.green2, M.green3, M.leafCard, M.sakuraCard, M.wearH, M.wearV, M.decal, M.grate, M.tactile, M.balc, M.gutter])).has(m);
 function lodPeds() { vegUpdate(player.x, player.z);
   let budget = 3, near = 1; farHumB = 2;
   for (const c of cars) { // 遠くの車も1パーツに (ライトの光はそのまま残す)
@@ -1162,10 +1193,10 @@ const PCAR_COL = [0xe8e8e6, 0x1a1c20, 0xb8bcc0, 0x7a1a1c, 0x24446a, 0x5e6a5a, 0x
 function parkCar(F, u, v, rot, type = pickW('sedan', 'kei', 'minivan', 'suv', 'hatch', 'van', 'kei')) { const f = farCar({ type, color: PCAR_COL[sr() * PCAR_COL.length | 0] }); if (!f) return; const g = f.geometry.clone(), [x, z] = wp(F, u, v); const e = Math.atan2(F.nx, F.nz) + rot; g.rotateY(e); g.translate(x, H(x, z, 'ground') + .05, z); const b = HB; HB = null; addRaw(g, M_farCar); HB = b; }
 function lot(F, w, d, y, mat, tile) { const [x, z] = wp(F, 0, -d / 2); flat(x, z, Math.abs(F.tx) * w + Math.abs(F.nx) * d, Math.abs(F.tz) * w + Math.abs(F.nz) * d, y, mat, tile); return [x, z]; }
 function occF(F, w, d, coll = true) { const [x, z] = wp(F, 0, -d / 2), sx = Math.abs(F.tx) * w + Math.abs(F.nx) * d, sz = Math.abs(F.tz) * w + Math.abs(F.nz) * d; occupy(x - sx / 2, x + sx / 2, z - sz / 2, z + sz / 2, coll); }
-function lineF(F, u, v, su, sv) { const [x, z] = wp(F, u, v); flat(x, z, Math.abs(F.tx) * su + Math.abs(F.nx) * sv, Math.abs(F.tz) * su + Math.abs(F.nz) * sv, .085, M.white, 1.6); }
-function coinPark(F, w, d) { occF(F, w, d); lot(F, w, d, .05, M.road, 9); onBase(F, w, d, () => { const n = Math.floor((w - 1) / 2.6); for (let i = 0; i <= n; i++) lineF(F, -n * 1.3 + i * 2.6, -d + 3, .1, 5); for (let i = 0; i < n; i++) { bxF(F, -n * 1.3 + (i + .5) * 2.6, 0, -d + 1.1, 1.6, .16, .18, 0xc8c8c0); if (sr() < .62) parkCar(F, -n * 1.3 + (i + .5) * 2.6, -d + 3.4, sr() < .8 ? Math.PI : 0); }
+function lineF(F, u, v, su, sv) { const [x, z] = wp(F, u, v); flat(x, z, Math.abs(F.tx) * su + Math.abs(F.nx) * sv, Math.abs(F.tz) * su + Math.abs(F.nz) * sv, .085, M.lineW, 1.6); }
+function coinPark(F, w, d) { occF(F, w, d); lot(F, w, d, .05, M.road, 3); onBase(F, w, d, () => { const n = Math.floor((w - 1) / 2.6); for (let i = 0; i <= n; i++) lineF(F, -n * 1.3 + i * 2.6, -d + 3, .1, 5); for (let i = 0; i < n; i++) { bxF(F, -n * 1.3 + (i + .5) * 2.6, 0, -d + 1.1, 1.6, .16, .18, 0xc8c8c0); if (sr() < .62) parkCar(F, -n * 1.3 + (i + .5) * 2.6, -d + 3.4, sr() < .8 ? Math.PI : 0); }
   for (const s of [-1, 1]) for (let v = 1; v < d; v += 2) bxF(F, s * (w / 2 - .06), 0, -v, .06, 1.1, .06, 0xd8dadc, M_vc, false); for (const s of [-1, 1]) for (const y of [.5, 1.05]) bxF(F, s * (w / 2 - .06), y, -d / 2, .04, .05, d - 1, 0xd8dadc, M_vc, false); bxF(F, -w / 2 + .7, 0, -.8, .14, 4, .14, 0x7a7e82, M_vc); signF(F, -w / 2 + .9, 2.8, -.7, 2.2, 1.2, uvE(sr() < .7 ? 0 : 1), .16, true); bxF(F, w / 2 - .9, 0, -1, .55, 1.5, .4, 0xffcf20); bxF(F, w / 2 - .9, 1.0, -.79, .36, .3, .03, 0x20262c, M_vc, false); }); }
-function konbini(F, w, d) { occF(F, w, d); lot(F, w, d, .05, M.road, 9); const D = 9, G = FR(...wp(F, 0, -(d - D)), F.nx, F.nz), W = w - 3; NAV_BLD.push([G.x - G.nx * D / 2, G.z - G.nz * D / 2, Math.abs(F.tx) * W + Math.abs(F.nx) * D, Math.abs(F.tz) * W + Math.abs(F.nz) * D]);
+function konbini(F, w, d) { occF(F, w, d); lot(F, w, d, .05, M.road, 3); const D = 9, G = FR(...wp(F, 0, -(d - D)), F.nx, F.nz), W = w - 3; NAV_BLD.push([G.x - G.nx * D / 2, G.z - G.nz * D / 2, Math.abs(F.tx) * W + Math.abs(F.nx) * D, Math.abs(F.tz) * W + Math.abs(F.nz) * D]);
   onBase(F, w, d, () => { const h = 4; wallF(G, -W / 2, W / 2, 0, 0, h, 0xe8e8e4, 4, 5, W / 3, h, .4); for (let s = 1; s < 4; s++) { const [Q, L] = turn(G, s, W, D); wallF(Q, -L / 2, L / 2, 0, 0, h, 0xe8e8e4, 7, 5, 3, 3, .2); } roofTop(G, W, D, h, 0xe0e0dc, false); bxF(G, 0, 2.95, .35, W + .3, 1.15, .7, 0xf6f6f2); for (const [y, c] of [[2.98, 0x0f7a4a], [3.72, 0xe07a10], [3.88, 0x0f7a4a]]) bxF(G, 0, y, .37, W + .34, .13, .72, c, M_vc, false); signF(G, 0, 3.12, .76, 4.2, .62, uvH(0), .06); const [lx, lz] = wp(G, 0, 1); WETL.push({ x: lx, y: 3.4 + HB, z: lz, col: new THREE.Color(0xd8ffe8), k: 1.6 }); const [px, pz] = wp(G, 0, 3); flat(px, pz, 12, 12, .16, M.pool);
     const n = Math.floor((w - 2) / 2.7); for (let i = 0; i <= n; i++) lineF(F, -n * 1.35 + i * 2.7, -(d - D) + 3.6, .1, 4.6); for (let i = 0; i < n; i++) { bxF(F, -n * 1.35 + (i + .5) * 2.7, 0, -(d - D) + 1.5, 1.7, .15, .18, 0xc8c8c0); if (sr() < .45) parkCar(F, -n * 1.35 + (i + .5) * 2.7, -(d - D) + 3.9, Math.PI); } cylF(F, w / 2 - .9, 0, -.9, .13, 6.5, 0xe0e0dc); signF(F, w / 2 - .9, 5, -.75, 2.4, 1.5, uvH(0), .3, true); for (const c of [[0xd0d2d0, 0], [0x3a6ea8, .6], [0xc04030, 1.2]]) bxF(G, W / 2 - .7 - c[1], 0, .4, .5, 1.0, .5, c[0]); }); }
 function pocket(F, w, d) { occF(F, w, d, false); lot(F, w, d, .045, M.dirt); onBase(F, w, d, () => { for (const s of [-1, 1]) hedge(F, s * (w / 2 - .5), -d / 2, .7, d - 1, 1.1); hedge(F, 0, -d + .5, w - 1, .7, 1.2); bxF(F, -w * .2, .42, -d * .5, 1.7, .07, .45, 0x8a5a36); for (const s of [-.7, .7]) bxF(F, -w * .2 + s, 0, -d * .5, .08, .42, .4, 0x55595c); }); for (const [a, b] of [[-.3, -.7], [.3, -.65], [.28, -.25]]) { const [x, z] = wp(F, a * w, b * d); addTree(x, z, srr(.8, 1), true, pickW('Tree_sakura', 'Tree_street', 'Tree_big')); } }
@@ -1187,9 +1218,9 @@ function freeB(x0, x1, z0, z1, own) { for (const r of ROADS) { const a = RP(r, r
   for (const o of reserved) if (x1 > o.minX && x0 < o.maxX && z1 > o.minZ && z0 < o.maxZ) return false; for (const o of occupied) if (x1 > o.minX + .02 && x0 < o.maxX - .02 && z1 > o.minZ + .02 && z0 < o.maxZ - .02) return false; return !(x1 > 426 && z1 > -488); }
 // 目的地の建物
 function landmark(kind) {
-  if (kind === 'hospital') { const F = FR(91.2, -440, 1, 0), w = 46, d = 20; if (!freeB(71, 91.2, -463, -417, null)) return; occF(F, w, 34); NAV_BLD.push([75, -440, 20, 46]); const [lx, lz] = lot(F, w, 14, .05, M.road, 9); void lx; const G = FR(77.5, -440, 1, 0); onBase(F, w, 34, () => { const h = 24; body(G, w, d, 0, h, 0xf0efea, [0, 2, 2, 2], 1, 3, 4, .31); roofTop(G, w, d, h, 0xe6e4de, true); for (let k = 1; k < 6; k++) bxF(G, 0, k * 4 - .1, .1, w, .22, .25, 0xdfe6e8, M_vc, false); wallF(G, -7, 7, .06, 0, 3.8, 0xb8bcbc, 4, 5, 3.4, 3.8, .2); bxF(G, 0, 3.8, 3, 16, .4, 6, 0xf4f4f0); for (const u of [-7, 7]) cylF(G, u, 0, 5.4, .25, 3.8, 0xe8e8e4); signF(G, 0, h - 3.6, .3, 12, 3, uvE(6), .2); signF(F, 14, .6, -1, 5, 1.25, uvE(6), .3); bxF(F, 14, 0, -1.15, 5.2, .6, .5, 0x9a9c98); signF(G, 16, 3, .25, 5, 1.2, uvE(8), .2); const c = 0x1a8a5a; bxF(G, -w / 2 + 3, h - 4, .15, 2.6, .8, .12, c); bxF(G, -w / 2 + 3, h - 4.9, .15, .8, 2.6, .12, c); for (let i = 0; i < 9; i++) { const u = -20 + i * 2.7; if (Math.abs(u) > 6) { lineF(F, u, -3.6, .1, 4.6); if (sr() < .5) parkCar(F, u + 1.35, -4, Math.PI); } } }); redBlink.push(new THREE.Vector3(68, 28, -440)); }
+  if (kind === 'hospital') { const F = FR(91.2, -440, 1, 0), w = 46, d = 20; if (!freeB(71, 91.2, -463, -417, null)) return; occF(F, w, 34); NAV_BLD.push([75, -440, 20, 46]); const [lx, lz] = lot(F, w, 14, .05, M.road, 3); void lx; const G = FR(77.5, -440, 1, 0); onBase(F, w, 34, () => { const h = 24; body(G, w, d, 0, h, 0xf0efea, [0, 2, 2, 2], 1, 3, 4, .31); roofTop(G, w, d, h, 0xe6e4de, true); for (let k = 1; k < 6; k++) bxF(G, 0, k * 4 - .1, .1, w, .22, .25, 0xdfe6e8, M_vc, false); wallF(G, -7, 7, .06, 0, 3.8, 0xb8bcbc, 4, 5, 3.4, 3.8, .2); bxF(G, 0, 3.8, 3, 16, .4, 6, 0xf4f4f0); for (const u of [-7, 7]) cylF(G, u, 0, 5.4, .25, 3.8, 0xe8e8e4); signF(G, 0, h - 3.6, .3, 12, 3, uvE(6), .2); signF(F, 14, .6, -1, 5, 1.25, uvE(6), .3); bxF(F, 14, 0, -1.15, 5.2, .6, .5, 0x9a9c98); signF(G, 16, 3, .25, 5, 1.2, uvE(8), .2); const c = 0x1a8a5a; bxF(G, -w / 2 + 3, h - 4, .15, 2.6, .8, .12, c); bxF(G, -w / 2 + 3, h - 4.9, .15, .8, 2.6, .12, c); for (let i = 0; i < 9; i++) { const u = -20 + i * 2.7; if (Math.abs(u) > 6) { lineF(F, u, -3.6, .1, 4.6); if (sr() < .5) parkCar(F, u + 1.35, -4, Math.PI); } } }); redBlink.push(new THREE.Vector3(68, 28, -440)); }
   if (kind === 'library') { const F = FR(388, -358.9, 0, 1), w = 40, d = 16; if (!freeB(368, 408, -385, -358.9, null)) return; occF(F, w, 25); NAV_BLD.push([388, -374, 40, 16]); lot(F, w, 9, .055, M.sidewalk, 1.6); const G = FR(388, -367.5, 0, 1); onBase(F, w, 25, () => { const h = 9.6; body(G, w, d, 0, h, 0xa9654a, [7, 2, 2, 2], 3, 3, 4.6, .5); wallF(G, -w / 2 + 2, w / 2 - 2, .05, .3, 8, 0x8a8e90, 6, 5, 2.6, 4, .7); for (let i = 0; i <= 9; i++) bxF(G, -w / 2 + 2 + i * 4, 0, .5, .5, h, 1, 0xa9654a); roofTop(G, w, d, h, 0xc8c2b6, true); bxF(G, 0, h - .3, .8, w + 1.4, .5, 2.4, 0xd8d4c8); bxF(G, 0, 3.4, 2, 9, .3, 4, 0xe4e0d4); for (const u of [-4, 4]) cylF(G, u, 0, 3.6, .2, 3.4, 0xd0ccc0); signF(G, 0, h - 1.9, 1.2, 9, 1.4, uvE(7), .12); signF(F, -12, .5, -1.2, 4.4, 1.1, uvE(7), .3); for (const u of [-8, 8, 14]) hedge(F, u, -1.4, 4.4, .9, .8); }); for (const x of [372, 380, 396, 404]) addTree(x, -363.5, .9, true, 'Tree_sakura'); }
-  if (kind === 'plant') { const F = FR(290.1, -645, 1, 0); if (!freeB(262, 290.1, -668, -622, null)) return; occF(F, 44, 26); lot(F, 44, 26, .05, M.road, 9); onBase(F, 44, 26, () => { const G = FR(276, -636, 1, 0); body(G, 24, 12, 0, 11.2, 0xd4d8d6, [0, 2, 2, 2], 6, 3, 3.7, .3); roofTop(G, 24, 12, 11.2, 0xc4c8c6, true); signF(G, 0, 9.0, .2, 9, 1.7, uvE(11), .15); for (const u of [-7, 5]) bxF(F, u, 0, -.6, .9, 2.4, .9, 0x9a9c98); signF(F, -7, 1.2, -.1, .8, .25, uvE(11), .04); signF(F, 9.4, .9, -.7, 5, 1.25, uvE(11), .3); bxF(F, 9.4, 0, -.85, 5.2, .9, .4, 0x8a8c88); bxF(F, 3.6, 0, -2.4, 2.4, 2.8, 2.4, 0xe4e6e2); wallF(FR(...wp(F, 3.6, -1.15), 1, 0), -1.1, 1.1, 0, .9, 1.4, 0xffffff, 9, 0, 2.2, 1.4, .3); bxF(F, -1, 1.0, -.6, 10, .1, .1, 0xe03020); bxF(F, 0, 0, -25, 44, 2.2, .1, 0x8c9294); }); }
+  if (kind === 'plant') { const F = FR(290.1, -645, 1, 0); if (!freeB(262, 290.1, -668, -622, null)) return; occF(F, 44, 26); lot(F, 44, 26, .05, M.road, 3); onBase(F, 44, 26, () => { const G = FR(276, -636, 1, 0); body(G, 24, 12, 0, 11.2, 0xd4d8d6, [0, 2, 2, 2], 6, 3, 3.7, .3); roofTop(G, 24, 12, 11.2, 0xc4c8c6, true); signF(G, 0, 9.0, .2, 9, 1.7, uvE(11), .15); for (const u of [-7, 5]) bxF(F, u, 0, -.6, .9, 2.4, .9, 0x9a9c98); signF(F, -7, 1.2, -.1, .8, .25, uvE(11), .04); signF(F, 9.4, .9, -.7, 5, 1.25, uvE(11), .3); bxF(F, 9.4, 0, -.85, 5.2, .9, .4, 0x8a8c88); bxF(F, 3.6, 0, -2.4, 2.4, 2.8, 2.4, 0xe4e6e2); wallF(FR(...wp(F, 3.6, -1.15), 1, 0), -1.1, 1.1, 0, .9, 1.4, 0xffffff, 9, 0, 2.2, 1.4, .3); bxF(F, -1, 1.0, -.6, 10, .1, .1, 0xe03020); bxF(F, 0, 0, -25, 44, 2.2, .1, 0x8c9294); }); }
 }
 // 電柱・トランス・電線 (日本の街らしさ)
 const WIRES = [];
@@ -1364,7 +1395,7 @@ void main(){
   for (const [sx, sz] of [[900, 300], [1300, 600], [700, 1200], [1900, 400]]) { box(sx, .8, sz, 60, 6, 12, M.shedB, false); box(sx - 20, 6, sz, 12, 6, 10, M.white, false); nightLights.push(sx - 20, 9, sz, sx + 25, 4, sz, sx - 5, 4, sz); }
 }
 function buildPark() {
-  flat(1500, -612, 50, 40, .03, M.road, 9);
+  flat(1500, -612, 50, 40, .03, M.road, 3);
   for (let x = 1480; x <= 1520; x += 3.2) { rectOn(R_park, 0, 0, 0, 0, 0, M.white); flat(x, -604, .12, 5, .07, M.white); flat(x, -622, .12, 5, .07, M.white); }
   flat(1500, -596, 50, .2, .07, M.white);
   flat(1500, -655, 140, 50, .02, M.park);
@@ -1886,9 +1917,9 @@ function buildViaduct() {
   // 高架の手前と奥にある、道路をまたぐ部分の橋脚
   for (const x of [RX.ax - 12, RX.ax + 12]) { const h = hHw(x) - 1.55; for (const dz of [-9.5, 0, 9.5]) box(x, h / 2, VIA.z + dz, 1.8, h, 1.8, M.concrete, true); box(x, h - .6, VIA.z, 2.4, 1.2, 22, M.concrete, true); }
   // 高架下の道路 (海沿いの小さな広場まで)
-  rectOn(RX, 0, RX.len, -RX.w / 2, RX.w / 2, .03, M.road, 9); rectOn(RX, 0, RX.len, -.08, .08, .07, M.yellow);
+  rectOn(RX, 0, RX.len, -RX.w / 2, RX.w / 2, .03, M.road, 3); rectOn(RX, 0, RX.len, -.08, .08, .07, M.yellow);
   rectOn(RX, 0, RX.len, RX.w / 2 - .4, RX.w / 2 - .25, .07, M.white); rectOn(RX, 0, RX.len, -RX.w / 2 + .25, -RX.w / 2 + .4, .07, M.white);
-  flat(RX.ax, RX.az + 6, 14, 10, .025, M.road, 9);
+  flat(RX.ax, RX.az + 6, 14, 10, .025, M.road, 3);
   HL = 'auto';
   // 高架の案内板
   addSign(VIA.x0 + 30, VIA.z - 13, -Math.PI / 2, textTex(['高架区間', 'この先 上り坂'], { bg: '#1a6b3a', size: 56 }), 3.2, 1.4, 4.2, 4.6);
@@ -2114,8 +2145,13 @@ let gearText = 'D', gearKnob = null, cockLights = null;
 function buildCockpit() {
   playerPaint = new THREE.MeshPhysicalMaterial({ color: 0xe9ecef, roughness: .25, metalness: .4, clearcoat: 1, clearcoatRoughness: .05 });
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, par = cockpit) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.layers.set(1); par.add(m); if (mat.isMeshStandardMaterial && !COCKPIT_MATS.includes(mat)) COCKPIT_MATS.push(mat); return m; };
-  // hood (curved, with center crease)
-  { const hg = new THREE.PlaneGeometry(1.74, 1.4, 24, 12); const p = hg.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k); const t = (y + .7) / 1.4; p.setZ(k, -Math.pow(Math.abs(x) / .87, 2.2) * .07 + t * .0 - (1 - t) * .09 + (Math.abs(x) < .3 ? .004 : 0)); } hg.computeVertexNormals(); hg.rotateX(-Math.PI / 2); add(hg, playerPaint, 0, .905, -1.62, .045); }
+  // 自分の車の前側: 中央がふくらんだボンネット + 盛り上がったフェンダー + 側面 + 鼻先。横に路面が透けないよう一体の立体で作る
+  { const xs = [], N = 44; for (let i = 0; i <= N; i++) xs.push(i / N * 2 - 1); const prof = (q, t) => { const a = Math.abs(q), w = .925 - .10 * Math.pow(t, 3); if (a < .80) { const x = a / .80, X = x * .80 * w / .925; const y = .900 + .012 * (1 - x * x) + (Math.abs(x - .52) < .1 ? .006 * Math.cos((x - .52) * 15.7) : 0) + .040 * Math.pow(x, 6) - .10 * t * t * (.75 + .25 * x) - .03 * t; return [X, y]; } const u = (a - .80) / .20, ang = Math.min(1, u * 2) * Math.PI / 2, X = (.80 + .125 * Math.sin(ang)) * w / .925, y0 = .940 - .10 * t * t - .03 * t; return [X, u < .5 ? y0 - .10 * (1 - Math.cos(ang)) : y0 - .10 - (u - .5) * 2 * .52]; };
+    const nz = 22, P = [], I = []; for (let j = 0; j <= nz + 5; j++) { const t = Math.min(1, j / nz), nose = Math.max(0, j - nz) / 5; for (const q of xs) { const [X, y1] = prof(q, t), y = y1 - .05 * Math.pow(Math.max(0, 1 - t / .16), 2); P.push(Math.sign(q) * X * (1 - .05 * nose), lerp(y, Math.min(y, .30), nose * nose), -1.04 - t * 1.34 - .16 * Math.sin(nose * 1.57)); } } const W = xs.length; for (let j = 0; j < nz + 5; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; I.push(a, a + 1, a + W + 1, a, a + W + 1, a + W); }
+    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); hg.setIndex(I); hg.computeVertexNormals(); add(hg, playerPaint, 0, 0, 0);
+    const blk = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: .8 }), gp = (t, q) => { const [X, y] = prof(q, t); return [Math.sign(q) * X, y + .0015, -1.04 - t * 1.34]; }; // ボンネットの合わせ目とワイパー下のカウル
+    for (const sd of [-1, 1]) { const V = [], F = []; for (let i = 0; i <= 24; i++) { const t = .16 + i / 24 * .82; V.push(...gp(t, sd * .795), ...gp(t, sd * .803)); if (i < 24) { const a = i * 2; F.push(a, a + 1, a + 3, a, a + 3, a + 2, a, a + 3, a + 1, a, a + 2, a + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); g.setIndex(F); g.computeVertexNormals(); add(g, blk, 0, 0, 0); }
+    add(new THREE.BoxGeometry(1.80, .06, .22), blk, 0, .815, -.98); add(new THREE.BoxGeometry(1.80, .5, .06), blk, 0, .56, -1.0); }
   const rep = (t, x, y = x) => { t = t.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); t.needsUpdate = true; return t; };
   const LT = leatherTex(), FT = weaveTex(), V = k => new THREE.Vector2(k, k), WD = woodTex();
   const mk = (color, roughness, metalness = 0, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, vertexColors: true, side: THREE.DoubleSide, ...o });
@@ -2232,10 +2268,10 @@ function applyWeather(k) {
   const wet = W.rain > 0, sn = W.snow > 0;
   M.road.color.set(sn ? 0xd8dadc : wet ? 0x5a5c60 : 0xffffff); M.road.roughness = wet ? 1 : sn ? .8 : .93; M.road.metalness = wet ? .2 : 0; M.road.roughnessMap = wet ? TEX.puddle : null; M.road.needsUpdate = true;
   M.roadOld.color.set(sn ? 0xe6e8ea : wet ? 0x606264 : 0xffffff); M.roadOld.roughness = wet ? 1 : .95; M.roadOld.metalness = wet ? .2 : 0; M.roadOld.roughnessMap = wet ? TEX.puddle : null; M.roadOld.needsUpdate = true; M.sidewalk.roughness = wet ? .45 : .9; M.tactile.color.set(sn ? 0xf4f0e0 : 0xffffff); M.wear.opacity = sn ? .25 : wet ? .2 : .13;
-  M.ground.color.set(sn ? 0xf2f4f6 : wet ? 0x8a8e88 : 0xffffff); M.sidewalk.color.set(sn ? 0xf0f2f4 : wet ? 0x8c8c8c : 0xffffff);
+  M.ground.color.set(sn ? 0xf2f4f6 : wet ? 0x8a8e88 : 0xffffff); M.sidewalk.color.set(sn ? 0xf0f2f4 : wet ? 0x8c8c8c : 0xffffff); M.sidewalk2.color.copy(M.sidewalk.color); M.sidewalk2.roughness = M.sidewalk.roughness; M.gutter.color.set(sn ? 0xf0f2f4 : wet ? 0x8a8882 : 0xd2cfc6); M.decal.color.set(sn ? 0xd8dadc : wet ? 0x8a8a8a : 0xffffff);
   M.park.color.set(sn ? 0xeef1f3 : 0x57803c); M.dirt.color.set(sn ? 0xeef0f2 : wet ? 0x7a6448 : 0xa88e6a);
   for (const m of M.roofs) m.userData.base ??= m.color.getHex(); M.roofs.forEach(m => m.color.set(sn ? 0xf4f6f8 : m.userData.base));
-  M.green.color.set(sn ? 0xb8c4bc : 0x24441b); M.green2.color.set(sn ? 0xc4cec8 : 0x2b4e1e); M.green3.color.set(sn ? 0xa8b4ac : 0x1c3816); if (M.leafCard) { M.leafCard.color.set(sn ? 0xdde6e0 : 0xffffff); M.sakuraCard.color.set(sn ? 0xf0f0f0 : 0xffffff); } M.white.color.set(sn ? 0xffffff : 0xf0f0ea);
+  M.green.color.set(sn ? 0xb8c4bc : 0x24441b); M.green2.color.set(sn ? 0xc4cec8 : 0x2b4e1e); M.green3.color.set(sn ? 0xa8b4ac : 0x1c3816); if (M.leafCard) { M.leafCard.color.set(sn ? 0xdde6e0 : 0xffffff); M.sakuraCard.color.set(sn ? 0xf0f0f0 : 0xffffff); } M.white.color.set(sn ? 0xffffff : 0xf0f0ea); M.lineW.color.set(sn ? 0xffffff : 0xecebe4);
   // night emissives
   const n = W.night ? 1 : W.dusk ? .25 : 0;
   M_ridge.color.setScalar(W.night ? .05 : W.dusk ? .5 : wet ? .55 : sn ? 1.05 : .95);

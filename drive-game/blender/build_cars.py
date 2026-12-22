@@ -16,8 +16,8 @@ exec(S_[S_.index("mat('Steel'"):S_.index('# ---- 追加車種 ----')])         #
 exec(S_[S_.index('def sphere('):S_.index('def limb(')])
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-for n in ('Lens', 'NPlate', 'PBlack', 'Seat'): mat(n, (.05, .05, .05), .1, .2)
-ORDER = ['Paint', 'Glass', 'Black', 'Lens', 'Head', 'Tail', 'Indicator', 'Chrome', 'PBlack', 'Steel']; MI = {n: i for i, n in enumerate(ORDER)}
+for n in ('Lens', 'NPlate', 'PBlack', 'Seat', 'RedP', 'RedL'): mat(n, (.05, .05, .05), .1, .2)
+ORDER = ['Paint', 'Glass', 'Black', 'Lens', 'Head', 'Tail', 'Indicator', 'Chrome', 'PBlack', 'Steel', 'RedP', 'RedL']; MI = {n: i for i, n in enumerate(ORDER)}
 sst = lambda t: 0 if t <= 0 else 1 if t >= 1 else t * t * (3 - 2 * t)
 lerp = lambda a, b, t: a + (b - a) * t
 
@@ -222,6 +222,7 @@ def build(name, c, hi, police=False):
     sym = lambda P: [P, [(-x, z) for x, z in P]]
     side = lambda p, n: abs(n.x) > .45
     if police: R('x', [(-9, 0), (9, 0)] + [(lerp(9, -9, k / 40), b.belt(lerp(9, -9, k / 40)) - .035) for k in range(41)], 'PBlack', lambda p, n: n.z < .72 and p.z < .93)
+    if 'stripe' in c: z0, z1 = c['stripe']; R('x', [(-9, z0), (9, z0), (9, z1), (-9, z1)], 'RedP')
     # --- 下まわりの樹脂 ---
     cl = c.get('clad', .045)
     R('x', [(-9, 0), (9, 0)] + [(lerp(9, -9, k / 30), b.bot(lerp(9, -9, k / 30)) + cl) for k in range(31)], 'Black')
@@ -419,6 +420,12 @@ C['van'] = dict(L=4.7, W=1.70, wr=.32, wheels=[-1.5, 1.5], lean=.07, shelf=.0, r
     ws=(1.92, 1.34), rw=(-2.335, -2.27), pil=[-1.06, .32, 1.34], doors=[(1.42, 1.42, 1.30), (.36, .36, .36), (-.88, -.88, -.88)], cabin=(-2.1, 1.6), seats=[.45, -.4], trunk=(1.05, .48, .72),
     front=grille(.42, .42, .66, .78, 2, False, .012) + [('Chrome', strip([(-.42, .72), (.42, .72)], .02)), ('Lens', f([(.45, .63), (.76, .63), (.82, .82), (.46, .80)], .03)), ('Head', circ(.57, .72, .058)), ('Head', circ(.70, .72, .045)), ('Indicator', f([(.76, .66), (.81, .66), (.81, .79), (.76, .79)], .01, 2))] + intake(.60, .60, .32, .44), rear=rbump(.82, .36, .56) + tail_v(.72, .80, .80, 1.12) + pbox(.70), pF=.54, pR=.70, mir=(1.42, 1.04), handles=[.52, .18], hz=.12, fuel=(-1.95, .82), rim=dict(n=8, w=.05, dish=.012, rim=.64),
     lines=[('x', [(-2.2, .93), (-.9, .93)], .012, 'Black', 'side')])
+# 救急車: 高い屋根・赤い帯・赤色灯
+C['ambulance'] = dict(C['van'], L=5.3, W=1.74, wr=.33, wheels=[-1.6, 1.75], pillar=.42, stripe=(.905, 1.005),
+    top=[(-2.65, .90), (-2.64, 1.3), (-2.61, 2.0), (-2.52, 2.20), (-2.1, 2.265), (0, 2.285), (.75, 2.27), (1.20, 2.12), (1.62, 1.72), (2.20, 1.10), (2.30, 1.02), (2.50, .95), (2.60, .84), (2.65, .70)],
+    belt=[(-2.65, .88), (-2.55, 1.05), (0, 1.06), (1.7, 1.03), (2.33, .94), (2.57, .82), (2.65, .66)], bot=[(-2.65, .40), (-2.5, .30), (-1.0, .24), (1.5, .24), (2.5, .25), (2.65, .32)],
+    wid=[(-2.65, .965), (-2.4, .995), (0, 1), (1.9, 1), (2.42, .985), (2.65, .94)], bow=[(-2.65, -.05), (-2.0, -.03), (0, 0), (1.5, .05), (2.15, .10), (2.65, .19)],
+    ws=(2.18, 1.45), rw=(-2.635, -2.57), pil=[-1.15, .30, 1.42], doors=[(1.62, 1.62, 1.45), (.34, .34, .34), (-1.0, -1.0, -1.0)], cabin=(-2.3, 1.7), seats=[.40], mir=(1.60, 1.06), fuel=(-2.2, .72), lines=[])
 C['sports'] = dict(L=4.4, W=1.82, wr=.33, wheels=[-1.35, 1.35], lean=.50, shelf=.05, flare=.028, crown=.035, crease=.60, tw=.25,
     top=[(-2.2, .80), (-2.12, .915), (-1.95, .945), (-1.5, .985), (-.9, 1.16), (-.45, 1.245), (-.1, 1.26), (.18, 1.225), (.52, 1.07), (.95, .875), (1.1, .85), (1.6, .775), (2.0, .665), (2.2, .52)],
     belt=[(-2.2, .74), (-2.05, .87), (-1.5, .905), (-.6, .85), (.3, .815), (1.0, .805), (1.5, .755), (2.0, .60), (2.2, .46)], bot=[(-2.2, .32), (-2.0, .19), (-1.0, .14), (1.2, .13), (2.0, .13), (2.2, .17)],
@@ -508,6 +515,9 @@ for k in NAMES:
             if o.type == 'MESH' and not o.data.materials: add_mat(o, 'Black')
         for o in parts:
             q = o.name.split('.')[0]; BD[q] = BD.get(q, 0) + sum(len(p.vertices) - 2 for p in o.data.polygons)
+        if k == 'ambulance':
+            for (sx, sy, sz), (x, y, z), m in [((1.42, .34, .05), (0, .72, 2.30), 'Black')] + [((.52, .30, .14), (s * .42, .72, 2.39), 'RedL') for s in (-1, 1)] + [((.28, .28, .12), (0, .72, 2.38), 'Paint')] + [((.22, .10, .10), (s * .62, -2.50, 2.27), 'RedL') for s in (-1, 1)] + [((.03, .10, .09), (s * .80, y, 2.12), 'RedL') for s in (-1, 1) for y in (.2, -1.6)]:
+                bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); [setattr(v, 'co', Vector((v.co.x * sx + x, v.co.y * sy + y, v.co.z * sz + z))) for v in bm.verts]; bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(sx, sy, sz) * .25, segments=2 if hi else 1, affect='EDGES'); ob = mesh_obj('lb', bm); add_mat(ob, m); parts.append(ob)
         if os.environ.get('DBG'): print('BD', nm, sorted(BD.items(), key=lambda a: -a[1])[:9])
         BD = {}
         e = link(bpy.data.objects.new(nm, None)); ob = join(nm + '_m', parts); ob.parent = e; tot[nm] = sum(len(p.vertices) - 2 for p in ob.data.polygons)

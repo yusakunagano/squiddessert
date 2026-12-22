@@ -993,24 +993,37 @@ const contactMeshes = [];
 const _km = new THREE.Matrix4(), _kq = new THREE.Quaternion(), _kp = new THREE.Vector3(), _ks = new THREE.Vector3(), _ke = new THREE.Euler();
 // 遠くの人・自転車は、色を焼き込んだ1個の軽いモデルに差し替える (約50パーツ → 1パーツ)
 const M_far = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }); let farList = [];
+// 遠くの人: 同じ人物・同じ足の運びを共有する軽い形。歩きの4コマ+立ちを切り替えて動かす
+const FARG = {}; let farHumB = 0;
+function farFrame(p) { return (p.spd ?? 1) > .05 ? 1 + ((Math.floor(p.phase * p.rig.gait / (Math.PI / 2) + .5) % 4) + 4) % 4 : 0; }
+function farHuman(p, f) {
+  const H = p.mesh.userData.hum, um = p.mesh.userData.umb && p.mesh.userData.umb.visible, run = (p.spd || 0) > 2.2, key = H.c.id + '|' + f + (um ? 'u' : '') + (run && f ? 'r' : ''); if (FARG[key]) return FARG[key]; if (farHumB <= 0) return null; farHumB--;
+  const q0 = H.q, ph = p.phase, sp = p.spd, r = p.rig, k = [r.look, r.lookT, r.br]; setDetail(H, 'lo'); p.phase = f ? (f - 1) * Math.PI / 2 / r.gait : 0; animHuman(p, f ? (run ? 2.6 : 1.3) : 0, 0); const sc = p.mesh.scale.x; p.mesh.scale.setScalar(1); const b = bakeFar(p); p.mesh.scale.setScalar(sc);
+  p.phase = ph; p.spd = sp; [r.look, r.lookT, r.br] = k; if (q0) setDetail(H, q0); return FARG[key] = b ? b.geometry : null;
+}
 function bakeFar(p) {
   const L = [], inv = new THREE.Matrix4(), mm = new THREE.Matrix4(); p.mesh.updateMatrixWorld(true); inv.copy(p.mesh.matrixWorld).invert();
   p.mesh.traverseVisible(o => { if (!o.isMesh || !o.geometry.attributes.position) return; const src = o.geometry, g = src.index ? src.toNonIndexed() : src.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.clearGroups(); if (!g.attributes.normal) g.computeVertexNormals(); g.morphAttributes = {};
-    const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m.transparent && m.opacity < .3) return; const n = g.attributes.position.count, col = new Float32Array(n * 3), c = m.color || new THREE.Color(1, 1, 1); for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m.transparent && m.opacity < .3) return; if (o.geometry.attributes.color && o.material === M_hum) { g.setAttribute('color', src.index ? new THREE.BufferAttribute(Float32Array.from({ length: src.index.count * 3 }, (_, i) => src.attributes.color.array[src.index.array[i / 3 | 0] * 3 + i % 3]), 3) : src.attributes.color.clone()); g.applyMatrix4(mm.multiplyMatrices(inv, o.matrixWorld)); L.push(g); return; } const n = g.attributes.position.count, col = new Float32Array(n * 3), c = m.userData.far ? new THREE.Color(m.userData.far) : m.color || new THREE.Color(1, 1, 1); for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.applyMatrix4(mm.multiplyMatrices(inv, o.matrixWorld)); L.push(g); });
   if (!L.length) return null; const mg = mergeGeometries(L); if (!mg) return null; const f = new THREE.Mesh(mg, M_far); f.rotation.order = p.mesh.rotation.order; f.castShadow = true; f.userData.ped = p; return f;
 }
 let SMALL = null; const smallMat = m => (SMALL ||= new Set([M.trunk, M.green, M.green2, M.green3, M.leafCard, M.sakuraCard, M.wear, M.manhole, M.grate, M.tactile, M.balc, M.gutter])).has(m);
 function lodPeds() {
-  let budget = 3;
+  let budget = 3, near = 1; farHumB = 2;
   for (const c of cars) { // 遠くの車も1パーツに (ライトの光はそのまま残す)
     const d = Math.hypot(c.x - player.x, c.z - player.z), want = c.mesh.visible && !c.wreck && d > (c.lod ? 46 : 52);
     if (want && !c.far && budget > 0) { budget--; const f = farCar(c) || bakeFar(c); if (f) { c.farParts = []; c.mesh.traverse(o => { if (o.isMesh) c.farParts.push(o); }); c.far = f; f.visible = false; c.mesh.add(f); } }
     if (c.far && !!want !== !!c.lod) { c.lod = want; c.far.visible = want; for (const o of c.farParts) if (want) { o.userData.lm = o.layers.mask; o.layers.set(7); } else o.layers.mask = o.userData.lm; }
   } const live = new Set(peds);
-  farList = farList.filter(f => { if (live.has(f.userData.ped) && f.userData.wet === setUmbrellas.k) return true; dynGroup.remove(f); f.geometry.dispose(); const q = f.userData.ped; q.far = null; if (q.lod) { q.lod = 0; if (live.has(q)) dynGroup.add(q.mesh); } return false; });
+  farList = farList.filter(f => { if (live.has(f.userData.ped) && f.userData.wet === setUmbrellas.k) return true; dynGroup.remove(f); if (!f.userData.shared) f.geometry.dispose(); const q = f.userData.ped; q.far = null; if (q.lod) { q.lod = 0; if (live.has(q)) dynGroup.add(q.mesh); } return false; });
   for (const p of peds) {
     const d = Math.hypot(p.x - player.x, p.z - player.z); let want = !p.alive || p.hit ? 0 : d > 210 ? 2 : d > (p.lod ? 48 : 54) ? 1 : 0;
+    const HM = p.kind === 'ped' && p.mesh.userData.hum; if (HM) { // 登場人物: 近くは細かい形, 中くらいは軽い形, 遠くは共有コマ
+      if (d < (HM.q === 'hi' ? 24 : 20) && want === 0) { if (HM.q !== 'hi' && (HM.c.geo.hi || near-- > 0)) setDetail(HM, 'hi'); } else if (HM.q === 'hi') setDetail(HM, 'lo');
+      if (want === 1) { const fg = farHuman(p, farFrame(p)); if (!p.far && fg) { p.far = new THREE.Mesh(fg, M_far); p.far.rotation.order = p.mesh.rotation.order; p.far.castShadow = true; p.far.userData = { ped: p, wet: setUmbrellas.k, shared: true }; farList.push(p.far); } else if (fg) p.far.geometry = fg; if (!p.far) want = 0; }
+    } else if (p.bike && p.rig && !p.humC) { p.humC = []; p.mesh.traverse(o => { if (o.userData.hum) p.humC.push(o.userData.hum); }); }
+    if (p.humC) for (const h of p.humC) { if (d < (h.q === 'hi' ? 24 : 20) && want === 0) { if (h.q !== 'hi' && (h.c.geo.hi || near-- > 0)) setDetail(h, 'hi'); } else if (h.q === 'hi') setDetail(h, 'lo'); }
     if (want === 1 && !p.far) { if (budget > 0 && p.mesh.visible) { budget--; p.far = bakeFar(p); if (p.far) { p.far.userData.wet = setUmbrellas.k; farList.push(p.far); } } if (!p.far) want = 0; }
     if (want !== (p.lod || 0)) { if (want) dynGroup.remove(p.mesh); else dynGroup.add(p.mesh); if (p.far) { if (want === 1) dynGroup.add(p.far); else dynGroup.remove(p.far); } p.lod = want; }
     if (want === 1) { p.far.position.copy(p.mesh.position); p.far.quaternion.copy(p.mesh.quaternion); p.far.scale.copy(p.mesh.scale); p.far.visible = p.mesh.visible; }
@@ -1286,6 +1299,7 @@ const CAR_TYPES = {
   van: { len: 4.7, wid: 1.7, body: [[-2.35, .38], [-2.35, 1.0], [2.0, 1.0], [2.35, .82], [2.35, .38]], cab: [[-2.3, .98], [-2.3, 1.95], [1.35, 1.95], [2.1, .98]], cabW: 1.62, wheels: [[-1.5], [1.5]], wr: .32, yH: 0.72, yT: 0.96 },
 };
 CAR_TYPES.police = CAR_TYPES.sedan;
+CAR_TYPES.ambulance = { len: 5.3, wid: 1.74, wheels: [[-1.6], [1.75]], wr: .33, fb: 'van', yH: 0.72, yT: 0.96 };
 const GEO_CACHE = {};
 const M_glass = std({ color: 0x111a22, roughness: .04, metalness: .55, transparent: true, opacity: .74 });
 const M_tire = std({ color: 0x151515, roughness: .9 });
@@ -1322,7 +1336,7 @@ function carGeos(type) {
 }
 const SPR_HEAD = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xfff4dc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 // AI car drivers (seen through tinted glass; can wave thanks/お先にどうぞ). [z, y] of head per body type
-const DRV = { police: [.12, 1.13], sedan: [.12, 1.13], kei: [-.25, 1.3], suv: [-.05, 1.35], van: [-.55, 1.42], hatch: [-.1, 1.15], minivan: [-.45, 1.4], sports: [.25, .98], ktruck: [-.7, 1.38], taxi: [.05, 1.13], bus: [-4.6, 2.05, .75], truck: [-2.9, 2.2, .5], dump: [-2.45, 2.2, .5], tanker: [-3.4, 2.2, .5], tow: [-2.7, 2.2, .5] };
+const DRV = { ambulance: [-.80, 1.42], police: [.12, 1.13], sedan: [.12, 1.13], kei: [-.25, 1.3], suv: [-.05, 1.35], van: [-.55, 1.42], hatch: [-.1, 1.15], minivan: [-.45, 1.4], sports: [.25, .98], ktruck: [-.7, 1.38], taxi: [.05, 1.13], bus: [-4.6, 2.05, .75], truck: [-2.9, 2.2, .5], dump: [-2.45, 2.2, .5], tanker: [-3.4, 2.2, .5], tow: [-2.7, 2.2, .5] };
 // 車種の出現率 (日本の街中っぽく: 軽とコンパクトが多め)
 const TYPE_MIX = { town: ['kei', 'kei', 'kei', 'hatch', 'hatch', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'ktruck', 'sports'], main: ['kei', 'kei', 'hatch', 'hatch', 'sedan', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'taxi', 'ktruck', 'sports', 'truck', 'dump', 'tow', 'tanker', 'bus'], hw: ['sedan', 'sedan', 'suv', 'minivan', 'hatch', 'van', 'sports', 'truck', 'truck', 'truck', 'tanker', 'tanker', 'dump', 'tow', 'bus'], narrow: ['kei', 'kei', 'kei', 'hatch', 'ktruck', 'minivan', 'van'], parked: ['kei', 'kei', 'hatch', 'sedan', 'minivan', 'suv', 'van', 'ktruck'] };
 const TAXI_COLS = [0xe8b820, 0x151515, 0x151515, 0x2b4a36, 0xe8e6e0, 0xd8701c];
@@ -1339,7 +1353,8 @@ const M_lens = new THREE.MeshPhysicalMaterial({ color: 0x0a0b0d, roughness: .08,
 function plateMat(kind) { const L = PLATES[kind] ||= Array.from({ length: 5 }, () => { const [bg, fg] = { w: ['#f3f3ee', '#12603a'], k: ['#f2c81e', '#151515'], g: ['#12603a', '#f3f3ee'] }[kind]; const c = mkCanvas(256, 128), g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 256, 128); g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(5, 5, 246, 118); g.fillStyle = fg; g.textAlign = 'center'; const d = () => Math.random() * 10 | 0;
     g.font = 'bold 30px sans-serif'; g.fillText(`みなと ${kind === 'k' ? 58 : kind === 'g' ? 10 : 30}${d()}`, 128, 40); g.font = 'bold 26px sans-serif'; g.fillText('さすせたちつなにぬね'[d()], 28, 98); g.font = 'bold 66px sans-serif'; g.fillText(`${1 + Math.random() * 9 | 0}${d()}-${d()}${d()}`, 146, 108); const t = texFrom(c); t.anisotropy = 4; t.flipY = false; return new THREE.MeshStandardMaterial({ map: t, roughness: .5 }); }); return L[Math.random() * L.length | 0]; }
 // 遠くの車: 軽いモデル1個に色を焼き込んで共有する
-const M_farCar = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .25 }), FARCOL = { Glass: 0x141b22, Tire: 0x151515, Rim: 0xa8acb0, Head: 0xf0ece0, Tail: 0x9a1210, Black: 0x141517, Lens: 0x0c0d0f, Chrome: 0xc8c8c8, Indicator: 0xd07010, NPlate: 0xe8e8e0, PBlack: 0x0a0a0c, Plate: 0xe2e2da, Seat: 0x35507a, Steel: 0xb4b8bc, Amber: 0xe89018, Soil: 0x5a4a38 }, FARGEO = {};
+const M_redP = std({ color: 0xc01018, roughness: .35 });
+const M_farCar = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .25 }), FARCOL = { RedL: 0xe01818, RedP: 0xc01018, Glass: 0x141b22, Tire: 0x151515, Rim: 0xa8acb0, Head: 0xf0ece0, Tail: 0x9a1210, Black: 0x141517, Lens: 0x0c0d0f, Chrome: 0xc8c8c8, Indicator: 0xd07010, NPlate: 0xe8e8e0, PBlack: 0x0a0a0c, Plate: 0xe2e2da, Seat: 0x35507a, Steel: 0xb4b8bc, Amber: 0xe89018, Soil: 0x5a4a38 }, FARGEO = {};
 function farCar(c) { const src = MODELS['CarLo_' + c.type]; if (!src) return null; const key = c.type + c.color;
   if (!FARGEO[key]) { const L = [], col = new THREE.Color(); src.updateMatrixWorld(true); src.traverse(o => { if (!o.isMesh) return; const g = o.geometry.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.applyMatrix4(o.matrixWorld); const n = g.attributes.position.count, a = new Float32Array(n * 3); col.set(o.material.name === 'Paint' ? c.color : FARCOL[o.material.name] ?? 0x333333); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); L.push(g); }); FARGEO[key] = mergeGeometries(L); }
   const f = new THREE.Mesh(FARGEO[key], M_farCar); f.castShadow = true; return f; }
@@ -1347,7 +1362,7 @@ function makeCarMesh(type, color) {
   const src = MODELS['Car_' + type];
   if (src) {
     const T = CAR_TYPES[type]; const g = new THREE.Group(); const m = src.clone(true); g.add(m); let tail = null;
-    const CM = { Glass: M_glass, Tire: M_tire, Rim: M_rim, Head: M_head, Black: M_blackDS, Chrome: M_chrome, Plate: M_plate, Indicator: M_ind, Lens: M_lens, PBlack: M_pblack, Seat: M_seat, NPlate: plateMat(type === 'kei' || type === 'ktruck' ? 'k' : ['taxi', 'bus', 'truck', 'dump', 'tanker', 'tow'].includes(type) ? 'g' : 'w') };
+    const CM = { Glass: M_glass, Tire: M_tire, Rim: M_rim, Head: M_head, Black: M_blackDS, Chrome: M_chrome, Plate: M_plate, Indicator: M_ind, Lens: M_lens, PBlack: M_pblack, Seat: M_seat, RedL: M_pbar, RedP: M_redP, NPlate: plateMat(type === 'kei' || type === 'ktruck' ? 'k' : ['taxi', 'bus', 'truck', 'dump', 'tanker', 'tow'].includes(type) ? 'g' : 'w') };
     m.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Paint' ? paint(color) : (CM[n] || o.material); if (n === 'Tail') tail = o; o.castShadow = n === 'Paint' || n === 'Plate' || n === 'PBlack' || n === 'Steel' || n === 'Tire'; } });
     if (!tail) tail = new THREE.Mesh();
     const bd = new THREE.Group(); bd.position.y = .55; g.add(bd); g.updateMatrixWorld(true); const mv = [];
@@ -1359,10 +1374,11 @@ function makeCarMesh(type, color) {
       const h = new THREE.Sprite(SPR_HEAD.clone()); h.position.set(sx * (T.wid / 2 - .3), yH, -T.len / 2 - .15); h.scale.set(.01, .01, 1); g.add(h); sprites.push(h);
       const t = new THREE.Sprite(SPR_TAIL); t.position.set(sx * (T.wid / 2 - .2), T.yT || yH + .05, T.len / 2 + .1); t.scale.set(.01, .01, 1); g.add(t); sprites.push(t);
     }
-    const D = DRV[type]; let drv = null;
+    const D = DRV[type]; let drv = null; const hc = D && HUM.ok && humChar('r');
     if (D) { drv = new THREE.Group(); drv.position.set(D[2] || .38, D[1] - .55, D[0]); const sk = DRV_SKIN[Math.random() * DRV_SKIN.length | 0];
-      const hd = new THREE.Mesh(G_dHead, sk); drv.add(hd); const hr = new THREE.Mesh(G_dHair, DRV_HAIR[Math.random() * 3 | 0]); hr.position.set(0, .04, .02); drv.add(hr);
-      const bo = new THREE.Mesh(G_dBody, DRV_SHIRT[Math.random() * DRV_SHIRT.length | 0]); bo.position.set(0, -.3, .05); drv.add(bo);
+      if (hc) { const G = humGeo(hc, 'lo'), dq = new THREE.Group(); dq.position.y = -1.615; for (const [k, m_] of [['Torso', M_hum], ['Head', M_hum], ['face', humFaceMat(hc)]]) if (G[k]) dq.add(new THREE.Mesh(G[k], m_)); drv.add(dq); }
+      const hd = new THREE.Mesh(G_dHead, sk); hd.visible = !hc; drv.add(hd); const hr = new THREE.Mesh(G_dHair, DRV_HAIR[Math.random() * 3 | 0]); hr.position.set(0, .04, .02); hr.visible = !hc; drv.add(hr);
+      const bo = new THREE.Mesh(G_dBody, DRV_SHIRT[Math.random() * DRV_SHIRT.length | 0]); bo.position.set(0, -.3, .05); bo.visible = !hc; drv.add(bo);
       const arm = new THREE.Group(); arm.position.set(-.14, -.3, -.22); const fa = new THREE.Mesh(G_dArm, bo.material); fa.position.y = .13; arm.add(fa); const hn = new THREE.Mesh(G_dHand, sk); hn.position.y = .3; arm.add(hn); arm.visible = false; drv.add(arm); drv.userData.arm = arm;
       bd.add(drv); }
     g.userData = { tail, sprites, bd, ind, drv }; return g;
@@ -1476,7 +1492,137 @@ const matCache = {}; const mcol = c => matCache[c] || (matCache[c] = std({ color
 const PED_TOPS = { m: [0x2d3e66, 0x222222, 0xd8d0c0, 0x5a6470, 0xffffff, 0x3a4a3a, 0x7a5a3a, 0x1d2a4a], f: [0xd8a0a8, 0xf0e6d8, 0x8a2d2d, 0x6a5a8a, 0xffffff, 0x222222, 0xb0603a, 0x9ab0c8, 0xe0c040] };
 const PED_BOTS = [0x1d2a4a, 0x2a3550, 0x222222, 0x4a4a4a, 0xc8b898, 0x3a3028, 0x5a6a8a];
 const BAG_COLS = [0x2a1d14, 0x111111, 0x6a4a2a, 0x8a1418, 0xd8c8a8, 0x1d2a4a, 0x3a5a3a];
+// ---------- 人 (human.json の部品を組み合わせて「登場人物」を作り、同じ人物は形を共有する) ----------
+const HUM = { ok: false, hi: {}, lo: {}, umbC: null, umbF: null }, H_BONES = ['Torso', 'Head', 'ArmL', 'ArmR', 'ForeArmL', 'ForeArmR', 'LegL', 'LegR', 'ShinL', 'ShinR'];
+function loadHumanParts(scene) {
+  const hi = scene.getObjectByName('Human'), lo = scene.getObjectByName('HumanLo'), um = scene.getObjectByName('Umbrella'); if (!hi || !lo || !um) return;
+  const base = n => n.replace(/_\d+$/, ''), bone = {};
+  hi.traverse(o => { if (!o.isMesh) return; const n = base(o.name); let b = o; while (b && !H_BONES.includes(b.name)) b = b.parent; (HUM.hi[n] ||= []).push({ g: o.geometry, m: o.material.name, b: n === 'Torso' ? 'Torso' : b.name }); bone[n] = n === 'Torso' ? 'Torso' : b.name; });
+  lo.traverse(o => { if (!o.isMesh) return; const n = base(o.name).replace('Lo__', ''); (HUM.lo[n] ||= []).push({ g: o.geometry, m: o.material.name, b: bone[n] }); });
+  um.traverse(o => { if (o.isMesh) (o.material.name === 'Cloth' ? (HUM.umbC = o.geometry) : (HUM.umbFr ||= []).push({ g: o.geometry, m: o.material.name })); });
+  HUM.umbF = humMerge(HUM.umbFr.map(q => ({ g: q.g, c: q.m === 'Grip' ? 0x2a1a10 : 0xb8bcc0, p: 8 }))); HUM.ok = true;
+}
+// 色と生地の種類を頂点に持たせて1つの形にまとめる (warp: 体型の変形)
+function humMerge(L, warp) {
+  let nv = 0, ni = 0; for (const q of L) { nv += q.g.attributes.position.count; ni += q.g.index.count; }
+  const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), U = new Float32Array(nv * 2), K = new Float32Array(nv), I = new Uint32Array(ni), col = new THREE.Color(); let v = 0, i = 0;
+  for (const q of L) { const a = q.g.attributes, n = a.position.count; P.set(a.position.array, v * 3); N.set(a.normal.array, v * 3); if (a.uv) U.set(a.uv.array, v * 2); col.set(q.c);
+    for (let k = 0; k < n; k++) { C[(v + k) * 3] = col.r; C[(v + k) * 3 + 1] = col.g; C[(v + k) * 3 + 2] = col.b; K[v + k] = q.p; } const ix = q.g.index.array; for (let k = 0; k < ix.length; k++) I[i++] = ix[k] + v; v += n; }
+  if (warp) for (let k = 0; k < nv; k++) warp(P, k * 3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('pat', new THREE.BufferAttribute(K, 1)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
+}
+// 生地: 0肌 1布 2デニム 3ニット 4ボーダー 5チェック 6髪 7ストライプ 8革・樹脂 10ナイロン 11小花
+const M_hum = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide });
+M_hum.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float pat; varying float vPat; varying vec2 vPuv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat = pat; vPuv = uv;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying float vPat; varying vec2 vPuv;
+float hh(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float hn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }`)
+  .replace('#include <color_fragment>', `#include <color_fragment>
+float pk = floor(vPat + .5), pfw = length(fwidth(vPuv)); vec2 pq = vPuv; float lum = dot(diffuseColor.rgb, vec3(.3, .6, .1)); vec3 c2 = lum > .25 ? diffuseColor.rgb * .28 : mix(diffuseColor.rgb, vec3(.85), .75);
+bool cloth = (pk > .5 && pk < 5.5) || pk == 7. || pk > 10.5;
+if (cloth) diffuseColor.rgb *= .88 + .24 * hn(pq * 11.);
+if (pk == 2.) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .50, .60), .22 * smoothstep(.2, 1., hn(pq * vec2(22., 9.)))); diffuseColor.rgb *= 1. + .18 * sin((pq.x + pq.y) * 1400.) * (1. - smoothstep(.0008, .002, pfw)); }
+if (pk == 3.) diffuseColor.rgb *= 1. + .22 * sin(pq.x * 620. + sin(pq.y * 900.)) * (1. - smoothstep(.002, .005, pfw));
+if (pk == 4.) diffuseColor.rgb = mix(diffuseColor.rgb, c2, smoothstep(.0, .15, sin(pq.y * 130.) - .35) * (1. - smoothstep(.01, .03, pfw) * .6));
+if (pk == 5.) { float a = smoothstep(.1, .2, sin(pq.x * 95.)), b = smoothstep(.1, .2, sin(pq.y * 95.)); diffuseColor.rgb = mix(diffuseColor.rgb, c2, (a + b) * .32); }
+if (pk == 7.) diffuseColor.rgb = mix(diffuseColor.rgb, c2, .35 * smoothstep(.86, .95, sin(pq.x * 300.)) * (1. - smoothstep(.002, .006, pfw)));
+if (pk == 11.) { vec2 f = fract(pq * 24. + vec2(hh(floor(pq * 24.)), hh(floor(pq * 24.) + 7.)) * .3) - .5; diffuseColor.rgb = mix(diffuseColor.rgb, c2, .8 * (1. - smoothstep(.16, .24, length(f))) * (1. - smoothstep(.008, .02, pfw))); }
+if (pk == 6.) { float st = hn(vec2(pq.x * 520. + hn(pq * 30.) * 8., pq.y * 9.)); diffuseColor.rgb *= mix(1., .55 + .95 * st, 1. - smoothstep(.002, .006, pfw)); }`)
+  .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor = pk == 0. ? .58 : pk == 6. ? .48 : pk == 8. ? .36 : pk == 10. ? .42 : .92;`)
+  .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if ((cloth || pk == 10.) && pfw < .02) { vec2 w = pq * vec2(9., 13.); w += 1.6 * vec2(hn(w * .6), hn(w * .6 + 9.)); float hgt = (.0075 * hn(w) + .0028 * hn(w * 2.7)) * (pk == 10. ? .7 : 1.) * (1. - smoothstep(.008, .02, pfw));
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt_ = dot(sx, r1) * faceDirection; vec3 gr = sign(dt_) * (dFdx(hgt) * r1 + dFdy(hgt) * r2); normal = normalize(abs(dt_) * normal - gr); }`);
+};
+// 顔: 眉・まつげ・唇・ほおの赤み・ひげ・しわ・ひとみを描いたテクスチャ (人物ごとに違う)
+function faceTex(c) {
+  const W = 512, cv = mkCanvas(W, W), g = cv.getContext('2d'), sk = new THREE.Color(c.skin), hx = k => '#' + sk.clone().multiplyScalar(k).getHexString(), S = 410 / .2, V = W / .28, X = x => (x + .1) * S, Y = z => W - (z - 1.48) * V;
+  g.fillStyle = hx(1); g.fillRect(0, 0, W, W);
+  const spot = (x, z, rx, rz, col, a) => { g.save(); g.translate(X(x), Y(z)); g.scale(rx * S, rz * V); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(${col},${a})`); r.addColorStop(1, `rgba(${col},0)`); g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1, 0, 6.3); g.fill(); g.restore(); };
+  const line = (P, w, col, a = 1) => { g.strokeStyle = col; g.globalAlpha = a; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); P.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); g.globalAlpha = 1; };
+  spot(0, 1.572, .055, .05, '196,90,70', .16); spot(0, 1.584, .016, .012, '200,90,76', .15);
+  const hc = '#' + new THREE.Color(c.elder ? c.hair : c.fem ? 0x3a271c : 0x15100c).getHexString();
+  if (!c.fem && !c.kid) { spot(0, 1.522, .055, .030, '60,64,72', c.beard ? .5 : .22); spot(0, 1.567, .026, .007, '60,60,66', c.beard ? .55 : .2); }
+  for (const s of [-1, 1]) {
+    spot(s * .044, 1.583, .024, .018, c.fem || c.kid ? '226,96,88' : '200,96,76', c.fem || c.kid ? .24 : .14);
+    spot(s * .0315, 1.6225, .024, .014, '110,60,44', .34); spot(s * .0315, 1.608, .018, .006, '120,70,60', c.elder ? .4 : .2); spot(s * .012, 1.606, .008, .026, '120,66,48', .22);
+    spot(s * .0056, 1.5775, .0042, .0032, '50,18,14', .85);
+    // 眉 (短い毛を並べる)
+    const by = c.browY, th = c.fem ? .8 : 1.25; g.lineCap = 'round'; for (let i = 0; i < 90; i++) { const t = Math.random(), x = s * (.0135 + .034 * t), z = 1.6395 + by + .0045 * Math.sin(t * 2.2) - (t > .7 ? (t - .7) * .012 : 0) + rr(-1, 1) * .0016 * th * (1 - t * .55); line([[x, z], [x + s * .0035, z + .0012 - t * .002]], 1.5, hc, .5); }
+    // まぶたの線・まつげ
+    const lid = (dz, w, col, a) => { const P = []; for (let i = 0; i <= 10; i++) { const t = i / 10; P.push([s * (.0175 + .0285 * t), 1.6195 + dz + Math.sin(Math.PI * Math.min(1, t * .92 + .04)) * .0058 * c.eye]); } line(P, w, col, a); };
+    lid(.0010, c.fem ? 5 : 3.4, '#1a100c', .95); lid(.0052, 1.8, '#5a3020', c.fold ? .55 : .18); if (c.fem) line([[s * .046, 1.6205], [s * .0495, 1.6235]], 2.6, '#1a100c', .9);
+    line([[s * .021, 1.6148], [s * .031, 1.6132], [s * .042, 1.6155]], 1.8, '#7a4030', .5);
+    if (c.elder) { for (let k = 0; k < 3; k++) line([[s * .050, 1.6215 - k * .004], [s * .060, 1.6250 - k * .008]], 1.4, '#6a3a28', .35); line([[s * .016, 1.585], [s * .026, 1.565], [s * .030, 1.548]], 3, '#6a3a28', .32); line([[s * .020, 1.609], [s * .033, 1.6065], [s * .044, 1.6100]], 1.8, '#6a3a28', .35); }
+    else line([[s * .0145, 1.584], [s * .021, 1.572]], 2.5, '#8a4a38', .18);
+  }
+  if (c.elder) for (let k = 0; k < 3; k++) line([[-.034, 1.664 + k * .010], [0, 1.6665 + k * .010], [.034, 1.664 + k * .010]], 1.6, '#6a3a28', .3);
+  // 唇
+  const lp = c.fem ? c.lip : c.kid ? '#c8705f' : '#a8604e', la = c.fem ? .52 : .42, mw = c.fem || c.kid ? .0232 : .0258; g.fillStyle = lp; g.globalAlpha = la; g.beginPath(); g.moveTo(X(-mw), Y(1.5533)); g.quadraticCurveTo(X(-.010), Y(1.5605), X(-.004), Y(1.5628)); g.lineTo(X(0), Y(1.5612)); g.lineTo(X(.004), Y(1.5628)); g.quadraticCurveTo(X(.010), Y(1.5605), X(mw), Y(1.5533)); g.quadraticCurveTo(X(0), Y(c.fem ? 1.5350 : 1.5385), X(-mw), Y(1.5533)); g.fill(); g.globalAlpha = 1;
+  line([[-mw * 1.05, 1.5538], [-.008, 1.5530], [0, 1.5536], [.008, 1.5530], [mw * 1.05, 1.5538]], 2.6, '#4a1a16', .8); spot(0, 1.5465, .010, .0028, '255,220,210', .35); spot(0, 1.5355, .016, .004, '90,50,40', .28);
+  const N = g.getImageData(0, 0, 410, W); for (let i = 0; i < N.data.length; i += 4) { const x = (i / 4) % 410; if (x < 6 || x > 403) continue; const n = (Math.random() - .5) * 9; N.data[i] += n; N.data[i + 1] += n; N.data[i + 2] += n; } g.putImageData(N, 0, 0); g.fillStyle = hx(1); g.fillRect(0, 0, 5, W); g.fillRect(405, 0, 6, W);
+  // ひとみ (右下のすみ)
+  const E = 98, ex = 414 + 49, ey = W - 49; g.fillStyle = '#e9e4de'; g.fillRect(412, W - E - 4, 100, E + 4); const ir = c.fem || c.kid ? 21 : 19; let r = g.createRadialGradient(ex, ey, 2, ex, ey, ir); r.addColorStop(0, c.iris); r.addColorStop(.75, c.iris); r.addColorStop(1, '#120a06'); g.fillStyle = r; g.beginPath(); g.arc(ex, ey, ir, 0, 6.3); g.fill(); g.fillStyle = '#050303'; g.beginPath(); g.arc(ex, ey, 8.5, 0, 6.3); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - 6, ey - 7, 3.6, 0, 6.3); g.fill(); g.fillStyle = 'rgba(40,20,14,.45)'; g.fillRect(412, W - E, 100, 34);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t;
+}
+const HCHARS = {};
+function humChar(cat) { // cat: m f k(子ども) em ef(お年寄り) r(ライダー)
+  const cold = !!(WXc && (WXc.snow || WXc.rain)), snow = !!(WXc && WXc.snow), key = cat + (snow ? 's' : cold ? 'c' : ''), pool = HCHARS[key] ||= [], cap = { m: 20, f: 20, k: 8, em: 6, ef: 6, r: 10 }[cat];
+  if (pool.length >= cap) return pool[Math.random() * pool.length | 0];
+  const R = Math.random, kid = cat === 'k', elder = cat[0] === 'e', fem = cat === 'f' || cat === 'ef' || (cat === 'r' && R() < .3) || (kid && R() < .5), rider = cat === 'r', two = n => [n + 'L', n + 'R'];
+  const c = { id: key + pool.length, cat, fem, elder, kid, rider, skin: spickR([0xf0cdaf, 0xe9c0a0, 0xe2b592, 0xd6a47e, 0xf3d4ba]), hair: elder ? spickR([0x9a9a9a, 0xc4c4c4, 0x6e6e6e, 0xdcdcdc]) : spickR([0x16110e, 0x16110e, 0x1e1612, 0x2c1e15, 0x4a3020, fem ? 0x6a4630 : 0x16110e]), beard: !fem && R() < .15, browY: rr(-.0012, .0022), eye: rr(.85, 1.15), fold: R() < .6, lip: spickR(['#c4544c', '#b8404a', '#d0706a', '#a83a3a']), iris: spickR(['#2a1810', '#3a2214', '#24140c', '#4a2c18']), umb: UMB_COLS[R() * UMB_COLS.length | 0] };
+  const P = c.parts = []; let top, outer, bot = R() < .4 ? spickR([0x24324f, 0x34486a, 0x1c2438]) : spickR(PED_BOTS), bp = bot === 0x24324f || bot === 0x34486a || bot === 0x1c2438 ? 2 : 1, tp = 1, shoe = 'Sneaker', skirt = null, sl = 'Long';
+  if (kid) { outer = cold ? spickR(['OutHood', 'OutDown']) : spickR(['OutTee', 'OutTee', 'OutHood']); top = spickR([0xd23c3c, 0x2f6fb8, 0xf0c030, 0x3a9a5a, 0xf4f4f4, 0xe88ab0, 0x203050]); tp = outer === 'OutTee' ? spickR([1, 4, 4, 1]) : 1; if (fem && !cold && R() < .6) skirt = 'SkirtFlare'; }
+  else if (snow) { outer = elder || rider ? spickR(['OutDown', 'OutDown', 'OutCoat']) : spickR(['OutCoat', 'OutDown', 'OutDown', 'OutCoat', 'OutHood']); top = spickR(fem ? [0xd8cbb8, 0x2a2a2e, 0x7a2430, 0x8a94a4, 0xf0ece4, 0x3a4a3a] : [0x1c222c, 0x2a3446, 0x4a4a3a, 0x5a5e66, 0x1a1a1a, 0x6a4a30]); tp = outer === 'OutDown' ? 10 : 1; }
+  else if (fem) { outer = spickR(cold ? ['OutCardi', 'OutCoat', 'OutShirt', 'OutHood'] : ['OutShirt', 'OutCardi', 'OutTee', 'OutTee', 'OutShirt', elder ? 'OutCardi' : 'OutSuit']); top = outer === 'OutSuit' ? spickR([0x22242c, 0x3a3e4a, 0xb8ae9e]) : spickR([0xf2ede4, 0xe6b8b8, 0x9ab4cc, 0xc8b8d8, 0xffffff, 0x8a2d3a, 0x2a2a30, 0xd8a24a, 0x7a9a7a]); tp = outer === 'OutCardi' ? 3 : outer === 'OutTee' ? spickR([1, 4, 1]) : outer === 'OutShirt' ? spickR([1, 1, 7, 11]) : 1; }
+  else { outer = spickR(elder ? ['OutShirt', 'OutCardi', 'OutDown'] : rider ? ['OutHood', 'OutTee', 'OutDown'] : cold ? ['OutSuit', 'OutHood', 'OutCoat', 'OutShirt'] : ['OutSuit', 'OutSuit', 'OutTee', 'OutTee', 'OutShirt', 'OutHood', 'OutCardi']); top = outer === 'OutSuit' ? spickR([0x1c2233, 0x25262a, 0x3c4048, 0x2a3448]) : spickR([0x2a3a58, 0xe8e6e0, 0x26282c, 0x6a7078, 0x4a5a44, 0x7a3030, 0x8aa0b8, 0xffffff, 0xb89868]); tp = outer === 'OutSuit' ? spickR([1, 1, 7]) : outer === 'OutShirt' ? spickR([1, 5, 5, 7]) : outer === 'OutTee' ? spickR([1, 1, 4]) : outer === 'OutCardi' ? 3 : outer === 'OutDown' ? 10 : 1; }
+  if (outer === 'OutSuit') { bot = top; bp = tp; shoe = 'Leather'; if (fem) { shoe = 'Pumps'; if (R() < .6) skirt = 'SkirtTight'; } } else if (outer === 'OutTee' && !cold) sl = 'Short'; else if (outer === 'OutDown') sl = 'Puff';
+  if (fem && !kid && !rider && !skirt && outer !== 'OutSuit' && R() < (elder ? .25 : snow ? .3 : .5)) { skirt = spickR(['SkirtFlare', 'SkirtPleat', 'SkirtTight']); bot = spickR([0x22242a, 0x3a3a48, 0xc8b8a0, 0x6a2a34, 0x8a8a92, 0xe0d4c4, 0x2c3c58]); bp = skirt === 'SkirtFlare' ? spickR([1, 11, 5]) : 1; shoe = R() < .7 ? 'Pumps' : 'Sneaker'; }
+  const rainC = spickR([0x2e5f9a, 0xd8c030, 0x3a6a5a, 0x5a6068, 0xb03a4a]); if (rider && cold) { outer = 'OutTee'; top = rainC; tp = 10; sl = 'Puff'; } // 雨や雪の自転車・バイクはカッパ
+  if (elder && !fem) shoe = 'Leather';
+  P.push('Torso', outer, 'Face' + (kid ? 'K' : fem ? 'F' : 'M'), ...two('Hand')); if (outer === 'OutSuit' && !fem) P.push('Tie');
+  P.push(...two('Slv' + sl), ...two(sl === 'Short' ? 'FaSkin' : sl === 'Puff' ? 'FaPuff' : 'FaLong')); if (skirt) P.push(skirt, ...two('BareLeg'), ...two('BareShin')); else P.push(...two('Pant'), ...two('PantShin')); P.push(...two(shoe));
+  c.hairKind = kid ? (fem ? spickR(['Bob', 'Pony', 'Long']) : spickR(['Short', 'Crop'])) : elder ? (fem ? spickR(['Perm', 'Perm', 'Bob']) : spickR(['Thin', 'Thin', 'Part', 'Crop'])) : fem ? spickR(['Long', 'Long', 'Bob', 'Bob', 'Pony', 'Bun']) : spickR(['Short', 'Short', 'Part', 'Part', 'Crop']);
+  c.hat = rider ? null : kid ? 'Cap' : snow && R() < .4 ? 'Beanie' : !fem && outer !== 'OutSuit' && R() < .22 ? 'Cap' : null; if (c.hat && ['Bun', 'Pony', 'Perm', 'Long'].includes(c.hairKind) && c.hat === 'Beanie') c.hat = null; if (c.hat === 'Cap' && ['Perm', 'Bun', 'Part'].includes(c.hairKind)) c.hairKind = 'Short';
+  P.push('Hair' + c.hairKind); if (c.hat) P.push(c.hat); if (!kid && R() < (elder ? .55 : .22)) P.push('Glasses'); if (!rider && R() < .17) P.push('Mask');
+  const br = R(); if (kid) P.push('Randoseru'); else if (!rider) { if (br < .28) P.push('ShoulderBag'); else if (br > .82 && !skirt) P.push('Backpack'); else if (br > .62 && fem) P.push('ToteL'); }
+  c.prop = !kid && !rider ? (elder ? (R() < .55 ? 'Cane' : null) : R() < .13 ? 'Phone' : null) : null; if (P.includes('ToteL')) P[P.indexOf('ToteL')] = 'Tote';
+  const leg = fem && !kid && R() < .5 ? spickR([0x1c1a1c, 0x2a2426, 0xd8ae90]) : c.skin, bag = kid ? 0xf0c800 : spickR(BAG_COLS), sh = spickR([0xf0f0ee, 0x2a2a2c, 0xb8bcc0, 0x2c3c5a, 0xe8e2d6]);
+  c.mats = { Skin: [c.skin, 0], Hair: [c.hair, 6], Top: [top, tp], Bottom: [bot, bp], Inner: [outer === 'OutCardi' ? spickR([0xffffff, 0xf0ece4, 0x2a2a2e]) : 0xf4f4f6, 1], Tie: [spickR([0x7a1a22, 0x1c2c5a, 0x5a5a62, 0x2a4a3a, 0x8a6a2a]), 7], Belt: [0x1a1614, 8], Metal: [0xc8ccd0, 8], Button: [tp === 5 || top > 0x808080 ? 0xf0ece4 : 0x15151a, 8], Zip: [0x2a2a2c, 8], Bag: [bag, c.hat ? 1 : 8], Frame: [spickR([0x141414, 0x5a3a20, 0x8a8a90]), 8], MaskC: [0xf4f6f8, 1], Rain: [rainC, 10], Randoseru: [spickR([0xa01414, 0x161616, 0x8a2050, 0x5a3a2a, 0x1d3a8a, 0x6a9ac8]), 8], Leg: [leg, leg === c.skin ? 0 : 1], Shoe: [sh, 1], Sole: [0xf2f2f0, 8], Lace: [0xe8e8e8, 1], ShoeL: [spickR([0x14100e, 0x3a2418, 0x1a1a1c]), 8], Sock: [0x24242a, 1], Wood: [0x5a3a20, 8], Screen: [0xa8d0ff, 8] };
+  c.w = kid ? 1 : fem ? rr(.93, 1) : rr(.97, 1.1); c.d = kid ? 1 : rr(.95, 1.1); c.belly = elder && !fem ? rr(0, .035) : !fem && !kid && R() < .2 ? rr(.02, .05) : 0;
+  c.geo = { hi: null, lo: null }; pool.push(c); return c;
+}
+function humGeo(c, q) { // 人物の形を骨ごとに作る (最初に必要になったときだけ)
+  if (c.geo[q]) return c.geo[q]; const src = HUM[q], by = {}, face = [], out = {}, hs = c.kid ? 1.22 : c.fem ? .975 : 1, fem = c.fem && !c.kid;
+  for (const n of c.parts.concat(c.prop ? [c.prop] : [], c.rider ? ['RainCoat', 'RainHood'] : [])) for (const o of src[n] || []) { const e = { g: o.g, c: c.mats[o.m]?.[0] ?? 0x888888, p: c.mats[o.m]?.[1] ?? 1, m: o.m }; if (/^Face/.test(n)) face.push(e); else { const k = n === c.prop ? 'prop' : n === 'RainCoat' ? 'coat' : n === 'RainHood' ? 'hood' : o.b; (by[k] ||= []).push(e); } }
+  const hat = c.hat, warp = { Torso: (P, i) => { const y = P[i + 1], b = (a, w) => Math.exp(-(((y - a) / w) ** 2)); if (fem) { const k = 1 - .075 * b(1.40, .10) - .07 * b(1.10, .09) + .015 * b(.90, .09); P[i] *= k; if (P[i + 2] < 0) P[i + 2] -= .024 * b(1.27, .055) * Math.min(1, Math.max(0, 1 - ((Math.abs(P[i]) - .075) / .10) ** 2)); } if (c.belly && P[i + 2] < 0) P[i + 2] -= c.belly * b(1.08, .13) * Math.max(0, 1 - (P[i] / .2) ** 2); },
+    Head: (P, i) => { P[i] *= hs; P[i + 2] *= hs; P[i + 1] = 1.47 + (P[i + 1] - 1.47) * hs; } };
+  warp.coat = (P, i) => { if (P[i + 1] < .80) { P[i + 1] = .80; } }; warp.hood = warp.Head;
+  if (hat && by.Head) { const y0 = hat === 'Cap' ? 1.700 : 1.665; for (const e of by.Head) if (e.m === 'Hair') { e.g = e.g.clone(); const A = e.g.attributes.position; for (let i = 0; i < A.count; i++) if (A.getY(i) > y0 - .01) { const k = Math.min(1, (A.getY(i) - y0 + .01) / .02); A.setX(i, A.getX(i) * (1 - .24 * k)); A.setZ(i, -.0 + (A.getZ(i) - .014) * (1 - .24 * k) + .014); A.setY(i, Math.min(A.getY(i), y0 + .028)); } } }
+  for (const k in by) out[k] = humMerge(by[k], warp[k]);
+  if (face.length) { for (const e of face) { e.g = e.g.clone(); const u = e.g.attributes.uv, a = u.array.slice(); for (let i = 0; i < u.count; i++) { if (e.m === 'Eye') { a[i * 2] = (414 + a[i * 2] * 98) / 512; a[i * 2 + 1] = (414 + a[i * 2 + 1] * 98) / 512; } else { a[i * 2] = a[i * 2] * 410 / 512; } } e.g.setAttribute('uv', new THREE.BufferAttribute(a, 2)); e.c = 0xffffff; } out.face = humMerge(face, warp.Head); out.face.deleteAttribute('color'); }
+  return c.geo[q] = out;
+}
+function humFaceMat(c) { if (!c.fm) { c.fm = new THREE.MeshStandardMaterial({ map: faceTex(c), roughness: .56 }); c.fm.userData.far = c.skin; } return c.fm; }
+const G_none = new THREE.BufferGeometry(); G_none.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
+function setDetail(H, q) { if (H.q === q) return; H.q = q; const G = humGeo(H.c, q); for (const k in H.m) H.m[k].geometry = G[k] || G_none; }
+function makeHuman2(scale, child, plain, young, forceElder) {
+  const cat = child && !plain ? 'k' : plain ? 'r' : forceElder || (!young && Math.random() < .13) ? (Math.random() < .5 ? 'em' : 'ef') : Math.random() < .48 ? 'f' : 'm', c = humChar(cat), rain = !!(WXc && (WXc.rain || WXc.snow));
+  const N = {}, m = {}, h = new THREE.Group(), g = new THREE.Group(); g.add(h); const sx = c.fem ? .172 : .186, par = { Torso: 'h', Head: 'Torso', ArmL: 'Torso', ArmR: 'Torso', ForeArmL: 'ArmL', ForeArmR: 'ArmR', LegL: 'h', LegR: 'h', ShinL: 'LegL', ShinR: 'LegR' }, at = { ArmL: [-sx, 1.385], ArmR: [sx, 1.385], ForeArmL: [0, -.28], ForeArmR: [0, -.28], LegL: [-.09, .9], LegR: [.09, .9], ShinL: [0, -.43], ShinR: [0, -.43] };
+  const mk = (k, p, mat = M_hum) => { const o = m[k] = new THREE.Mesh(G_none, mat); o.castShadow = k !== 'face'; p.add(o); return o; };
+  for (const b of H_BONES) { const o = N[b] = new THREE.Group(); o.name = b; if (at[b]) o.position.set(at[b][0], at[b][1], 0); (par[b] === 'h' ? h : N[par[b]]).add(o); mk(b, o); }
+  mk('face', N.Head, humFaceMat(c)); let prop = null; if (c.prop) { prop = mk('prop', N.ForeArmR); prop.visible = !rain; }
+  const rig = { torso: N.Torso, head: N.Head, fa: [N.ForeArmL, N.ForeArmR], sh: [N.ShinL, N.ShinR], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.85, 1.15) * (c.elder ? .8 : 1), stoop: c.elder, elder: c.elder, phone: c.prop === 'Phone', cane: c.prop === 'Cane', fem: c.fem, br: Math.random() * 6 };
+  if (rig.stoop) lean(rig.torso, -.12, .95); h.scale.set(c.w, 1, c.w * c.d); const limbs = [N.ArmL, N.ArmR, N.LegL, N.LegR], H = { c, m, q: null };
+  if (c.rider) { const ct = mk('coat', N.Torso), hd = mk('hood', N.Head); ct.visible = hd.visible = rain; g.userData.wetOn = [ct, hd]; }
+  setDetail(H, 'lo'); g.userData.hum = H; let umb = null;
+  if (!plain) { umb = makeUmbrella(c.umb); umb.visible = rain; N.ForeArmR.add(umb); g.userData.umb = umb; g.userData.wetOff = prop ? [prop] : []; }
+  g.scale.setScalar(scale); return { g, limbs, umb, rig };
+}
 function makeHuman(scale = 1, child = false, plain = false, young = false, forceElder = false) {
+  if (HUM.ok) return makeHuman2(scale, child, plain, young, forceElder);
   if (MODELS.Human) {
     const h = MODELS.Human.clone(true);
     const fem = !child && Math.random() < .48, elder = forceElder || (!child && !plain && !young && Math.random() < .13);
@@ -1562,13 +1708,15 @@ function spawnPeds() {
 const UMB_COLS = [0xe8eef2, 0xe8eef2, 0xe8eef2, 0x1d2a4a, 0x8a1418, 0x2a2a2a, 0x2a6a4a, 0xd88aa8, 0xe0b020];
 const G_canopy = new THREE.ConeGeometry(.55, .28, 12, 1, true), G_stick = new THREE.CylinderGeometry(.012, .012, .9, 6);
 const umbMats = {};
-function makeUmbrella() {
-  const c = UMB_COLS[Math.random() * UMB_COLS.length | 0];
-  const m = umbMats[c] || (umbMats[c] = new THREE.MeshStandardMaterial({ color: c, roughness: .3, side: THREE.DoubleSide, transparent: c === 0xe8eef2, opacity: c === 0xe8eef2 ? .55 : 1, depthWrite: c !== 0xe8eef2 }));
-  const u = new THREE.Group(); const cn = new THREE.Mesh(G_canopy, m); cn.position.y = 2.02; cn.castShadow = true; u.add(cn);
+// 傘: 右手でにぎって頭の上にさす。原点=にぎる位置
+const UMB_A = .42, UMB_F = 1.78; // 上腕・ひじの角度
+function makeUmbrella(c = UMB_COLS[Math.random() * UMB_COLS.length | 0]) {
+  const clear = c === 0xe8eef2, m = umbMats[c] || (umbMats[c] = new THREE.MeshStandardMaterial({ color: c, roughness: .3, side: THREE.DoubleSide, transparent: clear, opacity: clear ? .5 : 1, depthWrite: !clear })); const u = new THREE.Group();
+  if (HUM.ok) { const cn = new THREE.Mesh(HUM.umbC, m); cn.castShadow = true; u.add(cn, new THREE.Mesh(HUM.umbF, M_hum)); u.position.set(-.028, -.330, 0); u.rotation.order = 'XZY'; u.rotation.x = -(UMB_A + UMB_F) + .20; u.rotation.z = .14; return u; }
+  const cn = new THREE.Mesh(G_canopy, m); cn.position.y = 2.02; cn.castShadow = true; u.add(cn);
   const st = new THREE.Mesh(G_stick, M_black); st.position.y = 1.6; u.add(st); u.position.set(.12, 0, -.12); u.rotation.x = -.08; return u;
 }
-function setUmbrellas(on) { setUmbrellas.k = (setUmbrellas.k || 0) + 1; for (const p of peds) { const u = p.mesh.userData.umb || p.mesh.children[1]?.userData?.umb; if (u) u.visible = on; } }
+function setUmbrellas(on) { setUmbrellas.k = (setUmbrellas.k || 0) + 1; for (const p of peds) p.mesh.traverse(o => { const d = o.userData; if (d.umb) d.umb.visible = on; if (d.wetOn) for (const q of d.wetOn) q.visible = on; if (d.wetOff) for (const q of d.wetOff) q.visible = !on; }); }
 // rotate a body part (whose origin is at the feet) about a joint at height py. θ<0 = lean forward
 function lean(o, th, py) { if (!o) return; o.rotation.x = th; o.position.y = py - py * Math.cos(th); o.position.z = -py * Math.sin(th); }
 const byPre = (root, n) => { let r = null; root.traverse(o => { if (!r && o.name && o.name.startsWith(n)) r = o; }); return r; };
@@ -1587,11 +1735,11 @@ function makeRider(kind) {
   const fm = std({ color: spickR(scoot ? [0xeeeeee, 0xc02020, 0x2a2a2a, 0x8ab0d0, 0xe8d020] : moto ? [0x111111, 0xc02020, 0x1a3a8a, 0xeeeeee, 0x2a6a2a] : [0xeeeeee, 0x111111, 0xd02020, 0x1a7ad8, 0xe8d020]), metalness: .5, roughness: .3 });
   b.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Frame' ? fm : n === 'Tire' ? M_tire : n === 'Black' ? M_black : n === 'Glass' ? M_glass : n === 'Head' ? M_head : n === 'Tail' ? M_tail : n === 'Indicator' ? M_ind : n === 'Rim' ? M_rim : n === 'Plate' ? M_plate : M_chrome; o.castShadow = true; } });
   g.add(b); const h = makeHuman(1, false, true); g.add(h.g); const r = h.rig;
-  const hm = new THREE.Mesh(G_sph, spickR(M_helmet)); hm.scale.set(moto ? .125 : .13, moto ? .135 : .1, moto ? .135 : .16); hm.position.set(0, moto ? 1.63 : 1.7, moto ? 0 : -.01); r.head.add(hm);
+  const hm = new THREE.Mesh(G_sph, spickR(M_helmet)); hm.scale.set(moto ? .128 : .122, moto ? .150 : .098, moto ? .150 : .155); hm.position.set(0, moto ? 1.635 : 1.702, moto ? 0 : .012); r.head.add(hm); if (moto) { const vz = new THREE.Mesh(G_sph, M_lens); vz.scale.set(.118, .046, .118); vz.position.set(0, 1.632, -.042); r.head.add(vz); }
   if (scoot) { h.g.position.set(0, -.12, .32); lean(r.torso, -.06, .95); lean(r.head, .05, 1.5); for (const k of [2, 3]) { h.limbs[k].rotation.x = 1.45; h.limbs[k].rotation.z = (k === 2 ? 1 : -1) * .08; r.sh[k - 2].rotation.x = -1.35; } h.limbs[0].rotation.x = h.limbs[1].rotation.x = .75; r.fa[0].rotation.x = r.fa[1].rotation.x = .55; }
   else if (moto) { h.g.position.set(0, -.02, .25); lean(r.torso, -.3, .95); lean(r.head, .22, 1.5); for (const k of [2, 3]) { h.limbs[k].rotation.x = 1.25; h.limbs[k].rotation.z = (k === 2 ? 1 : -1) * .18; r.sh[k - 2].rotation.x = -1.6; } h.limbs[0].rotation.x = h.limbs[1].rotation.x = .8; r.fa[0].rotation.x = r.fa[1].rotation.x = .5; }
   else { h.g.position.set(0, -.1, .3); lean(r.torso, -.62, .95); lean(r.head, .5, 1.5); h.limbs[0].rotation.x = h.limbs[1].rotation.x = .42; r.fa[0].rotation.x = r.fa[1].rotation.x = .3; }
-  if (h.g.userData.umb) h.g.userData.umb.visible = false; h.g.userData.umb = null;
+  if (h.g.userData.umb) h.g.userData.umb.visible = false; h.g.userData.umb = null; if (h.g.userData.wetOn) { h.g.userData.wetOn[1].visible = false; h.g.userData.wetOn.length = 1; }
   return { g, limbs: h.limbs, rig: r, moto, scoot, wr: scoot ? .24 : moto ? .3 : .35, sport: !moto, wf: byPre(b, 'WheelF'), wb: byPre(b, 'WheelB'), crank: byPre(b, 'Crank') };
 }
 function spawnBikes() {
@@ -1788,7 +1936,7 @@ function mergeEvents(dt) {
   if (!mergeSt.done && player.x > MG.xSep && player.x < MG.xEnd + 30 && player.z > -507.6 && player.z < -501) { mergeSt.done = true; say(player.x < MG.xDash ? '合流できたね。上手！' : 'ぎりぎり合流…ちょっとこわかった', 2.8, null, 1); }
 }
 function runEvents(dt) {
-  updHorn(dt); parkedEvents(dt); mergeEvents(dt); busEvents(dt); updatePolice(dt);
+  updHorn(dt); parkedEvents(dt); mergeEvents(dt); busEvents(dt); updatePolice(dt); updateAmb(dt);
   const px = player.x, pz = player.z;
   for (const e of EVENTS) {
     if (e.done) continue;
@@ -2218,6 +2366,7 @@ function say(text, dur = 4, key, cd = 6) {
   if (!key && comment.cd > 0) return false;
   comment.cd = cd; $('bText').textContent = text; $('bBtns').style.display = 'none'; bubble.style.display = 'block'; bubbleT = dur; return true;
 }
+function sayNow(t, d) { if (offerActive) { offerActive = null; } comment.cd = 0; return say(t, d, null, 3); }
 function offerSnack() {
   const s = SNACKS[Math.random() * SNACKS.length | 0]; offerActive = s;
   $('bText').textContent = s.q; $('bBtns').style.display = 'flex'; bubble.style.display = 'block'; bubbleT = 9; speak(s.q, 1.15, 1.5);
@@ -2416,7 +2565,7 @@ function updateCars(dt) {
   for (const c of cars) if (!c.waiting) OB.push({ x: c.x, z: c.z, r: c.hw, ent: c, len: c.hl, y: c.y || 0 });
   for (const p of peds) if (p.alive && !p.ball) OB.push({ x: p.x, z: p.z, r: p.r + .4, ent: p });
   for (let i = cars.length - 1; i >= 0; i--) {
-    const c = cars[i]; if (c.parked) { c.mesh.userData.tail.material = c.hazard && (gameTime % 1 < .5) ? M_tailB : M_tail; continue; }
+    const c = cars[i]; if (c.amb) { if (c.s >= c.path.len - .5) removeCar(c); continue; } if (c.parked) { c.mesh.userData.tail.material = c.hazard && (gameTime % 1 < .5) ? M_tailB : M_tail; continue; }
     if (c.waiting) {
       const q = c.path.at(0);
       if (Math.hypot(q.x - player.x, q.z - player.z) > 140 && !cars.some(o => o !== c && !o.waiting && o.path === c.path && o.s < 18)) { c.waiting = false; c.served = {}; c.atStop = null; c.s = 0; c.v = c.vmax * .7; c.mesh.visible = true; }
@@ -2449,7 +2598,7 @@ function updateCars(dt) {
         if (o.ent === c || Math.abs((o.y ?? (o.ent === player ? player.y || 0 : 0)) - (c.y || 0)) > 3) continue; const dx = o.x - c.x, dz = o.z - c.z; const al = dx * fx + dz * fz; if (al <= 0 || al > look + c.hl + 3) continue;
         const la = dx * rx + dz * rz; if (Math.abs(la) > c.hw + o.r * .8 + .2) continue;
         const gap = al - c.hl - (o.len || o.r); target = Math.min(target, Math.max(0, (gap - 2.5) * .6));
-        if (o.ent === player && gap < 12 && c.v < 1 && hornOk() && Math.random() < dt * .35) { carHorn(); if (!c.honked) { c.honked = true; say('後ろの車に鳴らされちゃった…青だよ、進もう', 2.5, null, 3); } }
+        if (o.ent === player && gap < 12 && c.v < 1 && !amb.car && hornOk() && Math.random() < dt * .35) { carHorn(); if (!c.honked) { c.honked = true; say('後ろの車に鳴らされちゃった…青だよ、進もう', 2.5, null, 3); } }
       }
     }
     // 合流: 加速車線のプレイヤーに対して ゆずる / 車線変更してあける / ゆずらない
@@ -2462,7 +2611,8 @@ function updateCars(dt) {
       if (c.mergeMode === 'press' && inAcc) { target = Math.max(target, c.vmax); if (!c.mergeSaid && rel < 15 && rel > -3) { c.mergeSaid = true; say('この車はゆずってくれないね…後ろに入ろう', 2.8, null, 1); } }
       c.latT = c.mergeMode === 'lane' ? 3.6 : 0; if (c.mergeMode === 'lane' && !c.mergeSaid) { c.mergeSaid = true; c.blinkR = 2; }
     }
-    if (c.latT !== undefined || c.lat) { const pl = c.lat || 0; c.lat = lerp(pl, c.latT || 0, 1 - Math.exp(-dt * .9)); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); }
+    target = ambYield(c, q, target);
+    if (c.latT !== undefined || c.lat) { const pl = c.lat || 0; c.lat = lerp(pl, c.latT || 0, 1 - Math.exp(-dt * (c.ambY ? 1.5 : .9)) ); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); }
     // driver reaction delay when pulling away, smooth (jerk-limited) acceleration and braking
     if (c.v < .15 && target > .5) { c.react = (c.react || 0) + dt; if (c.reactT === undefined) c.reactT = rr(.4, 1.3); if (c.react < c.reactT) target = 0; } else if (target < .1) { c.react = 0; c.reactT = rr(.4, 1.3); }
     const pv = c.v; const accMax = 2.9 * (1 - .55 * c.v / Math.max(1, c.vmax)) * (c.reckless ? 1.5 : 1);
@@ -2492,10 +2642,10 @@ function updatePeds(dt) {
       if (d < .5) p.dir *= -1; else { mx = dx / d; mz = dz / d; spd = p.speed; }
     } else if (p.mode === 'cross') {
       const tgt = p.at ? p.A : p.B; const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz);
-      if (p.moving) { if (d < .3) { p.moving = false; p.at = 1 - p.at; p.wait = rr(1, 4); } else { mx = dx / d; mz = dz / d; spd = p.speed; } }
-      else { p.wait -= dt; const S = lightState(p.cw.L, p.cw.axis); if (p.wait < 0 && S === 'G' && lightGreenLeft(p.cw.L, p.cw.axis) > 6) { p.moving = true; p.speed = p.walkV || p.speed; }
+      if (p.moving) { if (d < .3) { p.moving = false; p.at = 1 - p.at; p.wait = rr(1, 4); } else { mx = dx / d; mz = dz / d; spd = ambNear(p.x, p.z, 60) && !p.rig?.elder ? Math.max(p.speed, 2.6) : p.speed; } }
+      else { p.wait -= dt; const S = lightState(p.cw.L, p.cw.axis); if (p.wait < 0 && S === 'G' && !ambNear(p.x, p.z, 75) && lightGreenLeft(p.cw.L, p.cw.axis) > 6) { p.moving = true; p.speed = p.walkV || p.speed; }
         // 信号無視: 車の青で、こちらが近づいてきたときに赤のまま渡り始める (小走り)
-        if (p.ignore && !p.moving && S !== 'G' && p.wait < 0 && gameTime > (p.ignCd || 0)) { const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), f = fwdOf(player.h);
+        if (p.ignore && !p.moving && !amb.car && S !== 'G' && p.wait < 0 && gameTime > (p.ignCd || 0)) { const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), f = fwdOf(player.h);
           if (d > 16 && d < 38 && (dx * f.x + dz * f.z) / d > .85 && player.v > 4) { p.ignCd = gameTime + 40; p.walkV = p.walkV || p.speed; p.speed = rr(1.7, 2.6); p.moving = true; say(spickR(['えっ、あの人、赤なのに渡ってくる！', '信号無視の人がいる！ 気をつけて！']), 3, null, 0); } } const o = p.at ? p.B : p.A; p.h = headingOf(o.x - p.x, o.z - p.z); }
     } else if (p.mode === 'zebra') {
       const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), f = fwdOf(player.h), ahead = (dx * f.x + dz * f.z) > 0;
@@ -2530,11 +2680,12 @@ function updatePeds(dt) {
       if (p.road) { // 車道を走るロードバイク/バイク: 駐車車両をよけて急に車線側へ / バイクはすり抜け
         p.latT = 0; const rgx = -fz, rgz = fx;
         for (const c of cars) { if (!c.parked) continue; const ddx = c.x - p.x, ddz = c.z - p.z, a2 = ddx * fx + ddz * fz; if (a2 < -4 || a2 > 14) continue; if (Math.abs(ddx * rgx + ddz * rgz - p.lat) < 1.4) { p.latT = 2.1; if (!p.swerveSaid && a2 < 9 && Math.hypot(p.x - player.x, p.z - player.z) < 25) { p.swerveSaid = true; say(p.moto ? 'バイクが出てくる！' : '自転車が車の横に出てくるよ！', 2.5, null, 1); } } }
-        if (p.moto && blocked) { blocked = false; p.latT = (dx * rgx + dz * rgz) > p.lat ? -1.1 : 1.3; }
+        if (p.moto && blocked) blocked = false; if (p.moto && al > -5 && al < 17 && la < 2.7) p.latT = dx * rgx + dz * rgz > 0 ? -1.3 : 1.3; // 自分の車と十分あけて抜く (並んでいる間は戻ってこない)
         if (p.moto) for (const c of cars) { if (c.parked || c.waiting) continue; const ddx = c.x - p.x, ddz = c.z - p.z, a2 = ddx * fx + ddz * fz; if (a2 > 0 && a2 < 10 && Math.abs(ddx * rgx + ddz * rgz) < 1.6) { p.latT = -1.1; } }
         p.lat = lerp(p.lat || 0, p.latT, 1 - Math.exp(-dt * (p.moto ? 2.2 : 1.6)));
       }
-      let vT = blocked ? 0 : p.speed;
+      let vT = blocked ? 0 : p.speed; if (p.road && ambNear(p.x, p.z, 65)) { vT = 0; p.latT = p.moto ? -1.3 : -.5; p.lat = lerp(p.lat, p.latT, 1 - Math.exp(-dt)); }
+      if (p.moto && al > 0 && al < 12 && la < 1.95) vT = Math.min(vT, Math.max(0, Math.abs(player.v) + (al - 3.5) * .5)); // 横があくまで追い越さない
       if (p.sw) { let dodge = 0; for (const o of peds) { if (o === p || !o.alive || o.kind === 'bike' || o.hit) continue; const ox = o.x - p.x, oz = o.z - p.z; if (Math.abs(ox) > 6 || Math.abs(oz) > 6) continue; const a2 = ox * fx + oz * fz; if (a2 < 0 || a2 > 5) continue; const l2 = ox * -fz + oz * fx - (p.lat || 0); if (Math.abs(l2) < .9) { dodge = l2 > 0 ? -.9 : .9; vT = Math.min(vT, 1.6); } }
         p.lat = lerp(p.lat || 0, clamp(dodge, -1.2, 1.2), 1 - Math.exp(-dt * 2)); if (dodge && !p.bell && Math.hypot(p.x - player.x, p.z - player.z) < 25) { p.bell = true; sfxBell(); } }
       if (p.road) for (const st of p.path.stops) { const d = st.s - p.s; if (d < -.5 || d > 35) continue; const S = lightState(st.L, st.axis, fz, fx); if (S === 'R' || (S === 'Y' && d > p.v * 1.2 + 2)) vT = Math.min(vT, Math.max(0, (d - 1.5) * .7)); }
@@ -2554,7 +2705,7 @@ function updatePeds(dt) {
     p.x += mx * spd * dt; p.z += mz * spd * dt; if (spd > 0) p.h = headingOf(mx, mz);
     p.phase += spd * dt * (p.kind === 'ped' ? 4.2 : 7);
     const sw = Math.sin(p.phase) * Math.min(1, spd) * (p.kind === 'ped' ? .6 : .7);
-    if (p.kind === 'ped' && p.rig && p.rig.sh[0]) { animHuman(p, spd, dt); continue; }
+    if (p.kind === 'ped' && p.rig && p.rig.sh[0]) { p.spd = spd; if (p.lod && p.mesh.userData.hum) { p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.h; continue; } animHuman(p, spd, dt); continue; }
     if (p.kind === 'ped') { const um = p.mesh.userData.umb && p.mesh.userData.umb.visible; p.limbs[0].rotation.x = sw; p.limbs[1].rotation.x = um ? 1.25 : -sw; p.limbs[2].rotation.x = -sw; p.limbs[3].rotation.x = sw; }
     else { p.limbs[0].rotation.x = sw; p.limbs[1].rotation.x = -sw; p.limbs[2].rotation.x = -sw; p.limbs[3].rotation.x = sw; }
     p.mesh.position.set(p.x, Math.abs(Math.sin(p.phase)) * .02 * spd + pedY(p), p.z); p.mesh.rotation.y = -p.h;
@@ -2569,12 +2720,11 @@ function animHuman(p, spd, dt) {
     const q = ph + k * Math.PI, sn = Math.sin(q), cs = Math.cos(q);
     L[2 + k].rotation.x = (sn * th + (run ? .15 : .02)) * a;
     r.sh[k].rotation.x = -((Math.max(0, cs) * kn) + .06 + (run ? .3 : 0)) * a - (1 - a) * .03;
-    if (k === 1 && um) { L[1].rotation.x = lerp(L[1].rotation.x, .62, .2); r.fa[1].rotation.x = 1.05; continue; }
+    if (k === 1 && um) { L[1].rotation.x = UMB_A + sn * .03 * a; L[1].rotation.z = -.05; r.fa[1].rotation.x = UMB_F - sn * .03 * a; r.fa[1].rotation.z = 0; continue; }
     if (k === 1 && r.cane) { L[1].rotation.x = .18 + Math.max(0, Math.sin(q)) * .12 * a; L[1].rotation.z = -.05; r.fa[1].rotation.x = .25; continue; }
-    if (k === 1 && r.phone && !run) { L[1].rotation.x = lerp(L[1].rotation.x, .3, .2); L[1].rotation.z = -.12; r.fa[1].rotation.x = 1.35; r.fa[1].rotation.z = .25; continue; }
-    if (k === 0 && r.phone && !run && um) { L[0].rotation.x = .35; r.fa[0].rotation.x = 1.3; continue; }
+    if (k === 1 && r.phone && !um && !run) { L[1].rotation.x = lerp(L[1].rotation.x, .3, .2); L[1].rotation.z = -.12; r.fa[1].rotation.x = 1.35; r.fa[1].rotation.z = .25; continue; }
     L[k].rotation.x = -sn * ar * a + (1 - a) * Math.sin(gameTime * 1.3 + p.phase) * .02;
-    L[k].rotation.z = (k ? -1 : 1) * .06;
+    L[k].rotation.z = HUM.ok ? (k ? 1 : -1) * (.10 - .03 * a) : (k ? -1 : 1) * .06;
     r.fa[k].rotation.x = (run ? 1.4 : .22) * a + .12 + Math.max(0, -sn) * .3 * a;
   }
   r.inner.position.y = a ? (Math.cos(ph * 2) * .5 + .5) * (run ? .06 : .028) * a - (run ? .04 : 0) : 0;
@@ -2583,10 +2733,10 @@ function animHuman(p, spd, dt) {
   lean(r.torso, -((r.stoop ? .12 : 0) + (run ? .2 : .03 * a) + (a ? 0 : Math.sin(gameTime * 1.7 + p.phase) * .008)), .95);
   r.lookT -= dt; if (r.lookT < 0) { r.lookT = rr(1.5, 5); r.look = Math.random() < .55 ? 0 : rr(-.7, .7); if (Math.hypot(player.x - p.x, player.z - p.z) < 14 && Math.random() < .6) r.look = 99; }
   let lk = r.look; if (lk === 99) { const hd = Math.atan2(player.x - p.x, -(player.z - p.z)); lk = clamp(((hd - p.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -1.1, 1.1); }
-  if (r.phone && !run && lk !== r.look) lk *= .3; // 歩きスマホ: 車が来てもあまり顔を上げない
+  if (r.phone && !um && !run && lk !== r.look) lk *= .3; // 歩きスマホ: 車が来てもあまり顔を上げない
   r.head.rotation.y = lerp(r.head.rotation.y, -lk - r.torso.rotation.y, 1 - Math.exp(-dt * 4));
   // 首の傾き (スマホを見る・お年寄りは前かがみ)・呼吸
-  const nod = (r.phone && !run ? -.42 : r.elder ? -.12 : 0) + Math.sin(ph * 2) * .015 * a;
+  const nod = (r.phone && !um && !run ? -.42 : r.elder ? -.12 : 0) + Math.sin(ph * 2) * .015 * a;
   r.head.rotation.x = lerp(r.head.rotation.x, nod, 1 - Math.exp(-dt * 3)); const hp = 1.5; r.head.position.y = hp - hp * Math.cos(r.head.rotation.x); r.head.position.z = -hp * Math.sin(r.head.rotation.x);
   r.br += dt * (run ? 5 : 1.6); r.torso.scale.set(1 + Math.sin(r.br) * .008, 1, 1 + Math.sin(r.br) * .012);
   if (!a) r.inner.rotation.z = Math.sin(gameTime * .6 + p.phase) * .025; else r.inner.rotation.z *= .9;
@@ -2726,6 +2876,64 @@ function updatePolice(dt) {
   const on = police.state !== 'leave' && Math.floor(gameTime * 6) % 2; m.userData.psp[0].visible = !!on; m.userData.psp[1].visible = !on && police.state !== 'leave';
   if (police.siren) { const ph = (gameTime * .9) % 1; police.siren.o.frequency.value = ph < .5 ? 650 + ph * 2 * 350 : 1000 - (ph - .5) * 2 * 350; police.siren.gn.gain.value = clamp(.12 - dist * .0012, .01, .12); }
 }
+// ================= 救急車: サイレンを鳴らして走ってくる。まわりの車・自転車・歩行者は道をあける =================
+const amb = { car: null, cd: 40, dir: 1, blockT: 0, passed: false, warned: false, spoke: false, viol: false, siren: null };
+const AMB_R = 80;
+function makeAmbulanceMesh() {
+  const g = makeCarMesh('ambulance', 0xf7f7f5), bd = g.userData.bd;
+  const pl = (txt, w, h, x, y, z, ry, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: textTex([txt], { bg: o.bg || '#f7f7f5', fg: o.fg || '#c01018', size: o.size || 92, w: o.tw || 512, h: 128 }), roughness: .4 })); m.position.set(x, y - .55, z); m.rotation.y = ry; if (o.flip) m.scale.x = -1; bd.add(m); return m; };
+  for (const sx of [-1, 1]) { pl('みなと消防', 1.0, .22, sx * .868, .74, .95, sx * Math.PI / 2, { fg: '#15151a', size: 80 }); pl('救急', .56, .28, sx * .868, .74, -.35, sx * Math.PI / 2, { tw: 256 }); }
+  const sp = [-1, 1].map(sx => { const q = new THREE.Sprite(SPR_PR); q.position.set(sx * .5, 2.42 - .55, -.72); q.scale.set(2.2, 2.2, 1); bd.add(q); return q; }); for (const sx of [-1, 1]) { const q = new THREE.Sprite(SPR_PR); q.position.set(sx * .62, 2.3 - .55, 2.42); q.scale.set(1.3, 1.3, 1); bd.add(q); sp.push(q); }
+  g.userData.psp = sp; return g;
+}
+function ambSiren(on) { if (!AC) return; try { if (on && !amb.siren) { const o = AC.createOscillator(), o2 = AC.createOscillator(), g2 = AC.createGain(), gn = AC.createGain(); o.type = 'triangle'; o2.type = 'sine'; g2.gain.value = .35; gn.gain.value = 0; o.connect(gn); o2.connect(g2); g2.connect(gn); gn.connect(AC.destination); o.start(); o2.start(); amb.siren = { o, o2, gn }; } else if (!on && amb.siren) { amb.siren.o.stop(); amb.siren.o2.stop(); amb.siren = null; } } catch (e) { } }
+function ambReset() { if (amb.car && cars.includes(amb.car)) removeCar(amb.car); amb.car = null; amb.cd = rr(22, 45); ambSiren(false); }
+// 同じ道の path 上でいちばん近い位置
+function nearOnPath(P, x, z) { let bs = 0, bd = 1e9; for (let i = 0; i < P.p.length - 1; i++) { const a = P.p[i], b = P.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1, t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / L2, 0, 1), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < bd) { bd = d; bs = P.s[i] + t * Math.sqrt(L2); } } return { s: bs, d: bd }; }
+function startAmb(force) { // force: 1=後ろから, -1=対向から
+  if (!CAR_TYPES.ambulance || police.state !== 'idle' || player.crashed || (player.y || 0) > 3 || player.z < -480) return false;
+  const f = fwdOf(player.h), want = force || (Math.random() < .72 ? 1 : -1);
+  for (const k of ['A', 'B', 'F', 'G', 'N100', 'S100', 'N220', 'S220']) { const P = PATHS[k]; if (!P) continue; const n = nearOnPath(P, player.x, player.z), q = P.at(n.s), dt_ = q.tx * f.x + q.tz * f.z;
+    if (want > 0 ? (dt_ < .9 || n.d > 3) : (dt_ > -.9 || n.d > 7)) continue; const s0 = n.s - (want > 0 ? 120 : 170), e = P.at(n.s + 110); if (s0 < 2 || n.s + 90 > P.len || Math.hypot(e.x - q.x, e.z - q.z) < 105 || e.z < -480) continue;
+    const b = P.at(s0); if (Math.abs(b.tx * q.tx + b.tz * q.tz) < .9) continue;
+    const c = newCar('ambulance', 0xf7f7f5, P, s0, 15, { oneShot: true }); dynGroup.remove(c.mesh); c.mesh = makeAmbulanceMesh(); dynGroup.add(c.mesh); c.amb = true; c.v = 13; c.lat = c.latT = 1.0; c.acc = 0; placeCar(c);
+    Object.assign(amb, { car: c, dir: want, blockT: 0, passed: false, warned: false, spoke: false, viol: false, nag: false }); ambSiren(true); return true; }
+  return false;
+}
+// まわりの人・車から見て救急車が近づいているか (通り過ぎたら false)
+function ambNear(x, z, r) { const c = amb.car; if (!c) return false; const q = c.path.at(c.s), dx = x - c.x, dz = z - c.z, al = dx * q.tx + dz * q.tz; return al > -9 && al < r && Math.abs(dx * -q.tz + dz * q.tx) < 16; }
+function ambYield(c, q, target) { // AIの車: 左に寄せて止まり、通り過ぎたら戻る
+  const A = amb.car; if (!A || c === A || c.reckless) { if (c.ambY) { c.ambY = false; c.latT = 0; } return target; }
+  const a = A.path.at(A.s), dx = c.x - A.x, dz = c.z - A.z, al = dx * a.tx + dz * a.tz, la = Math.abs(dx * -a.tz + dz * a.tx), dt_ = a.tx * q.tx + a.tz * q.tz;
+  const on = al > -c.hl - 4 && al < AMB_R && (Math.abs(dt_) > .8 ? la < 9 : la > 5 && la < 34);
+  if (!on) { if (c.ambY) { c.ambY = false; c.latT = 0; c.react = 0; c.reactT = rr(.8, 2); } return target; }
+  if (Math.abs(dt_) <= .8) { // 交差する道: 交差点の手前なら入らずに待つ
+    const to = -(dx * -a.tz + dz * a.tx) * (-a.tz * q.tx + a.tx * q.tz); return to > 0 && al > 0 ? Math.min(target, Math.max(0, (la - 9.5) * .5)) : target; }
+  c.ambY = true; let room = c.hw > 1.05 ? -1.45 : -1.85; const rx = -q.tz, rz = q.tx;
+  for (const o of cars) { if (!o.parked) continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz; if (a2 > -c.hl - o.hl && a2 < c.hl + o.hl + 9) room = Math.max(room, Math.min(0, (ox * rx + oz * rz) + (c.lat || 0) + o.hw + c.hw + .3)); }
+  c.latT = room; return Math.min(target, Math.abs((c.lat || 0) - room) > .35 ? 3.2 : 0);
+}
+function updateAmb(dt) {
+  if (!amb.car) { amb.cd -= dt; if (amb.cd <= 0) { amb.cd = startAmb() ? 0 : 4; } return; }
+  const c = amb.car; if (!cars.includes(c)) { amb.car = null; amb.cd = rr(90, 150); ambSiren(false); return; }
+  const q = c.path.at(c.s), rx = -q.tz, rz = q.tx, pdx = player.x - c.x, pdz = player.z - c.z, pal = pdx * q.tx + pdz * q.tz, dist = Math.hypot(pdx, pdz), same = amb.dir > 0;
+  const pLane = pdx * rx + pdz * rz + (c.lat || 0), pv = Math.abs(player.v), pulled = pLane < -.75 || pv < .8;
+  // すき間をさがす: 中央寄り → 反対車線側 → 自分の車線
+  let best = null, bc = 1e9; for (const l of [1.0, 1.7, .4, 2.6, 0, 3.6]) { let free = 60; const chk = (o, ow, ol, isP) => { const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz; if (a2 < -ol - 3 || a2 > 60) return; if (Math.abs(ox * rx + oz * rz + (c.lat || 0) - l) < ow + c.hw + .22) free = Math.min(free, Math.max(0, a2 - ol - c.hl)); };
+    for (const o of cars) if (o !== c && !o.waiting && Math.abs((o.y || 0) - (c.y || 0)) < 3) chk(o, o.hw, o.hl); for (const o of peds) if (o.alive && !o.ball && !o.hit) chk(o, .35, .5); chk(player, .9, 2.25, true);
+    const cost = Math.abs(l - 1) * 6 + Math.abs(l - (c.latT || 0)) * 3 + (45 - Math.min(45, free)) * 2; if (cost < bc) { bc = cost; best = { l, free }; } }
+  c.latT = best.l; let free = 60; { for (const o of [...cars, player, ...peds]) { if (o === c || o.waiting || o.ball || o.hit || o.alive === false) continue; if (o !== player && Math.abs((o.y || 0) - (c.y || 0)) > 3 && o.kind === 'car') continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz, ol = o === player ? 2.25 : o.hl || .5, ow = o === player ? .9 : o.hw || .35; if (a2 < 0 || a2 > 45) continue; const o2 = ox * rx + oz * rz, wd = ow + c.hw + .15; if (Math.abs(o2) < wd || (Math.abs(o2 + (c.lat || 0) - c.latT) < wd && a2 < 18)) free = Math.min(free, a2 - ol - c.hl); } }
+  let vT = Math.min(15, Math.max(0, (free - 3) * .75)); for (const st of c.path.stops) { const d = st.s - c.s; if (d > -14 && d < 22) { const S = lightState(st.L, st.axis, q.tz, q.tx); if (S !== 'G') vT = Math.min(vT, 6); } }
+  if (free < 14) vT = Math.min(vT, 7); c.v += clamp(vT - c.v, -7.5 * dt, 2.6 * dt); c.v = Math.max(0, c.v); const pl = c.lat; c.lat += clamp((c.latT - c.lat) * 1.4, -1.6, 1.6) * dt * Math.min(1, c.v / 2); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); c.s += c.v * dt; placeCar(c); carSuspension(c, dt);
+  // 助手席の声かけ・判定
+  if (!amb.warned && dist < 105 && pal > 0) { amb.warned = true; showMsg(same ? '🚑 後ろから救急車！ 左に寄って止まろう' : '🚑 救急車が来ます！ 左に寄って止まろう', 4.5, '#ff9a8a'); sayNow(spickR(same ? ['救急車の音がする…後ろからだ！ 左に寄って止まろう', '後ろから救急車来てるよ！ ハザードつけて左に寄せて'] : ['向こうから救急車だ！ 左に寄って道をあけよう']), 4); }
+  if (!amb.spoke && dist < 48 && pal > 0) { amb.spoke = true; speak('救急車が通ります。道をあけてください', 1.05, 1.1); }
+  if (same && pal > 0 && dist < 20 && !pulled) { amb.blockT += dt; if (amb.blockT > 4 && !amb.nag) { amb.nag = true; sayNow('救急車、後ろで待ってるよ！ 左に寄って止まって！', 3); } if (amb.blockT > 10 && !amb.viol) { amb.viol = true; addViol('緊急車両に道をゆずらなかった'); showMsg('⚠️ 緊急車両妨害', 3, '#ff8a7a'); } }
+  if (!amb.passed && pal < -5) { amb.passed = true; if (!player.crashed && pLane < 9) { if (same && !pulled && !amb.viol) { amb.viol = true; addViol('緊急車両に道をゆずらなかった'); } if (!amb.viol) { TALLY.ambYield = (TALLY.ambYield || 0) + 1; if (same) speak('ご協力ありがとうございました', 1.05, 1.1); sayNow(spickR(['無事に通れたね。後ろを見てから、ゆっくり戻ろう', 'みんなちゃんと道をあけてくれたね。間に合うといいな']), 3.5); } else sayNow('もう…救急車が来たらすぐ左に寄らなきゃだめだよ', 3.5); } }
+  const on = Math.floor(gameTime * 5) % 2; c.mesh.userData.psp.forEach((o, i) => o.visible = !!on === !(i % 2)); c.mesh.userData.tail.material = vT < c.v - .5 ? M_tailB : M_tail;
+  if (amb.siren) { const vr = dist > 1 ? -((c.v * q.tx - Math.sin(player.h) * player.v) * pdx + (c.v * q.tz + Math.cos(player.h) * player.v) * pdz) / dist : 0, dop = 340 / (340 + vr), f = (gameTime % 1.3 < .65 ? 960 : 770) * dop; amb.siren.o.frequency.value = f; amb.siren.o2.frequency.value = f * 2; amb.siren.gn.gain.value = state === 'play' ? clamp(1.5 / (dist + 9), .004, .11) : 0; } // ピーポー (近づくと高く、離れると低い)
+  if (pal < -190 || dist > 260) { removeCar(c); amb.car = null; amb.cd = rr(90, 150); ambSiren(false); }
+}
 // rule checks
 const stopLines = [];
 function setupRules() {
@@ -2816,8 +3024,9 @@ async function loadModels() {
   try {
     const ld = new GLTFLoader(); let gltf; try { gltf = await ld.loadAsync('./models.glb'); } catch (e) { gltf = await ld.loadAsync('./models.json'); }
     for (const o of [...gltf.scene.children]) MODELS[o.name] = o;
+    try { loadHumanParts((await new GLTFLoader().loadAsync('./human.json')).scene); } catch (e) { console.warn('human.json could not be loaded', e); }
     try { for (const o of [...(await ld.loadAsync('./cockpit.json')).scene.children]) MODELS[o.name] = o; } catch (e) { console.warn('cockpit.json could not be loaded', e); }
-    await Promise.all([1, 2, 3, 4].map(async k => { try { for (const o of [...(await new GLTFLoader().loadAsync(`./cars${k}.json`)).scene.children]) MODELS[o.name] = o; } catch (e) { console.warn('cars could not be loaded', k, e); } }));
+    await Promise.all([1, 2, 3, 4, 5].map(async k => { try { for (const o of [...(await new GLTFLoader().loadAsync(`./cars${k}.json`)).scene.children]) MODELS[o.name] = o; } catch (e) { console.warn('cars could not be loaded', k, e); } }));
     const leafTex = (pal, petal) => { const c = mkCanvas(512, 512), g = c.getContext('2d'); // 葉の房の透過テクスチャ (4種類を田の字に)
       for (let q = 0; q < 4; q++) { const cx = (q % 2) * 256 + 128, cy = (q >> 1) * 256 + 128;
         for (let i = 0; i < (petal ? 260 : 190); i++) { const a = Math.random() * 6.28, rr_ = Math.sqrt(Math.random()) * 104 * (.75 + .25 * Math.sin(a * 3 + q)); const x = cx + Math.cos(a) * rr_, y = cy + Math.sin(a) * rr_;
@@ -2867,7 +3076,7 @@ function startGame() {
     
     const ck = selCourse === 'random' ? spickR(Object.keys(COURSES).filter(k => k !== lastCourse)) : selCourse; lastCourse = ck; course = COURSES[ck]; ROUTE = course.route;
     let wk = course.wx ? spickR(course.wx) : selWx === 'random' ? spickR(Object.keys(WX).filter(k => k !== lastWx)) : selWx; lastWx = wk; applyWeather(wk);
-    clearDynamic(); resetPlayer(); [player.x, player.z, player.h] = course.start; placeGoal(); misses = 0; Object.assign(TALLY, { people: 0, kids: 0, riders: 0, animals: 0, arrests: 0, vlog: {} }); policeReset(); safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
+    clearDynamic(); resetPlayer(); [player.x, player.z, player.h] = course.start; placeGoal(); misses = 0; Object.assign(TALLY, { people: 0, kids: 0, riders: 0, animals: 0, arrests: 0, ambYield: 0, vlog: {} }); policeReset(); ambReset(); safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0; mergeSt = { wave: false, done: false, stopT: 0 };
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
     viewMode = 1; toggleView();
@@ -2886,13 +3095,13 @@ function startGame() {
 }
 function endGame(win, reason) {
   if (state !== 'play') return; state = win ? 'clear' : 'over';
-  horn(false); sirenOn(false);
+  horn(false); sirenOn(false); ambSiren(false);
   const t = Math.floor(gameTime - startT);
   $('oTitle').textContent = win ? (TALLY.people + TALLY.kids + TALLY.riders ? '到着…（結果）' : '🎉 到着！') : '💥 ゲームオーバー';
   $('oTitle').style.color = win ? '#7dffb0' : '#ff6a5a';
   const killed = TALLY.people + TALLY.kids + TALLY.riders, vl = Object.entries(TALLY.vlog).sort((a, b) => b[1] - a[1]);
   const row = (k, v, red) => `<tr><td style="text-align:left;padding:2px 14px 2px 0">${k}</td><td style="text-align:right;font-weight:800;color:${red && v ? '#ff7a6a' : '#fff'}">${v}</td></tr>`;
-  const tbl = `<table style="margin:10px auto;font-size:15px;border-collapse:collapse">${row('🧍 ひいてしまった人', killed + ' 人', true)}${killed ? row('　（うち子ども ' + TALLY.kids + '・自転車/バイク ' + TALLY.riders + '）', '') : ''}${row('🐾 ひいてしまった動物', TALLY.animals + ' 匹', true)}${row('🚓 警察に捕まった', TALLY.arrests + ' 回', true)}${row('⚠️ 違反の合計', Math.round(viol) + ' 回', true)}${vl.map(([k, v]) => row('　・' + k, Math.round(v) + ' 回')).join('')}</table>`;
+  const tbl = `<table style="margin:10px auto;font-size:15px;border-collapse:collapse">${row('🧍 ひいてしまった人', killed + ' 人', true)}${killed ? row('　（うち子ども ' + TALLY.kids + '・自転車/バイク ' + TALLY.riders + '）', '') : ''}${row('🐾 ひいてしまった動物', TALLY.animals + ' 匹', true)}${row('🚓 警察に捕まった', TALLY.arrests + ' 回', true)}${TALLY.ambYield ? row('🚑 救急車に道をゆずった', TALLY.ambYield + ' 回') : ''}${row('⚠️ 違反の合計', Math.round(viol) + ' 回', true)}${vl.map(([k, v]) => row('　・' + k, Math.round(v) + ' 回')).join('')}</table>`;
   const comment = killed ? '助手席のミナ「……もう二度と運転させないからね」' : TALLY.arrests ? '助手席のミナ「スピードの出しすぎ、ほんとに気をつけて」' : viol ? '次は違反ゼロをめざそう' : '助手席のミナ「運転じょうずだね！ 完璧！」';
   $('oText').innerHTML = win ? `${course.dest.name}に到着しました。<br>タイム：${Math.floor(t / 60)}分${t % 60}秒${tbl}${comment}` : `${reason}<br><small>天気：${WXc.name}　走行時間：${Math.floor(t / 60)}分${t % 60}秒</small>`;
   $('over').style.display = 'flex'; $('touch').style.display = 'none'; $('lookBtns').style.display = 'none'; bubble.style.display = 'none'; $('snack').style.display = 'none';
@@ -2972,7 +3181,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
+window.__game = { makeHuman, setDetail, HCHARS, animHuman, amb, startAmb, TALLY, makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

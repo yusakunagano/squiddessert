@@ -21,6 +21,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #spd{right:16px;bottom:16px;display:none;align-items:flex-end;gap:10px}
 #spdNum{font-size:54px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
 #spdUnit{font-size:14px;margin-bottom:6px}
+#slowTag{position:absolute;right:0;top:100%;margin-top:4px;padding:2px 8px;border-radius:9px;background:#1f8f5a;color:#fff;font-size:12px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .25s}
 #limit{width:46px;height:46px;border-radius:50%;background:#fff;border:6px solid #d22;color:#124;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;text-shadow:none}
 #msg{top:26%;left:50%;transform:translateX(-50%);font-size:30px;font-weight:800;color:#ffdc3c;opacity:0;transition:opacity .3s;white-space:nowrap;text-align:center}
 #bubble{left:14px;top:64px;max-width:300px;background:#fffdf5;color:#222;border-radius:16px;padding:10px 14px;text-shadow:none;pointer-events:auto;display:none;box-shadow:0 4px 14px rgba(0,0,0,.45);font-size:17px}
@@ -73,7 +74,7 @@ body.stop #touch,body.stop #lookBtns,body.stop #spd,body.stop #sig,body.stop #na
 <div id="tint"></div><div id="vig"></div>
 <div id="nav" class="hud"><svg id="navArrow" viewBox="0 0 48 48"><path id="navPath" fill="#fff" d=""/></svg><div><div id="navDist">--</div><div id="navText"></div></div></div>
 <div id="info" class="hud"></div>
-<div id="spd" class="hud"><div id="limit">30</div><div id="spdNum">0</div><div id="spdUnit">km/h</div></div>
+<div id="spd" class="hud"><div id="limit">30</div><div id="spdNum">0</div><div id="spdUnit">km/h</div><div id="slowTag">徐行中</div></div>
 <div id="msg" class="hud"></div>
 <div id="sig" class="hud"><i></i><i></i><i></i></div>
 <div id="bubble" class="hud"><div class="who">助手席のミナ</div><div id="bText"></div><div class="btns" id="bBtns"><button class="yes" id="bYes">食べる</button><button class="no" id="bNo">いらない</button></div></div>
@@ -2206,7 +2207,7 @@ function runEvents(dt) {
     if (e.type === 'dash') {
       const d = pz - e.z; // distance before intersection (player moving -z)
       const v = Math.max(player.v, .1);
-      if (d > 4 && d < 34 && Math.abs(px) < 4 && (d / v < 2.3 || d < 13)) {
+      if (!SLOW.on && d > 4 && d < 34 && Math.abs(px) < 4 && (d / v < 2.3 || d < 13)) {
         e.done = true; const sd = e.side; const zl = e.z + (sd < 0 ? -1.2 : 1.2);
         const P = new Path([[sd * 16, zl], [-sd * 95, zl]]);
         newCar(spickR(['kei', 'sedan', 'van', 'hatch', 'ktruck']), null, P, 0, 7.5, { reckless: true, oneShot: true });
@@ -2218,20 +2219,20 @@ function runEvents(dt) {
       if (Math.abs(px) < 4 && d > -1 && d < 40) {
         const stopped = stopLines[0] && stopLines[0].stopped;
         const v = Math.max(player.v, .1);
-        const willNotStop = (player.v > 4 && d < player.v * player.v / (2 * 5) + 3 || player.v > 2.5 && d < player.v * player.v / (2 * 5) + .4) && !stopped;
+        const willNotStop = (player.v > 4 && d < player.v * player.v / (2 * 5) + 3 || player.v > 2.5 && d < player.v * player.v / (2 * 5) + .4) && !stopped && !SLOW.on;
         if (willNotStop && !e.punish) { e.punish = true; const sd = Math.random() < .5 ? -1 : 1; const zl = e.z + (sd < 0 ? -1.2 : 1.2); const eta = (d + 2.5) / v; const start = clamp(eta * 9, 10, 45); newCar(spickR(['kei', 'sedan', 'van', 'suv', 'minivan', 'hatch']), null, new Path([[sd * start, zl], [-sd * 95, zl]]), 0, 9, { reckless: true, oneShot: true }); }
         if (stopped && e.t <= 0 && Math.random() < dt * .5) { e.t = rr(5, 9); const sd = Math.random() < .5 ? -1 : 1; const zl = e.z + (sd < 0 ? -1.2 : 1.2); newCar(spickR(['kei', 'sedan', 'van', 'hatch', 'ktruck']), null, new Path([[sd * 45, zl], [-sd * 95, zl]]), 0, 8, { oneShot: true }); }
       }
       if (d < -6) e.done = true;
     } else if (e.type === 'ball') {
-      const d = pz - e.z; if (d > 9 && d < 26 && Math.abs(px) < 4) {
+      const d = pz - e.z; if (!SLOW.on && d > 9 && d < 26 && Math.abs(px) < 4) {
         e.done = true; const ball = newPed(-3.2, e.z - 1, { mode: 'ball', vx: 3.2, ball: true }); ball.mesh.clear(); const bm = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 8), mcol(0xff3030)); bm.position.y = .12; ball.mesh.add(bm); ball.r = .12; ball.harmless = true;
         setTimeout(() => { if (state !== 'play') return; newPed(-3.4, e.z - 1, { mode: 'run', vx: 3.3, child: true, stopX: 3.6 }); }, 900);
       }
     } else if (e.type === 'cat') {
-      const d = pz - e.z; if (d > 8 && d < 18 && Math.abs(px) < 4) { e.done = true; const sd = Math.random() < .5 ? -1 : 1; newPed(sd * 3.5, e.z, { animal: 'cat', mode: 'run', vx: -sd * 6, stopX: -sd * 4.5 }); }
+      const d = pz - e.z; if (!SLOW.on && d > 8 && d < 18 && Math.abs(px) < 4) { e.done = true; const sd = Math.random() < .5 ? -1 : 1; newPed(sd * 3.5, e.z, { animal: 'cat', mode: 'run', vx: -sd * 6, stopX: -sd * 4.5 }); }
     } else if (e.type === 'kid') {
-      const d = e.x - px; if (Math.abs(pz - e.z) < 8 && d > 18 && d < 32) { e.done = true; newPed(e.x, -192.5, { mode: 'run', vz: -3, child: true, stopZ: -208 }); }
+      const d = e.x - px; if (!SLOW.on && Math.abs(pz - e.z) < 8 && d > 18 && d < 32) { e.done = true; newPed(e.x, -192.5, { mode: 'run', vz: -3, child: true, stopZ: -208 }); }
     }
   }
   // bicycle passing from behind on the left while the player is stopped
@@ -2888,6 +2889,32 @@ function carSuspension(c, dt) {
   bd.rotation.x = spring(c.sus, 'p', clamp(c.acc * .011, -.06, .03), dt); bd.rotation.z = spring(c.sus, 'r', clamp(yr * c.v * .011, -.05, .05), dt);
   bd.position.y = .55 + Math.sin(c.s * 2.3) * .004 * Math.min(1, c.v / 8);
 }
+
+// ===== 徐行のルール: 自分がとてもゆっくり (時速12km以下) なら、まわりは突っ込んでこない =====
+// hard = 自分の車体の場所 (ここには絶対に入らない)。soft = これから進む数m (手前で止まれるなら止まって待つ)
+const SLOW = { on: false, off: false, t: 0, hard: null, soft: null, said: false };
+function updSlow(dt) {
+  const v = Math.abs(player.v); if (v < 3.4) SLOW.t += dt; else if (v > 4.2) SLOW.t = 0; const was = SLOW.on; SLOW.on = !SLOW.off && SLOW.t > .3 && !player.crashed;
+  if (SLOW.on !== was || dt === 0) $('slowTag').style.opacity = 0; if (!SLOW.on) { SLOW.hard = SLOW.soft = null; return; } $('slowTag').style.opacity = v > .3 ? 1 : 0;
+  SLOW.hard = { x: player.x, z: player.z, h: player.h, hw: player.hw + .12, hl: player.hl + .3 }; SLOW.soft = null;
+  if (v > .25) { const f = fwdOf(player.h), e = (1.8 + v * 1.7) * Math.sign(player.v); SLOW.soft = { x: player.x + f.x * e / 2, z: player.z + f.z * e / 2, h: player.h, hw: player.hw + .3, hl: player.hl + Math.abs(e) / 2 }; }
+}
+// この先の道すじが自分の車と重なるなら、その手前で止まれる速さを返す (重ならなければ Infinity)
+function slowCap(c, hw, hl, v, dec) {
+  if (!SLOW.on || Math.abs(c.x - player.x) + Math.abs(c.z - player.z) > 90 || Math.abs((c.y || 0) - (player.y || 0)) > 3 && c.kind === 'car') { c.slowY = false; return Infinity; }
+  const lat = c.lat || 0, latT = c.latT ?? lat, at = d => { const q = c.path.at(Math.min(c.s + d, c.path.len)), l = lerp(lat, latT, Math.min(1, d / 9)); return { x: q.x - q.tz * l, z: q.z + q.tx * l, h: headingOf(q.tx, q.tz), hw, hl }; };
+  const o0 = at(0); if (obbHit(SLOW.hard, o0)) return Infinity; // もう触れるほど近い: 離れるのをじゃましない
+  const same = Math.cos(angDiff(player.h, o0.h)) > .75, soft = SLOW.soft && !same && !obbHit(SLOW.soft, o0) ? SLOW.soft : null, D = v * v / (2 * dec) + 7, st = v > 14 ? 1.5 : .7;
+  for (let d = st; d < D; d += st) { const o = at(d), gap = Math.max(0, d - st - .7);
+    if (obbHit(SLOW.hard, o)) return Math.sqrt(2 * dec * gap);
+    if (soft && obbHit(soft, o) && (c.slowY || gap > v * v / (2 * dec))) { c.slowY = true; return Math.sqrt(2 * dec * gap); } }
+  c.slowY = false; return Infinity;
+}
+// 歩行者・動物: 動いている車の前へは踏み出さず、通り過ぎるのを待つ
+function slowPed(p, mx, mz, spd) {
+  const d0 = pointObbDist(p.x, p.z, SLOW.hard); if (d0 > 7) return spd; const m = p.r + .12, soft = SLOW.soft && !(p.mode === 'cross' && p.moving) && pointObbDist(p.x, p.z, SLOW.soft) > m ? SLOW.soft : null;
+  for (const k of [.25, .7, Math.max(.9, spd * .45)]) { const x = p.x + mx * k, z = p.z + mz * k, d = pointObbDist(x, z, SLOW.hard); if (d < m && d <= d0 || soft && pointObbDist(x, z, soft) < m) return 0; } return spd;
+}
 function updateCars(dt) {
   // obstacle list
   const _pf = fwdOf(player.h); const OB = [{ x: player.x, z: player.z, r: 1.0, ent: player }, { x: player.x + _pf.x * 1.7, z: player.z + _pf.z * 1.7, r: .9, ent: player }];
@@ -2945,9 +2972,10 @@ function updateCars(dt) {
     if (c.latT !== undefined || c.lat) { const pl = c.lat || 0; c.lat = lerp(pl, c.latT || 0, 1 - Math.exp(-dt * (c.ambY ? 1.5 : .9)) ); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); }
     // driver reaction delay when pulling away, smooth (jerk-limited) acceleration and braking
     if (c.v < .15 && target > .5) { c.react = (c.react || 0) + dt; if (c.reactT === undefined) c.reactT = rr(.4, 1.3); if (c.react < c.reactT) target = 0; } else if (target < .1) { c.react = 0; c.reactT = rr(.4, 1.3); }
+    const cap = slowCap(c, c.hw, c.hl, c.v, 7); target = Math.min(target, cap);
     const pv = c.v; const accMax = 2.9 * (1 - .55 * c.v / Math.max(1, c.vmax)) * (c.reckless ? 1.5 : 1);
     let des = (target - c.v) * (target < c.v ? 1.6 : 1.1); des = clamp(des, -8.5, accMax); if (target < c.v && des > -1.2 && target - c.v > -.8) des = Math.max(des, -1.2);
-    c.acc = c.acc || 0; c.acc += clamp(des - c.acc, -14 * dt, 9 * dt); c.v = Math.max(0, c.v + c.acc * dt); if (c.v === 0 && c.acc < 0) c.acc = 0; if (target === 0 && c.v < .05) { c.v = 0; c.acc = 0; }
+    c.acc = c.acc || 0; c.acc += clamp(des - c.acc, -14 * dt, 9 * dt); c.v = Math.max(0, c.v + c.acc * dt); if (c.v > cap) { c.v = Math.max(cap, pv - 11 * dt); if (c.v < .25) c.v = 0; c.acc = Math.min(c.acc, -4); } if (c.v === 0 && c.acc < 0) c.acc = 0; if (target === 0 && c.v < .05) { c.v = 0; c.acc = 0; }
     c.mesh.userData.tail.material = (c.acc < -.4 || c.v < .3) ? M_tailB : M_tail;
     c.s += c.v * dt;
     { const U = c.mesh.userData; if (U.ind) { const qa = c.path.at(c.s + 3), qb = c.path.at(c.s + 28); const turn = angDiff(headingOf(qa.tx, qa.tz), headingOf(qb.tx, qb.tz)); const lc = (c.latT || 0) - (c.lat || 0); const side = Math.abs(turn) > .5 ? Math.sign(turn) : Math.abs(lc) > .3 ? Math.sign(lc) : 0; const on = side && (gameTime + c.s * .0) % .8 < .42; for (const sp of U.ind) sp.visible = !!on && sp.userData.side === side; } }
@@ -2995,7 +3023,7 @@ function updatePeds(dt) {
       const G = p.grp, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz), f = fwdOf(player.h), al = dx * f.x + dz * f.z, la = Math.abs(dx * -f.z + dz * f.x);
       if (!p.mgo) {
         if (al > 0 && d < 60 && la < 6 && !G.said && player.v > 1) { G.said = true; say(spickR(['道の真ん中に人が立ってる…渡り切れてないみたい。気をつけて', 'あの人たち、中央線のところでしゃべってる。危ないなぁ']), 3, null, 1); }
-        if (G.go && !G.started && al > 7 && la < 6 && player.v > 2.5 && d < Math.max(17, player.v * 2.5)) { G.started = true; const rt = rightOf(player.h);
+        if (G.go && !G.started && al > 7 && la < 6 && player.v > 2.5 && !SLOW.on && d < Math.max(17, player.v * 2.5)) { G.started = true; const rt = rightOf(player.h);
           G.members.forEach((m, k) => { m.mgo = true; m.delay = k * rr(.4, .9); m.T = { x: m.x - rt.x * 9.5, z: m.z - rt.z * 9.5 }; }); say(spickR(['えっ、歩き出した！', '若い人たちがこっちの車線に出てくる！']), 2.5, null, 0); }
         if (!G.started && al < -6 && d > 12) { G.started = true; const rt = rightOf(player.h); G.members.forEach((m, k) => { m.mgo = true; m.delay = 1.5 + k * .6; m.T = { x: m.x + rt.x * 9.5, z: m.z + rt.z * 9.5 }; }); }
         if (!p.mgo) { p.chat = (p.chat || 0) - dt; if (p.chat < 0) { p.chat = rr(1, 3); p.h += rr(-.5, .5); } }
@@ -3021,7 +3049,7 @@ function updatePeds(dt) {
         p.lat = lerp(p.lat || 0, clamp(dodge, -1.2, 1.2), 1 - Math.exp(-dt * 2)); if (dodge && !p.bell && Math.hypot(p.x - player.x, p.z - player.z) < 25) { p.bell = true; sfxBell(); } }
       if (p.road) for (const st of p.path.stops) { const d = st.s - p.s; if (d < -.5 || d > 35) continue; const S = lightState(st.L, st.axis, fz, fx); if (S === 'R' || (S === 'Y' && d > p.v * 1.2 + 2)) vT = Math.min(vT, Math.max(0, (d - 1.5) * .7)); }
       if (player.lock && al > 0 && al < 24 && la < 3.4) { vT = 0; if (p.latT !== undefined && al < 16) p.latT = p.lat; } // 取り締まり中は手前で待つ
-      p.v = lerp(p.v || p.speed, vT, 1 - Math.exp(-dt * 3));
+      const cap = slowCap(p, p.moto ? .38 : .3, .9, p.v ?? p.speed, 5), v0 = p.v ?? p.speed; p.v = lerp(p.v || p.speed, Math.min(vT, cap), 1 - Math.exp(-dt * 3)); if (p.v > cap) { p.v = Math.max(cap, v0 - 9 * dt); if (p.v < .2) p.v = 0; }
       p.s += p.v * dt; if (p.passing && p.s >= p.path.len) { dynGroup.remove(p.mesh); peds.splice(i, 1); continue; } if (p.s >= p.path.len) { const st = p.path.at(0); if (Math.hypot(st.x - player.x, st.z - player.z) > 80) p.s = 0; else p.s = p.path.len; }
       const q = p.path.at(p.s); const lt = p.lat || 0; p.x = q.x - q.tz * lt; p.z = q.z + q.tx * lt; p.h = headingOf(q.tx, q.tz) + (p.latT !== undefined ? clamp((p.latT - lt) * .12, -.25, .25) : 0);
       const B = p.bike; const wr = B.wr || (B.moto ? .3 : .34); if (B.wf) B.wf.rotation.x -= p.v * dt / wr; if (B.wb) B.wb.rotation.x -= p.v * dt / wr; p.phase += p.v * dt / 1.2; if (B.moto) { p.mesh.rotation.z = 0; p.phase = 0; } else if (B.crank) B.crank.rotation.x = -p.phase;
@@ -3036,6 +3064,7 @@ function updatePeds(dt) {
       if (p.vx) { mx = Math.sign(p.vx); spd = Math.abs(p.vx); if ((p.vx > 0 && p.x > p.stopX) || (p.vx < 0 && p.x < p.stopX)) { p.mode = 'idle'; } }
       if (p.vz) { mz = Math.sign(p.vz); spd = Math.abs(p.vz); if ((p.vz > 0 && p.z > p.stopZ) || (p.vz < 0 && p.z < p.stopZ)) { p.mode = 'idle'; } }
     }
+    if (SLOW.on && spd > 0) spd = slowPed(p, mx, mz, spd);
     const hu = p.kind === 'ped' && p.rig && p.rig.sh[0]; if (hu) { spd = humMove(p, mx, mz, spd, dt); if (p.mode === 'walk' && spd > .1 && !p.lod) sidestep(p, mx, mz, dt);
       const ddx = player.x - p.x, ddz = player.z - p.z, dd = Math.hypot(ddx, ddz); if (dd < 9 && Math.abs(player.v) > 5 && !(p.rig.flCd > gameTime)) { const f = fwdOf(player.h), al = -(ddx * f.x + ddz * f.z), la = Math.abs(ddx * f.z - ddz * f.x); if (al > 0 && la < 2.6) { p.rig.flT = 1.1; p.rig.flCd = gameTime + 6; p.rig.look = 99; p.rig.lookT = 2.5; } } } // 車がすぐ近くまで来たら身構える
     p.x += mx * spd * dt; p.z += mz * spd * dt; if (spd > 0) p.h = headingOf(mx, mz);
@@ -3449,7 +3478,7 @@ function updateAmb(dt) {
   c.latT = best.l; let free = 60; { for (const o of [...cars, player, ...peds]) { if (o === c || o.waiting || o.ball || o.hit || o.alive === false) continue; if (o !== player && Math.abs((o.y || 0) - (c.y || 0)) > 3 && o.kind === 'car') continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz, ol = o === player ? 2.25 : o.hl || .5, ow = o === player ? .9 : o.hw || .35; if (a2 < 0 || a2 > 45) continue; const o2 = ox * rx + oz * rz, wd = ow + c.hw + .15; if (Math.abs(o2) < wd || (Math.abs(o2 + (c.lat || 0) - c.latT) < wd && a2 < 18)) free = Math.min(free, a2 - ol - c.hl); } }
   let vT = Math.min(15, Math.max(0, (free - 3) * .75)); for (const st of c.path.stops) { const d = st.s - c.s; if (d > -14 && d < 22) { const S = lightState(st.L, st.axis, q.tz, q.tx); if (S !== 'G') vT = Math.min(vT, 6); } }
   c.stuck = c.v < .3 ? (c.stuck || 0) + dt : 0; if (c.stuck > 1.5) for (const o of peds) { if (!o.alive || o.hit) continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz, o2 = ox * rx + oz * rz; if (a2 < 0 || a2 > 12 || Math.abs(o2) > 2.4) continue; const sd = o2 < 0 ? -1 : 1, k = sd * 1.2 * dt; o.x += rx * k; o.z += rz * k; if (o.lat !== undefined) o.lat += k; } // 詰まったら、前にいる人が脇へよける
-  if (free < 14) vT = Math.min(vT, 7); c.v += clamp(vT - c.v, -7.5 * dt, 2.6 * dt); c.v = Math.max(0, c.v); const pl = c.lat; c.lat += clamp((c.latT - c.lat) * 1.4, -1.6, 1.6) * dt * Math.max(c.stuck > 1.5 ? .4 : 0, Math.min(1, c.v / 2)); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); c.s += c.v * dt; placeCar(c); carSuspension(c, dt);
+  if (free < 14) vT = Math.min(vT, 7); vT = Math.min(vT, slowCap(c, c.hw, c.hl, c.v, 7)); c.v += clamp(vT - c.v, -7.5 * dt, 2.6 * dt); c.v = Math.max(0, c.v); const pl = c.lat; c.lat += clamp((c.latT - c.lat) * 1.4, -1.6, 1.6) * dt * Math.max(c.stuck > 1.5 ? .4 : 0, Math.min(1, c.v / 2)); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); c.s += c.v * dt; placeCar(c); carSuspension(c, dt);
   // 助手席の声かけ・判定
   if (!amb.warned && dist < 105 && pal > 0) { amb.warned = true; showMsg(same ? '🚑 後ろから救急車！ 左に寄って止まろう' : '🚑 救急車が来ます！ 左に寄って止まろう', 4.5, '#ff9a8a'); sayNow(spickR(same ? ['救急車の音がする…後ろからだ！ 左に寄って止まろう', '後ろから救急車来てるよ！ ハザードつけて左に寄せて'] : ['向こうから救急車だ！ 左に寄って道をあけよう']), 4); }
   if (!amb.spoke && dist < 48 && pal > 0) { amb.spoke = true; speak('救急車が通ります。道をあけてください', 1.05, 1.1); }
@@ -3711,7 +3740,7 @@ function update(dt) {
   if (state === 'play' || state === 'over' || state === 'clear') {
     gameTime += dt;
     if (state === 'play') { readInput(dt); } else { input.thr = 0; input.brk = 1; input.steer = 0; }
-    updatePlayer(dt); updateCars(dt); updatePeds(dt); updateEffects(dt); updateCrash(dt);
+    updatePlayer(dt); updSlow(dt); updateCars(dt); updatePeds(dt); updateEffects(dt); updateCrash(dt);
     if (state === 'play') { runEvents(dt); checkCollisions(); checkRules(dt); updateNav(dt); updatePassenger(dt); nearCd -= dt;
       // arrival
       if (Math.abs(player.x - course.dest.x) < course.dest.rx && Math.abs(player.z - course.dest.z) < course.dest.rz && Math.abs(player.v) < .8 && !player.crashed) endGame(true);
@@ -3731,7 +3760,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { COP, copStart, copStep, nav, planRoute, updateNav, get ROUTE() { return ROUTE; }, get course() { return course; }, ROADS, roadAt, CR, crashStep: s => { for (let i = 0; i < s * 30; i++) { update(1 / 30 * crashSlow()); crashCam(1 / 30); } }, crash: (r, k) => crash(r, k), VEG, landmark, freeB, occupied, reserved, NAV_BLD, makeHuman, setDetail, HCHARS, animHuman, amb, startAmb, TALLY, makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, stopLines, get gt() { return gameTime; } };
+window.__game = { SLOW, COP, copStart, copStep, nav, planRoute, updateNav, get ROUTE() { return ROUTE; }, get course() { return course; }, ROADS, roadAt, CR, crashStep: s => { for (let i = 0; i < s * 30; i++) { update(1 / 30 * crashSlow()); crashCam(1 / 30); } }, crash: (r, k) => crash(r, k), VEG, landmark, freeB, occupied, reserved, NAV_BLD, makeHuman, setDetail, HCHARS, animHuman, amb, startAmb, TALLY, makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, stopLines, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

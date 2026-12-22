@@ -42,7 +42,14 @@ function loop(now){
   if (VIEWER) viewerUpdate(dt);
   else if (net.role === 'guest' && online) guestFrame(dt, now);
   else if (replay && replay.wait <= 0) replayFrame(dt);
-  else if (!window.__freeze) { for (let i = 0; i < steps; i++) update(dt / steps); rpRecord(dt); if (replay) { replay.wait -= dt; timer = Math.max(timer, 0.5); } }
+  else if (!window.__freeze) {
+    // Capture the midpoint from the existing physics substeps, without extra draws.
+    for(let i=1;i<=steps;i++){
+      update(dt/steps);
+      if(i===steps/2 || i===steps)rpRecord(dt/2);
+    }
+    if(replay){replay.wait-=dt;timer=Math.max(timer,.5);}
+  }
   hostSendState(now);
   render3d();
   requestAnimationFrame(loop);

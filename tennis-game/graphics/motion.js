@@ -46,8 +46,8 @@ function rallyMotion(p){
   let pose;
   if(time<0){
     const u=1+time/wind;
-    pose=lerpPose(start,hit,u*u*(1.35-.35*u),true);
-    pose.tw=(start.tw||0)+((hit.tw||0)-(start.tw||0))*serveEase(u);
+    pose=timedPose(start,hit,u*u*(1.35-.35*u),volley?'punch':'drive',true);
+    pose.tw=(start.tw||0)+((hit.tw||0)-(start.tw||0))*serveEase(u)+.035*Math.sin(Math.PI*u)**2*Math.sign((hit.tw||0)-(start.tw||0));
     if(backVolley){
       // Release the throat before the hitting hand accelerates.
       pose.l=lerp3(start.l,hit.l,serveEase((u-.12)/.82));
@@ -58,13 +58,13 @@ function rallyMotion(p){
     const u=1-(1-time/finish)**2;
     if(key==='bs'&&!compact){
       const high={...mid,h:[.37,.29,1.48],tw:.74,kl:.13,bsAxis:[.21,.96,-.16]};
-      pose=u<.52?lerpPose(hit,mid,u/.52,true):u<.76?lerpPose(mid,high,(u-.52)/.24,true):lerpPose(high,end,(u-.76)/.24);
+      pose=u<.52?timedPose(hit,mid,u/.52,'sweep',true):u<.76?timedPose(mid,high,(u-.52)/.24,'wrap',true):timedPose(high,end,(u-.76)/.24,'wrap');
     }else if(key==='fs'&&!compact&&u>.58){
       // Lead with the elbow, then turn the forearm over the opposite shoulder.
       const wrap={...mid,h:[-.28,.48,1.47],tw:-.91,eu:.49,wr:-1.24,wf:.1};
-      pose=u<.83?lerpPose(mid,wrap,(u-.58)/.25,true):lerpPose(wrap,end,(u-.83)/.17);
-    }else pose=u<.58?lerpPose(hit,mid,u/.58,true):lerpPose(mid,end,(u-.58)/.42,true);
-  }else pose=lerpPose(end,ready,(time-finish)/recovery);
+      pose=u<.83?timedPose(mid,wrap,(u-.58)/.25,'wrap',true):timedPose(wrap,end,(u-.83)/.17,'wrap');
+    }else pose=u<.58?timedPose(hit,mid,u/.58,volley?'carry':'sweep',true):timedPose(mid,end,(u-.58)/.42,volley?'carry':'wrap',true);
+  }else pose=timedPose(end,ready,(time-finish)/recovery,'reset');
   if(key==='fv'){
     const load=serveEase((time+wind)/wind)*(1-serveEase((time-.11)/.35));
     pose.cr+=load*(.27*depth);
@@ -155,31 +155,31 @@ function computePose(p){
     pose.h[1]+=.2*Math.sin(Math.PI*(p.prep||0));
   }else if(jumpBack&&st>.85&&p.jumpT<.7){
     const q=POSES.bjk;
-    const lift=lerpPose(q.back1,q.back2,p.jumpT/.22);
+    const lift=timedPose(q.back1,q.back2,p.jumpT/.22, 'leap');
     pose=lerpPose(VIEWER?q.back1:prepPose(p),lift,p.jumpT/.13);
-    pose=lerpPose(pose,q.hit,(p.jumpT-.24)/.17);
+    pose=timedPose(pose,q.hit,(p.jumpT-.24)/.17, 'leap');
     yaw*=1-serveEase(p.jumpT/.14);
   }else if(p.shot==='bjk'&&st<.85){
     const q=POSES.bjk;
     // Carry the handle above the shoulder before folding the elbows behind it.
     const high={...q.mid,h:[.4,.27,1.56],tw:.84,eu:.42,bsAxis:[.23,.93,-.28],kl:.17};
     const reset={...q.mid,h:[.39,.36,1.25],tw:.48,bsAxis:[.45,.88,.15],kl:0,sr:0};
-    pose=st<.14?lerpPose(q.hit,q.mid,st/.14,true):
-      st<.23?lerpPose(q.mid,high,(st-.14)/.09,true):
-      st<.43?lerpPose(high,q.fol,(st-.23)/.2):
+    pose=st<.14?timedPose(q.hit,q.mid,st/.14, 'sweep',true):
+      st<.23?timedPose(q.mid,high,(st-.14)/.09, 'sweep',true):
+      st<.43?timedPose(high,q.fol,(st-.23)/.2, 'wrap'):
       st<.49?q.fol:st<.61?lerpPose(q.fol,{...high,kl:0},(st-.49)/.12):
       st<.7?lerpPose({...high,kl:0},reset,(st-.61)/.09):
       lerpPose(reset,READY,(st-.7)/.15);
     yaw*=serveEase((st-.42)/.32);
   }else if(airForehand(p)&&p.prepType==='fs'&&p.st>.5&&p.jumpT<.65){
     const q=POSES.jk;
-    const load=lerpPose(q.back1,q.back2,p.jumpT/.24);
+    const load=timedPose(q.back1,q.back2,p.jumpT/.24, 'leap');
     pose=lerpPose(prepPose(p),load,p.jumpT/.13);
-    pose=lerpPose(pose,q.hit,(p.jumpT-.26)/.16);
+    pose=timedPose(pose,q.hit,(p.jumpT-.26)/.16, 'leap');
     yaw*=1-serveEase(p.jumpT/.14);
   }else if(p.shot==='jk'&&st<.5){
     const q=POSES.jk;
-    pose=st<.17?lerpPose(q.hit,q.mid,st/.17,true):lerpPose(q.mid,q.fol,(st-.17)/.21);
+    pose=st<.17?timedPose(q.hit,q.mid,st/.17, 'sweep',true):timedPose(q.mid,q.fol,(st-.17)/.21, 'wrap');
     yaw*=serveEase((st-.33)/.17);
   }else if(serveTime!==null){
     yaw=handY*(.9*(1-serveEase((serveTime+.25)/.28))-.34* Math.sin(Math.PI*Math.min(1,Math.max(0,serveTime/.72))));
@@ -189,7 +189,7 @@ function computePose(p){
     let P0 = POSES[p.shot], k = st / D, from = p.fromPose || P0.back2;
     if (cpt) { P0 = { hit: P0.hit, mid: lerpPose(P0.hit, P0.mid, 0.55), fol: lerpPose(P0.hit, P0.fol, 0.45) }; from = lerpPose(P0.hit, from, 0.65); } // リターン：小さく引いて短く振り抜く
     const a1 = isStroke ? 0.09 : svSw ? 0.1 : 0.12, a2 = isStroke ? 0.36 : svSw ? 0.32 : 0.45, a3 = isStroke ? 0.8 : svSw ? 0.72 : 1; // サーブは最後まで振り切って、フィニッシュで止める // ストロークは振り切った形でひと呼吸止める
-    pose = k < a1 ? lerpPose(from, P0.hit, k / a1, true) : k < a2 ? lerpPose(P0.hit, P0.mid, (k - a1) / (a2 - a1), true) : lerpPose(P0.mid, P0.fol, 1 - Math.pow(1 - Math.min(1, (k - a2) / (a3 - a2)), 2), true); // 区切りで止まらず、最後だけゆっくり止まる
+    pose = k < a1 ? timedPose(from, P0.hit, k / a1, 'rise',true) : k < a2 ? timedPose(P0.hit, P0.mid, (k - a1) / (a2 - a1), 'sweep',true) : timedPose(P0.mid, P0.fol, 1 - Math.pow(1 - Math.min(1, (k - a2) / (a3 - a2)), 2), 'wrap',true); // 区切りで止まらず、最後だけゆっくり止まる
   } else if(p.shot==='jk'&&st<.85){
     const reset={h:[.04,.65,.91],l:[-.29,.4,1.04],tw:-.26,bend:.17,cr:.09,wr:-.78};
     pose=st<.68?lerpPose(POSES.jk.fol,reset,(st-.5)/.18):lerpPose(reset,READY,(st-.68)/.17);
@@ -974,8 +974,9 @@ function serveEase(x){
 // Normalized vertical motion from the side-view serve, sampled before contact.
 // Frames 111,115,119,122,124,127,130. Retain the rig's reach and court coordinates.
 const serveSamples=[
-  [-.475,0,0],[-.375,.04,0],[-.275,.16,.13],[-.20,.34,.60],
-  [-.15,.59,.86],[-.075,.88,1],[0,1,1]
+  [-.475,0,0],[-.425,.012,0],[-.375,.04,0],[-.325,.086,.036],
+  [-.275,.16,.13],[-.2375,.234,.342],[-.20,.34,.60],[-.175,.455,.747],
+  [-.15,.59,.86],[-.1125,.75,.958],[-.075,.88,1],[-.0375,.965,1],[0,1,1]
 ];
 function serveTrace(t,column){
   const rows=serveSamples;
@@ -995,7 +996,7 @@ function serveMotion(t){
     const start={...SERVE_DRIB,l:[...SERVE_DRIB.l],bend:SERVE_DRIB.bend-.15};
     start.l[2]+=.18;
     if(tossT<.46){
-      const lift=lerpPose(start,SERVE_TROPHY,tossT/.46);
+      const lift=timedPose(start,SERVE_TROPHY,tossT/.46,'toss');
       // 先にトス腕を上げ、ラケット側は遅れて引く。
       lift.l=lerp3(start.l,SERVE_TROPHY.l,serveEase(tossT/.41));
       lift.h=lerp3(start.h,SERVE_TROPHY.h,serveEase((tossT-.07)/.39));
@@ -1003,25 +1004,25 @@ function serveMotion(t){
     }
     // トス腕を残して沈み、脚の伸展に合わせてヘッドを背中側へ落とす。
     if(t<-.145){
-      const load=lerpPose(SERVE_TROPHY,SERVE_DROP,(t+.37)/.225);
+      const load=timedPose(SERVE_TROPHY,SERVE_DROP,(t+.37)/.225,'drop');
       load.cr=SERVE_TROPHY.cr*(1-serveTrace(t,1));
       load.l=lerp3(SERVE_TROPHY.l,contact.l,serveTrace(t,2));
       return load;
     }
-    const extend=lerpPose(SERVE_DROP,contact,((t+.145)/.145)**1.32,true);
+    const extend=timedPose(SERVE_DROP,contact,((t+.145)/.145)**1.32,'rise',true);
     extend.cr=SERVE_TROPHY.cr*(1-serveTrace(t,1));
     extend.l=lerp3(SERVE_TROPHY.l,contact.l,serveTrace(t,2));
     return extend;
   }
   if(t<.23){
-    const swing=lerpPose(contact,landing,1-(1-t/.23)**1.55,true);
+    const swing=timedPose(contact,landing,1-(1-t/.23)**1.55,'land',true);
     swing.h=lerp3(contact.h,landing.h,serveEase(t/.215));
     swing.h[0]+=.24*Math.sin(Math.PI*t/.23);
     swing.cr=.015+.14*serveEase((t-.135)/.095);
     return swing;
   }
-  if(t<.46)return lerpPose(landing,SERVE_FINISH,(t-.23)/.23);
-  return lerpPose(SERVE_FINISH,READY,(t-.46)/.43);
+  if(t<.46)return timedPose(landing,SERVE_FINISH,(t-.23)/.23,'land');
+  return timedPose(SERVE_FINISH,READY,(t-.46)/.43,'reset');
 }
 function serveClock(p){
   if(state==='serve'&&p===servingPlayer())return tossing?Math.min(0,tossT-tossTc):null;
@@ -1119,6 +1120,34 @@ const POSES = {
 };
 const SHOT_NAME = { fvs: 'フォアボレー', bvs: 'バックボレー', fsl: 'フォアスライス', bsl: 'バックスライス', bs1: 'バックストローク（片手）', bvc: 'バックボレー（正面）', jk: 'エアK！', bjk: 'ジャンプバック！', fs: 'フォアストローク', bs: 'バックストローク', fv: 'フォアボレー', bv: 'バックボレー', sm: 'スマッシュ' };
 function lerp3(a, b, t){ return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+// Each timed transition now has a third pose at its midpoint. Store only the
+// offsets so character-specific endpoints, low shots and live edits still work.
+// [forward grip, grip height, trunk lead, knee load, elbow, free arm forward]
+const halfPose={
+  turn:    [-.028,.037,.053,.014,.042,.022],
+  drive:   [-.035,-.027,.056,.018,.068,.028],
+  punch:   [.018,.017,.034,.009,.021,-.016],
+  carry:   [.032,.006,.025,.006,.015,-.024],
+  sweep:   [.049,.032,.052,-.009,.062,-.025],
+  wrap:    [.023,.046,.031,0,.047,.019],
+  reset:   [.045,-.042,.036,.017,-.032,.021],
+  toss:    [0,0,.042,.018,.061,0],
+  drop:    [-.045,-.041,.037,0,.054,0],
+  rise:    [-.038,.047,.028,0,.055,0],
+  land:    [.022,.015,.036,.014,.031,-.019],
+  leap:    [-.024,.042,.038,.009,.052,.026]
+};
+function timedPose(A,B,t,stage,linear=false){
+  const pose=lerpPose(A,B,t,linear);
+  if(!(t>0&&t<1))return pose;
+  // Two cubic halves meet with the original velocity at the middle key.
+  const k=serveEase(2*Math.min(t,1-t)),m=halfPose[stage];
+  pose.h[1]+=k*m[0];pose.h[2]+=k*m[1];
+  pose.tw+=k*m[2]*Math.tanh(3*((B.tw||0)-(A.tw||0)));
+  pose.cr=Math.max(0,pose.cr+k*m[3]);pose.eu+=k*m[4];
+  if(Array.isArray(pose.l))pose.l[1]+=k*m[5];
+  return pose;
+}
 function lerpPose(A, B, t, lin){
   t = Math.max(0, Math.min(1, t)); if (!lin) t = t * t * (3 - 2 * t);
   const gl = (P0) => P0.l === 'grip' ? [P0.h[0] - 0.02, P0.h[1] - 0.04, P0.h[2] - 0.1] : P0.l;
@@ -1133,11 +1162,11 @@ function prepPose(p){
   const P0 = POSES[p.prepType], pr = p.prep || 0;
   if(p.prepType==='fv'){
     const upright={...P0.back1,tw:.16,h:[.21,.42,1.08]};
-    return pr<.38?lerpPose(READY_NET,upright,pr/.38):lerpPose(upright,P0.back2,(pr-.38)/.62);
+    return pr<.38?timedPose(READY_NET,upright,pr/.38,'turn'):timedPose(upright,P0.back2,(pr-.38)/.62,'turn');
   }
   if(p.prepType==='bv'||p.prepType==='bvs'){
     const q=POSES.bv;
-    return pr<.52?lerpPose(READY_NET,q.back1,pr/.52):lerpPose(q.back1,q.back2,(pr-.52)/.48);
+    return pr<.52?timedPose(READY_NET,q.back1,pr/.52,'turn'):timedPose(q.back1,q.back2,(pr-.52)/.48,'turn');
   }
   if(P0 && p.prepType[1]==='v'){
     const block=lerpPose(READY_NET,P0.back1,.64);
@@ -1145,5 +1174,5 @@ function prepPose(p){
     return lerpPose(READY_NET,block,pr);
   }
   if (!P0 || pr <= 0.03) return READY;
-  return pr < 0.65 ? lerpPose(READY, P0.back1, Math.min(1, pr / 0.65 * 1.0), true) : lerpPose(P0.back1, P0.back2, (pr - 0.65) / 0.35, true);
+  return pr < 0.65 ? timedPose(READY, P0.back1, Math.min(1, pr / 0.65 * 1.0), 'turn', true) : timedPose(P0.back1, P0.back2, (pr - 0.65) / 0.35, 'turn', true);
 }

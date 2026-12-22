@@ -31,6 +31,10 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #sig{right:16px;bottom:96px;display:none;gap:5px;padding:5px 7px;border-radius:16px;background:#20262b;border:1px solid #59636b}#sig i{width:18px;height:18px;border-radius:50%;background:#3a4248}#sig.G i:nth-child(1){background:#1fe6a4;box-shadow:0 0 9px #1fe6a4}#sig.Y i:nth-child(2){background:#ffb61e;box-shadow:0 0 9px #ffb61e}#sig.R i:nth-child(3){background:#ff3b2b;box-shadow:0 0 9px #ff3b2b}
 #cine{position:fixed;inset:0;z-index:8;pointer-events:none;display:none;flex-direction:column;justify-content:space-between}#cine>div{background:#000;height:9vh}#cine>div+div{height:auto;min-height:12vh;padding:12px 16px 16px;box-sizing:border-box;color:#fff;text-align:center;display:flex;flex-direction:column;gap:4px;justify-content:center}#cineT{font-size:19px}#cine span{font-size:12px;opacity:.65}body.cine #cine{display:flex}body.cine .hud,body.cine #touch,body.cine #lookBtns,body.cine #cmirWarn,body.cine #viewBtn,body.cine #glare,body.cine #tint{display:none!important}
 #snack{left:24%;bottom:-30px;font-size:160px;display:none;filter:drop-shadow(0 8px 12px rgba(0,0,0,.6));transform:rotate(-12deg)}
+body.stop #touch,body.stop #lookBtns,body.stop #spd,body.stop #sig,body.stop #nav,body.stop #msg{display:none!important}
+#cop{position:fixed;z-index:9;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,460px);box-sizing:border-box;background:rgba(14,19,30,.9);color:#fff;border-radius:16px;padding:14px 16px 16px}#cop b{font-size:13px;color:#9fc4f0}#cop p{font-size:18px;line-height:1.55;margin:4px 0 0}#copB{display:flex;gap:10px}#copB button{flex:1;min-height:50px;margin-top:12px;border:0;border-radius:12px;background:#ffb21e;color:#2a1600;font:inherit;font-size:17px;font-weight:800;cursor:pointer}#copB button+button{background:#e6ebf2;color:#1b2733}
+#tix{position:fixed;inset:0;z-index:9;align-items:flex-end;justify-content:center;padding:12px;box-sizing:border-box}#tix .paper{width:min(100%,440px);max-height:100%;overflow:auto;box-sizing:border-box;background:#d9e8f5;color:#16243a;border-radius:6px;padding:16px 16px 14px;box-shadow:0 18px 50px rgba(0,0,0,.5);transform:rotate(-.6deg)}#tix.red .paper{background:#f7dcd8;color:#3a1614}#tix h3{margin:0 0 10px;font-size:19px;text-align:center}#tix dl{display:grid;grid-template-columns:5em 1fr;margin:0;border:1px solid currentColor;font-size:15px}#tix dt,#tix dd{margin:0;padding:6px 10px;border-bottom:1px solid rgba(20,40,70,.3)}#tix dt{font-weight:700;background:rgba(255,255,255,.35)}#tix p{font-size:14px;margin:10px 0 8px}
+#tix .pad{position:relative;background:#fff;border:1px solid currentColor}#tix .pad span{position:absolute;left:10px;top:6px;font-size:12px;color:#5b6b80;pointer-events:none}#tixPad{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}#tix .row{display:flex;gap:10px;margin-top:12px}#tix button{flex:1;min-height:50px;border-radius:12px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-size:16px;font-weight:700;cursor:pointer}#tix #tixOk{flex:1.7;background:#16243a;color:#fff;border:0}#tix #tixOk:disabled{opacity:.4}
 .screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:20px;box-sizing:border-box}
 #menu,#loading{background:#1a1216 url(img/title.jpg) 30% 40%/cover}
 #menu{justify-content:space-between;align-items:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow-y:auto;text-align:left;gap:20px}
@@ -74,6 +78,8 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 <div id="sig" class="hud"><i></i><i></i><i></i></div>
 <div id="bubble" class="hud"><div class="who">助手席のミナ</div><div id="bText"></div><div class="btns" id="bBtns"><button class="yes" id="bYes">食べる</button><button class="no" id="bNo">いらない</button></div></div>
 <div id="cine"><div></div><div><b id="cineT"></b><span>タップで再開</span></div></div>
+<div id="cop" style="display:none"><b id="copWho"></b><p id="copT"></p><div id="copB"></div></div>
+<div id="tix" style="display:none"><div class="paper"><h3 id="tixH"></h3><dl id="tixD"></dl><p>上の違反をしたことに間違いありません。</p><div class="pad"><span>署名（指で書いてください）</span><canvas id="tixPad" width="640" height="190"></canvas></div><div class="row"><button id="tixClr">書き直す</button><button id="tixOk" disabled>サインして渡す</button></div></div></div>
 <div id="snack" class="hud">🍙</div>
 <div id="lookBtns" style="display:none"><div class="tb lk" id="lkL" style="left:8px;top:40%;width:54px;height:70px;font-size:14px">◀<br>見る</div><div class="tb lk" id="lkR" style="right:8px;top:40%;width:54px;height:70px;font-size:14px">見る<br>▶</div><div class="tb" id="viewBtn" style="right:8px;top:56px;width:64px;height:40px;font-size:14px">視点</div></div>
 <div id="touch">
@@ -1792,12 +1798,12 @@ function humFaceMat(c) { if (!c.fm) { c.fm = new THREE.MeshStandardMaterial({ ma
 const G_none = new THREE.BufferGeometry(); G_none.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
 function setDetail(H, q) { if (H.q === q) return; H.q = q; const G = humGeo(H.c, q); for (const k in H.m) H.m[k].geometry = G[k] || G_none; }
 function makeHuman2(scale, child, plain, young, forceElder) {
-  const cat = child && !plain ? 'k' : plain ? 'r' : forceElder || (!young && Math.random() < .13) ? (Math.random() < .5 ? 'em' : 'ef') : Math.random() < .48 ? 'f' : 'm', c = humChar(cat), rain = !!(WXc && (WXc.rain || WXc.snow));
+  const cat = child && !plain ? 'k' : plain ? 'r' : forceElder || (!young && Math.random() < .13) ? (Math.random() < .5 ? 'em' : 'ef') : Math.random() < .48 ? 'f' : 'm', c = HUM.force || humChar(cat), rain = !!(WXc && (WXc.rain || WXc.snow));
   const N = {}, m = {}, h = new THREE.Group(), g = new THREE.Group(); g.add(h); const sx = c.fem ? .172 : .186, par = { Torso: 'h', Head: 'Torso', ArmL: 'Torso', ArmR: 'Torso', ForeArmL: 'ArmL', ForeArmR: 'ArmR', LegL: 'h', LegR: 'h', ShinL: 'LegL', ShinR: 'LegR' }, at = { ArmL: [-sx, 1.385], ArmR: [sx, 1.385], ForeArmL: [0, -.28], ForeArmR: [0, -.28], LegL: [-.09, .9], LegR: [.09, .9], ShinL: [0, -.43], ShinR: [0, -.43] };
   const mk = (k, p, mat = M_hum) => { const o = m[k] = new THREE.Mesh(G_none, mat); o.castShadow = k !== 'face'; p.add(o); return o; };
   for (const b of H_BONES) { const o = N[b] = new THREE.Group(); o.name = b; if (at[b]) o.position.set(at[b][0], at[b][1], 0); (par[b] === 'h' ? h : N[par[b]]).add(o); mk(b, o); }
   mk('face', N.Head, humFaceMat(c)); let prop = null; if (c.prop) { prop = mk('prop', N.ForeArmR); prop.visible = !rain; }
-  const rig = { torso: N.Torso, head: N.Head, fa: [N.ForeArmL, N.ForeArmR], sh: [N.ShinL, N.ShinR], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.85, 1.15) * (c.elder ? .8 : 1), stoop: c.elder, elder: c.elder, phone: c.prop === 'Phone', cane: c.prop === 'Cane', fem: c.fem, br: Math.random() * 6, st: Math.random() < .5 ? -1 : 1, wd: rr(.02, .07), pose: c.kid || c.elder || c.rider || c.prop ? 0 : Math.random() < .26 ? 1 : Math.random() < .12 && c.fem ? 2 : 0 };
+  const rig = { torso: N.Torso, head: N.Head, fa: [N.ForeArmL, N.ForeArmR], sh: [N.ShinL, N.ShinR], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.95, 1.12) * (c.elder ? 1.75 : 1) / (c.kid ? .74 : 1), stoop: c.elder, elder: c.elder, phone: c.prop === 'Phone', cane: c.prop === 'Cane', fem: c.fem, br: Math.random() * 6, st: Math.random() < .5 ? -1 : 1, wd: rr(.02, .07), pose: c.kid || c.elder || c.rider || c.prop ? 0 : Math.random() < .26 ? 1 : Math.random() < .12 && c.fem ? 2 : 0 };
   if (rig.stoop) lean(rig.torso, -.12, .95); h.scale.set(c.w, 1, c.w * c.d); const limbs = [N.ArmL, N.ArmR, N.LegL, N.LegR], H = { c, m, q: null };
   if (c.rider) { const ct = mk('coat', N.Torso), hd = mk('hood', N.Head); ct.visible = hd.visible = rain; g.userData.wetOn = [ct, hd]; }
   setDetail(H, 'lo'); g.userData.hum = H; let umb = null;
@@ -1825,7 +1831,7 @@ function makeHuman(scale = 1, child = false, plain = false, young = false, force
     vis('Cap', !child && !plain && !fem && Math.random() < .14); vis('Glasses', !child && Math.random() < (elder ? .55 : .2)); vis('Mask', !plain && Math.random() < .16);
     const bagR = Math.random(); vis('ShoulderBag', !child && !plain && bagR < .3); vis('Backpack', !child && !plain && bagR > .82); vis('Randoseru', child && !plain);
     const phone = !child && !plain && !elder && Math.random() < .12; vis('Phone', phone); const cane = elder && Math.random() < .6; vis('Cane', cane);
-    const rig = { torso: h.getObjectByName('Torso'), head: h.getObjectByName('Head'), fa: [h.getObjectByName('ForeArmL'), h.getObjectByName('ForeArmR')], sh: [h.getObjectByName('ShinL'), h.getObjectByName('ShinR')], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.85, 1.15) * (elder ? .8 : 1), stoop: elder || Math.random() < .06, elder, phone, cane, fem, br: Math.random() * 6 };
+    const rig = { torso: h.getObjectByName('Torso'), head: h.getObjectByName('Head'), fa: [h.getObjectByName('ForeArmL'), h.getObjectByName('ForeArmR')], sh: [h.getObjectByName('ShinL'), h.getObjectByName('ShinR')], inner: h, look: 0, lookT: Math.random() * 4, gait: rr(.95, 1.12) * (elder ? 1.75 : 1), stoop: elder || Math.random() < .06, elder, phone, cane, fem, br: Math.random() * 6 };
     if (rig.stoop && rig.torso) lean(rig.torso, -.12, .95);
     const w = fem ? rr(.88, 1) : rr(.95, 1.14); h.scale.set(w, fem ? rr(.95, 1) : rr(.98, 1.04), w * rr(.95, 1.08));
     const g = new THREE.Group(); g.add(h);
@@ -1873,6 +1879,7 @@ function spawnPeds() {
         const o = side * (r.w / 2 + rr(1.2, 2.8)); const s = rr(a + 2, b - 2); const p0 = RP(r, a + 1, o), p1 = RP(r, b - 1, o); const q = RP(r, s, o);
         const school = Math.abs(q.x - 160) < 60 && Math.abs(q.z + 200) < 12;
         newPed(q.x, q.z, { mode: 'walk', a: p0, b: p1, dir: Math.random() < .5 ? 1 : -1, speed: rr(1.0, 1.5), child: school && Math.random() < .7 });
+        if (i + 1 < n && Math.random() < .3) { i++; const A = peds.at(-1), sd = o > 0 ? 1 : -1, w = Math.abs(o) > r.w / 2 + 2 ? -.68 : .68, sh = q => ({ x: q.x + r.L.x * sd * w, z: q.z + r.L.z * sd * w }), q2 = sh(q), B = newPed(q2.x, q2.z, { mode: 'walk', a: sh(p0), b: sh(p1), dir: A.dir, speed: 1, child: A.child, young: true }); A.speed = Math.min(A.speed, 1.25); B.speed = A.speed; A.mate = B; B.mate = A; A.lead = true; A.mateK = 0; B.mateK = 3.1; } // 並んでおしゃべりしながら歩く二人連れ
       }
     }
   }
@@ -2226,7 +2233,7 @@ function buildCockpit() {
   // headlights
   for (const sx of [-1, 1]) { const s = new THREE.SpotLight(0xfff4e0, 0, 120, .42, .55, 1.2); s.position.set(sx * .62, .72, -2.15); s.target.position.set(sx * 1.2, 0, -30); carGroup.add(s); carGroup.add(s.target); headL.push(s); }
 }
-function resetPlayer() {
+function resetPlayer() { if (!COP.glass) sideGlass();
   gearText = 'D'; player = { x: -1.1, z: 30, h: 0, v: 0, vl: 0, steer: 0, hl: 2.2, hw: .86, kind: 'player', crashed: false, stopOk: false, onehand: 0, lastStopViol: 0 };
 }
 
@@ -2289,7 +2296,7 @@ function buildEnv() {
   snowPts = new THREE.Points(sg, new THREE.PointsMaterial({ size: .09, map: TEX.glowSoft, color: 0xffffff, transparent: true, depthWrite: false })); snowPts.frustumCulled = false; snowPts.userData.d = Array.from({ length: sN }, () => [rr(-35, 35), rr(0, 25), rr(-50, 25), Math.random() * 6]); scene.add(snowPts);
 }
 function applyWeather(k) {
-  weather = k; const W = WX[k]; WXc = W;
+  weather = k; const W = WX[k]; WXc = W; if (!COP.glass) sideGlass(); COP.lamp.visible = !!W.night;
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - W.sunEl), THREE.MathUtils.degToRad(W.sunAz));
   sky.visible = W.sky;
   if (W.sky) { const u = sky.material.uniforms; u.turbidity.value = W.turb; u.rayleigh.value = W.ray; u.mieCoefficient.value = k === 'day' ? .0025 : .005; u.mieDirectionalG.value = .8; u.sunPosition.value.copy(sunDir); scene.background = null; }
@@ -2414,7 +2421,7 @@ function drawFx(dt) {
     fxc.strokeStyle = '#0c0c0c'; fxc.lineCap = 'round';
     for (const [px, py] of pivots) { const a = ang(wiperA); fxc.lineWidth = Math.max(4, W * .005); fxc.beginPath(); fxc.moveTo(px, py); fxc.lineTo(px + Math.cos(a) * len * .97, py - Math.sin(a) * len * .97); fxc.stroke(); }
   }
-  if (Math.abs(input.look) <= .5) { fxc.strokeStyle = '#141518'; fxc.lineWidth = 7; for (const [x, y, w, h] of mirrorRects()) { fxc.beginPath(); fxc.roundRect(x, y, w, h, 14); fxc.stroke(); } }
+  if (Math.abs(input.look) <= .5 && !(COP.on && COP.k > .15)) { fxc.strokeStyle = '#141518'; fxc.lineWidth = 7; for (const [x, y, w, h] of mirrorRects()) { fxc.beginPath(); fxc.roundRect(x, y, w, h, 14); fxc.stroke(); } }
   fxc.drawImage(bloodC, 0, 0);
 }
 function splatBlood(intensity) {
@@ -2507,6 +2514,7 @@ const ARROWS = {
   straight: 'M24 4 L38 20 L29 20 L29 44 L19 44 L19 20 L10 20 Z',
   right: 'M14 44 L14 22 Q14 14 22 14 L32 14 L32 5 L46 19 L32 33 L32 24 L24 24 L24 44 Z',
   left: 'M34 44 L34 22 Q34 14 26 14 L16 14 L16 5 L2 19 L16 33 L16 24 L24 24 L24 44 Z',
+  uturn: 'M11 44 L11 19 Q11 5 24 5 Q37 5 37 19 L37 25 L45 25 L32.5 41 L20 25 L28 25 L28 19 Q28 14 24 14 Q20 14 20 19 L20 44 Z',
   goal: 'M10 44 L10 4 L40 12 L14 20 L14 44 Z',
 };
 
@@ -2528,29 +2536,64 @@ const COURSES = {
 let course = COURSES.park, selCourse = 'random', lastCourse = null;
 let ROUTE = course.route;
 const nav = { seg: 0, said: {}, big: '', small: '', arrow: 'straight', off: false };
-function updateNav() {
+// ===== ルートの再検索: 道のつながりから、今の場所と向きに合わせて行き方を探し直す =====
+let NAVG = null;
+function navGraph() {
+  const N = new Map(), on = ROADS.map(() => []), node = (x, z) => { const k = x + ',' + z; if (!N.has(k)) N.set(k, { k, x, z }); return N.get(k); };
+  const inside = (r, c, o) => { const a = r.horiz ? r.ax : r.az, b = r.horiz ? r.bx : r.bz, m = o.w / 2 + 1; return c >= Math.min(a, b) - m && c <= Math.max(a, b) + m; };
+  const put = (r, n) => on[r.idx].push({ n, s: (n.x - r.ax) * r.d.x + (n.z - r.az) * r.d.z });
+  for (const r of ROADS) if (r.horiz) for (const o of ROADS) if (!o.horiz && inside(r, o.ax, o) && inside(o, r.az, r)) { const n = node(o.ax, r.az); put(r, n); put(o, n); }
+  return on;
+}
+function nearRoad(x, z) { let b = null, bd = 1e9; for (const r of ROADS) { const s = clamp((x - r.ax) * r.d.x + (z - r.az) * r.d.z, 0, r.len), d = Math.hypot(x - r.ax - r.d.x * s, z - r.az - r.d.z * s); if (d < bd) { bd = d; b = r; } } return b; }
+function planRoute(x, z, h, v = 0) {
+  NAVG ||= navGraph(); const G = course.route.at(-1), rg = nearRoad(G[0], G[1]), sg = clamp((G[0] - rg.ax) * rg.d.x + (G[1] - rg.az) * rg.d.z, 0, rg.len), gn = { k: 'goal', x: rg.ax + rg.d.x * sg, z: rg.az + rg.d.z * sg };
+  const on = NAVG.map((L, i) => { const a = L.slice(); if (i === rg.idx) a.push({ n: gn, s: sg }); return a.sort((p, q) => p.s - q.s); });
+  const r0 = roadAt(x, z) || nearRoad(x, z), s0 = (x - r0.ax) * r0.d.x + (z - r0.az) * r0.d.z, f = fwdOf(h), dt = f.x * r0.d.x + f.z * r0.d.z, UT = 160;
+  const best = new Map(), Q = [], add = (n, r, sg, c, prev) => { const k = n.k + '|' + r.idx + '|' + sg; if (best.has(k) && best.get(k).c <= c) return; const st = { n, r, sg, c, prev, k }; best.set(k, st); Q.push(st); };
+  const next = (r, s, sg) => sg > 0 ? on[r.idx].find(e => e.s > s + .5) : on[r.idx].findLast(e => e.s < s - .5);
+  const start = pen => { for (const sg of [1, -1]) { const e = next(r0, s0, sg); if (!e) continue; const back = dt * sg < -.4, d = Math.abs(e.s - s0); if (back && pen === null) continue; add(e.n, r0, sg, d + (back ? pen : 0), { near: !back && d < 8 + v }); } };
+  start(r0.kind === 'hw' ? null : UT); if (!Q.length) start(UT * 2); // 中央分離帯のある道では、その場でUターンさせない
+  let end = null; while (Q.length) { Q.sort((a, b) => b.c - a.c); const q = Q.pop(); if (best.get(q.k) !== q) continue; if (q.n === gn) { end = q; break; }
+    for (const r of ROADS) { const e0 = on[r.idx].find(e => e.n === q.n); if (!e0) continue; for (const sg of [1, -1]) { const e = next(r, e0.s, sg); if (!e) continue; const same = r === q.r; add(e.n, r, sg, q.c + Math.abs(e.s - e0.s) + (same ? (sg === q.sg ? 0 : UT) : 12 + (q.prev.near ? 90 : 0)), q); } } }
+  if (!end) return null;
+  const P = []; for (let q = end; q.n; q = q.prev) P.unshift([q.n.x, q.n.z]); P.unshift([r0.ax + r0.d.x * s0, r0.az + r0.d.z * s0]); if (Math.hypot(G[0] - gn.x, G[1] - gn.z) > 1) P.push([G[0], G[1]]);
+  for (let i = P.length - 2; i > 0; i--) { const a = P[i - 1], b = P[i], c = P[i + 1], x1 = b[0] - a[0], z1 = b[1] - a[1], x2 = c[0] - b[0], z2 = c[1] - b[1]; if (Math.abs(x1 * z2 - z1 * x2) < 1e-3 && x1 * x2 + z1 * z2 >= 0) P.splice(i, 1); } // まっすぐ続く点はまとめる
+  return P;
+}
+function reroute() {
+  const P = planRoute(player.x, player.z, player.h, Math.abs(player.v)); nav.chk = 0; nav.opp = 0; if (!P) return false;
+  const sig = P.slice(1).join(';'), same = sig === nav.sig; ROUTE = P; nav.seg = 0; nav.sig = sig;
+  if (!same) { nav.gen = (nav.gen || 0) + 1; nav.fresh = 3; showMsg('ルートを再検索しました', 1.8, '#9fd8ff'); } return true;
+}
+function updateNav(dt = 1 / 60) {
   let best = 1e9, bi = nav.seg, bal = 0;
   for (let i = Math.max(0, nav.seg - 1); i < Math.min(ROUTE.length - 1, nav.seg + 2); i++) {
-    const a = ROUTE[i], b = ROUTE[i + 1]; const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+    const a = ROUTE[i], b = ROUTE[i + 1]; const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
     const t = clamp(((player.x - a[0]) * dx + (player.z - a[1]) * dz) / (L * L), 0, 1); const d = Math.hypot(player.x - (a[0] + dx * t), player.z - (a[1] + dz * t));
     if (d < best - (i > nav.seg ? 2 : 0)) { best = d; bi = i; bal = t * L; }
   }
   if (bi > nav.seg && bal > 12) nav.seg = bi; else if (bi < nav.seg && best < 6) nav.seg = bi;
-  const i = nav.seg; const a = ROUTE[i], b = ROUTE[i + 1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const f = fwdOf(player.h), dirOf = i => { const a = ROUTE[i], b = ROUTE[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return ((b[0] - a[0]) * f.x + (b[1] - a[1]) * f.z) / l; };
+  // 道をそれた / 逆向きに走っている → すぐに新しい行き方を探す
+  if (!player.crashed && !player.lock) { const r = roadAt(player.x, player.z);
+    nav.chk = r && best > 13 ? (nav.chk || 0) + dt : 0; nav.opp = r && player.v > 1 && dirOf(nav.seg) < -.6 ? (nav.opp || 0) + player.v * dt : 0;
+    if (nav.chk > .3 || nav.opp > 18) { if (reroute()) return updateNav(0); } }
+  const i = nav.seg, g = 'g' + (nav.gen || 0) + '_'; const a = ROUTE[i], b = ROUTE[i + 1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   const along = clamp(((player.x - a[0]) * (b[0] - a[0]) + (player.z - a[1]) * (b[1] - a[1])) / L, 0, L);
-  const distNext = L - along;
-  nav.off = best > 22;
-  if (i === ROUTE.length - 2) { nav.arrow = 'goal'; nav.big = fmtD(Math.hypot(player.x - b[0], player.z - b[1])); nav.small = '目的地 ' + course.dest.place; voice('goal', distNext < 60, 'まもなく目的地です。駐車場に止めてください'); }
+  const distNext = L - along, near = distNext < 400; let turn = 'まっすぐ';
+  if (nav.fresh > 0) nav.fresh -= dt;
+  if (dirOf(i) < -.5) { nav.arrow = 'uturn'; nav.big = 'Uターン'; nav.small = '安全な所で向きを変えて'; turn = null; voice(g + i + 'u', true, 'ルートを再検索しました。安全な場所でUターンしてください'); }
+  else if (i === ROUTE.length - 2) { nav.arrow = 'goal'; nav.big = fmtD(Math.hypot(player.x - b[0], player.z - b[1])); nav.small = '目的地 ' + course.dest.place; turn = '目的地'; voice(g + 'goal', distNext < 60, 'まもなく目的地です。' + (course.dest.rx > 10 ? '駐車場に' : course.dest.place + 'に') + '止めてください'); }
   else {
-    const c = ROUTE[i + 2]; const d1 = [b[0] - a[0], b[1] - a[1]], d2 = [c[0] - b[0], c[1] - b[1]]; const cr = d1[0] * d2[1] - d1[1] * d2[0];
-    const right = cr > 0; nav.arrow = distNext < 400 ? (right ? 'right' : 'left') : 'straight';
-    nav.big = fmtD(distNext); nav.small = distNext < 400 ? (right ? '右方向です' : '左方向です') : 'しばらく道なりです';
-    const dir = right ? '右' : '左';
-    if (distNext < 320 && distNext > 250) voice(i + 'a', true, `およそ300メートル先、${dir}方向です`);
-    if (distNext < 120 && distNext > 80) voice(i + 'b', true, `100メートル先、${dir}方向です`);
-    if (distNext < 35) voice(i + 'c', true, `まもなく、${dir}方向です`);
+    const c = ROUTE[i + 2]; const d1 = [b[0] - a[0], b[1] - a[1]], d2 = [c[0] - b[0], c[1] - b[1]]; const cr = d1[0] * d2[1] - d1[1] * d2[0], back = Math.abs(cr) < 1e-3;
+    const right = cr > 0, dir = back ? 'Uターン' : (right ? '右' : '左') + '方向'; turn = dir; nav.arrow = near ? (back ? 'uturn' : right ? 'right' : 'left') : 'straight';
+    nav.big = fmtD(distNext); nav.small = near ? dir + 'です' : 'しばらく道なりです';
+    if (distNext < 320 && distNext > 250) voice(g + i + 'a', true, `およそ300メートル先、${dir}です`);
+    if (distNext < 120 && distNext > 80) voice(g + i + 'b', true, `100メートル先、${dir}です`);
+    if (distNext < 35) voice(g + i + 'c', true, `まもなく、${dir}です`);
   }
-  if (nav.off) { nav.big = 'ルート外'; nav.small = 'ルートに戻ってください'; voice('off' + Math.floor(gameTime / 20), true, 'ルートを外れました'); }
+  if (nav.gen && turn) voice(g + 'new', true, 'ルートを再検索しました。' + (turn === '目的地' ? 'このまま進むと目的地です' : near ? `およそ${Math.max(10, Math.round(distNext / 10) * 10)}メートル先、${turn}です` : 'しばらく道なりです'));
   $('navDist').textContent = nav.big; $('navText').textContent = nav.small; $('navPath').setAttribute('d', ARROWS[nav.arrow]);
 }
 function fmtD(d) { return d >= 1000 ? (d / 1000).toFixed(1) + 'km' : (Math.round(d / 10) * 10) + 'm'; }
@@ -2569,6 +2612,7 @@ const SNACKS = [
   { q: 'からあげ1個どう？ コンビニの', item: '🍗', yes: 'あつあつだよ、気をつけて！', no: 'えっ、じゃあ全部もらうね' },
 ];
 function say(text, dur = 4, key, cd = 6) {
+  if (COP.on && !COP.mina) return false; // 取り締まり中は余計なおしゃべりをしない
   if (key) { if (comment.said[key]) return false; comment.said[key] = 1; }
   if (offerActive) return false;
   if (!key && comment.cd > 0) return false;
@@ -2576,6 +2620,7 @@ function say(text, dur = 4, key, cd = 6) {
 }
 function sayNow(t, d) { if (offerActive) { offerActive = null; } comment.cd = 0; return say(t, d, null, 3); }
 function offerSnack() {
+  if (COP.on || police.state !== 'idle') { offerT = 12; return; }
   const s = SNACKS[Math.random() * SNACKS.length | 0]; offerActive = s;
   $('bText').textContent = s.q; $('bBtns').style.display = 'flex'; bubble.style.display = 'block'; bubbleT = 9; speak(s.q, 1.15, 1.5);
 }
@@ -2754,7 +2799,7 @@ function updatePlayer(dt) {
   if (playerModel && playerModel.userData.bd) { playerModel.userData.bd.rotation.x = sPitch; playerModel.userData.bd.rotation.z = sRoll; }
   if (viewMode) { const ly = -input.look * 1.4; camera.position.set(Math.sin(ly) * 6.8, 2.5, Math.cos(ly) * 6.8); camera.rotation.set(-.17, ly, 0); }
   else { const lk = Math.abs(input.look); camera.position.set(.37 + input.look * (input.look < 0 ? .5 : .32) + (shake > 0 ? rr(-1, 1) * shake * .04 : 0), 1.22 + lk * .1 + bob + (shake > 0 ? rr(-1, 1) * shake * .05 : 0), .12 - lk * .95); // 覗き込む: 体を前に乗り出して横を見る
-  camera.rotation.y = -input.look * 1.7 - player.steer * .12; camera.rotation.x = -.1 - lk * .05 + sPitch * .8; camera.rotation.z = sRoll * .7; }
+  camera.rotation.y = -input.look * 1.7 - player.steer * .12; camera.rotation.x = -.1 - lk * .05 + sPitch * .8; camera.rotation.z = sRoll * .7; if (COP.on) copCam(); }
   wheelMesh.rotation.z = -player.steer * 7.5;
   if (shake > 0) shake -= dt;
 }
@@ -2774,6 +2819,7 @@ function updateCars(dt) {
   // obstacle list
   const _pf = fwdOf(player.h); const OB = [{ x: player.x, z: player.z, r: 1.0, ent: player }, { x: player.x + _pf.x * 1.7, z: player.z + _pf.z * 1.7, r: .9, ent: player }];
   for (const c of cars) if (!c.waiting) OB.push({ x: c.x, z: c.z, r: c.hw, ent: c, len: c.hl, y: c.y || 0 });
+  if (police.mesh && (police.state === 'caught' || police.state === 'leave')) OB.push({ x: police.x, z: police.z, r: .9, ent: police, len: 2.3 }); if (COP.on && COP.p && COP.step !== 'pull') OB.push({ x: COP.p.x, z: COP.p.z, r: .5, ent: COP });
   for (const p of peds) if (p.alive && !p.ball) OB.push({ x: p.x, z: p.z, r: p.r + .4, ent: p });
   for (let i = cars.length - 1; i >= 0; i--) {
     const c = cars[i]; if (c.amb) { if (c.s >= c.path.len - .5) removeCar(c); continue; } if (c.parked) { if (c.push) pushCar(c, dt); c.mesh.userData.tail.material = c.hazard && (gameTime % 1 < .5) ? M_tailB : M_tail; continue; }
@@ -2850,7 +2896,8 @@ function updatePeds(dt) {
     let mx = 0, mz = 0, spd = 0;
     if (p.mode === 'walk') {
       const tgt = p.dir > 0 ? p.b : p.a; const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz);
-      if (d < .5) p.dir *= -1; else { mx = dx / d; mz = dz / d; spd = p.speed; }
+      const M = p.mate && !p.lead && p.mate.alive && !p.mate.hit ? p.mate : p; if (M !== p) p.rest = M.rest; else if (p.rest > 0) p.rest -= dt; else if (p.rest === undefined) p.rest = 0; else if (Math.random() < dt * (p.rig?.elder ? .05 : .028)) p.rest = rr(2, 6);
+      p.chatW = !!p.mate && p.rest > 0; if (d < .5) { p.dir *= -1; p.rest = rr(.8, 3); } else if (!(p.rest > 0)) { mx = dx / d; mz = dz / d; spd = p.speed; } else if (p.mate && p.mate.alive && !p.mate.hit) p.h = headingOf(p.mate.x - p.x, p.mate.z - p.z);
     } else if (p.mode === 'cross') {
       const tgt = p.at ? p.A : p.B; const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz);
       if (p.moving) { if (d < .3) { p.moving = false; p.at = 1 - p.at; p.wait = rr(1, 4); } else { mx = dx / d; mz = dz / d; spd = ambNear(p.x, p.z, 60) && !p.rig?.elder ? Math.max(p.speed, 2.6) : p.speed; } }
@@ -2900,61 +2947,100 @@ function updatePeds(dt) {
       if (p.sw) { let dodge = 0; for (const o of peds) { if (o === p || !o.alive || o.kind === 'bike' || o.hit) continue; const ox = o.x - p.x, oz = o.z - p.z; if (Math.abs(ox) > 6 || Math.abs(oz) > 6) continue; const a2 = ox * fx + oz * fz; if (a2 < 0 || a2 > 5) continue; const l2 = ox * -fz + oz * fx - (p.lat || 0); if (Math.abs(l2) < .9) { dodge = l2 > 0 ? -.9 : .9; vT = Math.min(vT, 1.6); } }
         p.lat = lerp(p.lat || 0, clamp(dodge, -1.2, 1.2), 1 - Math.exp(-dt * 2)); if (dodge && !p.bell && Math.hypot(p.x - player.x, p.z - player.z) < 25) { p.bell = true; sfxBell(); } }
       if (p.road) for (const st of p.path.stops) { const d = st.s - p.s; if (d < -.5 || d > 35) continue; const S = lightState(st.L, st.axis, fz, fx); if (S === 'R' || (S === 'Y' && d > p.v * 1.2 + 2)) vT = Math.min(vT, Math.max(0, (d - 1.5) * .7)); }
+      if (player.lock && al > 0 && al < 24 && la < 3.4) { vT = 0; if (p.latT !== undefined && al < 16) p.latT = p.lat; } // 取り締まり中は手前で待つ
       p.v = lerp(p.v || p.speed, vT, 1 - Math.exp(-dt * 3));
       p.s += p.v * dt; if (p.passing && p.s >= p.path.len) { dynGroup.remove(p.mesh); peds.splice(i, 1); continue; } if (p.s >= p.path.len) { const st = p.path.at(0); if (Math.hypot(st.x - player.x, st.z - player.z) > 80) p.s = 0; else p.s = p.path.len; }
       const q = p.path.at(p.s); const lt = p.lat || 0; p.x = q.x - q.tz * lt; p.z = q.z + q.tx * lt; p.h = headingOf(q.tx, q.tz) + (p.latT !== undefined ? clamp((p.latT - lt) * .12, -.25, .25) : 0);
       const B = p.bike; const wr = B.wr || (B.moto ? .3 : .34); if (B.wf) B.wf.rotation.x -= p.v * dt / wr; if (B.wb) B.wb.rotation.x -= p.v * dt / wr; p.phase += p.v * dt / 1.2; if (B.moto) { p.mesh.rotation.z = 0; p.phase = 0; } else if (B.crank) B.crank.rotation.x = -p.phase;
       if (B.moto) { p.limbs[2].rotation.x = p.limbs[3].rotation.x = B.scoot ? 1.45 : 1.25; p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.h; p.mesh.rotation.z = clamp(-(p.latT - lt) * .1, -.2, .2); continue; }
+      p.ft = lerp(p.ft || 0, p.v < .35 ? 1 : 0, 1 - Math.exp(-dt * 5)); p.mesh.rotation.z = .07 * p.ft; if (p.rig && p.rig.head) { p.rig.head.rotation.y = lerp(p.rig.head.rotation.y, Math.sin(gameTime * .7 + p.s * .05) > .75 ? .7 : Math.sin(gameTime * .7 + p.s * .05) < -.85 ? -.7 : 0, 1 - Math.exp(-dt * 4)); if (p.rig.inner && !p.road) p.rig.inner.rotation.z = Math.sin(p.phase) * .03 * (1 - p.ft); }
       p.limbs[2].rotation.x = 1.0 + Math.sin(p.phase) * .38; p.limbs[3].rotation.x = 1.0 - Math.sin(p.phase) * .38;
       if (p.rig && p.rig.sh[0]) { p.rig.sh[0].rotation.x = -1.25 + Math.sin(p.phase) * .45; p.rig.sh[1].rotation.x = -1.25 - Math.sin(p.phase) * .45; }
+      if (p.ft > .01 && p.rig && p.rig.sh[0]) { p.limbs[2].rotation.x = lerp(p.limbs[2].rotation.x, .22, p.ft); p.limbs[2].rotation.z = -.24 * p.ft; p.rig.sh[0].rotation.x = lerp(p.rig.sh[0].rotation.x, -.12, p.ft); } else p.limbs[2].rotation.z = 0;
       p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.h; continue;
     } else if (p.mode === 'ball') { p.x += p.vx * dt; p.mesh.children[0].rotation.z -= p.vx * dt / .12; if (p.x > 5) { p.vx = 0; } p.mesh.position.set(p.x, pedY(p), p.z); continue; }
     else if (p.mode === 'run') {
       if (p.vx) { mx = Math.sign(p.vx); spd = Math.abs(p.vx); if ((p.vx > 0 && p.x > p.stopX) || (p.vx < 0 && p.x < p.stopX)) { p.mode = 'idle'; } }
       if (p.vz) { mz = Math.sign(p.vz); spd = Math.abs(p.vz); if ((p.vz > 0 && p.z > p.stopZ) || (p.vz < 0 && p.z < p.stopZ)) { p.mode = 'idle'; } }
     }
+    const hu = p.kind === 'ped' && p.rig && p.rig.sh[0]; if (hu) { spd = humMove(p, mx, mz, spd, dt); if (p.mode === 'walk' && spd > .1 && !p.lod) sidestep(p, mx, mz, dt);
+      const ddx = player.x - p.x, ddz = player.z - p.z, dd = Math.hypot(ddx, ddz); if (dd < 9 && Math.abs(player.v) > 5 && !(p.rig.flCd > gameTime)) { const f = fwdOf(player.h), al = -(ddx * f.x + ddz * f.z), la = Math.abs(ddx * f.z - ddz * f.x); if (al > 0 && la < 2.6) { p.rig.flT = 1.1; p.rig.flCd = gameTime + 6; p.rig.look = 99; p.rig.lookT = 2.5; } } } // 車がすぐ近くまで来たら身構える
     p.x += mx * spd * dt; p.z += mz * spd * dt; if (spd > 0) p.h = headingOf(mx, mz);
-    p.phase += spd * dt * (p.kind === 'ped' ? 4.2 : 7);
+    p.phase += spd * dt * (p.kind === 'ped' ? (spd > 2.2 ? 2.6 : 4.2) : 7);
     const sw = Math.sin(p.phase) * Math.min(1, spd) * (p.kind === 'ped' ? .6 : .7);
-    if (p.kind === 'ped' && p.rig && p.rig.sh[0]) { p.spd = spd; if (p.lod && p.mesh.userData.hum) { p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.h; continue; } animHuman(p, spd, dt); continue; }
+    if (p.kind === 'ped' && p.rig && p.rig.sh[0]) { p.spd = spd; if (p.lod && p.mesh.userData.hum) { p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.dh; continue; } p.asp = lerp(p.asp ?? spd, spd, 1 - Math.exp(-dt * (spd > (p.asp || 0) ? 12 : 7))); animHuman(p, p.asp, dt); continue; }
     if (p.kind === 'ped') { const um = p.mesh.userData.umb && p.mesh.userData.umb.visible; p.limbs[0].rotation.x = sw; p.limbs[1].rotation.x = um ? 1.25 : -sw; p.limbs[2].rotation.x = -sw; p.limbs[3].rotation.x = sw; }
     else { p.limbs[0].rotation.x = sw; p.limbs[1].rotation.x = -sw; p.limbs[2].rotation.x = -sw; p.limbs[3].rotation.x = sw; }
     p.mesh.position.set(p.x, Math.abs(Math.sin(p.phase)) * .02 * spd + pedY(p), p.z); p.mesh.rotation.y = -p.h;
   }
 }
-// natural gait: knees bend in swing, elbows bend, pelvis bob twice per stride, shoulder counter-twist, head looks around
+// ===== 人の動き =====
+// 歩き・走りの関節の角度 (度)。0=かかとが着いた瞬間、1周で左右1歩ずつ。足が地面を滑らないよう、歩幅は進む速さから決める
+const GAIT = (() => { const mk = (a, sc) => { const n = a.length, T = new Float32Array(65); for (let i = 0; i <= 64; i++) { const u = i / 64 * n, k = Math.floor(u), t = u - k, p = j => a[(k + j + n) % n]; T[i] = sc * Math.PI / 180 * .5 * (2 * p(0) + (p(1) - p(-1)) * t + (2 * p(-1) - 5 * p(0) + 4 * p(1) - p(2)) * t * t + (3 * p(0) - p(-1) - 3 * p(1) + p(2)) * t * t * t); } return T; };
+  return { wh: mk([26, 22, 14, 5, -5, -13, -9, 8, 23, 28], 1), wk: mk([4, 15, 14, 8, 6, 15, 40, 60, 47, 14], 1), rh: mk([32, 20, 5, -9, -19, -12, 14, 42, 52, 45], 1), rk: mk([18, 36, 34, 22, 20, 52, 88, 98, 68, 28], 1) }; })();
+const gaitAt = (T, u) => { u = (u - Math.floor(u)) * 64; const i = u | 0; return T[i] + (T[i + 1] - T[i]) * (u - i); };
+const ACTS = { // [左上腕x, z, 左ひじx, z, 右上腕x, z, 右ひじx, z, 頭x, 頭y]  しぐさ
+  watch: [.62, -.12, 1.55, .75, .02, .1, .12, 0, -.34, .25], neck: [0, -.1, .12, 0, 1.15, .95, 2.35, -.5, .06, 0], phone: [.02, -.1, .12, 0, .5, .06, 1.62, -.38, -.40, -.1], hips: [-.42, -.62, 1.15, .95, -.42, .62, 1.15, -.95, .03, 0],
+  talk1: [.05, -.1, .35, 0, .42, .22, 1.25, -.15, .03, 0], talk2: [.45, -.24, 1.2, .2, .48, .24, 1.3, -.2, .05, 0], shade: [0, -.1, .12, 0, 1.75, .55, 2.0, -.75, .04, 0], flinch: [1.05, -.3, 1.75, .35, 1.05, .3, 1.75, -.35, .12, 0], wave: [0, -.1, .12, 0, 2.5, .35, .55, -.1, .04, 0], book: [.42, -.08, 1.35, .2, .1, .1, .2, 0, -.3, 0] };
+function pickAct(p) { const r = p.rig, q = Math.random(); if (p.mode === 'median' || p.chatW) return q < .34 ? 'talk1' : q < .6 ? 'talk2' : q < .68 ? 'hips' : null; if (r.elder) return q < .3 ? 'shade' : null; if (p.child) return q < .25 ? 'wave' : null; return q < .2 ? 'watch' : q < .5 ? 'phone' : q < .62 ? 'neck' : q < .7 ? 'hips' : null; }
 function animHuman(p, spd, dt) {
-  const r = p.rig, L = p.limbs, run = spd > 2.2, a = Math.min(1, spd / 1.3), ph = p.phase * r.gait;
-  const th = run ? .75 : .42, kn = run ? 1.5 : .95, ar = run ? .65 : .32;
-  const um = p.mesh.userData.umb && p.mesh.userData.umb.visible;
+  const r = p.rig, L = p.limbs, run = spd > 2.2, a = Math.min(1, spd / (r.elder ? .3 : .8)), ph = p.phase * r.gait, sc = p.mesh.scale.x || 1, dh = p.dh ?? p.h, inst = !dt;
+  const um = p.mesh.userData.umb && p.mesh.userData.umb.visible, step = Math.PI / (4.2 * (run ? .62 : 1) * r.gait) / sc, amp = clamp(step / (run ? 1.05 : .66), .25, 1.25), Hh = run ? GAIT.rh : GAIT.wh, Hk = run ? GAIT.rk : GAIT.wk, elbow = run ? 1.45 : .22, ar = (run ? .62 : .34) * (r.arm ??= rr(.7, 1.35)) * Math.min(1, amp * 1.05), i0 = 1 - a;
+  // 重心の移し替え (ときどき反対の足に体重を移す)
+  if (!inst) { r.stT = (r.stT ?? rr(3, 9)) - dt; if (r.stT < 0) { r.stT = rr(4, 11); r.st = -(r.st || 1); } r.sw = lerp(r.sw ?? r.st ?? 1, r.st || 1, 1 - Math.exp(-dt * 2.2)); } const s = r.sw ?? r.st ?? 1, w = r.wd ?? .03; let low = 9;
   for (let k = 0; k < 2; k++) {
-    const q = ph + k * Math.PI, sn = Math.sin(q), cs = Math.cos(q);
-    L[2 + k].rotation.x = (sn * th + (run ? .15 : .02)) * a;
-    r.sh[k].rotation.x = -((Math.max(0, cs) * kn) + .06 + (run ? .3 : 0)) * a - (1 - a) * .03;
-    if (k === 1 && um) { L[1].rotation.x = UMB_A + sn * .03 * a; L[1].rotation.z = -.05; r.fa[1].rotation.x = UMB_F - sn * .03 * a; r.fa[1].rotation.z = 0; continue; }
-    if (k === 1 && r.cane) { L[1].rotation.x = .18 + Math.max(0, Math.sin(q)) * .12 * a; L[1].rotation.z = -.05; r.fa[1].rotation.x = .25; continue; }
-    if (k === 1 && r.phone && !um && !run) { L[1].rotation.x = lerp(L[1].rotation.x, .3, .2); L[1].rotation.z = -.12; r.fa[1].rotation.x = 1.35; r.fa[1].rotation.z = .25; continue; }
-    L[k].rotation.x = -sn * ar * a + (1 - a) * Math.sin(gameTime * 1.3 + p.phase) * .02;
-    L[k].rotation.z = HUM.ok ? (k ? 1 : -1) * (.10 - .03 * a) : (k ? -1 : 1) * .06;
-    r.fa[k].rotation.x = (run ? 1.4 : .22) * a + .12 + Math.max(0, -sn) * .3 * a;
+    const u = (ph + k * Math.PI) / (Math.PI * 2) - .25, o = k ? 1 : -1, fr = clamp(.5 - s * o * .5, 0, 1) * i0;
+    const kf = .35 + .65 * Math.min(1, amp), k0 = r.elder ? .13 : 0, kn = gaitAt(Hk, u) * kf * a + .24 * fr + .03 * i0 + k0;
+    // 地面に着いている間は、足が進む速さとぴったり同じだけ後ろへ動くように股関節の角度を逆算する (滑らない)。浮いている間は次の着地へなめらかにつなぐ
+    const ds = run ? .36 : .5, uu = u - Math.floor(u), ik = (q, kk) => { const X = step * 2 * (ds / 2 - q), Rr = Math.sqrt(.4058 + .4042 * Math.cos(kk)); return Math.atan2(.47 * Math.sin(kk), .43 + .47 * Math.cos(kk)) + Math.asin(clamp(X / Rr, -.9, .9)); }, kq = q => gaitAt(Hk, q) * kf + k0, tb = q => gaitAt(Hh, q) * amp;
+    let hp0; if (uu <= ds) hp0 = ik(uu, kq(uu)); else { const t = (uu - ds) / (1 - ds), m = t * t * (3 - 2 * t); hp0 = tb(uu) + lerp(ik(ds, kq(ds)) - tb(ds), ik(0, kq(0)) - tb(0), m); }
+    L[2 + k].rotation.x = hp0 * a + .16 * fr + (r.elder ? .07 * i0 : 0); L[2 + k].rotation.z = o * (.012 * a + w * i0); L[2 + k].rotation.y = -o * .22 * fr; r.sh[k].rotation.x = -kn;
+    const h1 = L[2 + k].rotation.x, th = h1 - kn, y = -.43 * Math.cos(h1) - .47 * Math.cos(th); low = Math.min(low, y + .16 * Math.sin(th), y - .06 * Math.sin(th));
+    // 腕は反対の足と一緒に出る。ひじは前に振るときに曲がる
+    const sn = Math.sin(ph + k * Math.PI - .25), f = -sn; if (k === 1 && um) { L[1].rotation.x = UMB_A + sn * .03 * a; L[1].rotation.z = -.05; r.fa[1].rotation.x = UMB_F - sn * .03 * a; r.fa[1].rotation.z = 0; continue; }
+    if (k === 1 && r.cane) { L[1].rotation.x = .18 + Math.max(0, Math.sin(ph)) * .16 * a; L[1].rotation.z = -.05; r.fa[1].rotation.x = .25; continue; }
+    if (k === 1 && r.phone && !run) { L[1].rotation.x = .3; L[1].rotation.z = -.12; r.fa[1].rotation.x = 1.35; r.fa[1].rotation.z = .25; continue; }
+    L[k].rotation.x = (f * ar + (run ? -.12 : .03)) * a + i0 * Math.sin(gameTime * 1.3 + p.phase + k) * .02; L[k].rotation.z = HUM.ok ? o * (.10 - .03 * a + (run ? .1 : 0)) : -o * .06;
+    r.fa[k].rotation.x = elbow * a + .12 + Math.max(0, f) * (run ? .25 : .38) * a * r.arm; r.fa[k].rotation.z = run ? -o * .35 * a : 0;
+    if (r.pose && !run && !um) { if (r.pose === 1) { L[k].rotation.x = -.34 + L[k].rotation.x * .22; L[k].rotation.z = o * .20; r.fa[k].rotation.x = .62; r.fa[k].rotation.z = -o * .42; } else if (i0 > .5) { L[k].rotation.x = .42; L[k].rotation.z = o * .06; r.fa[k].rotation.x = .95; r.fa[k].rotation.z = -o * .72; } }
   }
-  { const i = 1 - a, w = r.wd ?? .03, s = r.st || 1; // 立っているとき: 片足に体重をかけ、もう片方のひざをゆるめる
-    for (let k = 0; k < 2; k++) { const free = (k ? 1 : -1) === s; L[2 + k].rotation.z = (k ? 1 : -1) * (.012 * a + w * i); if (free) { L[2 + k].rotation.x += .16 * i; r.sh[k].rotation.x -= .24 * i; L[2 + k].rotation.y = (k ? -1 : 1) * .22 * i; } else L[2 + k].rotation.y = 0; }
-    if (r.pose && !run && !um) for (let k = 0; k < 2; k++) { const o = k ? 1 : -1; if (r.pose === 1) { L[k].rotation.x = -.34 + L[k].rotation.x * .22; L[k].rotation.z = o * .20; r.fa[k].rotation.x = .62; r.fa[k].rotation.z = -o * .42; } else if (i > .5) { L[k].rotation.x = .42; L[k].rotation.z = o * .06; r.fa[k].rotation.x = .95; r.fa[k].rotation.z = -o * .72; } else r.fa[k].rotation.z = 0; } }
-  r.inner.position.y = a ? (Math.cos(ph * 2) * .5 + .5) * (run ? .06 : .028) * a - (run ? .04 : 0) : 0;
-  r.inner.position.x = Math.sin(ph) * .018 * a;
-  r.torso.rotation.y = Math.sin(ph) * .09 * a; r.torso.rotation.z = Math.sin(ph) * .02 * a;
-  lean(r.torso, -((r.stoop ? .12 : 0) + (run ? .2 : .03 * a) + (a ? 0 : Math.sin(gameTime * 1.7 + p.phase) * .008)), .95);
-  r.lookT -= dt; if (r.lookT < 0) { r.lookT = rr(1.5, 5); r.look = Math.random() < .55 ? 0 : rr(-.7, .7); if (Math.hypot(player.x - p.x, player.z - p.z) < 14 && Math.random() < .6) r.look = 99; }
-  let lk = r.look; if (lk === 99) { const hd = Math.atan2(player.x - p.x, -(player.z - p.z)); lk = clamp(((hd - p.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -1.1, 1.1); }
+  // しぐさ: 止まっているときに腕時計・スマホ・首に手・身ぶり手ぶり。車が迫ると身構える
+  if (!inst) { r.actT = (r.actT ?? rr(.5, 5)) - dt; if (r.flT > 0) r.flT -= dt; if (r.actT < 0) { r.act = i0 > .6 ? pickAct(p) : null; r.actT = r.act ? rr(1.6, p.mode === 'median' || p.chatW ? 3 : 5) : rr(1.5, p.mode === 'median' || p.chatW ? 2.5 : 7); }
+    const on = r.flT > 0 ? 'flinch' : i0 > .6 && !um && !r.cane && !r.phone ? r.act : null; if (on) r.actN = on; r.aw = lerp(r.aw || 0, on ? 1 : 0, 1 - Math.exp(-dt * (r.flT > 0 ? 12 : 4))); }
+  const A = !inst && r.aw > .01 && ACTS[r.actN], aw = A ? r.aw * r.aw * (3 - 2 * r.aw) : 0;
+  if (A) { const tk = r.actN[0] === 't' ? Math.sin(gameTime * 4.3 + p.phase) * .16 + Math.sin(gameTime * 2.7) * .1 : r.actN === 'wave' ? Math.sin(gameTime * 9) * .35 : 0;
+    for (let k = 0; k < 2; k++) { if (k && (um || r.cane)) break; const q = k * 4, o = k ? 1 : -1; L[k].rotation.x = lerp(L[k].rotation.x, A[q], aw); L[k].rotation.z = lerp(L[k].rotation.z, A[q + 1] + (r.actN === 'wave' && k ? tk : 0), aw); r.fa[k].rotation.x = lerp(r.fa[k].rotation.x, A[q + 2] + (r.actN[0] === 't' && A[q] > .2 ? tk : 0), aw); r.fa[k].rotation.z = lerp(r.fa[k].rotation.z, A[q + 3] + (r.actN[0] === 't' ? -o * tk * .7 : 0), aw); } }
+  // 腰: いちばん低い足がちょうど地面に着く高さにする → 沈んだり浮いたりしない
+  const hop = run ? Math.max(0, Math.cos(ph * 2 - .6)) * .05 * a : 0; r.inner.position.y = -(.9 + low) + hop; r.inner.position.x = (Math.sin(ph) * .022 * a + s * .03 * i0) * (r.elder ? 1.5 : 1);
+  const lean0 = r.sv0 === undefined ? 0 : clamp((spd - r.sv0) * 2.2, -.12, .12); if (!inst) { r.sv0 = lerp(r.sv0 ?? spd, spd, 1 - Math.exp(-dt * 5)); r.ln = lerp(r.ln || 0, lean0, 1 - Math.exp(-dt * 6)); }
+  r.inner.rotation.y = Math.sin(ph) * .06 * a * amp; r.torso.rotation.y = -Math.sin(ph) * .17 * a * amp; r.torso.rotation.z = Math.sin(ph) * .025 * a + s * .035 * i0;
+  r.inner.rotation.z = -Math.sin(ph) * (r.fem ? .032 : .02) * a - s * .028 * i0 + Math.sin(gameTime * .6 + p.phase) * .008 * i0;
+  lean(r.torso, -((r.stoop ? .14 : 0) + (run ? .17 : .035 * a) + (r.ln || 0) + (r.flT > 0 ? -.16 * aw : 0) + i0 * Math.sin(gameTime * 1.7 + p.phase) * .008), .95);
+  // 顔: まわりを見る・相手の顔を見る・渡る前に左右を確かめる
+  if (!inst) { r.lookT -= dt; if (r.lookT < 0) { r.lookT = rr(1.5, 5); r.look = Math.random() < .55 ? 0 : rr(-.7, .7); if (Math.hypot(player.x - p.x, player.z - p.z) < 14 && Math.random() < .6) r.look = 99; } }
+  const toward = (x, z) => clamp(((Math.atan2(x - p.x, -(z - p.z)) - dh + Math.PI * 5) % (Math.PI * 2)) - Math.PI, -1.15, 1.15);
+  let lk = r.look; if (lk === 99) lk = toward(player.x, player.z); else if (p.mate && p.mate.alive && !p.mate.hit && Math.sin(gameTime * .5 + (p.mateK || 0)) > .1) lk = toward(p.mate.x, p.mate.z) * .75;
+  if ((p.mode === 'cross' && !p.moving && p.wait < 2.5) || (p.mode === 'zebra' && p.zs === 'wait' && !p.dart)) lk = Math.sin(gameTime * 1.6 + p.phase) > 0 ? .95 : -.95;
   if (r.phone && !um && !run && lk !== r.look) lk *= .3; // 歩きスマホ: 車が来てもあまり顔を上げない
-  r.head.rotation.y = lerp(r.head.rotation.y, -lk - r.torso.rotation.y, 1 - Math.exp(-dt * 4));
-  // 首の傾き (スマホを見る・お年寄りは前かがみ)・呼吸
-  const nod = (r.phone && !um && !run ? -.42 : r.elder ? -.12 : 0) + Math.sin(ph * 2) * .015 * a;
-  r.head.rotation.x = lerp(r.head.rotation.x, nod, 1 - Math.exp(-dt * 3)); const hp = 1.5; r.head.position.y = hp - hp * Math.cos(r.head.rotation.x); r.head.position.z = -hp * Math.sin(r.head.rotation.x);
+  if (A) lk = lerp(lk, A[9] || lk, aw * (r.actN[0] === 't' ? 0 : .8));
+  const ty = -lk - r.torso.rotation.y - r.inner.rotation.y; r.head.rotation.y = inst ? ty : lerp(r.head.rotation.y, ty, 1 - Math.exp(-dt * 5));
+  const nod = (r.phone && !um && !run ? -.42 : r.elder ? .02 : 0) + Math.sin(ph * 2) * .018 * a + (A ? A[8] * aw + (r.actN[0] === 't' ? Math.sin(gameTime * 3.1 + p.phase) * .06 * aw : 0) : 0);
+  r.head.rotation.x = inst ? nod : lerp(r.head.rotation.x, nod, 1 - Math.exp(-dt * 6)); const hp = 1.5; r.head.position.y = hp - hp * Math.cos(r.head.rotation.x); r.head.position.z = -hp * Math.sin(r.head.rotation.x);
   r.br += dt * (run ? 5 : 1.6); r.torso.scale.set(1 + Math.sin(r.br) * .008, 1, 1 + Math.sin(r.br) * .012);
-  if (!a) { r.inner.rotation.z = Math.sin(gameTime * .6 + p.phase) * .012 - (r.st || 1) * .028; r.torso.rotation.z = (r.st || 1) * .035; } else r.inner.rotation.z *= .9;
-  p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.h;
+  p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -dh;
+}
+// 歩き出し・止まり・向き直りをなめらかに。戻り値 = 実際に進む速さ
+function humMove(p, mx, mz, spd, dt) {
+  const quick = p.dart || p.mode === 'run' || p.mode === 'zebra' || p.mgo || spd > 2, tgt = spd > 0 ? headingOf(mx, mz) : p.h; p.dh ??= tgt;
+  const df = angDiff(p.dh, tgt), rate = (quick ? 11 : p.rig.elder ? 1.7 : 3.6) * dt; p.dh += clamp(df, -rate, rate) * Math.min(1, .35 + Math.abs(df)); // 体の向き
+  const go = spd * (quick ? 1 : Math.max(0, Math.cos(Math.min(Math.PI / 2, Math.abs(df) * 1.15)))); const acc = (quick ? 9 : p.rig.elder ? .5 : 2.1) * dt; p.sv = p.sv === undefined ? go : p.sv + clamp(go - p.sv, -acc * 1.6, acc);
+  return spd > 0 ? p.sv : 0;
+}
+// 歩道の人どうし: すれ違うときに少しよける
+function sidestep(p, mx, mz, dt) {
+  const dx = p.b.x - p.a.x, dz = p.b.z - p.a.z, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, off = (p.x - p.a.x) * nx + (p.z - p.a.z) * nz; let t = p.off0 || 0;
+  if (Math.hypot(p.x - player.x, p.z - player.z) < 45) for (const o of peds) { if (o === p || o === p.mate || !o.alive || o.hit) continue; const ox = o.x - p.x, oz = o.z - p.z; if (Math.abs(ox) > 3 || Math.abs(oz) > 3) continue; const al = ox * mx + oz * mz, la = ox * nx + oz * nz; if (al > 0 && al < 2.8 && Math.abs(la) < .75) { t = clamp(off - (la >= 0 ? .55 : -.55), -.6, .6); break; } }
+  const k = clamp(t - off, -.55 * dt, .55 * dt); p.x += nx * k; p.z += nz * k;
 }
 const G_pool = new THREE.CircleGeometry(1, 20);
 const M_pool = new THREE.MeshStandardMaterial({ map: TEX.splat, transparent: true, depthWrite: false, roughness: .22, metalness: .1, color: 0x7c4646, polygonOffset: true, polygonOffsetFactor: -6 });
@@ -2969,7 +3055,7 @@ function updateEffects(dt) { for (let i = effects.length - 1; i >= 0; i--) { con
 // ================= collisions / rules =================
 let nearCd = 0;
 function checkCollisions() {
-  if (player.crashed) return;
+  if (player.crashed || (player.lock && Math.abs(player.v) < 2)) return;
   const po = { x: player.x, z: player.z, h: player.h, hw: player.hw, hl: player.hl };
   for (const c of cars) {
     if (c.waiting || Math.abs((c.y || 0) - (player.y || 0)) > 3) continue; if (gameTime - startT < 4 && !c.parked) continue; if (Math.abs(c.x - player.x) > 12 || Math.abs(c.z - player.z) > 12) continue;
@@ -3110,12 +3196,12 @@ function makePoliceMesh() { // 白黒パトカー: 上半分白・下半分黒�
 }
 function sirenOn(on) { if (!AC) return; try { if (on && !police.siren) { const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'triangle'; o.frequency.value = 700; gn.gain.value = 0; o.connect(gn); gn.connect(AC.destination); o.start(); police.siren = { o, gn }; }
   else if (!on && police.siren) { police.siren.o.stop(); police.siren = null; } } catch (e) { } }
-function policeReset() { if (police.mesh) dynGroup.remove(police.mesh); police.mesh = null; police.state = 'idle'; police.trail.length = 0; police.over = 0; police.cd = 8; sirenOn(false); player.lock = false; }
+function policeReset() { if (police.mesh) dynGroup.remove(police.mesh); police.mesh = null; police.state = 'idle'; police.trail.length = 0; police.over = 0; police.cd = 8; sirenOn(false); player.lock = false; copEnd(); }
 function trailDist(i) { let d = 0; const T = police.trail; for (let k = T.length - 1; k > i; k--) d += Math.hypot(T[k].x - T[k - 1].x, T[k].z - T[k - 1].z); return d; }
 function updatePolice(dt) {
   const T = police.trail, kmh = Math.abs(player.v) * 3.6;
   police.trailT -= dt; if (police.trailT <= 0 && !player.crashed) { police.trailT = .2; T.push({ x: player.x, z: player.z }); if (T.length > 900) { T.shift(); police.k = Math.max(0, police.k - 1); } }
-  police.cd -= dt;
+  police.cd -= dt; { const ov = kmh - curLimit; if (ov > 20 && !player.crashed && (police.state === 'idle' || police.state === 'chase') && (police.state === 'chase' || police.over > .3) && ov > COP.over) { COP.over = ov; COP.lim = curLimit; } if (police.state === 'idle' && police.over <= 0) COP.over = 0; }
   if (police.state === 'idle') {
     police.over = kmh > curLimit + 20 && !player.crashed ? police.over + dt : Math.max(0, police.over - dt * 2);
     if (police.over > 1.5 && police.cd <= 0 && T.length > 40) { // 後ろ (約80m) からサイレンを鳴らして出てくる
@@ -3134,22 +3220,113 @@ function updatePolice(dt) {
     if (dist > 12) { let mv = police.v * dt; while (mv > 0 && police.k < T.length - 1) { const a = T[police.k + 1], ax = a.x - police.x, az = a.z - police.z, l = Math.hypot(ax, az); if (l <= mv) { police.x = a.x; police.z = a.z; police.k++; mv -= l; } else { police.x += ax / l * mv; police.z += az / l * mv; police.h = headingOf(ax, az); mv = 0; } } }
     else { const f = fwdOf(player.h), tx = player.x - f.x * 7, tz = player.z - f.z * 7; police.x = lerp(police.x, tx, 1 - Math.exp(-dt * 2.5)); police.z = lerp(police.z, tz, 1 - Math.exp(-dt * 2.5)); police.h = player.h; }
     if (dist < 14) police.near += dt; else police.near = Math.max(0, police.near - dt * .5);
-    if (police.near > 2.2 || (dist < 18 && Math.abs(player.v) < 1.5) || police.t > 45) { // 捕まった
+    if (player.crashed) police.near = 0; else if (police.near > 2.2 || (dist < 18 && Math.abs(player.v) < 1.5) || police.t > 45) { // 捕まった
       police.state = 'caught'; police.t = 0; player.lock = true; TALLY.arrests++; addViol('スピード違反（検挙）');
-      showMsg('🚓 スピード違反で捕まりました', 4, '#ff5a5a'); speak('スピード違反です。免許証を見せてください', 1, .8);
-      say(spickR(['あーあ、捕まっちゃった…', 'だから言ったのに…罰金だね', '反則金、高いよ…']), 4, null, 0);
+      if (COP.over < 21) { COP.over = 21; COP.lim = curLimit; } showMsg('スピード違反で捕まりました', 3, '#ff5a5a'); COP.nag = 0; copStart();
     }
   } else if (police.state === 'caught') {
     police.t += dt; const f = fwdOf(player.h); police.x = lerp(police.x, player.x - f.x * 8, 1 - Math.exp(-dt * 2)); police.z = lerp(police.z, player.z - f.z * 8, 1 - Math.exp(-dt * 2)); police.h = player.h; police.v = 0;
     if (police.t > 2.5) sirenOn(false);
-    if (police.t > 7) { police.state = 'leave'; police.t = 0; player.lock = false; police.cd = 35; police.over = 0; say('気をつけて行こうね。制限速度は守ってね', 3, null, 1); }
-  } else if (police.state === 'leave') { police.t += dt; police.v = Math.min(14, police.v + dt * 3); const f = fwdOf(police.h); police.x += f.x * police.v * dt * -1; police.z += f.z * police.v * dt * -1;
-    if (police.t > 6) { dynGroup.remove(m); police.state = 'idle'; } }
+    if (updateCop(dt)) { copEnd(); police.state = 'leave'; police.t = 0; police.k = T.length - 1; player.lock = false; police.cd = 35; police.over = 0; COP.over = 0; say('気をつけて行こうね。制限速度は守ってね', 3, null, 1); return; }
+  } else if (police.state === 'leave') { police.t += dt; // しばらく後ろをついてきて、離れたらいなくなる
+    const vT = dist > 16 && police.t > 3 ? Math.min(10, Math.abs(player.v) + 1) : 0; police.v = lerp(police.v, vT, 1 - Math.exp(-dt * 1.2)); let mv = police.v * dt; while (mv > 1e-4 && police.k < T.length - 1) { const a = T[police.k + 1], ax = a.x - police.x, az = a.z - police.z, l = Math.hypot(ax, az); if (l <= mv) { police.x = a.x; police.z = a.z; police.k++; mv -= l; } else { police.x += ax / l * mv; police.z += az / l * mv; police.h += clamp(angDiff(police.h, headingOf(ax, az)), -1.6 * dt, 1.6 * dt); mv = 0; } }
+    if (dist > 65 || police.t > 45) { dynGroup.remove(m); police.state = 'idle'; COP.over = 0; } }
   // 表示
   m.position.set(police.x, H(police.x, police.z), police.z); m.rotation.y = -police.h;
   const on = police.state !== 'leave' && Math.floor(gameTime * 6) % 2; m.userData.psp[0].visible = !!on; m.userData.psp[1].visible = !on && police.state !== 'leave';
   if (police.siren) { const ph = (gameTime * .9) % 1; police.siren.o.frequency.value = ph < .5 ? 650 + ph * 2 * 350 : 1000 - (ph - .5) * 2 * 350; police.siren.gn.gain.value = clamp(.12 - dist * .0012, .01, .12); }
 }
+// ===== 検挙の場面: 警察官が降りてきて窓の外に立つ → 窓を開ける → 免許証を渡す → 書類にサイン =====
+const COP = { on: false, step: '', t: 0, k: 0, win: 0, p: null, prop: null, card: null, arm: null, glass: null, over: 0, lim: 0, kmh: 0, pose: '', pw: 0, q: null };
+function copFine(over, hw) { // 普通車の速度超過 (点数・反則金)。一般道30km/h以上・高速40km/h以上は反則金ではなく赤い書類
+  if (over >= (hw ? 40 : 30)) return { red: true, pt: over >= 50 ? 12 : 6, yen: 0 };
+  return over >= 35 ? { pt: 3, yen: 35000 } : over >= 30 ? { pt: 3, yen: 25000 } : over >= 25 ? { pt: 3, yen: 18000 } : { pt: 2, yen: 15000 };
+}
+function copBuild() {
+  if (COP.p) return; const base = humChar('m'), two = n => [n + 'L', n + 'R'], navy = 0x141c30;
+  const c = { ...base, id: 'officer', cat: 'm', fem: false, elder: false, kid: false, rider: false, beard: false, skin: 0xe9c0a0, hair: 0x16110e, hat: null, prop: null, w: 1.04, d: 1.04, belly: 0, fm: null, geo: { hi: null, lo: null }, hairKind: 'Crop',
+    parts: ['Torso', 'OutShirt', 'FaceM', ...two('Hand'), ...two('SlvLong'), ...two('FaLong'), ...two('Pant'), ...two('PantShin'), ...two('Leather'), 'HairCrop'], mats: { ...base.mats, Skin: [0xe9c0a0, 0], Hair: [0x16110e, 6], Top: [0x8fb0d6, 1], Inner: [0x8fb0d6, 1], Bottom: [navy, 1], Belt: [0x0c0c0e, 8], Button: [0xe8e8e4, 8], ShoeL: [0x0c0c0d, 8] } };
+  HUM.force = c; const m = makeHuman(1.02, false, true); HUM.force = null; setDetail(m.g.userData.hum, 'hi'); m.rig.pose = 0; m.rig.phone = m.rig.cane = m.rig.elder = m.rig.stoop = false; m.rig.wd = .05; m.rig.arm = .8;
+  const vest = []; for (const o of HUM.hi.OutTee || []) if (o.b === 'Torso' && o.m === 'Top') { const g = o.g.clone(), P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) + N.getX(i) * .017, Math.max(P.getY(i), .93) + N.getY(i) * .008, P.getZ(i) + N.getZ(i) * .017); vest.push({ g, c: navy, p: 1 }); }
+  const add = (par, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.castShadow = true; par.add(q); return q; }, B = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  if (vest.length) add(m.rig.torso, humMerge(vest), M_hum, 0, 0, 0);
+  const T = m.rig.torso, blk = std({ color: 0x0d0d10, roughness: .55 }), nv = std({ color: navy, roughness: .8 }), gold = std({ color: 0xc09a3e, roughness: .5, metalness: .8 }), wht = new THREE.MeshStandardMaterial({ map: textTex(['POLICE'], { bg: '#141c30', fg: '#f2f2ee', size: 78, w: 512, h: 128 }), roughness: .8 });
+  add(T, new THREE.PlaneGeometry(.2, .05), wht, 0, 1.275, -.163, -.06, Math.PI); add(T, new THREE.PlaneGeometry(.3, .075), wht, 0, 1.30, .165);
+  add(T, B(.055, .10, .035), blk, .105, 1.17, -.155); add(T, new THREE.CylinderGeometry(.005, .005, .09), blk, .122, 1.25, -.155); add(T, B(.09, .08, .035), blk, -.105, 1.10, -.15); add(T, new THREE.CylinderGeometry(.022, .022, .007, 20), gold, -.095, 1.225, -.158, Math.PI / 2);
+  { const hd = m.rig.head, z0 = .006, cap = new THREE.Group(); cap.position.set(0, 1.705, z0); cap.rotation.x = .05; hd.add(cap); // 制帽
+    const band = add(cap, new THREE.CylinderGeometry(.1, .098, .045, 28, 1, true), blk, 0, .0, 0); band.scale.z = 1.18; const cr = add(cap, new THREE.CylinderGeometry(.136, .101, .052, 28), nv, 0, .046, 0); cr.scale.z = 1.12; const tp = add(cap, new THREE.SphereGeometry(.136, 28, 8, 0, 7, 0, 1.57), nv, 0, .071, 0); tp.scale.set(1, .13, 1.12);
+    const vs = new THREE.Mesh(new THREE.CylinderGeometry(.106, .125, .012, 28, 1, false, Math.PI * .72, Math.PI * .56), std({ color: 0x08080a, roughness: .15 })); vs.position.set(0, -.026, -.052); vs.rotation.x = -.28; vs.scale.z = 1.25; cap.add(vs); add(cap, new THREE.CylinderGeometry(.017, .017, .008, 20), gold, 0, .046, -.137, Math.PI / 2 - .25); const cd = add(cap, new THREE.TorusGeometry(.1, .004, 6, 28, Math.PI), gold, 0, -.014, 0, -Math.PI / 2); cd.scale.y = 1.18; }
+  // バインダー (書いた文字とサインが紙に出る)
+  const pc = mkCanvas(256, 360), pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; COP.pc = pc; COP.pt = pt; const cb = COP.prop = new THREE.Group(); cb.position.set(.05, -.34, -.052); m.rig.fa[0].add(cb); add(cb, B(.225, .315, .007), std({ color: 0x2b1d14, roughness: .6 }), 0, 0, 0); add(cb, new THREE.PlaneGeometry(.2, .28), std({ map: pt, roughness: .9 }), 0, .006, -.0055, 0, Math.PI); add(cb, B(.09, .02, .012), std({ color: 0xc8ccd0, metalness: 1, roughness: .25 }), 0, .148, -.006);
+  const pen = COP.pen = add(m.rig.fa[1], new THREE.CylinderGeometry(.004, .004, .13), blk, -.012, -.335, -.03, -.7); pen.visible = false;
+  COP.p = { mesh: m.g, limbs: m.limbs, rig: m.rig, x: 0, z: 0, h: 0, phase: 0, mode: 'cop', alive: true };
+  // 免許証と、それを差し出す自分の腕
+  const lt = mkCanvas(340, 214), g = lt.getContext('2d'); g.fillStyle = '#e9f0ea'; g.fillRect(0, 0, 340, 214); g.fillStyle = '#b9d3e8'; g.fillRect(0, 0, 340, 44); g.fillStyle = '#1b2733'; g.font = 'bold 26px sans-serif'; g.fillText('運転免許証', 14, 32); g.font = '18px sans-serif'; ['氏名  みなと 太郎', '住所  みなと市1丁目', '普通'].forEach((q, i) => g.fillText(q, 14, 78 + i * 32)); g.fillStyle = '#7fb0d8'; g.fillRect(236, 56, 90, 112); g.fillStyle = '#e2b592'; g.beginPath(); g.arc(281, 98, 22, 0, 7); g.fill(); g.fillStyle = '#2a3340'; g.fillRect(246, 126, 70, 42); g.fillStyle = '#16110e'; g.beginPath(); g.arc(281, 92, 23, 3.3, 6.1); g.fill();
+  const lx = new THREE.CanvasTexture(lt); lx.colorSpace = THREE.SRGBColorSpace; COP.card = new THREE.Mesh(B(.086, .054, .0012), [0, 1, 2, 3].map(() => std({ color: 0xe8ece8 })).concat([0, 1].map(() => std({ map: lx, roughness: .5, color: 0xb4b4b4 })))); COP.card.visible = false; carGroup.add(COP.card);
+  const ag = []; for (const n of ['FaLongR', 'HandR']) for (const o of HUM.hi[n] || []) ag.push({ g: o.g, c: o.m === 'Skin' ? 0xe9c0a0 : 0x3a4658, p: o.m === 'Skin' ? 0 : 1 }); COP.arm = new THREE.Group(); COP.arm.add(new THREE.Mesh(humMerge(ag), M_hum)); COP.arm.visible = false; carGroup.add(COP.arm);
+}
+function sideGlass() { // 運転席の窓ガラス (前後2辺が斜めの1枚。下へスライドして開く)
+  const g = new THREE.BufferGeometry(), a = [.872, .985, -.80], b = [.872, .985, .50], c = [.745, 1.44, .40], d = [.745, 1.44, -.14]; g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...d], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); { const l = COP.lamp = new THREE.PointLight(0xffe6c4, 0, 5, 1.3); l.position.set(.05, 1.36, .25); l.visible = false; carGroup.add(l); } // 夜の車内灯
+  const m = COP.glass = new THREE.Group(), gm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x20302c, roughness: .04, metalness: .1, transparent: true, opacity: .16, side: THREE.DoubleSide, depthWrite: false })); m.add(gm);
+  const e = new THREE.Mesh(new THREE.BoxGeometry(.006, .006, .54), new THREE.MeshStandardMaterial({ color: 0x7fb8a4, roughness: .1, transparent: true, opacity: .8 })); e.position.set(.745, 1.44, .13); m.add(e); m.children.forEach(q => { q.layers.set(1); q.renderOrder = 4; }); carGroup.add(m);
+}
+const copEl = $('cop'), tixEl = $('tix'), padC = $('tixPad'), padX = padC.getContext('2d'); let padInk = 0, padP = null;
+for (const e of [copEl, tixEl]) for (const n of ['pointerdown', 'pointermove', 'pointerup']) e.addEventListener(n, q => q.stopPropagation());
+{ const at = e => { const r = padC.getBoundingClientRect(); return [(e.clientX - r.left) * padC.width / r.width, (e.clientY - r.top) * padC.height / r.height]; };
+  padC.addEventListener('pointerdown', e => { e.preventDefault(); padC.setPointerCapture(e.pointerId); padP = at(e); padX.beginPath(); padX.fillStyle = '#10204a'; padX.arc(padP[0], padP[1], 2.4, 0, 7); padX.fill(); });
+  padC.addEventListener('pointermove', e => { if (!padP) return; const q = at(e), d = Math.hypot(q[0] - padP[0], q[1] - padP[1]); padX.strokeStyle = '#10204a'; padX.lineCap = 'round'; padX.lineWidth = clamp(6.2 - d * .09, 2.6, 6.2); padX.beginPath(); padX.moveTo(...padP); padX.lineTo(...q); padX.stroke(); padInk += d; padP = q; $('tixOk').disabled = padInk < 120; });
+  for (const n of ['pointerup', 'pointercancel']) padC.addEventListener(n, () => padP = null); $('tixClr').onclick = () => { padX.clearRect(0, 0, padC.width, padC.height); padInk = 0; $('tixOk').disabled = true; }; $('tixOk').onclick = () => { if (COP.step === 'sign') copStep('done'); }; }
+function copSay(t, btns = [], who = '警察官', read = true) { copEl.style.display = 'block'; $('copWho').textContent = who; $('copT').textContent = t; const B = $('copB'); B.textContent = ''; for (const [l, f] of btns) { const b = document.createElement('button'); b.textContent = l; b.onclick = () => { B.textContent = ''; f(); }; B.appendChild(b); } if (read) speak(t, 1.05, .75); }
+function paperDraw(prog, sign) { const g = COP.pc.getContext('2d'), F = COP.F; g.fillStyle = F.red ? '#f6d9d6' : '#d5e6f4'; g.fillRect(0, 0, 256, 360); g.fillStyle = '#1b2733'; g.font = 'bold 19px sans-serif'; g.fillText(F.red ? '告知票' : '交通反則告知書', 16, 34); g.strokeStyle = 'rgba(20,40,70,.4)'; for (let i = 0; i < 8; i++) { g.strokeRect(14, 48 + i * 28, 228, 28); if (i < prog * 8) { g.fillStyle = '#23304a'; for (let x = 24; x < 24 + (90 + (i * 53) % 110) * Math.min(1, prog * 8 - i); x += 9) g.fillRect(x, 58 + i * 28 + Math.sin(x * i) * 2, 6, 8); } } g.strokeRect(14, 284, 228, 60); if (sign) g.drawImage(padC, 18, 286, 220, 56); COP.pt.needsUpdate = true; }
+function copStart() {
+  copBuild(); COP.on = true; COP.win = 0; COP.k = 0; COP.look = 0; const F = COP.F = { ...copFine(COP.over, COP.lim >= 60) }; F.over = Math.round(COP.over); F.lim = COP.lim; F.kmh = F.lim + F.over; COP.side = 0;
+  if (viewMode) toggleView(); lookHold = 0; dragSteer = 0; keys.KeyE = keys.KeyQ = false; document.body.classList.add('stop'); offerActive = null; $('bBtns').style.display = 'none'; bubble.style.display = 'none'; paperDraw(0); COP.pen.visible = false; COP.card.visible = COP.arm.visible = false; copStep('pull');
+}
+function copEnd() { COP.on = false; if (COP.lamp) COP.lamp.intensity = 0; COP.k = 0; COP.win = 0; COP.step = ''; document.body.classList.remove('stop'); copEl.style.display = tixEl.style.display = 'none'; if (COP.p) dynGroup.remove(COP.p.mesh); if (COP.card) COP.card.visible = COP.arm.visible = false; if (COP.glass) COP.glass.position.set(0, 0, 0); }
+function copMina(...a) { COP.mina = 1; say(...a); COP.mina = 0; }
+function copStep(s) {
+  COP.step = s; COP.t = 0; const F = COP.F, P = COP.p;
+  if (s === 'pull') copSay('左に寄せて止まってください', [], '警察官（スピーカー）');
+  else if (s === 'walk') { copEl.style.display = 'none'; const r = rightOf(police.h); P.x = police.x + r.x * 1.45; P.z = police.z + r.z * 1.45; P.h = P.dh = police.h; P.phase = 0; P.leg = 0; dynGroup.add(P.mesh); sfxNoise(.18, .3, 260); copMina(spickR(['わ、降りてきた…', 'こっち来るよ…どうしよう']), 3, null, 0); }
+  else if (s === 'knock') { COP.pose = 'knock'; sfxNoise(.05, .5, 900); setTimeout(() => sfxNoise(.05, .5, 900), 190); copSay('こんにちは、警察です。窓を開けてもらえますか？', [['窓を開ける', () => copStep('open')]]); }
+  else if (s === 'open') { COP.pose = ''; copEl.style.display = 'none'; sfxNoise(1.5, .16, 420); }
+  else if (s === 'talk') { COP.pose = 'salute'; copSay(`お急ぎでしたか？ ここは${F.lim}キロ制限ですが、${F.kmh}キロ出ていましたよ`, [['すみません…', () => { COP.ans = 'すぐ認めていただいて、ありがとうございます。'; copStep('lic'); }], ['ちょっと急いでいて', () => { COP.ans = '急いでいても、制限速度は守ってくださいね。'; copStep('lic'); }]]); }
+  else if (s === 'lic') { COP.pose = ''; copSay(COP.ans + '免許証を見せてください', [['免許証をわたす', () => copStep('give')]]); }
+  else if (s === 'give') { copEl.style.display = 'none'; COP.pose = 'take'; COP.card.visible = COP.arm.visible = true; }
+  else if (s === 'write') { COP.pose = 'write'; COP.pen.visible = true; copSay('確認しますので、少しお待ちください…', []); copMina(F.red ? 'うわ…赤い紙だ。これ、大変なやつだよ…' : 'あーあ…反則金だね', 3.5, null, 0); }
+  else if (s === 'sign') { COP.pose = 'show'; COP.pen.visible = false; copEl.style.display = 'none'; tixEl.className = F.red ? 'red' : ''; $('tixH').textContent = F.red ? '告知票（赤い書類）' : '交通反則告知書（青い書類）'; const R = roadAt(player.x, player.z), nm = !R ? 'みなと市内' : R.kind === 'hw' ? '臨海道路' : R.kind === 'narrow' ? '住宅街の道' : R === R_main ? '大通り' : R === R_ave || R === R_fac ? '工場通り' : R === R_park ? '公園入口' : '市道';
+    $('tixD').innerHTML = [['違反', '速度超過'], ['場所', nm], ['速度', `${F.kmh} km/h（制限 ${F.lim}）`], ['超過', `${F.over} km/h`], ['点数', `${F.pt} 点`], ['反則金', F.red ? '対象外（後日、裁判所で決定）' : `${F.yen.toLocaleString()} 円`]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''); $('tixClr').onclick(); tixEl.style.display = 'flex'; speak('内容を確認して、サインをお願いします', 1.05, .75); }
+  else if (s === 'done') { tixEl.style.display = 'none'; paperDraw(1, true); COP.pose = 'salute'; if (F.red) TALLY.redTix = (TALLY.redTix || 0) + 1; else TALLY.fine = (TALLY.fine || 0) + F.yen;
+    copSay((F.red ? '後日、呼び出しがあります。' : '反則金は7日以内に納めてください。') + 'では、安全運転でお願いします', [['窓を閉める', () => copStep('close')]]); }
+  else if (s === 'close') { COP.pose = ''; copEl.style.display = 'none'; sfxNoise(1.3, .16, 420); }
+}
+const COPQ = { // 左上腕x,z,左ひじx,z, 右上腕x,z,右ひじx,z, 前かがみ, 頭x
+  '': [.55, -.10, 1.30, .30, .45, .10, .25, 0, .52, .34], knock: [.55, -.10, 1.30, .30, 1.45, .02, .55, -.1, .50, .30], salute: [.55, -.10, 1.1, .2, .25, 1.30, .35, 2.72, .42, .30], take: [.55, -.10, 1.30, .30, 1.88, .02, .22, 0, .54, .30], write: [.80, -.02, 1.22, .55, .95, .06, 1.12, -.62, .46, .08], show: [1.30, .10, .55, .2, .45, .10, .25, 0, .56, .28] };
+function updateCop(dt) {
+  const P = COP.p, S = COP.step, f = fwdOf(player.h), r = rightOf(player.h); COP.t += dt; let spd = 0, near = 0;
+  if (S === 'pull') { if (Math.abs(player.v) < .05 && COP.t > 2.2) copStep('walk'); }
+  const go = (x, z, v) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d < .06) return true; const s = Math.min(v, .35 + d * 1.6); P.x += dx / d * Math.min(d, s * dt); P.z += dz / d * Math.min(d, s * dt); P.h = headingOf(dx, dz); spd = s; return false; }, at = (lat, al) => [player.x + r.x * lat + f.x * al, player.z + r.z * lat + f.z * al];
+  if (S === 'walk' && COP.t > 14) { [P.x, P.z] = at(1.66, -.06); copStep('knock'); } else if (S === 'leave' && COP.t > 14) return true;
+  if (S === 'walk') { if (P.leg === 0) { if (go(...at(1.75, -2.4), 1.5)) P.leg = 1; } else if (go(...at(1.66, -.06), 1.3)) copStep('knock'); }
+  else if (S === 'leave') { if (COP.side === 0) { if (go(...at(1.75, -2.4), 1.5)) COP.side = 1; } else if (go(police.x + rightOf(police.h).x * 1.45, police.z + rightOf(police.h).z * 1.45, 1.6)) { sfxNoise(.18, .25, 260); return true; } }
+  else if (S !== 'pull') { near = 1; P.h = player.h - Math.PI / 2; P.sx = 1; }
+  if (S === 'open') { COP.win = Math.min(1, COP.win + dt / 1.5); if (COP.win >= 1 && COP.t > 1.7) copStep('talk'); }
+  if (S === 'close') { COP.win = Math.max(0, COP.win - dt / 1.3); if (COP.t > 1.4) { COP.step = 'leave'; COP.t = 0; COP.side = 0; return false; } }
+  COP.glass.position.set(COP.win * .127, -COP.win * .455, 0); COP.glass.visible = COP.win < .995;
+  if (S === 'give') { const u = clamp(COP.t / 1.1, 0, 1), k = u * u * (3 - 2 * u), E = new THREE.Vector3(lerp(.44, .66, k), lerp(.78, 1.0, k), lerp(-.40, -.27, k)), D = new THREE.Vector3(1, lerp(-.1, .34, k), lerp(0, .22, k)).normalize(), bk = COP.t > 1.5 ? clamp((COP.t - 1.5) / .7, 0, 1) : 0; E.x -= bk * .5; E.y -= bk * .25; COP.arm.position.copy(E); COP.arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), D);
+    if (COP.t < 1.5) { COP.card.position.copy(E).addScaledVector(D, .43); COP.card.rotation.set(-.35, -Math.PI / 2, 0, 'YXZ'); } else { const v = P.rig.fa[1].localToWorld(new THREE.Vector3(0, -.36, -.02)); carGroup.worldToLocal(v); COP.card.position.lerp(v, .35); } if (COP.t > 2.5) { COP.card.visible = COP.arm.visible = false; copStep('write'); } }
+  if (S === 'write') { paperDraw(clamp(COP.t / 3.4, 0, 1)); if (COP.t > 3.9) copStep('sign'); }
+  if (S === 'knock' && COP.t > 9 && !COP.nag) { COP.nag = 1; speak('窓を開けてもらえますか', 1, .75); }
+  COP.k = lerp(COP.k, near && S !== 'close' || (S === 'walk' && P.leg === 1) ? 1 : 0, 1 - Math.exp(-dt * 2.6));
+  if (S === 'pull') return false;
+  P.dh += clamp(angDiff(P.dh, P.h), -4 * dt, 4 * dt); P.phase += spd * dt * 4.2; P.asp = lerp(P.asp || 0, spd, 1 - Math.exp(-dt * 9)); P.rig.look = near ? 0 : 0; P.rig.lookT = 9; P.rig.actT = 9; P.rig.act = null; animHuman(P, P.asp, dt); P.mesh.position.y = H(P.x, P.z) - .09 * COP.pw; COP.mz = near;
+  // 腕と姿勢
+  const Q = COPQ[near ? COP.pose : ''], C = COP.q ||= COPQ[''].slice(), kk = 1 - Math.exp(-dt * 7); for (let i = 0; i < 10; i++) C[i] = lerp(C[i], Q[i], kk);
+  const L = P.limbs, R = P.rig, wv = near ? 1 : 0; COP.pw = lerp(COP.pw, wv, 1 - Math.exp(-dt * 5)); const w = COP.pw, kn = COP.pose === 'knock' && COP.t < .5 ? Math.sin(COP.t * 33) * .16 : 0, wr = COP.pose === 'write' ? Math.sin(COP.t * 17) * .035 : 0;
+  L[0].rotation.x = C[0]; L[0].rotation.z = C[1]; R.fa[0].rotation.x = C[2]; R.fa[0].rotation.z = C[3]; L[1].rotation.x = lerp(L[1].rotation.x, C[4] + kn, w); L[1].rotation.z = lerp(L[1].rotation.z, C[5], w); R.fa[1].rotation.x = lerp(R.fa[1].rotation.x, C[6] - kn, w); R.fa[1].rotation.z = lerp(R.fa[1].rotation.z, C[7] + wr, w);
+  lean(R.torso, -C[8] * w - .02, .95); R.head.rotation.x = lerp(R.head.rotation.x, C[9] + Math.sin(gameTime * 2.6) * .02, w); const hp = 1.5; R.head.position.y = hp - hp * Math.cos(R.head.rotation.x); R.head.position.z = -hp * Math.sin(R.head.rotation.x); return false;
+}
+function copCam() { COP.lamp.intensity = COP.k * .8; if (COP.k < .002) return; const k = COP.k * COP.k * (3 - 2 * COP.k); camera.position.set(lerp(camera.position.x, .24, k), lerp(camera.position.y, 1.14, k), lerp(camera.position.z, .06, k)); camera.rotation.y = lerp(camera.rotation.y, -1.50, k); camera.rotation.x = lerp(camera.rotation.x, .06, k); }
 // ================= 救急車: サイレンを鳴らして走ってくる。まわりの車・自転車・歩行者は道をあける =================
 const amb = { car: null, cd: 40, dir: 1, blockT: 0, passed: false, warned: false, spoke: false, viol: false, siren: null };
 const AMB_R = 80;
@@ -3198,7 +3375,8 @@ function updateAmb(dt) {
     const cost = Math.abs(l - 1) * 6 + Math.abs(l - (c.latT || 0)) * 3 + (45 - Math.min(45, free)) * 2; if (cost < bc) { bc = cost; best = { l, free }; } }
   c.latT = best.l; let free = 60; { for (const o of [...cars, player, ...peds]) { if (o === c || o.waiting || o.ball || o.hit || o.alive === false) continue; if (o !== player && Math.abs((o.y || 0) - (c.y || 0)) > 3 && o.kind === 'car') continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz, ol = o === player ? 2.25 : o.hl || .5, ow = o === player ? .9 : o.hw || .35; if (a2 < 0 || a2 > 45) continue; const o2 = ox * rx + oz * rz, wd = ow + c.hw + .15; if (Math.abs(o2) < wd || (Math.abs(o2 + (c.lat || 0) - c.latT) < wd && a2 < 18)) free = Math.min(free, a2 - ol - c.hl); } }
   let vT = Math.min(15, Math.max(0, (free - 3) * .75)); for (const st of c.path.stops) { const d = st.s - c.s; if (d > -14 && d < 22) { const S = lightState(st.L, st.axis, q.tz, q.tx); if (S !== 'G') vT = Math.min(vT, 6); } }
-  if (free < 14) vT = Math.min(vT, 7); c.v += clamp(vT - c.v, -7.5 * dt, 2.6 * dt); c.v = Math.max(0, c.v); const pl = c.lat; c.lat += clamp((c.latT - c.lat) * 1.4, -1.6, 1.6) * dt * Math.min(1, c.v / 2); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); c.s += c.v * dt; placeCar(c); carSuspension(c, dt);
+  c.stuck = c.v < .3 ? (c.stuck || 0) + dt : 0; if (c.stuck > 1.5) for (const o of peds) { if (!o.alive || o.hit) continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz, o2 = ox * rx + oz * rz; if (a2 < 0 || a2 > 12 || Math.abs(o2) > 2.4) continue; const sd = o2 < 0 ? -1 : 1, k = sd * 1.2 * dt; o.x += rx * k; o.z += rz * k; if (o.lat !== undefined) o.lat += k; } // 詰まったら、前にいる人が脇へよける
+  if (free < 14) vT = Math.min(vT, 7); c.v += clamp(vT - c.v, -7.5 * dt, 2.6 * dt); c.v = Math.max(0, c.v); const pl = c.lat; c.lat += clamp((c.latT - c.lat) * 1.4, -1.6, 1.6) * dt * Math.max(c.stuck > 1.5 ? .4 : 0, Math.min(1, c.v / 2)); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); c.s += c.v * dt; placeCar(c); carSuspension(c, dt);
   // 助手席の声かけ・判定
   if (!amb.warned && dist < 105 && pal > 0) { amb.warned = true; showMsg(same ? '🚑 後ろから救急車！ 左に寄って止まろう' : '🚑 救急車が来ます！ 左に寄って止まろう', 4.5, '#ff9a8a'); sayNow(spickR(same ? ['救急車の音がする…後ろからだ！ 左に寄って止まろう', '後ろから救急車来てるよ！ ハザードつけて左に寄せて'] : ['向こうから救急車だ！ 左に寄って道をあけよう']), 4); }
   if (!amb.spoke && dist < 48 && pal > 0) { amb.spoke = true; speak('救急車が通ります。道をあけてください', 1.05, 1.1); }
@@ -3363,7 +3541,7 @@ function startGame() {
     
     const ck = selCourse === 'random' ? spickR(Object.keys(COURSES).filter(k => k !== lastCourse)) : selCourse; lastCourse = ck; course = COURSES[ck]; ROUTE = course.route;
     let wk = course.wx ? spickR(course.wx) : selWx === 'random' ? spickR(Object.keys(WX).filter(k => k !== lastWx)) : selWx; lastWx = wk; applyWeather(wk);
-    endCrash(); clearDynamic(); resetPlayer(); [player.x, player.z, player.h] = course.start; placeGoal(); misses = 0; Object.assign(TALLY, { people: 0, kids: 0, riders: 0, animals: 0, arrests: 0, ambYield: 0, vlog: {} }); policeReset(); ambReset(); safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
+    endCrash(); clearDynamic(); resetPlayer(); [player.x, player.z, player.h] = course.start; placeGoal(); misses = 0; Object.assign(TALLY, { people: 0, kids: 0, riders: 0, animals: 0, arrests: 0, fine: 0, redTix: 0, ambYield: 0, vlog: {} }); policeReset(); ambReset(); safeHist.length = 0; gameTime = rr(0, 30); startT = gameTime; viol = 0; nav.seg = 0; nav.said = {}; nav.gen = 0; nav.sig = ''; nav.chk = nav.opp = 0; comment.said = {}; comment.cd = 0; offerT = rr(25, 40); offerActive = null; bubble.style.display = 'none'; $('snack').style.display = 'none';
     drops.length = 0; bctx.clearRect(0, 0, bloodC.width, bloodC.height); $('tint').style.opacity = 0; narrowTimer = 5; shake = 0; mergeSt = { wave: false, done: false, stopT: 0 };
     if (!playerModel) { playerModel = makeCarMesh('sedan', 0xf4f4f2); playerModel.traverse(o => { if (o.isMesh && o.material === PAINTS[0xf4f4f2]) o.material = playerPaint; }); carGroup.add(playerModel); }
     viewMode = 1; toggleView();
@@ -3383,13 +3561,13 @@ function startGame() {
 }
 function endGame(win, reason) {
   if (state !== 'play') return; state = win ? 'clear' : 'over';
-  horn(false); sirenOn(false); ambSiren(false);
+  horn(false); sirenOn(false); ambSiren(false); copEnd();
   const t = Math.floor(gameTime - startT);
   $('oTitle').textContent = win ? (TALLY.people + TALLY.kids + TALLY.riders ? '到着…（結果）' : '🎉 到着！') : '💥 ゲームオーバー';
   $('oTitle').style.color = win ? '#7dffb0' : '#ff6a5a';
   const killed = TALLY.people + TALLY.kids + TALLY.riders, vl = Object.entries(TALLY.vlog).sort((a, b) => b[1] - a[1]);
   const row = (k, v, red) => `<tr><td style="text-align:left;padding:2px 14px 2px 0">${k}</td><td style="text-align:right;font-weight:800;color:${red && v ? '#ff7a6a' : '#fff'}">${v}</td></tr>`;
-  const tbl = `<table style="margin:10px auto;font-size:15px;border-collapse:collapse">${row('🧍 ひいてしまった人', killed + ' 人', true)}${killed ? row('　（うち子ども ' + TALLY.kids + '・自転車/バイク ' + TALLY.riders + '）', '') : ''}${row('🐾 ひいてしまった動物', TALLY.animals + ' 匹', true)}${row('🚓 警察に捕まった', TALLY.arrests + ' 回', true)}${TALLY.ambYield ? row('🚑 救急車に道をゆずった', TALLY.ambYield + ' 回') : ''}${row('⚠️ 違反の合計', Math.round(viol) + ' 回', true)}${vl.map(([k, v]) => row('　・' + k, Math.round(v) + ' 回')).join('')}</table>`;
+  const tbl = `<table style="margin:10px auto;font-size:15px;border-collapse:collapse">${row('🧍 ひいてしまった人', killed + ' 人', true)}${killed ? row('　（うち子ども ' + TALLY.kids + '・自転車/バイク ' + TALLY.riders + '）', '') : ''}${row('🐾 ひいてしまった動物', TALLY.animals + ' 匹', true)}${row('🚓 警察に捕まった', TALLY.arrests + ' 回', true)}${TALLY.fine ? row('　反則金', TALLY.fine.toLocaleString() + ' 円', true) : ''}${TALLY.redTix ? row('　赤い書類（後日、裁判所へ）', TALLY.redTix + ' 枚', true) : ''}${TALLY.ambYield ? row('🚑 救急車に道をゆずった', TALLY.ambYield + ' 回') : ''}${row('⚠️ 違反の合計', Math.round(viol) + ' 回', true)}${vl.map(([k, v]) => row('　・' + k, Math.round(v) + ' 回')).join('')}</table>`;
   const comment = killed ? '助手席のミナ「……もう二度と運転させないからね」' : TALLY.arrests ? '助手席のミナ「スピードの出しすぎ、ほんとに気をつけて」' : viol ? '次は違反ゼロをめざそう' : '助手席のミナ「運転じょうずだね！ 完璧！」';
   $('oText').innerHTML = win ? `${course.dest.name}に到着しました。<br>タイム：${Math.floor(t / 60)}分${t % 60}秒${tbl}${comment}` : `${reason}<br><small>天気：${WXc.name}　走行時間：${Math.floor(t / 60)}分${t % 60}秒</small>`;
   $('over').style.display = 'flex'; $('touch').style.display = 'none'; $('lookBtns').style.display = 'none'; bubble.style.display = 'none'; $('snack').style.display = 'none';
@@ -3432,7 +3610,7 @@ function frame(now) {
     u.haze.value.setRGB(...(WXc.dusk ? [.62, .5, .5] : [.6, .71, .84])); u.hazeK.value = WXc.sky ? .55 : 0;
     const yr = dt > 0 ? angDiff(fxPrevH, player.h) / dt : 0; fxPrevH = player.h; u.mv.value.set(state === 'play' && !viewMode && Math.abs(input.look) < .3 ? player.v * .016 : 0, state === 'play' ? clamp(yr * .016 / (ty * camera.aspect * 2), -.02, .02) : 0);
     _v.set(.37, .9, -.85); carGroup.localToWorld(_v); _v.project(camera); u.dashY.value = _v.y * .5 + .5; u.glass.value = !viewMode && Math.abs(input.look) < .3 ? 1 : 0; } renderWet(); composer.render(); wetU.on.value = 0; wetU.tex.value = WET_BLACK; } else renderer.render(scene, camera);
-  if (state !== 'menu') { if (!viewMode) { renderSideMirrors(); renderMirrorPip(); } if (viewMode) fxc.clearRect(0, 0, fx.width, fx.height); else drawFx(dt); }
+  if (state !== 'menu') { if (!viewMode) { if (!(COP.on && COP.k > .15)) { renderSideMirrors(); renderMirrorPip(); } } if (viewMode) fxc.clearRect(0, 0, fx.width, fx.height); else drawFx(dt); }
 }
 function mirrorRects() { const W = innerWidth, H = innerHeight; const w = Math.max(80, Math.min(W * .11, 150)), h = w * .6, y = H * .47; return [[W * .012, y, w, h], [W - w - W * .012, y, w, h]]; }
 const sideRT = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(320, 200); t.texture.colorSpace = THREE.SRGBColorSpace; return t; });
@@ -3461,7 +3639,7 @@ function update(dt) {
     gameTime += dt;
     if (state === 'play') { readInput(dt); } else { input.thr = 0; input.brk = 1; input.steer = 0; }
     updatePlayer(dt); updateCars(dt); updatePeds(dt); updateEffects(dt); updateCrash(dt);
-    if (state === 'play') { runEvents(dt); checkCollisions(); checkRules(dt); updateNav(); updatePassenger(dt); nearCd -= dt;
+    if (state === 'play') { runEvents(dt); checkCollisions(); checkRules(dt); updateNav(dt); updatePassenger(dt); nearCd -= dt;
       // arrival
       if (Math.abs(player.x - course.dest.x) < course.dest.rx && Math.abs(player.z - course.dest.z) < course.dest.rz && Math.abs(player.v) < .8 && !player.crashed) endGame(true);
     }
@@ -3480,7 +3658,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { CR, crashStep: s => { for (let i = 0; i < s * 30; i++) { update(1 / 30 * crashSlow()); crashCam(1 / 30); } }, crash: (r, k) => crash(r, k), VEG, landmark, freeB, occupied, reserved, NAV_BLD, makeHuman, setDetail, HCHARS, animHuman, amb, startAmb, TALLY, makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, stopLines, get gt() { return gameTime; } };
+window.__game = { COP, copStart, copStep, nav, planRoute, updateNav, get ROUTE() { return ROUTE; }, get course() { return course; }, ROADS, roadAt, CR, crashStep: s => { for (let i = 0; i < s * 30; i++) { update(1 / 30 * crashSlow()); crashCam(1 / 30); } }, crash: (r, k) => crash(r, k), VEG, landmark, freeB, occupied, reserved, NAV_BLD, makeHuman, setDetail, HCHARS, animHuman, amb, startAmb, TALLY, makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, stopLines, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

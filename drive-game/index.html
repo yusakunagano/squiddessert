@@ -49,6 +49,7 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #lookBtns .tb{z-index:7;position:fixed;background:rgba(0,0,0,.25)}
 .tb{position:absolute;pointer-events:auto;border-radius:18px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.45);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
 .tb.on{background:rgba(255,255,255,.4)}
+@media (max-width:640px){#msg{font-size:21px;white-space:normal;width:88vw;top:31%}#bubble{top:84px;max-width:61vw;font-size:15px}#nav{left:auto;right:8px;transform:none;min-width:0;padding-right:12px}#viewBtn{top:84px!important}#spd{top:138px!important}}
 </style>
 </head>
 <body>
@@ -115,10 +116,11 @@ const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in win
 
 // ================= renderer =================
 const renderer = new THREE.WebGLRenderer({ antialias: !isTouch, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.25 : 1.5));
+const PR_MAX = Math.min(devicePixelRatio, isTouch ? 1.75 : 2);
+renderer.setPixelRatio(PR_MAX);
 renderer.setSize(innerWidth, innerHeight);
 renderer.domElement.id = 'c';
-renderer.shadowMap.enabled = !isTouch;
+renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; // 影は1フレームに1回だけ更新 (ミラーの描画では使い回す)
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
@@ -159,9 +161,10 @@ function asphaltTex(base, cracks, old) {
     g.fillRect(x, y, r, r); hg.fillStyle = `rgba(255,255,255,${.15 + Math.random() * .3})`; hg.fillRect(x, y, r, r);
   }
   // repair patches (newer darker asphalt with seams)
-  for (let i = 0; i < (old ? 4 : 2); i++) { const x = Math.random() * S, y = Math.random() * S, w = 80 + Math.random() * 220, h = 60 + Math.random() * 160; g.fillStyle = 'rgba(15,15,18,.35)'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(10,10,10,.6)'; g.lineWidth = 3; g.strokeRect(x, y, w, h); hg.strokeStyle = '#606060'; hg.lineWidth = 3; hg.strokeRect(x, y, w, h); }
-  // cracks with sealant
-  for (let i = 0; i < cracks; i++) { let x = Math.random() * S, y = Math.random() * S; g.beginPath(); hg.beginPath(); g.moveTo(x, y); hg.moveTo(x, y); for (let k = 0; k < 14; k++) { x += (Math.random() - .5) * 50; y += (Math.random() - .5) * 50; g.lineTo(x, y); hg.lineTo(x, y); } g.strokeStyle = old ? 'rgba(12,12,12,.75)' : 'rgba(14,14,14,.6)'; g.lineWidth = old ? 2 + Math.random() * 4 : 1.5; g.stroke(); hg.strokeStyle = '#4a4a4a'; hg.lineWidth = 2; hg.stroke(); }
+  for (let i = 0; i < (old ? 4 : 2); i++) { const x = Math.random() * S, y = Math.random() * S, w = 80 + Math.random() * 220, h = 60 + Math.random() * 160; g.fillStyle = 'rgba(15,15,18,.2)'; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(10,10,10,.35)'; g.lineWidth = 2; g.strokeRect(x, y, w, h); hg.strokeStyle = '#606060'; hg.lineWidth = 3; hg.strokeRect(x, y, w, h); }
+  // ひび割れ: 細く枝分かれしながら、だいたい一方向へ伸びる
+  { const crack = (x, y, a, len, w) => { for (let k = 0; k < len; k++) { a += (Math.random() - .5) * .9; const nx = x + Math.cos(a) * 7, ny = y + Math.sin(a) * 7, lw = w * (1 - k / len * .6); g.strokeStyle = `rgba(16,15,15,${.35 + Math.random() * .3})`; g.lineWidth = lw; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); hg.strokeStyle = '#484848'; hg.lineWidth = lw + .6; hg.beginPath(); hg.moveTo(x, y); hg.lineTo(nx, ny); hg.stroke(); x = nx; y = ny; if (w > .8 && Math.random() < .06) crack(x, y, a + (Math.random() < .5 ? 1 : -1) * (.6 + Math.random() * .6), len * .4 | 0, w * .6); } };
+    for (let i = 0; i < cracks * .7; i++) crack(Math.random() * S, Math.random() * S, Math.random() * 7, 20 + Math.random() * 40, old ? 1 + Math.random() * 1.3 : .9); }
   // oil stains
   for (let i = 0; i < 8; i++) { const x = Math.random() * S, y = Math.random() * S, r = 15 + Math.random() * 45; const gd = g.createRadialGradient(x, y, 0, x, y, r); gd.addColorStop(0, 'rgba(10,10,12,.35)'); gd.addColorStop(1, 'rgba(10,10,12,0)'); g.fillStyle = gd; g.fillRect(x - r, y - r, r * 2, r * 2); }
   return { map: texFrom(c), normal: normalFrom(hc, 3) };
@@ -237,7 +240,13 @@ function facadeTex(kind) {
     else if (k < .6) { g.fillStyle = curt[Math.random() * curt.length | 0]; g.globalAlpha = .8; g.fillRect(x + 2, y + 2, w * .28, h - 4); g.fillRect(x + w * .72 - 2, y + 2, w * .28, h - 4); g.globalAlpha = 1; }
     gr.fillStyle = 'rgb(0,30,150)'; gr.fillRect(x, y, w, h);
     if (Math.random() < (kind === 'office' || kind === 'glass' ? .45 : .32)) {
-      ge.fillStyle = lit[Math.random() * lit.length | 0]; ge.fillRect(x, y, w, h);
+      { // 部屋の中: 天井の照明・奥の壁・家具の影
+        const lc = lit[Math.random() * lit.length | 0], br = .45 + Math.random() * .55; ge.globalAlpha = br; ge.fillStyle = lc; ge.fillRect(x, y, w, h); ge.globalAlpha = 1;
+        const gd = ge.createLinearGradient(0, y, 0, y + h); gd.addColorStop(0, 'rgba(0,0,0,.05)'); gd.addColorStop(.35, 'rgba(20,8,0,.3)'); gd.addColorStop(1, 'rgba(10,4,0,.78)'); ge.fillStyle = gd; ge.fillRect(x, y, w, h);
+        ge.fillStyle = 'rgba(0,0,0,.28)'; ge.beginPath(); ge.moveTo(x, y); ge.lineTo(x + w * .2, y + h * .22); ge.lineTo(x + w * .2, y + h * .75); ge.lineTo(x, y + h); ge.fill(); // 横の壁 (奥行き)
+        ge.fillStyle = '#fffaf0'; for (let q = .28; q < .9; q += .3) ge.fillRect(x + w * q, y + h * .08, w * .16, 2);
+        ge.fillStyle = 'rgba(8,4,2,.72)'; for (let q = 0; q < 3; q++) { const fw = w * (.1 + Math.random() * .2), fh2 = h * (.15 + Math.random() * .35); ge.fillRect(x + Math.random() * (w - fw), y + h - fh2, fw, fh2); }
+        if (Math.random() < .25) { const px = x + w * (.3 + Math.random() * .4); ge.fillStyle = 'rgba(6,4,4,.85)'; ge.beginPath(); ge.arc(px, y + h * .42, h * .06, 0, 7); ge.fill(); ge.fillRect(px - h * .08, y + h * .48, h * .16, h * .52); } }
       if (k < .35) { ge.fillStyle = 'rgba(0,0,0,.35)'; for (let yy = y; yy < y + h; yy += 4) ge.fillRect(x, yy, w, 1); }
       if (Math.random() < .4) { ge.fillStyle = 'rgba(0,0,0,.55)'; ge.fillRect(x + w * Math.random() * .5, y, w * .4, h); }
     }
@@ -285,7 +294,8 @@ function facadeTex(kind) {
   // keep corner texel as plain wall (roof uv trick)
   g.fillStyle = P.wall; g.fillRect(0, 0, 6, 6); gr.fillStyle = 'rgb(0,235,0)'; gr.fillRect(0, 0, 6, 6); ge.fillStyle = '#000'; ge.fillRect(0, 0, 6, 6);
   const rt = texFrom(r, false);
-  return { map: texFrom(c), emis: texFrom(e), rm: rt };
+  const hc = mkCanvas(S, S), hg = hc.getContext('2d'); { const a = gr.getImageData(0, 0, S, S), b = g.getImageData(0, 0, S, S).data; for (let i = 0; i < a.data.length; i += 4) { const v = a.data[i + 1] * .75 + (b[i] - 128) * .12 + 20; a.data[i] = a.data[i + 1] = a.data[i + 2] = v; a.data[i + 3] = 255; } hg.putImageData(a, 0, 0); } // 窓のくぼみと壁の凹凸
+  return { map: texFrom(c), emis: texFrom(e), rm: rt, nm: normalFrom(hc, 2.2) };
 }
 function shopfrontTex(seed) {
   // 512x192 = 12m x 4.5m ground floor
@@ -384,14 +394,14 @@ const M = {
   balc: std({ color: 0xc9d3d8, roughness: .35, metalness: .2, transparent: true, opacity: .82 }),
   fence: new THREE.MeshStandardMaterial({ color: 0x5a6a5a, roughness: .8, transparent: true, opacity: .45, side: THREE.DoubleSide, depthWrite: false }),
 };
-const facMat = t => std({ map: t.map, emissiveMap: t.emis, emissive: 0x000000, roughnessMap: t.rm, metalnessMap: t.rm, roughness: 1, metalness: .85 });
+const facMat = t => std({ ...(t.nm ? { normalMap: t.nm } : {}), map: t.map, emissiveMap: t.emis, emissive: 0x000000, roughnessMap: t.rm, metalnessMap: t.rm, roughness: 1, metalness: .85 });
 const FAC = {}; for (const k in FACADES) FAC[k] = facMat(facadeTex(k));
 const FAC2 = {}; for (const k of ['office', 'apt', 'beige', 'glass', 'brick']) FAC2[k] = facMat(facadeTex(k));
 const SHOPF = [0, 1, 2, 3].map(i => facMat(shopfrontTex(i * 2)));
 const FACADE_MATS = [...Object.values(FAC), ...Object.values(FAC2), ...SHOPF];
 
 // ================= static batching =================
-const batches = new Map();
+const batches = new Map(), STATIC_MESHES = [];
 // ================= 地形の高さ (坂道・起伏 / 高架の高速道路) =================
 // HILLS: 丘(+)とくぼ地(-)。交差点や大通り・高速の平面部分は高さ0になるよう半径を決めてある
 const HILLS = [{ x: 0, z: -90, R: 105, A: 6 }, { x: 300, z: -350, R: 125, A: 7.5 }, { x: 100, z: -385, R: 95, A: -2.6 }];
@@ -452,7 +462,7 @@ function addS(geo, mat, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, shadow = tr
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   _eu.set(rx, ry, rz); _q.setFromEuler(_eu); _v.set(x, y, z); _m4.compose(_v, _q, _one); g.applyMatrix4(_m4);
   g = hApply(g);
-  const key = mat.uuid + (shadow ? 's' : 'n');
+  g.computeBoundingBox(); const bc = g.boundingBox.min; const key = mat.uuid + (shadow ? 's' : 'n') + Math.floor((bc.x + g.boundingBox.max.x) / 440) + ',' + Math.floor((bc.z + g.boundingBox.max.z) / 440); // 220m四方ごとにまとめ、見えない区画は描かない
   if (!batches.has(key)) batches.set(key, { mat, shadow, list: [] });
   batches.get(key).list.push(g);
 }
@@ -464,7 +474,7 @@ function flushStatic() {
       mg.computeBoundingSphere();
       const mesh = new THREE.Mesh(mg, b.mat); mesh.castShadow = b.shadow && !b.mat.transparent; mesh.receiveShadow = !b.mat.transparent;
       mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.userData.static = true;
-      scene.add(mesh);
+      scene.add(mesh); STATIC_MESHES.push(mesh);
     }
   }
   batches.clear();
@@ -769,28 +779,6 @@ function addNeon(x, z, w, d, h, base = 5.2) { // 道路側の壁から突き出�
     b.position.set(cx, cy, cz); scene.add(b); NEON.push(b); WETL.push({ x: cx, y: cy, z: cz, col: m.userData.col, k: 1.4 }); }
 }
 const NEON_FRAME = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: .5, metalness: .6 });
-let wetMesh = null; const WET_MAX = 220;
-function buildWetGlow() { // 濡れた路面に伸びる光の映り込み (ビルボード状に縦に伸びる)
-  const c = mkCanvas(64, 256), g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.25, 'rgba(255,255,255,.55)'); gr.addColorStop(.6, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 256); const g2 = g.createLinearGradient(0, 0, 64, 0); g2.addColorStop(0, 'rgba(0,0,0,1)'); g2.addColorStop(.5, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = g2; g.fillRect(0, 0, 64, 256);
-  const mat = new THREE.MeshBasicMaterial({ map: texFrom(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4 });
-  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
-  wetMesh = new THREE.InstancedMesh(geo, mat, WET_MAX); wetMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); wetMesh.frustumCulled = false; wetMesh.count = 0;
-  wetMesh.setColorAt(0, new THREE.Color()); scene.add(wetMesh);
-  for (const l of LAMPS) WETL.push({ x: l.x, y: l.y, z: l.z, col: new THREE.Color(0xffc880), k: 1 });
-  for (const L of (typeof LIGHTS !== 'undefined' ? LIGHTS : [])) if (L.x !== undefined) WETL.push({ x: L.x, y: 5, z: L.z, col: new THREE.Color(0xff6040), k: .6, sig: L });
-}
-const _wm = new THREE.Matrix4(), _wq = new THREE.Quaternion(), _wv = new THREE.Vector3(), _ws = new THREE.Vector3(), _wy = new THREE.Vector3(0, 1, 0);
-function updateWetGlow() {
-  if (!wetMesh) return; const W = WXc; const wet = W.rain > 0; const op = wet ? (W.night ? 1 : .35) : W.night ? .12 : 0; wetMesh.material.opacity = op; wetMesh.visible = op > 0 && state !== 'menu'; if (!wetMesh.visible) return;
-  const ex = camera.getWorldPosition(_wv).x, ez = _wv.z; let n = 0; const cand = [];
-  for (const l of WETL) { const d = Math.hypot(l.x - ex, l.z - ez); if (d < 140 && d > 2) cand.push([d, l]); }
-  cand.sort((a, b) => a[0] - b[0]);
-  for (const [d, l] of cand) { if (n >= WET_MAX) break; const ux = (ex - l.x) / d, uz = (ez - l.z) / d; const L = Math.min(l.y * 2.2, d * .7) * (wet ? 1 : .6), wdt = .9 + l.k * .5;
-    const gy = H(l.x, l.z) + .04; _wv.set(l.x + ux * L * .45, gy, l.z + uz * L * .45); _wq.setFromAxisAngle(_wy, Math.atan2(ux, uz)); _ws.set(wdt, 1, L); _wm.compose(_wv, _wq, _ws); wetMesh.setMatrixAt(n, _wm);
-    wetMesh.setColorAt(n, l.col); n++; }
-  wetMesh.count = n; wetMesh.instanceMatrix.needsUpdate = true; if (wetMesh.instanceColor) wetMesh.instanceColor.needsUpdate = true;
-}
 // カーブミラー: 近いものだけ実際にシーンを描画して映す (凸面鏡なので広角・左右反転)
 const CMH = 2.35, CMIR = [], cmirCam = new THREE.PerspectiveCamera(105, 1, .4, 260);
 function aimMirror(x, z, ex, ez, roadDir) { // normal bisects (to driver) and (along the cross road it shows)
@@ -953,6 +941,98 @@ function addBuilding(x, z, w, d, h, kind) {
   occupy(x - w / 2 - 1.3, x + w / 2 + 1.3, z - d / 2 - 1.3, z + d / 2 + 1.3);
 }
 
+// ================= 濡れた路面: 街を上下反転して描き、水たまりと水膜に映す =================
+const WET_BLACK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); WET_BLACK.needsUpdate = true;
+const wetU = { on: { value: 0 }, tex: { value: WET_BLACK }, mat: { value: new THREE.Matrix4() }, y: { value: 0 }, t: { value: 0 }, noi: { value: TEX.puddle }, snow: { value: 0 } };
+let wetRT = null, wetFrame = 0; const wetCam = new THREE.PerspectiveCamera();
+function wetPatch(m, k, sk = .95) { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { wOn: wetU.on, wTex: wetU.tex, wMat: wetU.mat, wY: wetU.y, wT: wetU.t, wNoi: wetU.noi, wSnow: wetU.snow });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform float wOn, wY, wT, wSnow; uniform sampler2D wTex, wNoi; uniform mat4 wMat;\nfloat wh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (wSnow > .5) { float sn = wn(vWp.xz * .35) * .45 + wn(vWp.zx * 1.3 + 7.) * .3 + wn(vWp.xz * 6.) * .25; // 積もった雪 (車道は踏まれてまだら)
+          float cv = ${sk.toFixed(2)} * mix(${(sk * sk).toFixed(2)}, 1., smoothstep(.3, .6, sn)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .84, .9) * (.94 + .1 * sn), cv); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = max(roughnessFactor, .38);')
+      .replace('#include <opaque_fragment>', `if (wOn > .5) {
+        vec3 V = cameraPosition - vWp; float dist = length(V); float ndv = clamp(V.y / dist, 0., 1.);
+        float a1 = texture2D(wNoi, vWp.xz * .045).g, a2 = texture2D(wNoi, vWp.zx * .13 + .37).g;
+        float pud = 1. - smoothstep(.12, .5, min(a1, a2 + .12)); // 水たまり=1 / 薄い水膜=0
+        float rip = sin(dot(vWp.xz, vec2(9.1, 7.3)) + wT * 9.) * sin(dot(vWp.xz, vec2(-6.7, 11.9)) - wT * 7.);
+        vec4 pr = wMat * vec4(vWp.x, wY, vWp.z, 1.); vec2 uv = pr.xy / pr.w;
+        uv += (vec2(texture2D(wNoi, vWp.xz * .7).g, texture2D(wNoi, vWp.zx * .7).g) - .55) * mix(.03, .004, pud) + rip * .0012;
+        float sp = mix(.085, .008, pud); vec3 rf = vec3(0.); float ws = 0.; float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5);
+        for (int i = 0; i < 9; i++) { float o = (float(i) + jit) / 9. * 2. - 1.; float w = exp(-o * o * 2.5); rf += min(texture2D(wTex, uv + vec2(o * sp * .06, o * sp)).rgb, vec3(6.)) * w; ws += w; }
+        rf /= ws; float F = .03 + .97 * pow(1. - ndv, 5.); float K = F * mix(${(k * .62).toFixed(2)}, ${k.toFixed(2)}, pud) * smoothstep(130., 60., dist) * smoothstep(1.2, .2, abs(vWp.y - wY));
+        outgoingLight = mix(outgoingLight * mix(1., .55, pud), rf, clamp(K, 0., .95)); }
+      #include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'wet' + k + '_' + sk; m.needsUpdate = true; }
+for (const [m, k, sk] of [[M.road, 1, .72], [M.roadOld, .95, .78], [M.sidewalk, .7, .95], [M.white, .6, .3], [M.yellow, .6, .45], [M.tactile, .5, .7], [M.gutter, .8, .9], [M.ground, .02, 1], [M.park, .02, 1], [M.curb, .3, .9]]) wetPatch(m, k, sk);
+const _rp = new THREE.Vector3(), _rn = new THREE.Vector3(0, 1, 0), _rv = new THREE.Vector3(), _rt = new THREE.Vector3(), _rl = new THREE.Vector3(), _rm = new THREE.Matrix4(), _pl = new THREE.Plane(), _cp = new THREE.Vector4(), _cq = new THREE.Vector4();
+function renderWet() {
+  if (!WXc.rain || state === 'menu' || QT.refl <= 0) return;
+  const w = Math.max(64, Math.round(innerWidth * renderer.getPixelRatio() * QT.refl)), h = Math.max(64, Math.round(innerHeight * renderer.getPixelRatio() * QT.refl));
+  if (!wetRT) wetRT = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); else if (wetRT.width !== w || wetRT.height !== h) wetRT.setSize(w, h);
+  const py = (player.y || 0) - (player.cy || 0) + .03; camera.updateMatrixWorld(true);
+  const cam = wetCam; _rp.setFromMatrixPosition(camera.matrixWorld); _rm.extractRotation(camera.matrixWorld);
+  _rv.set(_rp.x, 2 * py - _rp.y, _rp.z); _rl.set(0, 0, -1).applyMatrix4(_rm).add(_rp); _rt.set(_rl.x, 2 * py - _rl.y, _rl.z);
+  cam.position.copy(_rv); cam.up.set(0, 1, 0).applyMatrix4(_rm).reflect(_rn); cam.lookAt(_rt); cam.near = camera.near; cam.far = 700; cam.updateMatrixWorld(); cam.projectionMatrix.copy(camera.projectionMatrix);
+  wetU.mat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+  // 路面より下を切り取る
+  _pl.setFromNormalAndCoplanarPoint(_rn, _rt.set(0, py, 0)).applyMatrix4(cam.matrixWorldInverse); _cp.set(_pl.normal.x, _pl.normal.y, _pl.normal.z, _pl.constant); const pm = cam.projectionMatrix, E = pm.elements;
+  _cq.set((Math.sign(_cp.x) + E[8]) / E[0], (Math.sign(_cp.y) + E[9]) / E[5], -1, (1 + E[10]) / E[14]); _cp.multiplyScalar(2 / _cp.dot(_cq)); E[2] = _cp.x; E[6] = _cp.y; E[10] = _cp.z + 1 - .003; E[14] = _cp.w; cam.projectionMatrixInverse.copy(pm).invert();
+  const vis = [carGroup.visible, rainLines.visible]; carGroup.visible = false; rainLines.visible = false; for (const c of contactMeshes) c.visible = false;
+  renderer.setRenderTarget(wetRT); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(null);
+  carGroup.visible = vis[0]; rainLines.visible = vis[1]; for (const c of contactMeshes) c.visible = true;
+  wetU.on.value = 1; wetU.tex.value = wetRT.texture; wetU.y.value = py; wetU.t.value = gameTime;
+}
+// ================= 車と人の足元の影 (曇り・夜でも地面から浮いて見えないように) =================
+const contactMeshes = [];
+{ const c = mkCanvas(64, 64), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64); const id = g.getImageData(0, 0, 64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.abs(x / 31.5 - 1), v = Math.abs(y / 31.5 - 1), d = Math.pow(Math.pow(u, 4) + Math.pow(v, 4), .25); const a = 1 - Math.min(1, Math.max(0, (d - .55) / .45)); id.data[(y * 64 + x) * 4 + 3] = 255 * a * a * (3 - 2 * a); id.data[(y * 64 + x) * 4] = id.data[(y * 64 + x) * 4 + 1] = id.data[(y * 64 + x) * 4 + 2] = 0; } g.putImageData(id, 0, 0);
+  const mat = new THREE.MeshBasicMaterial({ map: texFrom(c), transparent: true, opacity: .72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }); const geo = new THREE.PlaneGeometry(2, 2); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.InstancedMesh(geo, mat, 260); m.frustumCulled = false; m.count = 0; m.renderOrder = 1; scene.add(m); contactMeshes.push(m); }
+const _km = new THREE.Matrix4(), _kq = new THREE.Quaternion(), _kp = new THREE.Vector3(), _ks = new THREE.Vector3(), _ke = new THREE.Euler();
+// 遠くの人・自転車は、色を焼き込んだ1個の軽いモデルに差し替える (約50パーツ → 1パーツ)
+const M_far = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }); let farList = [];
+function bakeFar(p) {
+  const L = [], inv = new THREE.Matrix4(), mm = new THREE.Matrix4(); p.mesh.updateMatrixWorld(true); inv.copy(p.mesh.matrixWorld).invert();
+  p.mesh.traverseVisible(o => { if (!o.isMesh || !o.geometry.attributes.position) return; const src = o.geometry, g = src.index ? src.toNonIndexed() : src.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.clearGroups(); if (!g.attributes.normal) g.computeVertexNormals(); g.morphAttributes = {};
+    const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m.transparent && m.opacity < .3) return; const n = g.attributes.position.count, col = new Float32Array(n * 3), c = m.color || new THREE.Color(1, 1, 1); for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.applyMatrix4(mm.multiplyMatrices(inv, o.matrixWorld)); L.push(g); });
+  if (!L.length) return null; const mg = mergeGeometries(L); if (!mg) return null; const f = new THREE.Mesh(mg, M_far); f.rotation.order = p.mesh.rotation.order; f.castShadow = true; f.userData.ped = p; return f;
+}
+let SMALL = null; const smallMat = m => (SMALL ||= new Set([M.trunk, M.green, M.green2, M.green3, M.leafCard, M.sakuraCard, M.wear, M.manhole, M.grate, M.tactile, M.balc, M.gutter])).has(m);
+function lodPeds() {
+  let budget = 3;
+  for (const c of cars) { // 遠くの車も1パーツに (ライトの光はそのまま残す)
+    const d = Math.hypot(c.x - player.x, c.z - player.z), want = c.mesh.visible && !c.wreck && d > (c.lod ? 75 : 85);
+    if (want && !c.far && budget > 0) { budget--; const f = bakeFar(c); if (f) { c.farParts = []; c.mesh.traverse(o => { if (o.isMesh) c.farParts.push(o); }); c.far = f; f.visible = false; c.mesh.add(f); } }
+    if (c.far && !!want !== !!c.lod) { c.lod = want; c.far.visible = want; for (const o of c.farParts) if (want) { o.userData.lm = o.layers.mask; o.layers.set(7); } else o.layers.mask = o.userData.lm; }
+  } const live = new Set(peds);
+  farList = farList.filter(f => { if (live.has(f.userData.ped) && f.userData.wet === setUmbrellas.k) return true; dynGroup.remove(f); f.geometry.dispose(); const q = f.userData.ped; q.far = null; if (q.lod) { q.lod = 0; if (live.has(q)) dynGroup.add(q.mesh); } return false; });
+  for (const p of peds) {
+    const d = Math.hypot(p.x - player.x, p.z - player.z); let want = !p.alive || p.hit ? 0 : d > 210 ? 2 : d > (p.lod ? 48 : 54) ? 1 : 0;
+    if (want === 1 && !p.far) { if (budget > 0 && p.mesh.visible) { budget--; p.far = bakeFar(p); if (p.far) { p.far.userData.wet = setUmbrellas.k; farList.push(p.far); } } if (!p.far) want = 0; }
+    if (want !== (p.lod || 0)) { if (want) dynGroup.remove(p.mesh); else dynGroup.add(p.mesh); if (p.far) { if (want === 1) dynGroup.add(p.far); else dynGroup.remove(p.far); } p.lod = want; }
+    if (want === 1) { p.far.position.copy(p.mesh.position); p.far.quaternion.copy(p.mesh.quaternion); p.far.scale.copy(p.mesh.scale); p.far.visible = p.mesh.visible; }
+  }
+}
+function updateContact() {
+  if (!player) return;
+  lodPeds(); const m = contactMeshes[0]; let n = 0;
+  const put = (x, y, z, h, a, b) => { if (n >= 260) return; _kp.set(x, y + .06, z); _kq.setFromEuler(_ke.set(0, -h, 0)); _ks.set(a, 1, b); m.setMatrixAt(n++, _km.compose(_kp, _kq, _ks)); };
+  if (viewMode) put(player.x, player.y || 0, player.z, player.h, 1.12, 2.5);
+  for (const c of cars) if (!c.waiting && c.mesh.visible && Math.abs(c.x - player.x) + Math.abs(c.z - player.z) < 160) put(c.x, c.y ?? H(c.x, c.z), c.z, c.h, c.hw * 1.22, c.hl * 1.12);
+  for (const p of peds) if (p.alive && p.mesh.visible && Math.abs(p.x - player.x) + Math.abs(p.z - player.z) < 60) put(p.x, p.mesh.position.y, p.z, p.h || 0, p.kind === 'bike' ? .3 : .34, p.kind === 'bike' ? .95 : .34);
+  m.count = n; m.instanceMatrix.needsUpdate = true;
+}
+// ================= 画質の自動調整: カクつく端末では少しずつ軽くする =================
+const Q_TIERS = [{ pr: 1, refl: .5, ao: 1, sh: true }, { pr: .8, refl: .4, ao: 1, sh: true }, { pr: .68, refl: .3, ao: 0, sh: true }, { pr: .55, refl: .22, ao: 0, sh: false }];
+let QT = Q_TIERS[0], qTier = 0, qLock = false, qT0 = 0, qN = 0, qWarm = 0;
+function setQuality(i) { qTier = i; QT = Q_TIERS[i]; const pr = Math.max(.75, PR_MAX * QT.pr); renderer.setPixelRatio(pr); if (composer) composer.setPixelRatio(pr); renderer.shadowMap.enabled = QT.sh; if (sunL) sunL.castShadow = QT.sh && (weather === 'day' || weather === 'evening'); if (gradePass) gradePass.uniforms.aoK.value = QT.ao; }
+function tuneQuality(now) {
+  if (qLock || state !== 'play' || document.hidden) { qT0 = now; qN = 0; return; }
+  if (now - qT0 > 600 && qN < 2) { qT0 = now; qN = 0; return; }
+  qN++; if (now - qT0 < 2000) return; const fps = qN * 1000 / (now - qT0); qT0 = now; qN = 0;
+  if (++qWarm > 2 && fps < 28 && qTier < Q_TIERS.length - 1) { setQuality(qTier + 1); qWarm = 1; }
+}
 // ================= street clutter =================
 const AWN_MATS = {}; function awnMat(col) { if (AWN_MATS[col]) return AWN_MATS[col]; const c = mkCanvas(128, 32), g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f4f1ea' : col; g.fillRect(i * 16, 0, 16, 32); } g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 26, 128, 6); const t = texFrom(c); t.wrapS = THREE.RepeatWrapping; return AWN_MATS[col] = std({ map: t, roughness: .85, side: THREE.DoubleSide }); }
 const M_lantern = new THREE.MeshStandardMaterial({ color: 0xd8261c, emissive: 0xff3018, emissiveIntensity: .2, roughness: .6 });
@@ -1102,7 +1182,6 @@ function buildNightPoints() {
   const lg = new THREE.BufferGeometry().setFromPoints(LAMPS.map(l => new THREE.Vector3(l.x, l.y, l.z)));
   lampPoints = new THREE.Points(lg, new THREE.PointsMaterial({ size: 2.4, map: TEX.glow, color: 0xffdca0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(lampPoints);
-  buildWetGlow();
 }
 let lampPoints;
 // ---------- sea / ground / horizon ----------
@@ -1477,7 +1556,7 @@ function makeUmbrella() {
   const u = new THREE.Group(); const cn = new THREE.Mesh(G_canopy, m); cn.position.y = 2.02; cn.castShadow = true; u.add(cn);
   const st = new THREE.Mesh(G_stick, M_black); st.position.y = 1.6; u.add(st); u.position.set(.12, 0, -.12); u.rotation.x = -.08; return u;
 }
-function setUmbrellas(on) { for (const p of peds) { const u = p.mesh.userData.umb || p.mesh.children[1]?.userData?.umb; if (u) u.visible = on; } }
+function setUmbrellas(on) { setUmbrellas.k = (setUmbrellas.k || 0) + 1; for (const p of peds) { const u = p.mesh.userData.umb || p.mesh.children[1]?.userData?.umb; if (u) u.visible = on; } }
 // rotate a body part (whose origin is at the feet) about a joint at height py. θ<0 = lean forward
 function lean(o, th, py) { if (!o) return; o.rotation.x = th; o.position.y = py - py * Math.cos(th); o.position.z = -py * Math.sin(th); }
 const byPre = (root, n) => { let r = null; root.traverse(o => { if (!r && o.name && o.name.startsWith(n)) r = o; }); return r; };
@@ -1773,7 +1852,7 @@ function buildCockpit() {
   const leather = std({ color: 0x141416, roughness: .5, normalMap: lN, normalScale: new THREE.Vector2(.5, .5) });
   const doorM = std({ color: 0x3a3a3e, roughness: .75, normalMap: lN, normalScale: new THREE.Vector2(.25, .25) });
   playerPaint = new THREE.MeshPhysicalMaterial({ color: 0xe9ecef, roughness: .25, metalness: .4, clearcoat: 1, clearcoatRoughness: .05 });
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, par = cockpit) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.layers.set(1); par.add(m); return m; };
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, par = cockpit) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.layers.set(1); par.add(m); if (mat.isMeshStandardMaterial && !COCKPIT_MATS.includes(mat)) COCKPIT_MATS.push(mat); return m; };
   // hood (curved, with center crease)
   { const hg = new THREE.PlaneGeometry(1.74, 1.4, 24, 12); const p = hg.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k); const t = (y + .7) / 1.4; p.setZ(k, -Math.pow(Math.abs(x) / .87, 2.2) * .07 + t * .0 - (1 - t) * .09 + (Math.abs(x) < .3 ? .004 : 0)); } hg.computeVertexNormals(); hg.rotateX(-Math.PI / 2); add(hg, playerPaint, 0, .905, -1.62, .045); }
   // wipers at rest
@@ -1852,14 +1931,14 @@ function resetPlayer() {
 
 // ================= weather =================
 const WX = {
-  day: { name: '晴れ（昼）', sunEl: 50, sunAz: 15, sky: true, bg: null, fog: [0xc3d2e0, 220, 2600], hemi: 1.0, sun: 3.2, env: .9, exp: .55, night: false, rain: 0, snow: 0, turb: 1.0, ray: 2.6, grip: 1 },
-  evening: { name: '夕方', sunEl: 2.5, sunAz: 62, sky: true, bg: null, fog: [0xd8a07a, 160, 2200], hemi: .55, sun: 2.2, env: .5, exp: .62, night: false, rain: 0, snow: 0, turb: 6, ray: 2.5, grip: 1, dusk: true },
+  day: { name: '晴れ（昼）', sunEl: 50, sunAz: 15, sky: true, bg: null, fog: [0xb4c9e0, 160, 2300], hemi: .38, sun: 5.6, env: .9, exp: .74, night: false, rain: 0, snow: 0, turb: 1.0, ray: 2.6, grip: 1 },
+  evening: { name: '夕方', sunEl: 2.5, sunAz: 62, sky: true, bg: null, fog: [0xd8a07a, 160, 2200], hemi: .3, sun: 3.4, env: .5, exp: .82, night: false, rain: 0, snow: 0, turb: 6, ray: 2.5, grip: 1, dusk: true },
   rain: { name: '雨', sunEl: 40, sunAz: 15, sky: false, bg: 0x6c747d, fog: [0x7a8088, 20, 380], hemi: .9, sun: .45, env: .45, exp: .9, night: false, rain: 1, snow: 0, grip: .7 },
   snow: { name: '雪', sunEl: 35, sunAz: 15, sky: false, bg: 0xc4cad1, fog: [0xc6ccd3, 18, 260], hemi: 1.15, sun: .5, env: .6, exp: .85, night: false, rain: 0, snow: 1, grip: .38 },
   night: { name: '夜', sunEl: 40, sunAz: 120, sky: false, bg: 0x0a0812, fog: [0x1a1424, 30, 760], hemi: .07, sun: .12, env: .06, exp: 1.0, night: true, rain: 0, snow: 0, grip: 1 },
   nightRain: { name: '雨の夜', sunEl: 40, sunAz: 120, sky: false, bg: 0x120e16, fog: [0x2a1e28, 14, 300], hemi: .06, sun: .06, env: .05, exp: 1.05, night: true, rain: 1, snow: 0, grip: .68 },
 };
-let sky, hemi, sunL, rainLines, snowPts, pmrem, envTex, clouds;
+let sky, hemi, sunL, rainLines, snowPts, pmrem, envTex, clouds, skyEnv, skyEnvMat, skyEnvRT = null; const COCKPIT_MATS = [];
 function buildEnv() {
   sky = new Sky(); sky.scale.setScalar(7000); sky.renderOrder = -3; scene.add(sky);
   // 雲: 何層ものノイズ(fbm)で作る雲のドーム。太陽側は明るく縁が光り、底は陰になる。風でゆっくり流れる
@@ -1882,13 +1961,28 @@ function buildEnv() {
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   clouds = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2 + .05), cm); clouds.renderOrder = -2; clouds.frustumCulled = false; scene.add(clouds);
   hemi = new THREE.HemisphereLight(0xdfeaff, 0x4a4436, 1); scene.add(hemi);
-  sunL = new THREE.DirectionalLight(0xffffff, 3); sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048);
-  const sc = sunL.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 1; sc.far = 600; sunL.shadow.bias = -.0004; sunL.shadow.normalBias = .04;
+  sunL = new THREE.DirectionalLight(0xffffff, 3); sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048); sunL.shadow.radius = 2.5;
+  const sc = sunL.shadow.camera; { const e = isTouch ? 60 : 80; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; } sc.near = 1; sc.far = 600; sunL.shadow.bias = -.0004; sunL.shadow.normalBias = .04;
   scene.add(sunL); scene.add(sunL.target);
   pmrem = new THREE.PMREMGenerator(renderer); envTex = pmrem.fromScene(new RoomEnvironment(), .04).texture; scene.environment = envTex;
+  // 天気ごとの空・街並み・地面を写した環境マップ (車体やガラスに映り込む)
+  skyEnv = new THREE.Scene(); skyEnvMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, gnd: { value: new THREE.Color() }, city: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, night: { value: 0 }, cl: { value: 0 } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 zen, hor, gnd, city, sunC, sunDir; uniform float night, cl; varying vec3 vD;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main(){ vec3 d = normalize(vD); float az = atan(d.z, d.x) * 3.1831;
+        vec3 c = mix(hor, zen, pow(clamp(d.y, 0., 1.), .5));
+        if (d.y > 0.) { vec2 u = d.xz / (d.y + .15); float k = n(u * 1.3) * .6 + n(u * 3.1) * .4; c = mix(c, hor * 1.25, smoothstep(.45, .75, k) * cl); }
+        c += sunC * pow(max(dot(d, sunDir), 0.), 60.);
+        float bh = .06 + .2 * h(vec2(floor(az * 3.), 3.)); // ビルの影
+        if (d.y > 0. && d.y < bh) { c = city; if (night > .5) { vec2 w = vec2(az * 24., d.y * 90.); if (h(floor(w)) > .72) c = vec3(3.2, 2.2, 1.1); } }
+        if (d.y <= 0.) c = mix(city * .8, gnd, smoothstep(0., .25, -d.y));
+        gl_FragColor = vec4(c, 1.); }` });
+  skyEnv.add(new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), skyEnvMat));
   // rain
   const N = 7000; const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(N * 6), 3));
-  rainLines = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xb8c4d0, transparent: true, opacity: .45, depthWrite: false })); rainLines.frustumCulled = false; rainLines.userData.d = Array.from({ length: N }, () => [rr(-40, 40), rr(0, 30), rr(-60, 30)]); scene.add(rainLines);
+  rainLines = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xb8c4d0, transparent: true, opacity: .2, depthWrite: false })); rainLines.frustumCulled = false; rainLines.userData.d = Array.from({ length: N }, () => [rr(-40, 40), rr(0, 30), rr(-60, 30)]); scene.add(rainLines);
   const sN = 6000; const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(sN * 3), 3));
   snowPts = new THREE.Points(sg, new THREE.PointsMaterial({ size: .09, map: TEX.glowSoft, color: 0xffffff, transparent: true, depthWrite: false })); snowPts.frustumCulled = false; snowPts.userData.d = Array.from({ length: sN }, () => [rr(-35, 35), rr(0, 25), rr(-50, 25), Math.random() * 6]); scene.add(snowPts);
 }
@@ -1904,10 +1998,17 @@ function applyWeather(k) {
     const u = clouds.material.uniforms; u.cover.value = C[0]; u.cLit.value.setRGB(...C[1]); u.cShade.value.setRGB(...C[2]); u.horizon.value.setRGB(...C[3]); u.aMax.value = C[4]; u.sunGlow.value.setRGB(...C[5]); u.sunDir.value.copy(sunDir); u.own.value = k === 'day' ? 1 : 0; u.zen.value.setRGB(.17, .38, 1.15); u.hor.value.setRGB(1.25, 1.45, 1.7); }
   scene.fog = new THREE.Fog(W.fog[0], W.fog[1], W.fog[2]);
   hemi.intensity = W.hemi; hemi.color.set(W.night ? 0x5a6a90 : W.dusk ? 0xffc8a0 : 0xdfeaff); hemi.groundColor.set(W.snow ? 0xbfc4c8 : W.night ? 0x1a1a22 : 0x4a4436);
-  sunL.intensity = W.sun; sunL.color.set(W.night ? 0x9fb4ff : W.dusk ? 0xffa060 : 0xfff4e6); sunL.castShadow = renderer.shadowMap.enabled && (k === 'day' || k === 'evening');
+  sunL.intensity = W.sun; sunL.color.set(W.night ? 0x9fb4ff : W.dusk ? 0xffa060 : 0xffeed6); sunL.castShadow = renderer.shadowMap.enabled && (k === 'day' || k === 'evening');
   sunL.userData.dir = sunDir.clone();
-  scene.environmentIntensity = W.env; renderer.toneMappingExposure = W.exp;
-  if (gradePass) { const u = gradePass.uniforms; const G = W.night ? [[.85, .95, 1.15], [1.12, .98, .86], .5, 1.12] : W.dusk ? [[.9, .95, 1.08], [1.12, .98, .82], .4, 1.1] : W.rain ? [[.92, 1, 1.05], [1.02, 1, .96], .4, .9] : W.snow ? [[.95, 1, 1.06], [1.02, 1, .97], .3, .92] : [[.94, 1, 1.05], [1.06, 1.01, .92], .3, 1.06];
+  renderer.toneMappingExposure = W.exp; wetU.snow.value = W.snow ? 1 : 0;
+  { // [天頂, 地平, 地面, 街, 太陽, 雲量, 明るさ, 車内の明るさ]
+    const E = { day: [[.22, .5, 1.25], [1.1, 1.35, 1.6], [.3, .29, .27], [.42, .44, .48], [30, 27, 22], .8, .62, .5], evening: [[.35, .4, .75], [2.1, 1.05, .55], [.22, .17, .15], [.2, .16, .17], [30, 13, 5], .7, .6, .4],
+      rain: [[.62, .67, .73], [.85, .89, .94], [.2, .21, .22], [.33, .35, .38], [0, 0, 0], .5, .8, .4], snow: [[.95, .98, 1.03], [1.15, 1.18, 1.22], [.95, .97, 1], [.55, .57, .61], [0, 0, 0], .4, .8, .5],
+      night: [[.012, .016, .035], [.09, .06, .075], [.03, .027, .025], [.02, .02, .028], [0, 0, 0], 0, .9, .1], nightRain: [[.03, .028, .038], [.14, .1, .11], [.035, .03, .03], [.025, .023, .03], [0, 0, 0], .3, .9, .1] }[k];
+    const u = skyEnvMat.uniforms; u.zen.value.setRGB(...E[0]); u.hor.value.setRGB(...E[1]); u.gnd.value.setRGB(...E[2]); u.city.value.setRGB(...E[3]); u.sunC.value.setRGB(...E[4]); u.cl.value = E[5]; u.night.value = W.night ? 1 : 0; u.sunDir.value.copy(sunDir);
+    const old = skyEnvRT; skyEnvRT = pmrem.fromScene(skyEnv, 0, .1, 100); scene.environment = skyEnvRT.texture; if (old) old.dispose(); scene.environmentIntensity = E[6];
+    for (const m of COCKPIT_MATS) { m.envMap = envTex; m.envMapIntensity = E[7]; } }
+  if (gradePass) { const u = gradePass.uniforms; const G = W.night ? [[.85, .95, 1.15], [1.12, .98, .86], .5, 1.12] : W.dusk ? [[.9, .95, 1.08], [1.12, .98, .82], .4, 1.1] : W.rain ? [[.92, 1, 1.05], [1.02, 1, .96], .4, .9] : W.snow ? [[.95, 1, 1.06], [1.02, 1, .97], .3, .92] : [[.96, 1, 1.04], [1.01, 1, .985], .16, 1.12];
     u.sh.value.setRGB(...G[0]); u.hi.value.setRGB(...G[1]); u.vig.value = G[2]; u.sat.value = G[3]; }
   // wet / snow surfaces
   const wet = W.rain > 0, sn = W.snow > 0;
@@ -1941,17 +2042,26 @@ const fx = $('fx'), fxc = fx.getContext('2d');
 const bloodC = mkCanvas(10, 10), bctx = bloodC.getContext('2d');
 let composer = null, bloomPass = null;
 let gradePass = null;
-const GradeShader = { uniforms: { tDiffuse: { value: null }, vig: { value: .35 }, sh: { value: new THREE.Color(.92, 1, 1.06) }, hi: { value: new THREE.Color(1.06, 1, .9) }, con: { value: .08 }, grain: { value: .035 }, t: { value: 0 }, sat: { value: 1.05 } },
+const GradeShader = { uniforms: { tDepth: { value: null }, res: { value: new THREE.Vector2(1, 1) }, aoK: { value: 1 }, far: { value: 9000 }, prj: { value: new THREE.Vector2(1, 1) }, tDiffuse: { value: null }, vig: { value: .35 }, sh: { value: new THREE.Color(.92, 1, 1.06) }, hi: { value: new THREE.Color(1.06, 1, .9) }, con: { value: .08 }, grain: { value: .012 }, t: { value: 0 }, sat: { value: 1.05 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig, con, grain, t, sat; uniform vec3 sh, hi; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDepth; uniform vec2 res, prj; uniform float aoK, far;
+    float zAt(vec2 u){ return pow(far + 1., texture2D(tDepth, u).x) - 1.; } // 対数深度 → 距離(m)
+    vec3 pAt(vec2 u, float z){ return vec3((u * 2. - 1.) * prj * z, z); }
+    float ao(vec2 uv, float rnd){ float z = zAt(uv); if (z > 90.) return 1.;
+      vec3 p = pAt(uv, z); vec3 nrm = normalize(cross(dFdx(p), dFdy(p))); if (nrm.z > 0.) nrm = -nrm;
+      float R = z < 1.8 ? .12 : clamp(z * .06, .5, 1.6), occ = 0.; float rp = min(R / (z * prj.y) * .5, .12);
+      for (int i = 0; i < 10; i++) { float f = (float(i) + .5) / 10., a = float(i) * 2.399 + rnd * 6.283; vec2 o = vec2(cos(a) * prj.y / prj.x, sin(a)) * rp * sqrt(f);
+        vec3 q = pAt(uv + o, zAt(uv + o)) - p; float l = length(q); occ += max(0., dot(q / (l + 1e-4), nrm) - .12) * smoothstep(R * 1.6, R * .3, l); }
+      return 1. - clamp(occ / 10. * 2.1, 0., .8) * smoothstep(90., 45., z); }
+    uniform sampler2D tDiffuse; uniform float vig, con, grain, t, sat; uniform vec3 sh, hi; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float l = dot(col, vec3(.299, .587, .114));
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; if (aoK > 0.) { float a = ao(vUv, h(gl_FragCoord.xy)); col *= mix(1., a, aoK * (1. - smoothstep(.75, 1., max(col.r, max(col.g, col.b))))); } float l = dot(col, vec3(.299, .587, .114));
       col = mix(vec3(l), col, sat); col *= mix(sh, hi, smoothstep(.15, .75, l)); // 影は青緑、明るい所は暖色
       col = mix(col, col * col * (3. - 2. * col), con); // コントラストのS字
       vec2 q = vUv - .5; col *= 1. - vig * dot(q, q) * 2.2; // 周辺を暗く
       col += (h(vUv * 1000. + t) - .5) * grain; // フィルムの粒子
       gl_FragColor = vec4(col, c.a); }` };
-{ const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: isTouch ? 0 : 4 }); composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera)); const bs = isTouch ? .5 : 1; bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth * bs, innerHeight * bs), .25, .5, .9); composer.addPass(bloomPass); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GradeShader); composer.addPass(gradePass); }
+{ const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }); rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight); composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera)); const bs = isTouch ? .5 : 1; bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth * bs, innerHeight * bs), .25, .5, .9); composer.addPass(bloomPass); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GradeShader); composer.addPass(gradePass); }
 function resize() { renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 80 : 62; camera.updateProjectionMatrix(); fx.width = innerWidth; fx.height = innerHeight; bloodC.width = innerWidth; bloodC.height = innerHeight; }
 addEventListener('resize', resize);
 const drops = []; let wiperT = 0, wiperA = 0, wiperPrev = 0;
@@ -2692,7 +2802,7 @@ function updateGlareAndLights(dt) {
     spr[0].material.opacity = spr[2].material.opacity = .4 + .6 * Math.max(0, facing);
     if (night && facing > .8 && d < 90 && d > 3) { _v.set(c.x + f.x * c.hl, .8, c.z + f.z * c.hl).project(camera); if (_v.z < 1 && Math.abs(_v.x) < 1.2 && Math.abs(_v.y) < 1.2) { const k = Math.pow((facing - .8) / .2, 2) * (1 - d / 90) * (wet ? 1.6 : 1); if (k > best) { best = k; bx = (_v.x * .5 + .5) * 100; by = (1 - (_v.y * .5 + .5)) * 100; } } }
   }
-  if (best > .02) { glareEl.style.background = `radial-gradient(ellipse ${30 + best * 50}% ${18 + best * 30}% at ${bx}% ${by}%, rgba(255,250,235,${Math.min(.95, best)}) 0%, rgba(255,245,220,${Math.min(.5, best * .5)}) 25%, rgba(0,0,0,0) 70%)` + (wet ? `, linear-gradient(90deg, rgba(0,0,0,0) ${bx - 40}%, rgba(255,240,210,${best * .25}) ${bx}%, rgba(0,0,0,0) ${bx + 40}%)` : ''); glareEl.style.opacity = 1; }
+  if (best > .02) { glareEl.style.background = `radial-gradient(ellipse ${30 + best * 50}% ${18 + best * 30}% at ${bx}% ${by}%, rgba(255,250,235,${Math.min(.95, best)}) 0%, rgba(255,245,220,${Math.min(.5, best * .5)}) 25%, rgba(0,0,0,0) 70%)` + (wet ? `, linear-gradient(90deg, rgba(0,0,0,0) ${bx - 40}%, rgba(255,240,210,${best * .25}) ${bx}%, rgba(0,0,0,0) ${bx + 40}%)` : ''); glareEl.style.opacity = 1; const dy = viewMode ? 100 : clamp((1 - (_v.set(.37, .87, -.85).applyMatrix4(carGroup.matrixWorld).project(camera).y * .5 + .5)) * 100, 0, 100), mk = `linear-gradient(#000 ${dy - 1}%, rgba(0,0,0,.12) ${dy + 3}%)`; glareEl.style.maskImage = mk; glareEl.style.webkitMaskImage = mk; }
   else glareEl.style.opacity = 0;
 }
 function updateParticles(dt) {
@@ -2743,8 +2853,8 @@ async function loadModels() {
           g.beginPath(); if (petal) g.arc(0, 0, 5 + Math.random() * 3, 0, 6.28); else g.ellipse(0, 0, 4 + Math.random() * 2.5, 9 + Math.random() * 5, 0, 0, 6.28); g.fill();
           g.fillStyle = `rgba(0,0,0,${.12 + Math.max(0, sh) * .25})`; g.fill(); if (!petal) { g.strokeStyle = 'rgba(20,40,10,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -8); g.lineTo(0, 8); g.stroke(); } g.restore(); } }
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-    M.leafCard = new THREE.MeshStandardMaterial({ map: leafTex(['#3f6e2a', '#4f8232', '#5e9436', '#36602a', '#6aa03c', '#2c5222']), alphaTest: .5, side: THREE.DoubleSide, roughness: .85 }); M.leafCard.userData.noShadow = true;
-    M.sakuraCard = new THREE.MeshStandardMaterial({ map: leafTex(['#f6c6d2', '#f2b4c4', '#fbdbe2', '#eaa6b8', '#ffffff', '#f0bccb'], true), alphaTest: .5, side: THREE.DoubleSide, roughness: .85 }); M.sakuraCard.userData.noShadow = true;
+    M.leafCard = new THREE.MeshStandardMaterial({ map: leafTex(['#3f6e2a', '#4f8232', '#5e9436', '#36602a', '#6aa03c', '#2c5222']), alphaTest: .5, side: THREE.DoubleSide, roughness: .85 }); 
+    M.sakuraCard = new THREE.MeshStandardMaterial({ map: leafTex(['#f6c6d2', '#f2b4c4', '#fbdbe2', '#eaa6b8', '#ffffff', '#f0bccb'], true), alphaTest: .5, side: THREE.DoubleSide, roughness: .85 }); 0;
     const TM = { Leaf: M.green, Leaf2: M.green2, Leaf3: M.green3, LeafCard: M.leafCard, SakuraCard: M.sakuraCard, Bark: M.trunk, Sakura: M.sakura, Soil: M.soil, Curb: M.curb };
     const vendLight = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf4f8ff, emissiveIntensity: .9, roughness: .4 });
     const keepM = {}; const TM2 = o => TM[o.material.name] || (o.material.name === 'VendLight' ? vendLight : (keepM[o.material.name] ||= o.material));
@@ -2831,13 +2941,17 @@ function initAudioOnce() { if (!AC) initAudio(); try { speechSynthesis && speech
 let last = performance.now(), mirrorFrame = 0, hudT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; // 読み込み直後は now < last になりうるので負を防ぐ
   if (!built) return;
   update(dt);
   // mirror
+  tuneQuality(now); updateContact();
+  if (window.__game.shotCam && state === 'play') { const c = window.__game.shotCam; camera.layers.disable(1); if (camera.parent) scene.add(camera); camera.position.set(c[0], c[1], c[2]); camera.lookAt(c[3], c[4], c[5]); } // 撮影用
+  scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; // 行列と影の計算は1フレーム1回
+  if (WXc) { const fd = (WXc.fog[2] + 160); for (const m of STATIC_MESHES) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - player.x, b.center.z - player.z) - b.radius < (smallMat(m.material) ? Math.min(fd, isTouch ? 300 : 450) : fd); } }
   if (state !== 'menu') renderCurveMirrors();
   if (state !== 'menu' && (mirrorFrame++ % 2 === 0)) { renderer.setRenderTarget(mirrorRT); renderer.render(scene, rearCam); renderer.setRenderTarget(null); }
-  if (composer) { bloomPass.strength = WXc.night ? .55 : WXc.rain || WXc.snow ? .2 : .14; bloomPass.threshold = WXc.night ? .7 : .95; if (gradePass) gradePass.uniforms.t.value = (now % 1000); updateWetGlow(); composer.render(); } else renderer.render(scene, camera);
+  if (composer) { bloomPass.strength = WXc.night ? .55 : WXc.rain || WXc.snow ? .2 : .14; bloomPass.threshold = WXc.night ? .7 : .95; if (gradePass) { const u = gradePass.uniforms; u.t.value = now % 1000; u.tDepth.value = composer.renderTarget2.depthTexture; u.far.value = camera.far; const ty = Math.tan(camera.fov * Math.PI / 360); u.prj.value.set(ty * camera.aspect, ty); } renderWet(); composer.render(); wetU.on.value = 0; wetU.tex.value = WET_BLACK; } else renderer.render(scene, camera);
   if (state !== 'menu') { if (!viewMode) { renderSideMirrors(); renderMirrorPip(); } if (viewMode) fxc.clearRect(0, 0, fx.width, fx.height); else drawFx(dt); }
 }
 function mirrorRects() { const W = innerWidth, H = innerHeight; const w = Math.max(80, Math.min(W * .11, 150)), h = w * .6, y = H * .47; return [[W * .012, y, w, h], [W - w - W * .012, y, w, h]]; }
@@ -2886,7 +3000,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { get wetMesh() { return wetMesh; }, get neonN() { return NEON.length; }, get wetN() { return wetMesh ? wetMesh.count : -1; }, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
+window.__game = { get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

@@ -1004,8 +1004,8 @@ let SMALL = null; const smallMat = m => (SMALL ||= new Set([M.trunk, M.green, M.
 function lodPeds() {
   let budget = 3;
   for (const c of cars) { // 遠くの車も1パーツに (ライトの光はそのまま残す)
-    const d = Math.hypot(c.x - player.x, c.z - player.z), want = c.mesh.visible && !c.wreck && d > (c.lod ? 75 : 85);
-    if (want && !c.far && budget > 0) { budget--; const f = bakeFar(c); if (f) { c.farParts = []; c.mesh.traverse(o => { if (o.isMesh) c.farParts.push(o); }); c.far = f; f.visible = false; c.mesh.add(f); } }
+    const d = Math.hypot(c.x - player.x, c.z - player.z), want = c.mesh.visible && !c.wreck && d > (c.lod ? 46 : 52);
+    if (want && !c.far && budget > 0) { budget--; const f = farCar(c) || bakeFar(c); if (f) { c.farParts = []; c.mesh.traverse(o => { if (o.isMesh) c.farParts.push(o); }); c.far = f; f.visible = false; c.mesh.add(f); } }
     if (c.far && !!want !== !!c.lod) { c.lod = want; c.far.visible = want; for (const o of c.farParts) if (want) { o.userData.lm = o.layers.mask; o.layers.set(7); } else o.layers.mask = o.userData.lm; }
   } const live = new Set(peds);
   farList = farList.filter(f => { if (live.has(f.userData.ped) && f.userData.wet === setUmbrellas.k) return true; dynGroup.remove(f); f.geometry.dispose(); const q = f.userData.ped; q.far = null; if (q.lod) { q.lod = 0; if (live.has(q)) dynGroup.add(q.mesh); } return false; });
@@ -1270,23 +1270,24 @@ function buildSkyExtras() {
 function carShape(pts) { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]); s.closePath(); return s; }
 function extrudeSide(pts, width, bevel = .06) { const g = new THREE.ExtrudeGeometry(carShape(pts), { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4 }); g.rotateY(Math.PI / 2); g.translate(-(width - bevel * 2) / 2, 0, 0); g.computeVertexNormals(); return g; }
 const CAR_TYPES = {
-  sedan: { len: 4.5, wid: 1.76, body: [[-2.25, .32], [-2.27, .78], [-2.0, .95], [-1.25, .98], [1.05, .96], [2.0, .82], [2.27, .66], [2.25, .32]], cab: [[-1.3, .95], [-.85, 1.42], [.4, 1.45], [1.15, .95]], cabW: 1.48, wheels: [[-1.4], [1.4]], wr: .33 },
-  kei: { len: 3.4, wid: 1.48, body: [[-1.7, .3], [-1.72, 1.0], [1.45, 1.0], [1.7, .82], [1.7, .3]], cab: [[-1.66, .98], [-1.6, 1.75], [.85, 1.75], [1.5, .98]], cabW: 1.4, wheels: [[-1.15], [1.15]], wr: .28 },
-  suv: { len: 4.6, wid: 1.85, body: [[-2.3, .42], [-2.32, 1.05], [-2.1, 1.12], [1.2, 1.12], [2.15, .98], [2.32, .78], [2.3, .42]], cab: [[-2.2, 1.1], [-2.0, 1.78], [.6, 1.8], [1.35, 1.1]], cabW: 1.62, wheels: [[-1.45], [1.45]], wr: .38 },
-  truck: { len: 7.5, wid: 2.2, truck: true, wheels: [[-2.5], [-1.5], [2.6]], wr: .48, yH: 1.05 },
-  dump: { len: 6.6, wid: 2.3, wheels: [[-2.45], [-1.4], [2.15]], wr: .48, fb: 'truck', yH: 1.05 },
-  tanker: { len: 8.5, wid: 2.3, wheels: [[-3.6], [-2.6], [3.1]], wr: .48, fb: 'truck', yH: 1.05 },
-  tow: { len: 7.2, wid: 2.2, wheels: [[-2.4], [2.45]], wr: .48, fb: 'truck', yH: 1.05 },
-  hatch: { len: 3.95, wid: 1.7, wheels: [[-1.25], [1.25]], wr: .31, fb: 'sedan', yH: .8 },
-  minivan: { len: 4.75, wid: 1.7, wheels: [[-1.45], [1.45]], wr: .32, fb: 'van', yH: .9 },
-  sports: { len: 4.4, wid: 1.82, wheels: [[-1.35], [1.35]], wr: .33, fb: 'sedan', yH: .62 },
-  ktruck: { len: 3.39, wid: 1.47, wheels: [[-1.0], [1.05]], wr: .27, fb: 'kei', yH: .88 },
-  taxi: { len: 4.7, wid: 1.7, wheels: [[-1.4], [1.4]], wr: .32, fb: 'sedan', yH: .78 },
-  bus: { len: 10.5, wid: 2.49, wheels: [[-3.0], [2.95]], wr: .5, fb: 'truck', yH: .68 },
-  van: { len: 4.7, wid: 1.7, body: [[-2.35, .38], [-2.35, 1.0], [2.0, 1.0], [2.35, .82], [2.35, .38]], cab: [[-2.3, .98], [-2.3, 1.95], [1.35, 1.95], [2.1, .98]], cabW: 1.62, wheels: [[-1.5], [1.5]], wr: .32 },
+  sedan: { len: 4.5, wid: 1.76, body: [[-2.25, .32], [-2.27, .78], [-2.0, .95], [-1.25, .98], [1.05, .96], [2.0, .82], [2.27, .66], [2.25, .32]], cab: [[-1.3, .95], [-.85, 1.42], [.4, 1.45], [1.15, .95]], cabW: 1.48, wheels: [[-1.4], [1.4]], wr: .33, yH: 0.64, yT: 0.8 },
+  kei: { len: 3.4, wid: 1.48, body: [[-1.7, .3], [-1.72, 1.0], [1.45, 1.0], [1.7, .82], [1.7, .3]], cab: [[-1.66, .98], [-1.6, 1.75], [.85, 1.75], [1.5, .98]], cabW: 1.4, wheels: [[-1.15], [1.15]], wr: .28, yH: 0.715, yT: 0.99 },
+  suv: { len: 4.6, wid: 1.85, body: [[-2.3, .42], [-2.32, 1.05], [-2.1, 1.12], [1.2, 1.12], [2.15, .98], [2.32, .78], [2.3, .42]], cab: [[-2.2, 1.1], [-2.0, 1.78], [.6, 1.8], [1.35, 1.1]], cabW: 1.62, wheels: [[-1.45], [1.45]], wr: .38, yH: 0.82, yT: 1.0 },
+  truck: { len: 7.5, wid: 2.2, truck: true, wheels: [[-2.5], [-1.5], [2.6]], wr: .48, yH: 0.82, yT: 0.75 },
+  dump: { len: 6.6, wid: 2.3, wheels: [[-2.45], [-1.4], [2.15]], wr: .48, fb: 'truck', yH: 0.82, yT: 0.9 },
+  tanker: { len: 8.5, wid: 2.3, wheels: [[-3.6], [-2.6], [3.1]], wr: .48, fb: 'truck', yH: 0.82, yT: 0.75 },
+  tow: { len: 7.2, wid: 2.2, wheels: [[-2.4], [2.45]], wr: .48, fb: 'truck', yH: 0.82, yT: 0.9 },
+  hatch: { len: 3.95, wid: 1.7, wheels: [[-1.25], [1.25]], wr: .31, fb: 'sedan', yH: 0.69, yT: 0.93 },
+  minivan: { len: 4.75, wid: 1.7, wheels: [[-1.45], [1.45]], wr: .32, fb: 'van', yH: 0.76, yT: 1.1 },
+  sports: { len: 4.4, wid: 1.82, wheels: [[-1.35], [1.35]], wr: .33, fb: 'sedan', yH: 0.55, yT: 0.755 },
+  ktruck: { len: 3.39, wid: 1.47, wheels: [[-1.0], [1.05]], wr: .27, fb: 'kei', yH: 0.75, yT: 0.62 },
+  taxi: { len: 4.7, wid: 1.7, wheels: [[-1.4], [1.4]], wr: .32, fb: 'sedan', yH: 0.62, yT: 0.795 },
+  bus: { len: 10.5, wid: 2.49, wheels: [[-3.0], [2.95]], wr: .5, fb: 'truck', yH: 0.78, yT: 0.98 },
+  van: { len: 4.7, wid: 1.7, body: [[-2.35, .38], [-2.35, 1.0], [2.0, 1.0], [2.35, .82], [2.35, .38]], cab: [[-2.3, .98], [-2.3, 1.95], [1.35, 1.95], [2.1, .98]], cabW: 1.62, wheels: [[-1.5], [1.5]], wr: .32, yH: 0.72, yT: 0.96 },
 };
+CAR_TYPES.police = CAR_TYPES.sedan;
 const GEO_CACHE = {};
-const M_glass = std({ color: 0x15202a, roughness: .08, metalness: .6, transparent: true, opacity: .8 });
+const M_glass = std({ color: 0x111a22, roughness: .04, metalness: .55, transparent: true, opacity: .74 });
 const M_tire = std({ color: 0x151515, roughness: .9 });
 const M_rim = std({ color: 0xb0b4b8, roughness: .3, metalness: .8 });
 const M_head = std({ color: 0xeeeeee, emissive: 0xfff6e0, emissiveIntensity: .2, roughness: .2 });
@@ -1321,7 +1322,7 @@ function carGeos(type) {
 }
 const SPR_HEAD = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xfff4dc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 // AI car drivers (seen through tinted glass; can wave thanks/お先にどうぞ). [z, y] of head per body type
-const DRV = { sedan: [.05, 1.13], kei: [-.25, 1.3], suv: [-.05, 1.35], van: [-.55, 1.42], hatch: [-.1, 1.15], minivan: [-.45, 1.4], sports: [.25, .98], ktruck: [-.7, 1.38], taxi: [.05, 1.13], bus: [-4.6, 2.05, .75], truck: [-2.9, 2.2, .5], dump: [-2.45, 2.2, .5], tanker: [-3.4, 2.2, .5], tow: [-2.7, 2.2, .5] };
+const DRV = { police: [.12, 1.13], sedan: [.12, 1.13], kei: [-.25, 1.3], suv: [-.05, 1.35], van: [-.55, 1.42], hatch: [-.1, 1.15], minivan: [-.45, 1.4], sports: [.25, .98], ktruck: [-.7, 1.38], taxi: [.05, 1.13], bus: [-4.6, 2.05, .75], truck: [-2.9, 2.2, .5], dump: [-2.45, 2.2, .5], tanker: [-3.4, 2.2, .5], tow: [-2.7, 2.2, .5] };
 // 車種の出現率 (日本の街中っぽく: 軽とコンパクトが多め)
 const TYPE_MIX = { town: ['kei', 'kei', 'kei', 'hatch', 'hatch', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'ktruck', 'sports'], main: ['kei', 'kei', 'hatch', 'hatch', 'sedan', 'sedan', 'minivan', 'minivan', 'suv', 'van', 'taxi', 'taxi', 'ktruck', 'sports', 'truck', 'dump', 'tow', 'tanker', 'bus'], hw: ['sedan', 'sedan', 'suv', 'minivan', 'hatch', 'van', 'sports', 'truck', 'truck', 'truck', 'tanker', 'tanker', 'dump', 'tow', 'bus'], narrow: ['kei', 'kei', 'kei', 'hatch', 'ktruck', 'minivan', 'van'], parked: ['kei', 'kei', 'hatch', 'sedan', 'minivan', 'suv', 'van', 'ktruck'] };
 const TAXI_COLS = [0xe8b820, 0x151515, 0x151515, 0x2b4a36, 0xe8e6e0, 0xd8701c];
@@ -1333,12 +1334,21 @@ const DRV_SHIRT = [0x2a3a5a, 0xeeeeee, 0x333333, 0x7a2a2a, 0x4a6a4a].map(c => ne
 const SPR_IND = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff8a10, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 const SPR_TAIL = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff2010, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 const M_chrome = std({ color: 0xdddddd, metalness: 1, roughness: .12 }), M_plate = std({ color: 0xeeeeea, roughness: .5 }), M_ind = std({ color: 0xd07010, emissive: 0xff8a10, emissiveIntensity: .2 }), M_blackDS = std({ color: 0x0c0c0c, roughness: .8, side: THREE.DoubleSide });
+// ナンバープレート (白=自家用, 黄=軽, 緑=営業用)。番号は架空
+const M_lens = new THREE.MeshPhysicalMaterial({ color: 0x0a0b0d, roughness: .08, metalness: .2, clearcoat: 1, clearcoatRoughness: .03 }), M_pblack = new THREE.MeshPhysicalMaterial({ color: 0x0a0a0c, roughness: .28, metalness: .35, clearcoat: 1, clearcoatRoughness: .06 }), M_seat = std({ color: 0x35507a, roughness: .95 }), PLATES = {};
+function plateMat(kind) { const L = PLATES[kind] ||= Array.from({ length: 5 }, () => { const [bg, fg] = { w: ['#f3f3ee', '#12603a'], k: ['#f2c81e', '#151515'], g: ['#12603a', '#f3f3ee'] }[kind]; const c = mkCanvas(256, 128), g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 256, 128); g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(5, 5, 246, 118); g.fillStyle = fg; g.textAlign = 'center'; const d = () => Math.random() * 10 | 0;
+    g.font = 'bold 30px sans-serif'; g.fillText(`みなと ${kind === 'k' ? 58 : kind === 'g' ? 10 : 30}${d()}`, 128, 40); g.font = 'bold 26px sans-serif'; g.fillText('さすせたちつなにぬね'[d()], 28, 98); g.font = 'bold 66px sans-serif'; g.fillText(`${1 + Math.random() * 9 | 0}${d()}-${d()}${d()}`, 146, 108); const t = texFrom(c); t.anisotropy = 4; t.flipY = false; return new THREE.MeshStandardMaterial({ map: t, roughness: .5 }); }); return L[Math.random() * L.length | 0]; }
+// 遠くの車: 軽いモデル1個に色を焼き込んで共有する
+const M_farCar = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .25 }), FARCOL = { Glass: 0x141b22, Tire: 0x151515, Rim: 0xa8acb0, Head: 0xf0ece0, Tail: 0x9a1210, Black: 0x141517, Lens: 0x0c0d0f, Chrome: 0xc8c8c8, Indicator: 0xd07010, NPlate: 0xe8e8e0, PBlack: 0x0a0a0c, Plate: 0xe2e2da, Seat: 0x35507a, Steel: 0xb4b8bc, Amber: 0xe89018, Soil: 0x5a4a38 }, FARGEO = {};
+function farCar(c) { const src = MODELS['CarLo_' + c.type]; if (!src) return null; const key = c.type + c.color;
+  if (!FARGEO[key]) { const L = [], col = new THREE.Color(); src.updateMatrixWorld(true); src.traverse(o => { if (!o.isMesh) return; const g = o.geometry.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.applyMatrix4(o.matrixWorld); const n = g.attributes.position.count, a = new Float32Array(n * 3); col.set(o.material.name === 'Paint' ? c.color : FARCOL[o.material.name] ?? 0x333333); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); L.push(g); }); FARGEO[key] = mergeGeometries(L); }
+  const f = new THREE.Mesh(FARGEO[key], M_farCar); f.castShadow = true; return f; }
 function makeCarMesh(type, color) {
   const src = MODELS['Car_' + type];
   if (src) {
     const T = CAR_TYPES[type]; const g = new THREE.Group(); const m = src.clone(true); g.add(m); let tail = null;
-    const CM = { Glass: M_glass, Tire: M_tire, Rim: M_rim, Head: M_head, Black: M_blackDS, Chrome: M_chrome, Plate: M_plate, Indicator: M_ind };
-    m.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Paint' ? paint(color) : (CM[n] || o.material); if (n === 'Tail') tail = o; o.castShadow = n === 'Paint' || n === 'Plate'; } });
+    const CM = { Glass: M_glass, Tire: M_tire, Rim: M_rim, Head: M_head, Black: M_blackDS, Chrome: M_chrome, Plate: M_plate, Indicator: M_ind, Lens: M_lens, PBlack: M_pblack, Seat: M_seat, NPlate: plateMat(type === 'kei' || type === 'ktruck' ? 'k' : ['taxi', 'bus', 'truck', 'dump', 'tanker', 'tow'].includes(type) ? 'g' : 'w') };
+    m.traverse(o => { if (o.isMesh) { const n = o.material.name; o.material = n === 'Paint' ? paint(color) : (CM[n] || o.material); if (n === 'Tail') tail = o; o.castShadow = n === 'Paint' || n === 'Plate' || n === 'PBlack' || n === 'Steel' || n === 'Tire'; } });
     if (!tail) tail = new THREE.Mesh();
     const bd = new THREE.Group(); bd.position.y = .55; g.add(bd); g.updateMatrixWorld(true); const mv = [];
     m.traverse(o => { if (o.isMesh && o.material !== M_tire && o.material !== M_rim) mv.push(o); }); for (const o of mv) bd.attach(o);
@@ -1347,7 +1357,7 @@ function makeCarMesh(type, color) {
     const sprites = [];
     for (const sx of [-1, 1]) {
       const h = new THREE.Sprite(SPR_HEAD.clone()); h.position.set(sx * (T.wid / 2 - .3), yH, -T.len / 2 - .15); h.scale.set(.01, .01, 1); g.add(h); sprites.push(h);
-      const t = new THREE.Sprite(SPR_TAIL); t.position.set(sx * (T.wid / 2 - .26), yH + .05, T.len / 2 + .1); t.scale.set(.01, .01, 1); g.add(t); sprites.push(t);
+      const t = new THREE.Sprite(SPR_TAIL); t.position.set(sx * (T.wid / 2 - .2), T.yT || yH + .05, T.len / 2 + .1); t.scale.set(.01, .01, 1); g.add(t); sprites.push(t);
     }
     const D = DRV[type]; let drv = null;
     if (D) { drv = new THREE.Group(); drv.position.set(D[2] || .38, D[1] - .55, D[0]); const sk = DRV_SKIN[Math.random() * DRV_SKIN.length | 0];
@@ -2660,26 +2670,18 @@ function respawn() {
 // ================= パトカー: 制限速度+20km/h 以上で追いかけてきて、捕まる =================
 const police = { state: 'idle', mesh: null, trail: [], trailT: 0, over: 0, cd: 0, x: 0, z: 0, h: 0, v: 0, k: 0, near: 0, t: 0, siren: null };
 const M_pbar = std({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 2.5 }), SPR_PR = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xff2010, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-function makePoliceMesh() { // 白黒パトカー: 上半分白・下半分黒、赤色灯バー、プッシュバンパー
-  const g = makeCarMesh('sedan', 0xf6f6f4); const bd = g.userData.bd;
-  const black = std({ color: 0x0b0b0d, roughness: .25, metalness: .5 }), chrome = std({ color: 0xc8ccd0, roughness: .2, metalness: 1 });
-  for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(.04, .36, 4.3), black); w.position.set(sx * .9, .3, 0); bd.add(w); }
-  for (const sz of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(1.78, .36, .05), black); w.position.set(0, .3, sz * 2.3); bd.add(w); }
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.7, .04, 1.25), black); hood.position.set(0, .5, -1.68); bd.add(hood);
-  const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.7, .04, .8), black); trunk.position.set(0, .52, 1.85); bd.add(trunk);
-  // push bumper
-  for (const sx of [-.45, .45]) { const v = new THREE.Mesh(new THREE.BoxGeometry(.07, .4, .07), black); v.position.set(sx, .38, -2.42); bd.add(v); }
-  const pb = new THREE.Mesh(new THREE.BoxGeometry(1.0, .07, .07), black); pb.position.set(0, .52, -2.42); bd.add(pb);
+function makePoliceMesh() { // 白黒パトカー: 上半分白・下半分黒、赤色灯バー
+  const g = makeCarMesh('police', 0xf6f6f4), bd = g.userData.bd, black = M_pblack, chrome = std({ color: 0xc8ccd0, roughness: .2, metalness: 1 });
   // light bar: chrome base + red lenses + center box
-  const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, .06, .34), chrome); base.position.set(0, .95, .1); bd.add(base);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, .06, .34), chrome); base.position.set(0, .93, .1); bd.add(base);
   for (const sx of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.5, .14, .3), M_pbar); l.position.set(sx * .36, 1.05, .1); bd.add(l); }
   const cb = new THREE.Mesh(new THREE.BoxGeometry(.2, .13, .3), std({ color: 0x222, roughness: .4 })); cb.position.set(0, 1.04, .1); bd.add(cb);
   const ant = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .7), black); ant.position.set(.4, 1.2, 1.4); bd.add(ant);
   const sp = [-1, 1].map(sx => { const s_ = new THREE.Sprite(SPR_PR); s_.position.set(sx * .4, 1.06, .1); s_.scale.set(1.8, 1.8, 1); bd.add(s_); return s_; });
-  const t = textTex(['警察'], { bg: '#f6f6f4', fg: '#111', size: 120, w: 256, h: 128 });
-  for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.8, .28), new THREE.MeshBasicMaterial({ map: t })); m.position.set(sx * .925, .66, .2); m.rotation.y = sx * Math.PI / 2; bd.add(m); }
+  const t = textTex(['警察'], { bg: '#0a0a0c', fg: '#f6f6f4', size: 100, w: 256, h: 128 });
+  for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.52, .24), new THREE.MeshBasicMaterial({ map: t })); m.position.set(sx * .893, .20, .42); m.rotation.y = sx * Math.PI / 2; bd.add(m); }
   const rt = textTex(['POLICE'], { bg: '#f6f6f4', fg: '#111', size: 90, w: 512, h: 128 });
-  const rm = new THREE.Mesh(new THREE.PlaneGeometry(.9, .22), new THREE.MeshBasicMaterial({ map: rt })); rm.rotation.x = -Math.PI / 2; rm.position.set(0, .93, -.35); bd.add(rm);
+  const rm = new THREE.Mesh(new THREE.PlaneGeometry(.9, .22), new THREE.MeshBasicMaterial({ map: rt })); rm.rotation.x = -Math.PI / 2; rm.position.set(0, .90, .58); bd.add(rm);
   g.userData.psp = sp; return g;
 }
 function sirenOn(on) { if (!AC) return; try { if (on && !police.siren) { const o = AC.createOscillator(), gn = AC.createGain(); o.type = 'triangle'; o.frequency.value = 700; gn.gain.value = 0; o.connect(gn); gn.connect(AC.destination); o.start(); police.siren = { o, gn }; }
@@ -2815,6 +2817,7 @@ async function loadModels() {
     const ld = new GLTFLoader(); let gltf; try { gltf = await ld.loadAsync('./models.glb'); } catch (e) { gltf = await ld.loadAsync('./models.json'); }
     for (const o of [...gltf.scene.children]) MODELS[o.name] = o;
     try { for (const o of [...(await ld.loadAsync('./cockpit.json')).scene.children]) MODELS[o.name] = o; } catch (e) { console.warn('cockpit.json could not be loaded', e); }
+    await Promise.all([1, 2, 3, 4].map(async k => { try { for (const o of [...(await new GLTFLoader().loadAsync(`./cars${k}.json`)).scene.children]) MODELS[o.name] = o; } catch (e) { console.warn('cars could not be loaded', k, e); } }));
     const leafTex = (pal, petal) => { const c = mkCanvas(512, 512), g = c.getContext('2d'); // 葉の房の透過テクスチャ (4種類を田の字に)
       for (let q = 0; q < 4; q++) { const cx = (q % 2) * 256 + 128, cy = (q >> 1) * 256 + 128;
         for (let i = 0; i < (petal ? 260 : 190); i++) { const a = Math.random() * 6.28, rr_ = Math.sqrt(Math.random()) * 104 * (.75 + .25 * Math.sin(a * 3 + q)); const x = cx + Math.cos(a) * rr_, y = cy + Math.sin(a) * rr_;
@@ -2969,7 +2972,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
+window.__game = { makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

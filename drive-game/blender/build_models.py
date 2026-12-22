@@ -685,6 +685,7 @@ def gate():
     join('Gate', p)
 gate()
 
+for o in [o for o in bpy.data.objects if o.name.startswith('Car_')]: bpy.data.objects.remove(o)  # 車は build_cars.py で作る
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=False, export_apply=True, export_yup=True)
 print('exported', out)
 # アーティファクト配信用に、バッファを埋め込んだ glTF(JSON) も書き出す (models.json)

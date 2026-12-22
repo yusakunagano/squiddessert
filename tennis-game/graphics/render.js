@@ -40,6 +40,7 @@ function render3d(){
   // 選手リグの同期
   for (let i = rigs.length - 1; i >= 0; i--) if (!players.includes(rigs[i].p)) { scene.remove(rigs[i].g); rigs[i].label && rigs[i].label.remove(); rigs.splice(i, 1); }
   for (const p of players) if (!rigs.find(r => r.p === p)) rigs.push(buildRig(p));
+  if(!VIEWER){placeCamera(human ? human.x * .45 * viewSign() : 0); replayCamera();camera.updateMatrixWorld();}
   const viewWidth=cv.clientWidth,viewHeight=cv.clientHeight;
   for (const R of rigs) {
     if (state === 'over' && R.p.throwT !== undefined) { R.p.throwT += frameDt; R.p.st += frameDt; } // 試合後の投げつけは、試合の計算が止まっても動かす
@@ -47,7 +48,7 @@ function render3d(){
     { const q = R.p, st = Math.floor((q.walk || 0) / Math.PI); if (R.stepN !== undefined && st !== R.stepN && (q.mv || 0) > 0.35 && !replay && (state === 'rally' || state === 'serve')) playStep((q === human ? 1 : 0.45) * Math.min(1, q.mv)); R.stepN = st; }
     if(VIEWER)continue;
     const p = R.p, el = labelFor(R);
-    tmpV.set(p.x, 2.05, p.y).project(camera);
+    tmpV.copy(R.head.position);tmpV.y+=.36;tmpV.project(camera);
     const sx = (tmpV.x + 1) / 2 * viewWidth, sy = (1 - tmpV.y) / 2 * viewHeight;
     let html = '';
     if (p.label > 0) {
@@ -62,10 +63,14 @@ function render3d(){
   }
   if (ball) {
     ballMesh.position.set(ball.x, Math.max(0, ball.z) + 0.055, ball.y);
+    trackBall(ball);
     ballBlob.position.set(ball.x, 0.05, ball.y);
     ballBlob.material.opacity = .68/(1+ball.z*1.3); ballBlob.scale.setScalar(1+ball.z*.42);
   }
-  placeCamera(human ? human.x * 0.45 * viewSign() : 0); replayCamera();
+
+  if(VIEWER)placeCamera(0);
+  claySpray.tick(Math.min(.05,frameDt));
+  STAFF.updateBoard?.();
   renderer.render(scene, camera);
   updateMatchUI();
 }

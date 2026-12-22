@@ -165,3 +165,55 @@ const leaveClayMark=(()=>{
     clayMarks.instanceMatrix.needsUpdate=true;
   };
 })();
+
+// Visual spin follows travel distance, including slow motion and viewer playback.
+const trackBall=(()=>{
+  const prev=new V3(),axis=new V3(),delta=new V3();
+  let tracked=null,spin=1,sideSpin=0;
+  return b=>{
+    const pos=ballMesh.position;
+    delta.subVectors(pos,prev);prev.copy(pos);
+    const length=Math.hypot(delta.x,delta.z);
+    if(tracked!==b||length>3.5){tracked=b;spin=1;sideSpin=0;return;}
+    if(length<.0001)return;
+    if(!replay && !VIEWER){
+      spin=b.spin==='slice'?-1:b.spin==='kick'?1.55:b.smash?.35:.84;
+      sideSpin=THREE.MathUtils.clamp((b.curve||0)*.12,-.85,.85);
+    }
+    axis.set(delta.z*spin,sideSpin*length,-delta.x*spin).normalize();
+    ballMesh.rotateOnWorldAxis(axis,length*2.8*Math.hypot(spin,sideSpin));
+  };
+})();
+
+// A single transparent draw for shallow bursts of loose clay. No game RNG.
+const claySpray=(()=>{
+  const count=72,points=new Float32Array(count*3),life=new Float32Array(count);
+  const geo=new THREE.BufferGeometry(),attr=new THREE.BufferAttribute(points,3);
+  geo.setAttribute('position',attr);
+  const grains=new THREE.Points(geo,new THREE.PointsMaterial({size:.026,color:'#ffbe87',transparent:true,opacity:.65,depthWrite:false}));
+  grains.frustumCulled=false;grains.visible=false;scene.add(grains);
+  let cursor=0;
+  const data=Array.from({length:count},()=>new V3());
+  return {
+    emit(pos,vx,vz,load){
+      if(surf!=='clay'||replay||load<.25)return;
+      const speed=Math.max(.1,Math.hypot(vx,vz));
+      for(let j=0;j<6+load*9;j++){
+        const i=cursor++%count,angle=2.4*i,k=(i*31%71)/71;
+        attr.setXYZ(i,pos.x,.045,pos.z);life[i]=.3;
+        data[i].set(.5*Math.sin(angle)+vx/speed*k,.38+.92*k*load,.5*Math.cos(angle)+vz/speed*k);
+      }
+    },
+    tick(dt){
+      let active=false;
+      for(let i=0;i<count;i++){
+        if(life[i]<=0)continue;
+        const v=data[i];v.y-=9.8*dt;life[i]-=dt;
+        const y=attr.getY(i)+v.y*dt;
+        if(y<.03||life[i]<=0||surf!=='clay'||replay){life[i]=0;attr.setXYZ(i,0,-2,0);continue;}
+        attr.setXYZ(i,attr.getX(i)+v.x*dt,y,attr.getZ(i)+v.z*dt);active=true;
+      }
+      grains.visible=active;if(active)attr.needsUpdate=true;
+    }
+  };
+})();

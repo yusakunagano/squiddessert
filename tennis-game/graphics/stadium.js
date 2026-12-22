@@ -163,6 +163,41 @@ function applyProps(){
     }
     ctx.restore();
     const lawnMap=new THREE.CanvasTexture(panel),original=scr.material.map;
+    // Share the screen material between both ends. Upload only on score changes.
+    const display=scr.clone();display.rotation.y=Math.PI;gl.scene.add(display);
+    const board=document.createElement('canvas');board.width=768;board.height=278;
+    const boardMap=new THREE.CanvasTexture(board),pen=board.getContext('2d');
+    let lastScore='';
+    STAFF.updateBoard=()=>{
+      display.position.copy(scr.position);display.position.z*=-1;display.scale.copy(scr.scale);
+      if(VIEWER||!score||!human||state==='menu'){
+        scr.material.map=surf==='grass'?lawnMap:original;
+        return;
+      }
+      scr.material.map=boardMap;
+      const id=[surf,server,...score.pts,...score.games,...(score.sets||[])].join('/');
+      if(lastScore===id)return;
+      lastScore=id;
+      pen.fillStyle=surf==='grass'?'#082d22':'#08192a';pen.fillRect(0,0,768,278);
+      pen.fillStyle='#91b1bd';pen.textBaseline='middle';pen.textAlign='left';pen.font='bold 29px sans-serif';
+      pen.fillText('CENTRE COURT',35,31);
+      pen.textAlign='center';
+      ['SET','GAME','PTS'].forEach((s,i)=>pen.fillText(s,453+119*i,31));
+      const deuce=Math.min(...score.pts)>=3;
+      for(let i=0;i<2;i++){
+        const y=111+i*107;
+        pen.fillStyle=i?'#183449':'#122a3f';pen.fillRect(0,y-51,768,102);
+        pen.fillStyle='#d4f563';if(server===i){pen.beginPath();pen.arc(30,y,12,0,Math.PI*2);pen.fill();}
+        pen.fillStyle='white';pen.font='bold 52px sans-serif';pen.textAlign='left';
+        pen.fillText(teamName(i),61,y,315);
+        pen.textAlign='center';pen.font='bold 70px sans-serif';
+        pen.fillText(score.sets?.[i]||0,453,y);pen.fillText(score.games[i],572,y);
+        pen.fillStyle='#d4f563';
+        const lead=score.pts[i]-score.pts[1-i];
+        pen.fillText(deuce?(lead>0?'AD':lead<0?'–':'40'):[0,15,30,40][score.pts[i]],691,y);
+      }
+      boardMap.needsUpdate=true;
+    };
     const colors={Floor:'#305638',Wall:'#124534',Steel:'#396250',StepA:'#193e32',StepB:'#23493b',Concrete:'#bbc2aa',Aisle:'#879587'};
     // Grass pavilion: group repeated architectural details into two draws.
     const pavilion=new THREE.Group(), boxes=[], foliage=[];
@@ -210,6 +245,7 @@ function applyProps(){
     const canopy=gl.scene.children.filter(m=>['RoofTop','Steel'].includes(m.material?.name));
     let grove,gallery;
     styleVenue=kind=>{
+      lastScore='';
       const lawn=kind==='grass',clay=kind==='clay';
       padding.material.color.set(clay?'#14372f':lawn?'#164536':'#163651');
       if(clay&&!gallery){gallery=clayGallery();gl.scene.add(gallery);}

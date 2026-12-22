@@ -107,16 +107,36 @@ function updateMatchUI(){
   // HUD
   if (score) {
     const names = ['0', '15', '30', '40'];
-    const [a, b] = score.pts;
-    let pt;
-    if (a >= 3 && b >= 3) pt = a === b ? 'デュース' : (a > b ? 'Ad あなた' : 'Ad CPU');
-    else pt = `${names[Math.min(a, 3)]} - ${names[Math.min(b, 3)]}`;
+    const [a,b]=score.pts;
     const mt = myTeam(), ot = 1 - mt, cn = t => players.filter(p => p.team === t && p.char).map(p => p.char.name).join('・'), nm = t => online ? (t === 0 ? '青' : '赤') + (t === mt ? '(あなた)' : '') : (cn(t) || (t === 0 ? 'あなた' : 'CPU'));
     const sets = score.sets || [0, 0];
-    const ptS = (a >= 3 && b >= 3) ? (a === b ? 'デュース' : 'Ad ' + nm(a > b ? 0 : 1)) : `${names[Math.min(score.pts[mt], 3)]} - ${names[Math.min(score.pts[ot], 3)]}`;
-    { const sbx = document.getElementById('stamBox'), me = human, op = players.find(q => q.team !== (human ? human.team : 0));
-      if (me && op && !online) { sbx.classList.remove('hidden'); const bar = (q, lb) => { const v = q.stam ?? 1, c = v > 0.6 ? '#4ade80' : v > 0.3 ? '#facc15' : '#ef4444'; return `<div class="sb">${lb}<div class="bar"><i style="width:${(v * 100).toFixed(0)}%;background:${c}"></i></div></div>`; };
-        sbx.innerHTML = bar(me, '体力') + bar(op, '相手'); } else sbx.classList.add('hidden'); }
-    hud.innerHTML = `${nm(mt)} <small>セット</small><b>${sets[mt]}-${sets[ot]}</b> <small>ゲーム</small><b>${score.games[mt]}-${score.games[ot]}</b> ${nm(ot)}　|　${ptS}　🎾${nm(server)}のサーブ${faults ? '（2nd）' : ''}`;
+    const stamina=document.getElementById('stamBox'),op=players.find(q=>q.team!==mt);
+    const bars=!!(human && op && !online);
+    stamina.classList.toggle('hidden',!bars);
+    if(bars){
+      if(!stamina.children.length)stamina.innerHTML=['体力','相手'].map(label=>`<div class="sb">${label}<div class="bar"><i></i></div></div>`).join('');
+      [human,op].forEach((q,i)=>{
+        const bar=stamina.children[i].lastElementChild.firstElementChild;
+        const level=Math.round((q.stam??1)*100);
+        if(bar.dataset.level===String(level))return;
+        bar.dataset.level=level;bar.style.width=level+'%';
+        bar.style.background=level>60?'#4ade80':level>30?'#facc15':'#ef4444';
+      });
+    }
+    const key=[mt,server,faults,a,b,...sets,...score.games,nm(mt),nm(ot)].join('/');
+    if(hud.dataset.score!==key){
+      hud.dataset.score=key;
+      hud.innerHTML='<div class="scoreHead"><span></span><span>SET</span><span>GAME</span><span>PTS</span></div>';
+      for(const team of [mt,ot]){
+        const row=document.createElement('div');
+        const lead=score.pts[team]-score.pts[1-team];
+        const value=Math.min(a,b)>=3?(lead>0?'AD':lead<0?'–':'40'):names[score.pts[team]];
+        for(const text of [nm(team),sets[team],score.games[team],value]){
+          const cell=document.createElement('span');cell.textContent=text;row.appendChild(cell);
+        }
+        if(team===server)row.dataset.serve=faults?'②':'●';
+        hud.appendChild(row);
+      }
+    }
   }
 }

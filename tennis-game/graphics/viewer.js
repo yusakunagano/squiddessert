@@ -115,7 +115,7 @@ function viewerUpdate(dt){
       const q=p.previewContact=new V3(p.x+dx,a==='fvlow'?.42:volley?1.32:1.02,p.y-(a==='fvlow'?.96:volley?.77:.56));
       const dt=t-hitAt;
       ball.x=q.x-dt*1.3;ball.y=q.z-Math.abs(dt)*14;
-      ball.z=q.y-.075+dt*(dt<0?(volley?-1:1.6):3.1)-4.9*dt*dt;
+      ball.z=q.y-.055+dt*(dt<0?(volley?-1:1.6):3.1)-4.9*dt*dt;
       if(dt<-.26||dt>.35)ball.x=99;
       if(dt>=0)p.hitPt=q;
     }

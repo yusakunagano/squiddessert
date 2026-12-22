@@ -319,3 +319,14 @@ html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-
   padding: 4px;
 }
 #bracket .jpList .mt { flex: none; }
+
+/* Broadcast score strip with fixed numeric columns and room for doubles names. */
+#hud{left:9px;top:max(8px,env(safe-area-inset-top));transform:none;padding:0;overflow:hidden;border-radius:5px;background:#081a2aeb;font:600 12px/1.55 system-ui;font-variant-numeric:tabular-nums;pointer-events:none}
+#hud>div{display:grid;grid-template-columns:min(33vw,170px) 30px 38px 32px;align-items:center}
+#hud .scoreHead{font-size:9px;color:#a9c2cd;background:#142e40}
+#hud>div+div{border-top:1px solid #ffffff1c}
+#hud span:first-child{text-align:left;padding:0 3px 0 19px;text-overflow:ellipsis;overflow:hidden}
+#hud [data-serve]::before{content:attr(data-serve);position:absolute;left:5px;color:#daff62;font-size:11px}
+#hud div:not(.scoreHead) span:last-child{color:#ddff69;background:#ffffff10;font-weight:800}
+#stamBox{top:max(10px,env(safe-area-inset-top));left:auto;right:10px;transform:none;flex-direction:column;gap:5px;padding:5px 7px;border-radius:5px;background:#081a2aba}
+#stamBox .bar{width:clamp(36px,15vw,88px);height:5px}

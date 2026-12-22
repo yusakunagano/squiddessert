@@ -35,12 +35,28 @@ const camera = new THREE.PerspectiveCamera(45, 1, EDITOR ? 0.05 : 0.5, 300);
 // 自分の後ろの目線に近いカメラ。自分の左右の動きに少しついていく
 function viewSign(){ return human && human.team === 1 ? -1 : 1; }
 let camBase = { fov: 50, y: 6.2, z: HL + 8.5, ly: 0.6, lz: -5 }, camX = 0;
+let followDepth=0,followPlayer=null;
 function placeCamera(tx){
   if (VIEWER) { if (window.__vwReady) viewerCamera(); return; }
-  camX += (tx - camX) * (1-Math.exp(-5*Math.min(.05,frameDt)));
-  const m = viewSign(); // 奥側チームの人は反対側から見る
-  camera.position.set(camX * m, camBase.y, camBase.z * m);
-  camera.lookAt(camX * 0.35 * m, camBase.ly, camBase.lz * m);
+  const m=viewSign(), portrait=camera.aspect<1;
+  const focus=portrait && human && state!=='menu';
+  const dt=Math.min(.05,frameDt);
+  const x=focus?human.x*m*.91:tx;
+  const depth=focus?THREE.MathUtils.clamp(human.y*m-HL-.55,-2.6,2.8):0;
+  const z=depth<0?depth*.62:depth;
+  if(followPlayer!==human){camX=x;followDepth=z;followPlayer=human;}
+  camX+=(x-camX)*(1-Math.exp(-(portrait?8:5)*dt));
+  followDepth+=(z-followDepth)*(1-Math.exp(-(z>followDepth?9:3)*dt));
+  const retreat=portrait?followDepth:0;
+  camera.position.set(camX*m,camBase.y,(camBase.z+retreat)*m);
+  if(focus){
+    const pitch=.353+.044*Math.min(0,retreat);
+    camera.lookAt(camX*.22*m,camBase.y-16*Math.tan(pitch),(camBase.z+retreat-16)*m);
+  }else camera.lookAt(camX*.35*m,camBase.ly,camBase.lz*m);
+  // Exclude the rail behind the baseline as the tracking camera moves into the stands.
+  const near=focus&&!replay?Math.max(.5,Math.min(5.55,3.65+retreat,camBase.z+retreat-human.y*m-1.15)):.5;
+  if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix();}
+  camera.updateMatrixWorld();
 }
 // ポーズ編集では、調整パネルと3Dを重ねずに並べる（横長：右にパネル、縦長：下にパネル）
 const ED_PANEL_W = 380, ED_PANEL_H = 0.46;
@@ -49,7 +65,7 @@ function resize(){
   if (EDITOR) { if (w >= h) w = Math.max(200, w - ED_PANEL_W); else h = Math.round(h * (1 - ED_PANEL_H)); }
   renderer.setSize(w, h, false); cv.style.width = w + 'px'; cv.style.height = h + 'px';
   camera.aspect = w / h;
-  camBase = w >= h ? { fov: 52, y: 3.8, z: HL + 5.8, ly: 0.7, lz: -6 } : { fov: 65, y: 5.0, z: HL + 6.6, ly: 0.6, lz: -3.5 };
+  camBase = w >= h ? { fov: 52, y: 3.8, z: HL + 5.8, ly: 0.7, lz: -6 } : { fov: 65, y: 4.6, z: HL + 7.25, ly: 0.6, lz: -3.5 };
   camera.fov = camBase.fov; placeCamera(0);
   camera.updateProjectionMatrix();
 }

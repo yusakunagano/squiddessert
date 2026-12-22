@@ -176,20 +176,27 @@ const BODY_REST = (() => { const J = { pelvis: [0, 0.78], belly: [0, 0.93], ches
 const _m0 = new THREE.Matrix4(), _m1 = new THREE.Matrix4(), _q = new THREE.Quaternion();
 function frameM(m, d, f){ const y = d.clone().normalize(), z = f.clone().addScaledVector(y, -f.dot(y)); if (z.lengthSq() < 1e-8) z.set(0, 0, 1); z.normalize(); const x = new V3().crossVectors(y, z); return m.makeBasis(x, y, z); }
 // Shade garments in bind coordinates so the weave follows the skeleton.
-function sportsFabric(material){
+function sportsFabric(material,rig){
+  const tension=rig.tension??={value:new THREE.Vector2()};
   const shirt=material.name==='Shirt';
   material.roughness=shirt?.83:.91;
   material.customProgramCacheKey=()=>shirt?'jersey':'shorts';
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 clothPos;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nclothPos=position;');
-    shader.fragmentShader='varying vec3 clothPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.uniforms.tension=tension;
+    shader.fragmentShader='uniform vec2 tension; varying vec3 clothPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 q=clothPos;
       float side=abs(q.x);
-      float crease=sin(91.*q.y+sin(q.x*23.)*1.7+q.z*18.);
+      float pull=tension.x*q.x*1.9+tension.y*(q.z+.05);
+      float crease=sin(91.*q.y+sin(q.x*23.+pull*4.)*1.7+q.z*18.+pull*7.);
+      float gather=sin(139.*q.y+9.*sin(5.*q.x+pull)+q.z*24.);
       float folds=(1.-smoothstep(.01,.22,abs(q.y-${shirt?'0.93':'0.72'})));
       float weave=sin(650.*q.x)*sin(690.*q.y);
-      diffuseColor.rgb*=.95+.064*folds*crease+.024*weave;
+      float stress=clamp(abs(pull)*1.8,0.,1.);
+      diffuseColor.rgb*=.96+(.068+.066*stress)*folds*crease+.033*gather*folds+.016*weave;
+      float hem=abs(q.y-${shirt?'0.856':'0.59'});
+      diffuseColor.rgb*=1.-.16*(1.-smoothstep(.002,.008,hem));
       float seam=abs(side-(${shirt?'0.145 + .16*(q.y-.96)':'0.192'}));
       float panel=smoothstep(.143,.168,side)*(1.-smoothstep(1.14,1.26,q.y));
       diffuseColor.rgb*=1.-.26*panel;
@@ -254,7 +261,7 @@ function setBody(R){
   sc.traverse(o => { if (o.isSkinnedMesh) sm = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow=true; o.frustumCulled = false;
     if(o.isSkinnedMesh && !Array.isArray(o.material))o.geometry=athleticShape(o.geometry,o.material.name,ch);
     const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || p.color || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a', Socks: '#f4f4f4' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c);
-        if(mt.name==='Shirt'||mt.name==='Shorts')sportsFabric(mt);
+        if(mt.name==='Shirt'||mt.name==='Shorts')sportsFabric(mt,R);
         if(mt.name==='Skin')mt.roughness=.62; } return mt; };
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); } });
   if (!sm) return;

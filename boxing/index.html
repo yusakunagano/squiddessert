@@ -98,34 +98,45 @@ const gs=(x,s)=>Math.exp(-(x*x)/(s*s));
 function profile(pts){const c=new R.SplineCurve(pts.map(p=>V2(p[0],p[1]))),S=c.getPoints(400);return t=>{let i=0;while(i<S.length-1&&S[i+1].x<t)i++;const a=S[i],b=S[Math.min(i+1,S.length-1)];const k=b.x>a.x?(t-a.x)/(b.x-a.x):0;return a.y+(b.y-a.y)*Math.max(0,Math.min(1,k))}}
 // torso
 const body=new R.Group();body.position.y=.92;rig.add(body);
-const tR=profile([[0,.2],[.2,.212],[.4,.24],[.6,.28],[.75,.29],[.87,.255],[.95,.17],[1,.07]]);
+// athletic torso: one smooth surface — broad lats/shoulders, tapered waist, flat pecs, subtle abs
+const ss=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
+const tR=profile([[0,.215],[.14,.205],[.3,.212],[.48,.24],[.62,.272],[.74,.288],[.84,.282],[.91,.24],[.96,.15],[1,.075]]);
 const torsoMesh=new R.Mesh(sculpt(v=>{const t=(v.y+1)/2,l=Math.hypot(v.x,v.z),dx=l>1e-5?v.x/l:0,dz=l>1e-5?v.z/l:0,r=tR(t);
- let X=dx*r*1.25,Z=dz*r*.72;const h=t*.74;
- Z+=.03*gs(Math.abs(X)-.12,.11)*gs(h-.5,.1)*Math.max(0,dz); // soft chest
- Z-=.006*gs(X,.025)*gs(h-.38,.2)*Math.max(0,dz);           // faint center line
- Z-=.008*gs(h-.43,.025)*gs(Math.abs(X)-.12,.1)*Math.max(0,dz); // under-pec crease
- for(let k=0;k<3;k++)Z+=.006*gs(Math.abs(X)-.045,.03)*gs(h-(.33-k*.085),.03)*Math.max(0,dz); // soft abs
- Z+=.006*gs(h-.66,.02)*gs(Math.abs(X)-.1,.08)*Math.max(0,dz);  // collarbones
- Z+=.012*gs(h-.45,.15)*gs(Math.abs(X)-.13,.08)*Math.max(0,-dz); // shoulder blades
- v.set(X,h,Z)}),skin);torsoMesh.castShadow=true;body.add(torsoMesh);
-[-1,1].forEach(x=>{const n=blob(.008,M(0x6a3a28),1,1,.4);n.position.set(x*.13,.43,.218);body.add(n)});
-const navel=blob(.009,M(0x5a2e1e),1,1.3,.4);navel.position.set(0,.13,.15);body.add(navel);
-const neck=limb(.075,.085,.12,skin);neck.position.y=.78;body.add(neck);
-// shorts + legs
-const trunkM=new R.MeshPhysicalMaterial({color:0xb01010,roughness:.25,clearcoat:.9});
-rig.add(lathe([[0,.8],[.235,.8],[.262,.86],[.272,.92],[.248,.985],[0,.985]],trunkM,1.2,.8));
-const THIGH_G=sculptLimb((t,c)=>[profile([[0,.115],[.35,.1],[.75,.077],[1,.066]])(t)+.012*gs(t-.4,.25)*Math.pow(Math.max(0,c),2),1,1]);
-const belt=new R.Mesh(new R.TorusGeometry(.245,.03,16,64),white);belt.scale.set(1.2,.8,1);belt.rotation.x=Math.PI/2;belt.position.y=.95;rig.add(belt);
+ const wide=1.08+.3*ss(.35,.8,t)-.12*ss(.9,1,t);let X=dx*r*wide,Z=dz*r*(.66+.04*ss(.5,.75,t));const h=t*.74,f=Math.max(0,dz),bk=Math.max(0,-dz),ax=Math.abs(X);
+ Z+=.026*gs(ax-.1,.085)*gs(h-.5,.075)*f*(h<.5?1:.7);           // pectorals (broad, flat plates)
+ Z-=.012*gs(h-.44,.018)*gs(ax-.12,.08)*f;                       // lower pec line
+ Z-=.007*gs(X,.02)*gs(h-.42,.2)*f;                               // sternum / linea alba
+ for(let k=0;k<3;k++)Z+=.004*gs(ax-.042,.028)*gs(h-(.33-k*.08),.03)*f; // abs, subtle
+ X*=1-.06*gs(h-.2,.1)*Math.abs(dx);                             // obliques / waist
+ X*=1+.07*gs(h-.42,.12)*bk*Math.abs(dx);                         // lat flare
+ Z-=.02*gs(X,.03)*gs(h-.45,.25)*bk;                              // spine groove
+ Z+=.015*gs(ax-.11,.06)*gs(h-.55,.09)*bk;                        // shoulder blades
+ const tr=ss(.84,.97,t);v.set(X*(1-.15*tr*f),h+.03*tr*gs(ax-.14,.08),Z)}),skin);torsoMesh.castShadow=true;body.add(torsoMesh);
+[-1,1].forEach(x=>{const n=blob(.007,M(0x5a2e1e),1,1,.4);n.position.set(x*.12,.42,.205);body.add(n)});
+// neck with sternocleidomastoid taper into traps
+const neck=new R.Mesh(new R.LatheGeometry([[.001,0],[.13,0],[.1,.04],[.075,.1],[.07,.16],[.072,.2],[.001,.21]].map(q=>V2(q[0],q[1])),48),skin);neck.scale.set(1,1,.92);neck.position.y=.66;neck.castShadow=true;body.add(neck);
+// boxing trunks: high wide waistband, loose satin body, wide legs that hang to just above the knee
+const trunkM=new R.MeshPhysicalMaterial({color:0xb01010,roughness:.32,clearcoat:.6,clearcoatRoughness:.25,sheen:new R.Color(0xffffff),side:R.DoubleSide});
+const bandM=new R.MeshPhysicalMaterial({color:0xf2f2f2,roughness:.5});
+const trunks=new R.Group();rig.add(trunks);
+trunks.add(lathe([[.24,.9],[.262,.95],[.268,1.0],[.262,1.03]],trunkM,1.22,.82));
+const band=lathe([[.258,1.02],[.262,1.06],[.262,1.1],[.255,1.13]],bandM,1.2,.8);trunks.add(band);
+[1.045,1.085].forEach(y=>{const st=lathe([[.264,y],[.265,y+.012]],trunkM,1.2,.8);trunks.add(st)});
+const THIGH_G=sculptLimb((t,c)=>[profile([[0,.112],[.35,.1],[.75,.078],[1,.064]])(t)+.012*gs(t-.45,.22)*Math.pow(Math.max(0,c),2)+.006*gs(t-.8,.12),1,1]);
 [-1,1].forEach(x=>{
   const lz=x*.16,leg=new R.Group();leg.position.set(x*.17,0,lz);leg.rotation.y=x>0?.25:.6;rig.add(leg);
  const hip=V0(x*.115,.88,0),kn=V0(x*.17,.46,lz);const th=new R.Mesh(THIGH_G,skin);th.castShadow=true;segO(th,hip,kn,V0(0,0,1));rig.add(th);
- const shortLeg=new R.Mesh(new R.LatheGeometry([[.128,0],[.136,.06],[.14,.2],[.138,.29],[.132,.3]].map(q=>V2(q[0],q[1])),48),trunkM);shortLeg.castShadow=true;
- const sEnd=hip.clone().lerp(kn,.52);const sTop=hip.clone().add(V0(0,.04,0));const dl=sTop.clone().sub(sEnd);shortLeg.position.copy(sEnd);shortLeg.quaternion.setFromUnitVectors(V0(0,1,0),dl.clone().normalize());shortLeg.scale.y=dl.length()/.3;rig.add(shortLeg);
- const hem=new R.Mesh(new R.TorusGeometry(.13,.012,10,48),white);hem.position.copy(sEnd);hem.quaternion.setFromUnitVectors(V0(0,0,1),dl.clone().normalize());rig.add(hem);
- const knee=blob(.066,skin,1,1,1);knee.position.set(0,.46,0);leg.add(knee);
- const calf=new R.Mesh(new R.LatheGeometry([[.001,.1],[.055,.11],[.052,.17],[.066,.29],[.071,.35],[.064,.42],[.064,.46],[.001,.47]].map(q=>V2(q[0],q[1])),48),skin);calf.castShadow=true;leg.add(calf);
- const shoe=blob(.08,M(0xeeeeee,{roughness:.4}),.9,.6,1.5);shoe.position.set(0,.06,.04);leg.add(shoe);
- const sock=new R.Mesh(new R.CylinderGeometry(.058,.062,.08,32),white);sock.position.set(0,.12,0);leg.add(sock)});
+ // loose leg tube: top seated on the hips, hem hangs (half way between gravity and the thigh line)
+ const top=V0(x*.12,.93,lz*.15),thighDir=kn.clone().sub(hip).normalize(),hang=thighDir.clone().lerp(V0(0,-1,0),.45).normalize(),hemP=top.clone().addScaledVector(hang,.36);
+ const sl=new R.Mesh(new R.LatheGeometry([[.172,0],[.178,.02],[.176,.12],[.168,.24],[.16,.33],[.15,.36]].map(q=>V2(q[0],q[1])),48,1,Math.PI*2),trunkM);sl.castShadow=true;
+ sl.position.copy(hemP);sl.quaternion.setFromUnitVectors(V0(0,1,0),hang.clone().negate());sl.scale.set(1,1,.92);rig.add(sl);
+ const stripe=new R.Mesh(new R.CylinderGeometry(.18,.18,.36,6,1,true,-.12,.24),bandM);stripe.position.copy(top.clone().lerp(hemP,.5));stripe.quaternion.copy(sl.quaternion);stripe.rotateY(x>0?Math.PI/2:-Math.PI/2);stripe.scale.set(1,1,.92);rig.add(stripe);
+ const kneeM=new R.Mesh(new R.SphereGeometry(.058,32,24),skin);kneeM.scale.set(1,1.15,.9);kneeM.position.set(0,.46,0);kneeM.castShadow=true;leg.add(kneeM);
+ // calf: gastrocnemius bulge high and behind, slim ankle
+ const CALF_G=sculptLimb((t,c)=>[profile([[0,.06],[.15,.068],[.32,.064],[.6,.05],[.85,.038],[1,.036]])(t)+.014*gs(t-.25,.15)*Math.pow(Math.max(0,-c),2),1,.95]);
+ const calf=new R.Mesh(CALF_G,skin);calf.castShadow=true;segO(calf,V0(0,.46,0),V0(0,.1,0),V0(0,0,1));leg.add(calf);
+ const shoe=new R.Mesh(new R.LatheGeometry([[.001,0],[.06,0],[.07,.03],[.062,.11],[.05,.15],[.001,.16]].map(q=>V2(q[0],q[1])),32),M(0x1a1a1a,{roughness:.5}));shoe.rotation.x=Math.PI/2;shoe.scale.set(1.15,1,.75);shoe.position.set(0,.05,-.06);shoe.castShadow=true;leg.add(shoe);
+ const boot=new R.Mesh(new R.CylinderGeometry(.052,.062,.2,32),M(0x1a1a1a,{roughness:.5}));boot.position.set(0,.13,0);leg.add(boot)});
 // head (single sculpted surface)
 const head=new R.Group();head.position.y=1.82;head.rotation.y=STANCE*.85;rig.add(head);
 function headGeo(F){F=Object.assign({swL:0,swR:0,w:1,h:1,jaw:.24,chin:.022,nose:.032,noseW:.1,brow:.012,cheek:.006,sock:.013,bridge:.004,crown:1,temple:0},F);
@@ -186,16 +197,16 @@ function makeGlove(color,s=1){const g=new R.Group();const mat=new R.MeshPhysical
 function sculptLimb(fn,flip){const g=new R.CylinderGeometry(1,1,1,56,48,true),P=g.attributes.position,v=new R.Vector3();
  for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i);let t=v.y+.5;if(flip)t=1-t;const th=Math.atan2(v.x,v.z),[r,sx,sz]=fn(t,Math.cos(th),Math.sin(th));P.setXYZ(i,Math.sin(th)*r*sx,v.y,Math.cos(th)*r*sz)}return smoothNormals(g)}
 const pf=pts=>profile(pts);
-const upR=pf([[0,.088],[.12,.086],[.3,.075],[.55,.071],[.8,.058],[1,.052]]),loR=pf([[0,.054],[.15,.064],[.35,.059],[.65,.048],[.88,.041],[1,.04]]);
+const upR=pf([[0,.084],[.1,.078],[.22,.064],[.45,.06],[.75,.053],[1,.047]]),loR=pf([[0,.052],[.14,.06],[.3,.057],[.6,.045],[.85,.036],[1,.035]]);
 // upper arm: deltoid cap, biceps in front, triceps behind; t=0 shoulder
-const UPPER_G=sculptLimb((t,c,sn)=>[upR(t)+.02*gs(t-.5,.17)*Math.pow(Math.max(0,c),2)+.014*gs(t-.38,.2)*Math.pow(Math.max(0,-c),2)+.012*gs(t-.06,.09),.9,1]);
+const UPPER_G=sculptLimb((t,c,sn)=>[upR(t)+.016*gs(t-.55,.16)*Math.pow(Math.max(0,c),1.5)+.013*gs(t-.4,.17)*Math.pow(Math.max(0,-c),1.5)+.008*gs(t-.1,.1)*(1+.5*Math.max(0,sn)),.94,1]);
 // forearm: thick near the elbow, flat and wide at the wrist; t=0 elbow
-const FORE_G=sculptLimb((t,c,sn)=>[loR(t)+.01*gs(t-.22,.16)*Math.pow(Math.max(0,c),2),1+.22*t,1-.22*t]);
+const FORE_G=sculptLimb((t,c,sn)=>[loR(t)+.011*gs(t-.2,.14)*Math.max(0,sn*.7+c*.7)+.005*gs(t-.25,.2)*Math.max(0,-c),1+.25*t,1-.25*t]);
 function segO(m,A,B,hint){const y=B.clone().sub(A),L=y.length();y.normalize();const z=hint.clone().sub(y.clone().multiplyScalar(hint.dot(y)));if(z.lengthSq()<1e-6)z.set(0,0,1);z.normalize();const x=new R.Vector3().crossVectors(y,z);
  m.quaternion.setFromRotationMatrix(new R.Matrix4().makeBasis(x,y,z));m.position.copy(A).add(B).multiplyScalar(.5);m.scale.y=L}
 function armLathe(pts){const c=new R.SplineCurve(pts.map(q=>V2(q[0],q[1])));return smoothNormals(new R.LatheGeometry(c.getPoints(40),48))}
 function makeArm(side){const sh=new R.Group();sh.position.set(side*.36,1.52,0);rig.add(sh);
- const delt=blob(.086,skin,1.08,.95,1);delt.position.set(-side*.012,.008,0);sh.add(delt);
+ const delt=blob(.084,skin,1.04,.92,.96);delt.position.set(-side*.012,.008,0);sh.add(delt);
  const up=new R.Mesh(UPPER_G,skin);up.castShadow=true;sh.add(up);
  const elbow=blob(.052,skin,1,1,1);sh.add(elbow);
  const lo=new R.Mesh(FORE_G,skin);lo.castShadow=true;sh.add(lo);
@@ -469,9 +480,9 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  // player gloves (smoothed)
  pG.forEach((g,i)=>{const base=(S.guard?GUARD[i]:REST[i]).clone();base.y+=Math.sin(tt*3+i)*.008;let rz=0,rx=0;
   if(g.type){const p=PUNCH[g.type];g.t+=dt;const u=Math.min(1,g.t/p.dur),k=u<.4?1-Math.pow(1-u/.4,3):1-ease((u-.4)/.6);
-   if(g.type==='jab'){base.add(V(.15*k,.22*k,-.5*k));rz=-k*1.2}
-   else if(g.type==='straight'){base.add(V(-.27*k,.25*k,-.64*k));rz=k*1.4}
-   else if(g.type==='lhook'||g.type==='rhook'){const c=PATH[g.type+g.s]||(PATH[g.type+g.s]=new R.CatmullRomCurve3([V(0,0,0),V(g.s*.26,.05,.04),V(g.s*.2,.15,-.3),V(-g.s*.02,.19,-.48),V(-g.s*.2,.16,-.4),V(0,0,0)]));
+   if(g.type==='jab'){base.add(V(.17*k,.24*k,-.56*k));rz=-k*1.45} // straight line to the chin, corkscrew palm-down
+   else if(g.type==='straight'){base.add(V(-.24*k,.27*k,-.7*k));rz=k*1.5} // rear hand on the centre line, hip/shoulder turn
+   else if(g.type==='lhook'||g.type==='rhook'){const c=PATH[g.type+g.s]||(PATH[g.type+g.s]=new R.CatmullRomCurve3([V(0,0,0),V(g.s*.1,.16,-.02),V(g.s*.2,.24,-.24),V(g.s*.08,.25,-.46),V(-g.s*.12,.24,-.5),V(-g.s*.06,.14,-.3),V(0,0,0)]));
     base.add(c.getPoint(ease(u)));const w=Math.sin(u*Math.PI);rz=-g.s*1.6*Math.min(1,w*1.6);trail(g)}
    else{ // uppercut: dip down, then drive up from below
     const c=PATH['up'+g.s]||(PATH['up'+g.s]=new R.CatmullRomCurve3([V(0,0,0),V(.02,-.12,.06),V(-.03,-.2,-.05),V(-.1,.02,-.3),V(-.13,.26,-.42),V(-.05,.1,-.2),V(0,0,0)].map(q=>(q.x*=g.s,q))));
@@ -482,9 +493,10 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
   g.ek+=((g.type?1:0)-g.ek)*lerpK(20,dt);
   const hk=(g.type==='lhook'||g.type==='rhook')?Math.sin(Math.min(1,g.t/PUNCH[g.type].dur)*Math.PI):0;
   const E=g.s<0?V(-.2-hk*.12,-.46+hk*.2,-.22-g.ek*.15):V(.3+hk*.1,-.5+hk*.2+(g.type==='rupper'?-.05:0),.02-g.ek*.22);
-  {const SH=g.s<0?V(-.27-hk*.05,-.44,.16):V(.3+hk*.05,-.47+(g.type==='rupper'?-.04:0),.22),W=g.pos.clone().add(V(0,-.01,.08));
+  {const ext=(g.type==='jab'||g.type==='straight')?Math.sin(Math.min(1,g.t/PUNCH[g.type].dur)*Math.PI):0,upk=g.type&&g.type.endsWith('upper')?Math.sin(Math.min(1,g.t/PUNCH[g.type].dur)*Math.PI):0;
+   const SH=(g.s<0?V(-.27-hk*.05,-.44,.16):V(.3+hk*.05,-.47+(g.type==='rupper'?-.04:0),.22)).add(V(-g.s*ext*.07,ext*.03+hk*.03,-ext*.2-hk*.08)),W=g.pos.clone().add(V(0,-.01,.08));
    const L1=.33,L2=.33,d0=W.clone().sub(SH);let d=d0.length();const dirv=d0.clone().normalize();if(d>L1+L2-.01)d=L1+L2-.01;
-   const pole=V(g.s*.7,-1,.25);pole.sub(dirv.clone().multiplyScalar(pole.dot(dirv))).normalize();
+   const pole=V(g.s*(.7+hk*.6-upk*.4),-1+hk*1.5,.25-hk*.3-upk*.3);pole.sub(dirv.clone().multiplyScalar(pole.dot(dirv))).normalize();
    const al=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-al*al)),Eb=SH.clone().add(dirv.clone().multiplyScalar(al)).add(pole.multiplyScalar(h));
    segO(g.up,SH,Eb,W.clone().sub(Eb).add(V(0,.05,-.1)));segO(g.fa,Eb,W,SH.clone().sub(Eb).add(V(0,.15,0)));g.elb.position.copy(Eb)}
   g.g.rotation.z+=(rz-g.g.rotation.z)*lerpK(25,dt);g.g.rotation.x+=(rx-g.g.rotation.x)*lerpK(25,dt)});

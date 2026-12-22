@@ -320,11 +320,11 @@ let replay = null, rpBuf = []; // スロー再生：直前の様子を記録し�
 const RP_KEYS = ['x', 'y', 'vxs', 'vys', 'walk', 'mv', 'st', 'shot', 'prep', 'prepType', 'jumpT', 'jumpAmp', 'serveSwing', 'lungeT', 'lungeDir', 'fallT', 'fromPose', 'label', 'tag', 'hitPt'];
 function rpRecord(dt){
   if (online || !ball || !(state === 'rally' || state === 'serve' || state === 'dead')) return;
-  rpBuf.push({ dt, b: [ball.x, ball.y, ball.z], ps: players.map(p => RP_KEYS.map(k => p[k])) }); if (rpBuf.length > 260) rpBuf.shift();
+  rpBuf.push({ dt, b: [ball.x, ball.y, ball.z], ps: players.map(p => RP_KEYS.map(k => p[k])) }); if (rpBuf.length > 520) rpBuf.shift();
 }
 function rpStart(){
   let tt = 0, i = rpBuf.length; while (i > 0 && tt < 1.7) { i--; tt += rpBuf[i].dt; }
-  const frames = rpBuf.slice(i); if (frames.length < 20) return;
+  const frames = rpBuf.slice(i); if (frames.length < 40) return;
   replay = { frames, t: 0, wait: 0.7, len: tt, live: null }; rpBuf = [];
 }
 let rec = null; // { won: 自分の取った点, lost: 取られた点, tech: Set }

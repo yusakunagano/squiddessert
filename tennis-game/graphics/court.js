@@ -16,10 +16,10 @@ function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は�
   // ムラ：大きくぼんやりした濃淡をつなぎ目なく散らす（使い込んだ表面の質感）
   for (let i = 0; i < 26; i++) { const x = Math.random() * 256, y = Math.random() * 256, rr = 20 + Math.random() * 60, dark = Math.random() < 0.55, a = kind === 'grass' ? 0.035 : kind === 'clay' ? 0.045 : 0.03;
     for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rr); gr.addColorStop(0, dark ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x + ox - rr, y + oy - rr, rr * 2, rr * 2); } }
-  if(kind==='hard'){
+  if(kind==='hard'||kind==='clay'){
     const pixels=g.getImageData(0,0,256,256),d=pixels.data;
     for(let i=0;i<d.length;i+=4){
-      const grain=17*(Math.random()+Math.random())-3;
+      const grain=(kind==='clay'?29:17)*(Math.random()+Math.random())-3;
       for(let k=0;k<3;k++)d[i+k]-=grain;
     }
     g.putImageData(pixels,0,0);
@@ -27,14 +27,21 @@ function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は�
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 const surfTexs = {};
-let styleVenue=null, grassWear=null;
+let styleVenue=null, grassWear=null, clayMarks=null;
 function applySurface(){
+  if(clayMarks){clayMarks.visible=surf==='clay';clayMarks.count=0;}
   if(grassWear)grassWear.visible=surf==='grass';
   if(styleVenue)styleVenue(surf);
   const S = SURF[surf], t = surfTexs[surf] || (surfTexs[surf] = surfTex(surf));
   for (const [m, col, rep] of [[courtOut, S.out, [4, 6]], [courtIn, S.inn, [3, 7]]]) { m.material.color.set(col);
     if(m.material.map)m.material.map.dispose();
     m.material.map = t.clone(); m.material.map.needsUpdate = true; m.material.map.repeat.set(...rep);
+    if(surf==='clay'){
+      const {width,height}=m.geometry.parameters;
+      m.material.color.set(m===courtIn?'#924630':'#813e2c');
+      m.material.map.repeat.set(width/2.7,height/2.7);
+      m.material.map.offset.set(-width/5.4,-height/5.4);
+    }
     if(surf==='grass'){
       const {width,height}=m.geometry.parameters;
       const repeat=width/(DW*2);
@@ -132,3 +139,81 @@ const contactMap=(()=>{
 })();
 const ballBlob = new THREE.Mesh(new THREE.PlaneGeometry(.26,.26), new THREE.MeshBasicMaterial({ map: contactMap, color: '#ffffff', transparent: true, opacity: 0.3, depthWrite: false }));
 ballBlob.rotation.x = -Math.PI / 2; scene.add(ballBlob);
+
+// Pool the last 64 clay impressions. Only write a mark when the sole lands.
+const leaveClayMark=(()=>{
+  const tile=document.createElement('canvas');tile.width=64;tile.height=160;
+  const ctx=tile.getContext('2d');
+  for(let i=0;i<180;i++){
+    const x=32+(Math.random()-.5)*57,z=Math.random()*145;
+    ctx.fillStyle=i%5?'#612b1e':'#fac198';
+    ctx.globalAlpha=(.15+Math.random()*.6)*Math.sin(Math.PI*z/145);
+    ctx.fillRect(x,z,1+Math.random()*2,2+12*Math.random());
+  }
+  const material=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(tile),transparent:true,opacity:.45,depthWrite:false});
+  clayMarks=new THREE.InstancedMesh(new THREE.PlaneGeometry(.18,.45),material,64);
+  clayMarks.count=0;clayMarks.visible=surf==='clay';clayMarks.frustumCulled=false;
+  scene.add(clayMarks);
+  const stamp=new THREE.Object3D();let next=0;
+  return (shoe,angle,load)=>{
+    if(!clayMarks.visible||Math.abs(shoe.y)>.15||Math.abs(shoe.z)>HL+3.5)return;
+    if(!clayMarks.count)next=0;
+    stamp.rotation.set(-Math.PI/2,angle,0,'YXZ');
+    stamp.scale.set(1,.65+load,1);stamp.position.set(shoe.x,.033,shoe.z);
+    stamp.updateMatrix();clayMarks.setMatrixAt(next,stamp.matrix);
+    next=(next+1)%64;clayMarks.count=Math.min(64,clayMarks.count+1);
+    clayMarks.instanceMatrix.needsUpdate=true;
+  };
+})();
+
+// Visual spin follows travel distance, including slow motion and viewer playback.
+const trackBall=(()=>{
+  const prev=new V3(),axis=new V3(),delta=new V3();
+  let tracked=null,spin=1,sideSpin=0;
+  return b=>{
+    const pos=ballMesh.position;
+    delta.subVectors(pos,prev);prev.copy(pos);
+    const length=Math.hypot(delta.x,delta.z);
+    if(tracked!==b||length>3.5){tracked=b;spin=1;sideSpin=0;return;}
+    if(length<.0001)return;
+    if(!replay && !VIEWER){
+      spin=b.spin==='slice'?-1:b.spin==='kick'?1.55:b.smash?.35:.84;
+      sideSpin=THREE.MathUtils.clamp((b.curve||0)*.12,-.85,.85);
+    }
+    axis.set(delta.z*spin,sideSpin*length,-delta.x*spin).normalize();
+    ballMesh.rotateOnWorldAxis(axis,length*2.8*Math.hypot(spin,sideSpin));
+  };
+})();
+
+// A single transparent draw for shallow bursts of loose clay. No game RNG.
+const claySpray=(()=>{
+  const count=72,points=new Float32Array(count*3),life=new Float32Array(count);
+  const geo=new THREE.BufferGeometry(),attr=new THREE.BufferAttribute(points,3);
+  geo.setAttribute('position',attr);
+  const grains=new THREE.Points(geo,new THREE.PointsMaterial({size:.026,color:'#ffbe87',transparent:true,opacity:.65,depthWrite:false}));
+  grains.frustumCulled=false;grains.visible=false;scene.add(grains);
+  let cursor=0;
+  const data=Array.from({length:count},()=>new V3());
+  return {
+    emit(pos,vx,vz,load){
+      if(surf!=='clay'||replay||load<.25)return;
+      const speed=Math.max(.1,Math.hypot(vx,vz));
+      for(let j=0;j<6+load*9;j++){
+        const i=cursor++%count,angle=2.4*i,k=(i*31%71)/71;
+        attr.setXYZ(i,pos.x,.045,pos.z);life[i]=.3;
+        data[i].set(.5*Math.sin(angle)+vx/speed*k,.38+.92*k*load,.5*Math.cos(angle)+vz/speed*k);
+      }
+    },
+    tick(dt){
+      let active=false;
+      for(let i=0;i<count;i++){
+        if(life[i]<=0)continue;
+        const v=data[i];v.y-=9.8*dt;life[i]-=dt;
+        const y=attr.getY(i)+v.y*dt;
+        if(y<.03||life[i]<=0||surf!=='clay'||replay){life[i]=0;attr.setXYZ(i,0,-2,0);continue;}
+        attr.setXYZ(i,attr.getX(i)+v.x*dt,y,attr.getZ(i)+v.z*dt);active=true;
+      }
+      grains.visible=active;if(active)attr.needsUpdate=true;
+    }
+  };
+})();

@@ -50,7 +50,10 @@ canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #lookBtns .tb{z-index:7;position:fixed;background:rgba(0,0,0,.25)}
 .tb{position:absolute;pointer-events:auto;border-radius:18px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.45);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
 .tb.on{background:rgba(255,255,255,.4)}
-@media (max-width:640px){#msg{font-size:21px;white-space:normal;width:88vw;top:31%}#bubble{top:84px;max-width:61vw;font-size:15px}#nav{left:auto;right:8px;transform:none;min-width:0;padding-right:12px}#viewBtn{top:84px!important}#spd{top:138px!important}#sig{bottom:auto;top:200px;right:12px}}
+@media (max-width:640px){#msg{font-size:21px;white-space:normal;width:88vw;top:31%}#bubble{top:84px;max-width:61vw;font-size:15px}#nav{left:auto;right:8px;transform:none;min-width:0;padding-right:12px}#viewBtn{top:84px!important}#spd{top:138px!important}#sig{bottom:auto;top:132px;right:10px;padding:4px 6px}#sig i{width:13px;height:13px}
+#nav{padding:4px 10px 4px 6px;gap:8px;border-width:1px;background:rgba(8,40,26,.72)}#navArrow{width:34px;height:34px}#navDist{font-size:20px}#navText{font-size:12px}#info{font-size:11px;padding:4px 8px}
+#viewBtn{top:64px!important;transform:scale(.8);transform-origin:right top}#spd{top:98px!important;gap:6px!important;right:10px!important}#spdNum{font-size:26px!important}#spdUnit{font-size:11px;margin-bottom:3px}#limit{width:24px;height:24px;border-width:4px;font-size:12px}
+#bubble{top:62px;background:rgba(18,22,28,.66);color:#fff;font-size:14px;padding:7px 11px;border-radius:12px}#bubble .who{color:#ffb3a8;font-size:11px}}
 </style>
 </head>
 <body>
@@ -639,7 +642,7 @@ function buildWires() {
   const pts = [];
   for (let i = 0; i < polesN.length - 1; i++) { const a = polesN[i], b = polesN[i + 1]; if (Math.hypot(a.x - b.x, a.z - b.z) > 40) continue; const ha = H(a.x, a.z), hb = H(b.x, b.z); for (const dy of [8.6, 8.2, 7.6, 6.9, 6.6]) for (let k = 0; k < 8; k++) { const t0 = k / 8, t1 = (k + 1) / 8; const sag = t => -Math.sin(t * Math.PI) * .5; pts.push(lerp(a.x, b.x, t0), dy + lerp(ha, hb, t0) + sag(t0), lerp(a.z, b.z, t0), lerp(a.x, b.x, t1), dy + lerp(ha, hb, t1) + sag(t1), lerp(a.z, b.z, t1)); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x222222 })));
+  scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x26282b, transparent: true, opacity: .62, depthWrite: false })));
 }
 function buildIntersections() {
   for (const L of LIGHTS) {
@@ -886,7 +889,7 @@ function updateContact() {
 // ================= 画質の自動調整: カクつく端末では少しずつ軽くする =================
 const Q_TIERS = [{ pr: 1, refl: .5, ao: 1, sh: true }, { pr: .8, refl: .4, ao: 1, sh: true }, { pr: .68, refl: .3, ao: 0, sh: true }, { pr: .55, refl: .22, ao: 0, sh: false }];
 let QT = Q_TIERS[0], qTier = 0, qLock = false, qT0 = 0, qN = 0, qWarm = 0;
-function setQuality(i) { qTier = i; QT = Q_TIERS[i]; const pr = Math.max(.75, PR_MAX * QT.pr); renderer.setPixelRatio(pr); if (composer) composer.setPixelRatio(pr); renderer.shadowMap.enabled = QT.sh; if (sunL) sunL.castShadow = QT.sh && (weather === 'day' || weather === 'evening'); if (gradePass) gradePass.uniforms.aoK.value = QT.ao; }
+function setQuality(i) { qTier = i; QT = Q_TIERS[i]; const pr = Math.max(.75, PR_MAX * QT.pr); renderer.setPixelRatio(pr); if (composer) composer.setPixelRatio(pr); renderer.shadowMap.enabled = QT.sh; if (sunL) sunL.castShadow = QT.sh && (weather === 'day' || weather === 'evening'); if (gradePass) { gradePass.uniforms.aoK.value = QT.ao; gradePass.uniforms.fxK.value = QT.ao; } }
 function tuneQuality(now) {
   if (qLock || state !== 'play' || document.hidden) { qT0 = now; qN = 0; return; }
   if (now - qT0 > 600 && qN < 2) { qT0 = now; qN = 0; return; }
@@ -1413,7 +1416,7 @@ let stars, moon;
 function buildSkyExtras() {
   const p = []; for (let i = 0; i < 2500; i++) { const th = Math.random() * Math.PI * 2, ph = Math.acos(Math.random() * .95); p.push(Math.sin(ph) * Math.cos(th) * 5000, Math.cos(ph) * 5000, Math.sin(ph) * Math.sin(th) * 5000); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  stars = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, color: 0xffffff, fog: false, transparent: true, opacity: .85 })); scene.add(stars);
+  stars = new THREE.Points(g, new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, color: 0xcfd8ff, fog: false, transparent: true, opacity: .5 })); scene.add(stars);
   moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,255,245,1)', 'rgba(220,230,255,.5)'), fog: false, depthWrite: false })); moon.scale.set(260, 260, 1); scene.add(moon);
 }
 
@@ -2187,8 +2190,8 @@ function resetPlayer() {
 
 // ================= weather =================
 const WX = {
-  day: { name: '晴れ（昼）', sunEl: 50, sunAz: 15, sky: true, bg: null, fog: [0xb4c9e0, 160, 2300], hemi: .38, sun: 5.6, env: .9, exp: .74, night: false, rain: 0, snow: 0, turb: 1.0, ray: 2.6, grip: 1 },
-  evening: { name: '夕方', sunEl: 2.5, sunAz: 62, sky: true, bg: null, fog: [0xd8a07a, 160, 2200], hemi: .3, sun: 3.4, env: .5, exp: .82, night: false, rain: 0, snow: 0, turb: 6, ray: 2.5, grip: 1, dusk: true },
+  day: { name: '晴れ（昼）', sunEl: 52, sunAz: 148, sky: true, bg: null, fog: [0x9db6d2, 160, 2600], hemi: .42, sun: 6.4, env: .9, exp: .74, night: false, rain: 0, snow: 0, turb: 1.0, ray: 2.6, grip: 1 },
+  evening: { name: '夕方', sunEl: 7, sunAz: 106, sky: true, bg: null, fog: [0xc99a80, 160, 2300], hemi: .62, sun: 5.2, env: .5, exp: .86, night: false, rain: 0, snow: 0, turb: 6, ray: 2.5, grip: 1, dusk: true },
   rain: { name: '雨', sunEl: 40, sunAz: 15, sky: false, bg: 0x6c747d, fog: [0x7a8088, 20, 380], hemi: .9, sun: .45, env: .45, exp: .9, night: false, rain: 1, snow: 0, grip: .7 },
   snow: { name: '雪', sunEl: 35, sunAz: 15, sky: false, bg: 0xc4cad1, fog: [0xc6ccd3, 18, 260], hemi: 1.15, sun: .5, env: .6, exp: .85, night: false, rain: 0, snow: 1, grip: .38 },
   night: { name: '夜', sunEl: 40, sunAz: 120, sky: false, bg: 0x0a0812, fog: [0x1a1424, 30, 760], hemi: .07, sun: .12, env: .06, exp: 1.0, night: true, rain: 0, snow: 0, grip: 1 },
@@ -2196,7 +2199,8 @@ const WX = {
 };
 let sky, hemi, sunL, rainLines, snowPts, pmrem, envTex, clouds, skyEnv, skyEnvMat, skyEnvRT = null; const COCKPIT_MATS = [];
 function buildEnv() {
-  sky = new Sky(); sky.scale.setScalar(7000); sky.renderOrder = -3; scene.add(sky);
+  sky = new Sky(); sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( clamp( retColor, 0., 40. ), 1.0 );'); // 太陽の円盤が明るすぎて無限大になるのを防ぐ
+  sky.scale.setScalar(7000); sky.renderOrder = -3; scene.add(sky);
   // 雲: 何層ものノイズ(fbm)で作る雲のドーム。太陽側は明るく縁が光り、底は陰になる。風でゆっくり流れる
   const cm = new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, cover: { value: .45 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, cLit: { value: new THREE.Color(2, 2, 2) }, cShade: { value: new THREE.Color(1, 1, 1) }, horizon: { value: new THREE.Color(1, 1, 1) }, aMax: { value: 1 }, own: { value: 0 }, zen: { value: new THREE.Color(.2, .4, 1) }, hor: { value: new THREE.Color(.8, .9, 1) }, sunGlow: { value: new THREE.Color(1, .9, .7) } },
     vertexShader: `varying vec3 vDir; void main(){ vec4 wp = modelMatrix * vec4(position, 1.); vDir = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }`,
@@ -2248,13 +2252,13 @@ function applyWeather(k) {
   sky.visible = W.sky;
   if (W.sky) { const u = sky.material.uniforms; u.turbidity.value = W.turb; u.rayleigh.value = W.ray; u.mieCoefficient.value = k === 'day' ? .0025 : .005; u.mieDirectionalG.value = .8; u.sunPosition.value.copy(sunDir); scene.background = null; }
   else scene.background = new THREE.Color(W.bg);
-  { const C = { day: [.5, [3.4, 3.35, 3.25], [1.15, 1.22, 1.45], [1.6, 1.75, 1.95], 1, [1.6, 1.4, 1.1]], evening: [.45, [3.2, 1.6, .8], [.5, .38, .48], [1.9, 1.1, .7], .97, [3, 1.4, .5]],
+  { const C = { day: [.46, [2.9, 2.85, 2.75], [.82, .93, 1.18], [.95, 1.16, 1.45], 1, [1.3, 1.1, .85]], evening: [.45, [3.2, 1.6, .8], [.5, .38, .48], [1.9, 1.1, .7], .97, [3, 1.4, .5]],
       rain: [.97, [.62, .65, .7], [.32, .34, .38], [.5, .53, .57], 1, [0, 0, 0]], snow: [.93, [.95, .97, 1], [.6, .62, .67], [.78, .8, .84], 1, [0, 0, 0]],
       night: [.32, [.035, .04, .06], [.012, .015, .025], [.02, .03, .05], .85, [0, 0, 0]], nightRain: [.97, [.05, .05, .055], [.02, .02, .025], [.03, .03, .035], 1, [0, 0, 0]] }[k];
-    const u = clouds.material.uniforms; u.cover.value = C[0]; u.cLit.value.setRGB(...C[1]); u.cShade.value.setRGB(...C[2]); u.horizon.value.setRGB(...C[3]); u.aMax.value = C[4]; u.sunGlow.value.setRGB(...C[5]); u.sunDir.value.copy(sunDir); u.own.value = k === 'day' ? 1 : 0; u.zen.value.setRGB(.17, .38, 1.15); u.hor.value.setRGB(1.25, 1.45, 1.7); }
+    const u = clouds.material.uniforms; u.cover.value = C[0]; u.cLit.value.setRGB(...C[1]); u.cShade.value.setRGB(...C[2]); u.horizon.value.setRGB(...C[3]); u.aMax.value = C[4]; u.sunGlow.value.setRGB(...C[5]); u.sunDir.value.copy(sunDir); u.own.value = k === 'day' ? 1 : 0; u.zen.value.setRGB(.1, .27, .86); u.hor.value.setRGB(.66, .92, 1.3); }
   scene.fog = new THREE.Fog(W.fog[0], W.fog[1], W.fog[2]);
-  hemi.intensity = W.hemi; hemi.color.set(W.night ? 0x5a6a90 : W.dusk ? 0xffc8a0 : 0xdfeaff); hemi.groundColor.set(W.snow ? 0xbfc4c8 : W.night ? 0x1a1a22 : 0x4a4436);
-  sunL.intensity = W.sun; sunL.color.set(W.night ? 0x9fb4ff : W.dusk ? 0xffa060 : 0xffeed6); sunL.castShadow = renderer.shadowMap.enabled && (k === 'day' || k === 'evening');
+  hemi.intensity = W.hemi; hemi.color.set(W.night ? 0x5a6a90 : W.dusk ? 0x9fb0dc : 0xe2eaf8); hemi.groundColor.set(W.snow ? 0xbfc4c8 : W.night ? 0x1a1a22 : 0x4a4436);
+  sunL.intensity = W.sun; sunL.color.set(W.night ? 0x9fb4ff : W.dusk ? 0xff9a55 : 0xfff0d8); sunL.castShadow = renderer.shadowMap.enabled && (k === 'day' || k === 'evening');
   sunL.userData.dir = sunDir.clone();
   renderer.toneMappingExposure = W.exp; wetU.snow.value = W.snow ? 1 : 0;
   { // [天頂, 地平, 地面, 街, 太陽, 雲量, 明るさ, 車内の明るさ]
@@ -2285,9 +2289,9 @@ function applyWeather(k) {
   M_head.emissiveIntensity = W.night || wet ? 3 : .2; M_tail.emissiveIntensity = W.night || wet ? 1.2 : .25;
   factoryPoints.visible = W.night || W.dusk || W.rain; factoryPoints.material.opacity = W.night ? 1 : .5; factoryPoints.material.size = W.night ? 1.3 : .9;
   lampPoints.visible = W.night || W.dusk; lampPoints.material.opacity = W.night ? 1 : .4;
-  stars.visible = W.night && !wet; moon.visible = W.night && !wet; moon.position.set(-1500, 1600, -3000);
+  stars.visible = W.night && !wet; stars.material.opacity = .5; moon.visible = W.night && !wet; moon.position.set(-1500, 1600, -3000);
   rainLines.visible = wet; snowPts.visible = sn; setUmbrellas(wet || sn);
-  for (const s of headL) s.intensity = (W.night ? 70 : (wet || sn) ? 20 : 0);
+  for (const s of headL) s.intensity = (W.night ? 42 : (wet || sn) ? 20 : 0);
   // water
   const wu = water.material.uniforms; wu.sunDir.value.copy(W.night ? new THREE.Vector3(-.3, .5, -.6).normalize() : sunDir);
   wu.skyCol.value.set(W.night ? 0x0a1220 : W.dusk ? 0xe8a070 : wet ? 0x707a84 : sn ? 0xb8c0c8 : 0x9cc0e0);
@@ -2301,7 +2305,7 @@ const fx = $('fx'), fxc = fx.getContext('2d');
 const bloodC = mkCanvas(10, 10), bctx = bloodC.getContext('2d');
 let composer = null, bloomPass = null;
 let gradePass = null;
-const GradeShader = { uniforms: { tDepth: { value: null }, res: { value: new THREE.Vector2(1, 1) }, aoK: { value: 1 }, far: { value: 9000 }, prj: { value: new THREE.Vector2(1, 1) }, tDiffuse: { value: null }, vig: { value: .35 }, sh: { value: new THREE.Color(.92, 1, 1.06) }, hi: { value: new THREE.Color(1.06, 1, .9) }, con: { value: .08 }, grain: { value: .012 }, t: { value: 0 }, sat: { value: 1.05 } },
+const GradeShader = { uniforms: { tDepth: { value: null }, res: { value: new THREE.Vector2(1, 1) }, aoK: { value: 1 }, fxK: { value: 1 }, sunV: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(1, .9, .7) }, sunK: { value: 0 }, mv: { value: new THREE.Vector2() }, glass: { value: 1 }, dashY: { value: .4 }, haze: { value: new THREE.Color(.6, .7, .85) }, hazeK: { value: 0 }, far: { value: 9000 }, prj: { value: new THREE.Vector2(1, 1) }, tDiffuse: { value: null }, vig: { value: .35 }, sh: { value: new THREE.Color(.92, 1, 1.06) }, hi: { value: new THREE.Color(1.06, 1, .9) }, con: { value: .08 }, grain: { value: .012 }, t: { value: 0 }, sat: { value: 1.05 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDepth; uniform vec2 res, prj; uniform float aoK, far;
     float zAt(vec2 u){ return pow(far + 1., texture2D(tDepth, u).x) - 1.; } // 対数深度 → 距離(m)
@@ -2314,13 +2318,30 @@ const GradeShader = { uniforms: { tDepth: { value: null }, res: { value: new THR
       return 1. - clamp(occ / 10. * 2.1, 0., .8) * smoothstep(90., 45., z); }
     uniform sampler2D tDiffuse; uniform float vig, con, grain, t, sat; uniform vec3 sh, hi; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; if (aoK > 0.) { float a = ao(vUv, h(gl_FragCoord.xy)); col *= mix(1., a, aoK * (1. - smoothstep(.75, 1., max(col.r, max(col.g, col.b))))); } float l = dot(col, vec3(.299, .587, .114));
+    uniform float fxK, sunK, glass, dashY, hazeK; uniform vec3 sunV, sunC, haze; uniform vec2 mv;
+    float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+    // 接地影: 画面の奥行きを太陽へ向かって少したどり、物の足元の細い影を作る
+    float contact(vec2 uv, float z, float rnd){ vec3 p = pAt(uv, z); float len = .35 + z * .022, s = 0.; for (int i = 0; i < 7; i++) { vec3 q = p + sunV * len * (float(i) + .3 + rnd * .7) / 7.; vec2 u = q.xy / (q.z * prj) * .5 + .5; if (u.x < 0. || u.x > 1. || u.y > 1.) break; float d = q.z - zAt(u); if (d > .03 + z * .004 && d < .5) { s = 1. - float(i) / 9.; break; } } return s * smoothstep(38., 20., z); }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float rnd = h(gl_FragCoord.xy);
+      if (fxK > 0.) { float z = zAt(vUv); vec2 px = 1. / res;
+        vec3 vd = normalize(vec3((vUv * 2. - 1.) * prj, 1.)); float sd = max(dot(vd, sunV), 0.);
+        if (z > 3. && z < 6000. && abs(mv.x) + abs(mv.y) > .02) { // 走っているときの流れ (車内とボンネットは流さない)
+          vec3 p = pAt(vUv, z); vec2 pv = p.xy / ((z + mv.x) * prj) * .5 + .5 + vec2(mv.y, 0.); vec2 dv = clamp(pv - vUv, -.03, .03); float w = 1.; for (int i = 1; i < 6; i++) { vec2 u = vUv + dv * (float(i) - .5 + rnd - .5) / 5.; if (zAt(u) > 3.) { col += texture2D(tDiffuse, u).rgb; w += 1.; } } col /= w; }
+        else { vec3 b = texture2D(tDiffuse, vUv + vec2(px.x, 0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0)).rgb + texture2D(tDiffuse, vUv + vec2(0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0, px.y)).rgb; col = clamp(col + clamp(col - b * .25, -.06, .06) * .55, 0., 1.); }
+        if (sunK > 0. && z > 2.8 && z < 38.) col *= 1. - contact(vUv, z, rnd) * .5 * sunK;
+        if (hazeK > 0. && z < 6000. && z > 3.) { float k = (1. - exp(-z / 900.)) * hazeK; col = mix(col, mix(haze, sunC, pow(sd, 5.) * sunK), clamp(k * (1. + pow(sd, 6.) * 1.2 * sunK), 0., .8)); } // 太陽の側ほど明るく霞む
+        if (sunK > 0. && sunV.z > .05) { vec2 sp = sunV.xy / (sunV.z * prj) * .5 + .5; vec2 st = (sp - vUv) / 10.; float g = 0.; for (int i = 0; i < 8; i++) { vec2 u = vUv + st * (float(i) + rnd); if (u.x > 0. && u.x < 1. && u.y > 0. && u.y < 1.) g += step(6000., zAt(u)) * max(0., dot(texture2D(tDiffuse, u).rgb, vec3(.33)) - .35); else g += .12; } float near = z < 1.8 ? .25 : 1.; col += sunC * g / 8. * pow(sd, 7.) * .55 * sunK * near * (1. - col * .6); } // 光の筋
+        if (glass > 0. && z > 1.8 && vUv.y > dashY) { // フロントガラス: ダッシュボードの映り込みと、逆光で浮くうすい汚れ
+          float up = vUv.y - dashY; vec2 r = vec2(vUv.x, dashY - up * .55); if (r.y > 0.) col += texture2D(tDiffuse, r).rgb * .10 * smoothstep(.34, .0, up) * (1. - col);
+          float dirt = n2(vUv * vec2(9., 14.)) * .6 + n2(vUv * vec2(70., 90.)) * .4; float arc = .5 + .5 * sin(length((vUv - vec2(.35, dashY - .25)) * vec2(1., 1.7)) * 260.); col += sunC * (dirt * .75 + arc * dirt * .25) * pow(sd, 3.) * .11 * sunK; }
+      }
+      if (aoK > 0.) { float a = ao(vUv, rnd); col *= mix(1., a, aoK * (1. - smoothstep(.75, 1., max(col.r, max(col.g, col.b))))); } float l = dot(col, vec3(.299, .587, .114));
       col = mix(vec3(l), col, sat); col *= mix(sh, hi, smoothstep(.15, .75, l)); // 影は青緑、明るい所は暖色
       col = mix(col, col * col * (3. - 2. * col), con); // コントラストのS字
       vec2 q = vUv - .5; col *= 1. - vig * dot(q, q) * 2.2; // 周辺を暗く
       col += (h(vUv * 1000. + t) - .5) * grain; // フィルムの粒子
       gl_FragColor = vec4(col, c.a); }` };
-{ const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }); rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight); composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera)); const bs = isTouch ? .5 : 1; bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth * bs, innerHeight * bs), .25, .5, .9); composer.addPass(bloomPass); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GradeShader); composer.addPass(gradePass); }
+{ const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }); rt.depthTexture = new THREE.DepthTexture(innerWidth, innerHeight); composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera)); const bs = isTouch ? .5 : 1; bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth * bs, innerHeight * bs), .25, .5, .9); composer.addPass(bloomPass); { const m = bloomPass.materialHighPassFilter, op = new OutputPass(), safe = 'if (!(texel.r + texel.g + texel.b < 1e4)) texel = vec4(0., 0., 0., 1.); texel = clamp(texel, 0., 60.);'; m.fragmentShader = m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); ' + safe); composer.addPass(op); } /* 異常に明るい1点が画面全体を黒くしないように */ gradePass = new ShaderPass(GradeShader); composer.addPass(gradePass); }
 function resize() { renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 80 : 62; camera.updateProjectionMatrix(); fx.width = innerWidth; fx.height = innerHeight; bloodC.width = innerWidth; bloodC.height = innerHeight; }
 addEventListener('resize', resize);
 const drops = []; let wiperT = 0, wiperA = 0, wiperPrev = 0;
@@ -3280,7 +3301,7 @@ $('menuBtn').onclick = () => { $('over').style.display = 'none'; $('menu').style
 function initAudioOnce() { if (!AC) initAudio(); try { speechSynthesis && speechSynthesis.getVoices(); } catch (e) { } }
 
 // ================= main loop =================
-let last = performance.now(), mirrorFrame = 0, hudT = 0;
+let fxPrevH = 0, last = performance.now(), mirrorFrame = 0, hudT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; // 読み込み直後は now < last になりうるので負を防ぐ
@@ -3293,7 +3314,11 @@ function frame(now) {
   if (WXc) { const fd = (WXc.fog[2] + 160); for (const m of STATIC_MESHES) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - player.x, b.center.z - player.z) - b.radius < (smallMat(m.material) ? Math.min(fd, isTouch ? 300 : 450) : fd); } }
   if (state !== 'menu') renderCurveMirrors();
   if (state !== 'menu' && (mirrorFrame++ % 2 === 0)) { renderer.setRenderTarget(mirrorRT); renderer.render(scene, rearCam); renderer.setRenderTarget(null); }
-  if (composer) { bloomPass.strength = WXc.night ? .55 : WXc.rain || WXc.snow ? .2 : .14; bloomPass.threshold = WXc.night ? .7 : .95; if (gradePass) { const u = gradePass.uniforms; u.t.value = now % 1000; u.tDepth.value = composer.renderTarget2.depthTexture; u.far.value = camera.far; const ty = Math.tan(camera.fov * Math.PI / 360); u.prj.value.set(ty * camera.aspect, ty); } renderWet(); composer.render(); wetU.on.value = 0; wetU.tex.value = WET_BLACK; } else renderer.render(scene, camera);
+  if (composer) { bloomPass.strength = WXc.night ? .55 : WXc.rain || WXc.snow ? .2 : .14; bloomPass.threshold = WXc.night ? .7 : .95; if (gradePass) { const u = gradePass.uniforms; u.t.value = now % 1000; u.tDepth.value = composer.renderTarget2.depthTexture; u.far.value = camera.far; const ty = Math.tan(camera.fov * Math.PI / 360); u.prj.value.set(ty * camera.aspect, ty); renderer.getDrawingBufferSize(u.res.value);
+    const on = WXc.sky && sunL.userData.dir; u.sunK.value = on ? 1 : 0; if (on) { _v.copy(sunL.userData.dir).transformDirection(camera.matrixWorldInverse); u.sunV.value.set(_v.x, _v.y, -_v.z); } u.sunC.value.setRGB(...(WXc.dusk ? [1, .62, .3] : [1, .93, .78]));
+    u.haze.value.setRGB(...(WXc.dusk ? [.62, .5, .5] : [.6, .71, .84])); u.hazeK.value = WXc.sky ? .55 : 0;
+    const yr = dt > 0 ? angDiff(fxPrevH, player.h) / dt : 0; fxPrevH = player.h; u.mv.value.set(state === 'play' && !viewMode && Math.abs(input.look) < .3 ? player.v * .016 : 0, state === 'play' ? clamp(yr * .016 / (ty * camera.aspect * 2), -.02, .02) : 0);
+    _v.set(.37, .9, -.85); carGroup.localToWorld(_v); _v.project(camera); u.dashY.value = _v.y * .5 + .5; u.glass.value = !viewMode && Math.abs(input.look) < .3 ? 1 : 0; } renderWet(); composer.render(); wetU.on.value = 0; wetU.tex.value = WET_BLACK; } else renderer.render(scene, camera);
   if (state !== 'menu') { if (!viewMode) { renderSideMirrors(); renderMirrorPip(); } if (viewMode) fxc.clearRect(0, 0, fx.width, fx.height); else drawFx(dt); }
 }
 function mirrorRects() { const W = innerWidth, H = innerHeight; const w = Math.max(80, Math.min(W * .11, 150)), h = w * .6, y = H * .47; return [[W * .012, y, w, h], [W - w - W * .012, y, w, h]]; }

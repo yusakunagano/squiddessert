@@ -3464,8 +3464,11 @@ function ambYield(c, q, target) { // AIの車: 左に寄せて止まり、通り
     const to = -(dx * -a.tz + dz * a.tx) * (-a.tz * q.tx + a.tx * q.tz); return to > 0 && al > 0 ? Math.min(target, Math.max(0, (la - 9.5) * .5)) : target; }
   c.ambY = true; let room = c.hw > 1.05 ? -1.45 : -1.85; const rx = -q.tz, rz = q.tx;
   for (const o of cars) { if (!o.parked) continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz; if (a2 > -c.hl - o.hl && a2 < c.hl + o.hl + 9) room = Math.max(room, Math.min(0, (ox * rx + oz * rz) + (c.lat || 0) + o.hw + c.hw + .3)); }
-  c.latT = room; return Math.min(target, Math.abs((c.lat || 0) - room) > .35 ? 3.2 : 0);
+  c.latT = room; if (A.jamT > gameTime && al > 0 && al < 45 && dt_ > .8) return Math.min(target, 4); // 救急車が詰まったら、前の車は左に寄ったまま少しずつ前へ進む
+  return Math.min(target, Math.abs((c.lat || 0) - room) > .35 ? 3.2 : 0);
 }
+// 救急車が近づいている間と、通り過ぎて5秒間は、赤信号で前に出ても違反にしない
+function ambExcuse() { return !!amb.car && amb.warned && (!amb.passed || gameTime - amb.passT < 5); }
 function updateAmb(dt) {
   if (!amb.car) { amb.cd -= dt; if (amb.cd <= 0) { amb.cd = startAmb() ? 0 : 4; } return; }
   const c = amb.car; if (!cars.includes(c)) { amb.car = null; amb.cd = rr(90, 150); ambSiren(false); return; }
@@ -3477,16 +3480,16 @@ function updateAmb(dt) {
     const cost = Math.abs(l - 1) * 6 + Math.abs(l - (c.latT || 0)) * 3 + (45 - Math.min(45, free)) * 2; if (cost < bc) { bc = cost; best = { l, free }; } }
   c.latT = best.l; let free = 60; { for (const o of [...cars, player, ...peds]) { if (o === c || o.waiting || o.ball || o.hit || o.alive === false) continue; if (o !== player && Math.abs((o.y || 0) - (c.y || 0)) > 3 && o.kind === 'car') continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz, ol = o === player ? 2.25 : o.hl || .5, ow = o === player ? .9 : o.hw || .35; if (a2 < 0 || a2 > 45) continue; const o2 = ox * rx + oz * rz, wd = ow + c.hw + .15; if (Math.abs(o2) < wd || (Math.abs(o2 + (c.lat || 0) - c.latT) < wd && a2 < 18)) free = Math.min(free, a2 - ol - c.hl); } }
   let vT = Math.min(15, Math.max(0, (free - 3) * .75)); for (const st of c.path.stops) { const d = st.s - c.s; if (d > -14 && d < 22) { const S = lightState(st.L, st.axis, q.tz, q.tx); if (S !== 'G') vT = Math.min(vT, 6); } }
-  c.stuck = c.v < .3 ? (c.stuck || 0) + dt : 0; if (c.stuck > 1.5) for (const o of peds) { if (!o.alive || o.hit) continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz, o2 = ox * rx + oz * rz; if (a2 < 0 || a2 > 12 || Math.abs(o2) > 2.4) continue; const sd = o2 < 0 ? -1 : 1, k = sd * 1.2 * dt; o.x += rx * k; o.z += rz * k; if (o.lat !== undefined) o.lat += k; } // 詰まったら、前にいる人が脇へよける
+  c.stuck = c.v < .3 ? (c.stuck || 0) + dt : 0; if (c.stuck > 3) c.jamT = gameTime + 6; if (c.stuck > 1.5) for (const o of peds) { if (!o.alive || o.hit) continue; const ox = o.x - c.x, oz = o.z - c.z, a2 = ox * q.tx + oz * q.tz, o2 = ox * rx + oz * rz; if (a2 < 0 || a2 > 12 || Math.abs(o2) > 2.4) continue; const sd = o2 < 0 ? -1 : 1, k = sd * 1.2 * dt; o.x += rx * k; o.z += rz * k; if (o.lat !== undefined) o.lat += k; } // 詰まったら、前にいる人が脇へよける
   if (free < 14) vT = Math.min(vT, 7); vT = Math.min(vT, slowCap(c, c.hw, c.hl, c.v, 7)); c.v += clamp(vT - c.v, -7.5 * dt, 2.6 * dt); c.v = Math.max(0, c.v); const pl = c.lat; c.lat += clamp((c.latT - c.lat) * 1.4, -1.6, 1.6) * dt * Math.max(c.stuck > 1.5 ? .4 : 0, Math.min(1, c.v / 2)); c.latV = (c.lat - pl) / Math.max(dt, 1e-3); c.s += c.v * dt; placeCar(c); carSuspension(c, dt);
   // 助手席の声かけ・判定
   if (!amb.warned && dist < 105 && pal > 0) { amb.warned = true; showMsg(same ? '🚑 後ろから救急車！ 左に寄って止まろう' : '🚑 救急車が来ます！ 左に寄って止まろう', 4.5, '#ff9a8a'); sayNow(spickR(same ? ['救急車の音がする…後ろからだ！ 左に寄って止まろう', '後ろから救急車来てるよ！ ハザードつけて左に寄せて'] : ['向こうから救急車だ！ 左に寄って道をあけよう']), 4); }
   if (!amb.spoke && dist < 48 && pal > 0) { amb.spoke = true; speak('救急車が通ります。道をあけてください', 1.05, 1.1); }
   if (same && pal > 0 && dist < 20 && !pulled) { amb.blockT += dt; if (amb.blockT > 4 && !amb.nag) { amb.nag = true; sayNow('救急車、後ろで待ってるよ！ 左に寄って止まって！', 3); } if (amb.blockT > 10 && !amb.viol) { amb.viol = true; addViol('緊急車両に道をゆずらなかった'); showMsg('⚠️ 緊急車両妨害', 3, '#ff8a7a'); } }
-  if (!amb.passed && pal < -5) { amb.passed = true; if (!player.crashed && pLane < 9) { if (same && !pulled && !amb.viol) { amb.viol = true; addViol('緊急車両に道をゆずらなかった'); } if (!amb.viol) { TALLY.ambYield = (TALLY.ambYield || 0) + 1; if (same) speak('ご協力ありがとうございました', 1.05, 1.1); sayNow(spickR(['無事に通れたね。後ろを見てから、ゆっくり戻ろう', 'みんなちゃんと道をあけてくれたね。間に合うといいな']), 3.5); } else sayNow('もう…救急車が来たらすぐ左に寄らなきゃだめだよ', 3.5); } }
+  if (!amb.passed && pal < -5) { amb.passed = true; amb.passT = gameTime; if (!player.crashed && pLane < 9) { if (same && !pulled && !amb.viol) { amb.viol = true; addViol('緊急車両に道をゆずらなかった'); } if (!amb.viol) { TALLY.ambYield = (TALLY.ambYield || 0) + 1; if (same) speak('ご協力ありがとうございました', 1.05, 1.1); sayNow(spickR(['無事に通れたね。後ろを見てから、ゆっくり戻ろう', 'みんなちゃんと道をあけてくれたね。間に合うといいな']), 3.5); } else sayNow('もう…救急車が来たらすぐ左に寄らなきゃだめだよ', 3.5); } }
   const on = Math.floor(gameTime * 5) % 2; c.mesh.userData.psp.forEach((o, i) => o.visible = !!on === !(i % 2)); c.mesh.userData.tail.material = vT < c.v - .5 ? M_tailB : M_tail;
   if (amb.siren) { const vr = dist > 1 ? -((c.v * q.tx - Math.sin(player.h) * player.v) * pdx + (c.v * q.tz + Math.cos(player.h) * player.v) * pdz) / dist : 0, dop = 340 / (340 + vr), f = (gameTime % 1.3 < .65 ? 960 : 770) * dop; amb.siren.o.frequency.value = f; amb.siren.o2.frequency.value = f * 2; amb.siren.gn.gain.value = state === 'play' ? clamp(1.5 / (dist + 9), .004, .11) : 0; } // ピーポー (近づくと高く、離れると低い)
-  if (pal < -190 || dist > 260) { removeCar(c); amb.car = null; amb.cd = rr(90, 150); ambSiren(false); }
+  if (pal < -190 || dist > 260 || amb.passed && c.stuck > 12 && dist > 85) { removeCar(c); amb.car = null; amb.cd = rr(90, 150); ambSiren(false); }
 }
 // rule checks
 const stopLines = [];
@@ -3508,7 +3511,7 @@ function checkRules(dt) {
     if (s.prev !== null && s.prev < 0 && along >= 0 && movingDir && player.v > 0) {
       if (s.type === 'stop' && s.stopped) { player.creepLine = s; player.creepUntil = gameTime + 10; }
       if (s.type === 'stop' && !s.stopped) { addViol('一時停止違反'); showMsg('一時停止違反！', 2.5, '#ff5a3c'); say('今の「止まれ」、止まらなかったでしょ！', 3, null, 0); }
-      if (s.type === 'light') { const S = lightState(s.L, s.axis, s.dz, s.dx); if (S === 'R') { addViol('信号無視'); showMsg('信号無視！', 2.5, '#ff5a3c'); say('ちょっと！ 信号、赤だったよ！', 3, null, 0); } }
+      if (s.type === 'light') { const S = lightState(s.L, s.axis, s.dz, s.dx); if (S === 'R' && ambExcuse()) { showMsg('🚑 救急車に道をゆずるため：減点なし', 2.5, '#8fe0b0'); say('救急車のためだから大丈夫。まわりを見て、ゆっくりね', 3, null, 1); } else if (S === 'R') { addViol('信号無視'); showMsg('信号無視！', 2.5, '#ff5a3c'); say('ちょっと！ 信号、赤だったよ！', 3, null, 0); } }
       s.stopped = false;
     }
     if (along < -12) s.stopped = false;

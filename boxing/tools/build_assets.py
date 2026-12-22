@@ -79,7 +79,7 @@ uv2=uv.copy()
 hv=np.unique(tri[isHead]);uv2[hv,0]=(uv[hv,0]-.635)/.365;uv2[hv,1]=(uv[hv,1]-.145)/.68
 ev=np.unique(tri[isEar]);uv2[ev,0]=.02+(uv[ev,0])*1.1*.55;uv2[ev,1]=.02+(uv[ev,1]-.54)*.9        # ears: lower-left free corner
 mv=np.unique(tri[isMouth]);uv2[mv,0]=.99+0*uv[mv,0];uv2[mv,1]=.99
-bodyT=tri[keepT&~H];headT=tri[keepT&H]
+pelvT=tri[pelv&~hand&~H];bodyT=tri[keepT&~H];headT=tri[keepT&H]
 for nm,t in(('head',headT),):print(nm,'uv range',uv2[np.unique(t)].min(0),uv2[np.unique(t)].max(0),'tris outside',((uv2[t]<-.01)|(uv2[t]>1.01)).any((1,2)).sum())
 P0=V[src];n1=normals(G[1],Ftri)
 curv=lambda g,n,k:((smooth(g,k)-g)*n).sum(1)  # + in cavities
@@ -231,6 +231,13 @@ def glove(p):
     wr=cap(p,(0,0,-.15),(0,0,-.09),.041,.040,(1,1.08,1));wr=smax(wr,-(z+.148),.004)
     return np.minimum(d,wr)
 gv,gn,gf=mc(glove,np.array([-.085,-.09,-.165]),np.array([.1,.085,.205]),.005)
+def hand(p): # referee's hand in a thin glove: z along the fingers, y = back of the hand, x = thumb side
+    d=smin(ell(p,(0,0,.050),(.041,.017,.050)),cap(p,(0,0,-.03),(0,0,.02),.027,.027,(.9,1.15,1)),.02)
+    for x,l,c in((.030,.066,.02),(.0105,.076,.025),(-.009,.070,.03),(-.028,.054,.034)):
+        a=(x*.95,0,.082);b=(x*1.02,-c*.35,.082+l*.52);e=(x*1.04,-c*1.25,.082+l*.98);f=smin(cap(p,a,b,.0098,.0090),cap(p,b,e,.0090,.0076),.004);d=smin(d,f,.006)
+    th=smin(cap(p,(.026,-.004,.022),(.052,-.010,.058),.0135,.011),cap(p,(.052,-.010,.058),(.057,-.014,.088),.011,.0088),.005)
+    return smin(d,th,.010)
+hv,hn,hf=mc(hand,np.array([-.06,-.065,-.065]),np.array([.08,.045,.18]),.0052)
 def boot(p):
     d=smin(ell(p,(0,-.045,.115),(.044,.034,.085)),ell(p,(0,-.035,-.018),(.036,.050,.050)),.05);d=smin(d,cap(p,(0,-.03,.0),(0,-.02,.09),.040,.036),.03)
     sh=cap(p,(0,-.02,-.012),(0,.15,-.02),.042,.063,(1.05,1,1));sh=smax(sh,p[...,1]-.145,.004);d=smin(d,sh,.03)
@@ -265,7 +272,7 @@ for k in range(7):
     e=ext(k);jy=JJ[k][i('upperleg01.L'),1];FITT.append([max(e[0]/E[0],e[3]/E[3]),(jy-JJ[k][i('lowerleg01.L'),1])/(hipy-kny),max((e[2]-e[1])/(E[2]-E[1]),(e[5]-e[4])/(E[5]-E[4])),float(jy),float(hipy),float((e[1]+e[2])/2),float((E[1]+E[2])/2)])
 print('glove',len(gv),len(gf),'boot',len(bov),len(bof),'trunks',len(tv),len(tf))
 # ---------- pack
-used=np.unique(np.concatenate([bodyT,headT]));rm=np.full(len(src),-1);rm[used]=np.arange(len(used));bodyT=rm[bodyT];headT=rm[headT]
+used=np.unique(np.concatenate([bodyT,headT,pelvT]));rm=np.full(len(src),-1);rm[used]=np.arange(len(used));bodyT=rm[bodyT];headT=rm[headT];pelvT=rm[pelvT]
 BIN=bytearray();IDX={}
 def put(name,a,dt):
     while len(BIN)%4:BIN.append(0)
@@ -273,10 +280,10 @@ def put(name,a,dt):
 def q16(a):return np.round(a/2.2*32767)
 def top4(W):
     o=np.argsort(-W,1)[:,:4];v=np.take_along_axis(W,o,1);v/=v.sum(1,keepdims=True);q=np.round(v*255);q[:,0]+=255-q.sum(1);return o,q
-su=src[used];o,q=top4(W[:nb][su]);put('skinI',o,'uint8');put('skinW',q,'uint8');put('uv',np.clip(uv2[used],0,1)*65535,'uint16');put('body',bodyT,'uint16');put('head',headT,'uint16');put('ref',np.clip(P0[used]/9*32767,-32767,32767),'int16')
+su=src[used];o,q=top4(W[:nb][su]);put('skinI',o,'uint8');put('skinW',q,'uint8');put('uv',np.clip(uv2[used],0,1)*65535,'uint16');put('body',bodyT,'uint16');put('head',headT,'uint16');put('pelv',pelvT,'uint16');put('ref',np.clip(P0[used]/9*32767,-32767,32767),'int16')
 for k in range(7):put(f'P{k}',q16(G[k][su]),'int16');put(f'N{k}',normals(G[k],Ftri)[su]*127,'int8');put(f'E{k}',q16(EYP[k]),'int16');put(f'EN{k}',EYN[k]*127,'int8')
 put('eyeUV',np.clip(eu,0,1)*65535,'uint16');put('eyeT',et,'uint16')
-for nme,v,nr,f in(('glove',gv,gn,gf),('boot',bov,bon,bof),('trunk',tv,tn,tf)):put(nme+'P',q16(v),'int16');put(nme+'N',nr*127,'int8');put(nme+'T',f,'uint16')
+for nme,v,nr,f in(('glove',gv,gn,gf),('hand',hv,hn,hf),('boot',bov,bon,bof),('trunk',tv,tn,tf)):put(nme+'P',q16(v),'int16');put(nme+'N',nr*127,'int8');put(nme+'T',f,'uint16')
 o,q=top4(tw);put('trunkI',o,'uint8');put('trunkW',q,'uint8')
 inv=np.full(nb,-1)
 for a in 'lr':

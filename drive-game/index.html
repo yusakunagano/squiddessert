@@ -94,6 +94,7 @@ import { EffectComposer } from './lib/postprocessing/EffectComposer.js';
 import { RenderPass } from './lib/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from './lib/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from './lib/postprocessing/OutputPass.js';
+import { ShaderPass } from './lib/postprocessing/ShaderPass.js';
 const MODELS = {}, MODEL_PARTS = {};
 
 // ================= utils =================
@@ -749,6 +750,47 @@ function addSign(x, z, faceH, tex, w, h, y, poleH) {
   m.position.set(x, y, z); m.rotation.y = faceH; scene.add(m); signMeshes.push(m);
 }
 const signMeshes = [];
+// ================= neon signs & wet reflections =================
+const NEON = [], NEON_MATS = [], WETL = []; // WETL: 濡れた路面に映る光 {x,y,z,col}
+const NEON_WORDS = [['居酒屋', '#ff3b5c'], ['カラオケ', '#ff4fd8'], ['ラーメン', '#ffb020'], ['BAR', '#3ce0ff'], ['薬', '#42ff8a'], ['焼肉', '#ff5a2a'], ['喫茶', '#ffd84a'], ['HOTEL', '#b46bff'], ['寿司', '#3cf0ff'], ['質', '#ff3030'], ['麻雀', '#5aff5a'], ['スナック', '#ff70b0']];
+function neonMat(i) { if (NEON_MATS[i]) return NEON_MATS[i]; const [txt, col] = NEON_WORDS[i]; const c = mkCanvas(128, 512), g = c.getContext('2d');
+  g.fillStyle = '#120a14'; g.fillRect(0, 0, 128, 512); g.strokeStyle = col; g.lineWidth = 6; g.shadowColor = col; g.shadowBlur = 18; g.strokeRect(8, 8, 112, 496);
+  g.fillStyle = '#fff'; g.shadowBlur = 22; const ch = [...txt]; const fs = Math.min(100, 470 / ch.length); g.font = `bold ${fs}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  ch.forEach((k, j) => { g.fillStyle = col; g.fillText(k, 64, 256 + (j - (ch.length - 1) / 2) * fs * .98); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(k, 64, 256 + (j - (ch.length - 1) / 2) * fs * .98); });
+  const t = texFrom(c); const m = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .15, roughness: .4 }); m.userData.col = new THREE.Color(col); NEON_MATS[i] = m; return m; }
+function nearestRoadDir(x, z) { let best = 1e9, dir = [0, 1]; for (const r of ROADS) { const ax = r.ax, az = r.az, bx = r.bx, bz = r.bz, vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz || 1; const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2)); const px = ax + vx * t - x, pz = az + vz * t - z, d = Math.hypot(px, pz); if (d < best) { best = d; dir = Math.abs(px) > Math.abs(pz) ? [Math.sign(px), 0] : [0, Math.sign(pz)]; } } return [dir, best]; }
+function addNeon(x, z, w, d, h, base = 5.2) { // 道路側の壁から突き出す縦型ネオン看板
+  const [[fx, fz], dist] = nearestRoadDir(x, z); if (dist > 40) return;
+  const half = fx ? w / 2 : d / 2, along = fx ? d : w; const n = along > 14 && sr() < .6 ? 2 : 1;
+  for (let k = 0; k < n; k++) { const i = Math.floor(sr() * NEON_WORDS.length), m = neonMat(i), sh = Math.min(5.5, h - 5), off = (n === 1 ? srr(-.3, .3) : (k ? .3 : -.3)) * along;
+    if (sh < 2.5) return; const cx = x + fx * (half + .55) + (fx ? 0 : off), cz = z + fz * (half + .55) + (fz ? 0 : off), cy = base + sh / 2;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(fx ? .9 : .22, sh, fx ? .22 : .9), [m, m, NEON_FRAME, NEON_FRAME, m, m]); // side faces show the text
+    if (fx) b.material = [NEON_FRAME, NEON_FRAME, NEON_FRAME, NEON_FRAME, m, m]; else b.material = [m, m, NEON_FRAME, NEON_FRAME, NEON_FRAME, NEON_FRAME];
+    b.position.set(cx, cy, cz); scene.add(b); NEON.push(b); WETL.push({ x: cx, y: cy, z: cz, col: m.userData.col, k: 1.4 }); }
+}
+const NEON_FRAME = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: .5, metalness: .6 });
+let wetMesh = null; const WET_MAX = 220;
+function buildWetGlow() { // 濡れた路面に伸びる光の映り込み (ビルボード状に縦に伸びる)
+  const c = mkCanvas(64, 256), g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.25, 'rgba(255,255,255,.55)'); gr.addColorStop(.6, 'rgba(255,255,255,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 256); const g2 = g.createLinearGradient(0, 0, 64, 0); g2.addColorStop(0, 'rgba(0,0,0,1)'); g2.addColorStop(.5, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = g2; g.fillRect(0, 0, 64, 256);
+  const mat = new THREE.MeshBasicMaterial({ map: texFrom(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4 });
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  wetMesh = new THREE.InstancedMesh(geo, mat, WET_MAX); wetMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); wetMesh.frustumCulled = false; wetMesh.count = 0;
+  wetMesh.setColorAt(0, new THREE.Color()); scene.add(wetMesh);
+  for (const l of LAMPS) WETL.push({ x: l.x, y: l.y, z: l.z, col: new THREE.Color(0xffc880), k: 1 });
+  for (const L of (typeof LIGHTS !== 'undefined' ? LIGHTS : [])) if (L.x !== undefined) WETL.push({ x: L.x, y: 5, z: L.z, col: new THREE.Color(0xff6040), k: .6, sig: L });
+}
+const _wm = new THREE.Matrix4(), _wq = new THREE.Quaternion(), _wv = new THREE.Vector3(), _ws = new THREE.Vector3(), _wy = new THREE.Vector3(0, 1, 0);
+function updateWetGlow() {
+  if (!wetMesh) return; const W = WXc; const wet = W.rain > 0; const op = wet ? (W.night ? 1 : .35) : W.night ? .12 : 0; wetMesh.material.opacity = op; wetMesh.visible = op > 0 && state !== 'menu'; if (!wetMesh.visible) return;
+  const ex = camera.getWorldPosition(_wv).x, ez = _wv.z; let n = 0; const cand = [];
+  for (const l of WETL) { const d = Math.hypot(l.x - ex, l.z - ez); if (d < 140 && d > 2) cand.push([d, l]); }
+  cand.sort((a, b) => a[0] - b[0]);
+  for (const [d, l] of cand) { if (n >= WET_MAX) break; const ux = (ex - l.x) / d, uz = (ez - l.z) / d; const L = Math.min(l.y * 2.2, d * .7) * (wet ? 1 : .6), wdt = .9 + l.k * .5;
+    const gy = H(l.x, l.z) + .04; _wv.set(l.x + ux * L * .45, gy, l.z + uz * L * .45); _wq.setFromAxisAngle(_wy, Math.atan2(ux, uz)); _ws.set(wdt, 1, L); _wm.compose(_wv, _wq, _ws); wetMesh.setMatrixAt(n, _wm);
+    wetMesh.setColorAt(n, l.col); n++; }
+  wetMesh.count = n; wetMesh.instanceMatrix.needsUpdate = true; if (wetMesh.instanceColor) wetMesh.instanceColor.needsUpdate = true;
+}
 // カーブミラー: 近いものだけ実際にシーンを描画して映す (凸面鏡なので広角・左右反転)
 const CMH = 2.35, CMIR = [], cmirCam = new THREE.PerspectiveCamera(105, 1, .4, 260);
 function aimMirror(x, z, ex, ez, roadDir) { // normal bisects (to driver) and (along the cross road it shows)
@@ -903,6 +945,7 @@ function addBuilding(x, z, w, d, h, kind) {
   // vertical fins on offices
   if (kind === 'office' && sr() < .5) for (let t = -w / 2; t <= w / 2 + .01; t += 3) for (const sd of [-1, 1]) box(x + t, (shop ? gf : 0) / 2 + h / 2, z + sd * (d / 2 + .2), .25, h - (shop ? gf : 0), .4, M.concrete, false);
   if (h > 30) { redBlink.push(new THREE.Vector3(x, h + 1.4, z)); }
+  if (kind !== 'glass' && sr() < .75) addNeon(x, z, w, d, h);
   occupy(x - w / 2 - 1.3, x + w / 2 + 1.3, z - d / 2 - 1.3, z + d / 2 + 1.3);
 }
 function addShop(x, z, w, d, faceX, faceZ, name, col) {
@@ -913,6 +956,7 @@ function addShop(x, z, w, d, faceX, faceZ, name, col) {
   m.position.set(x + faceX * (half + .05), 3.4, z + faceZ * (half + .05)); m.rotation.y = Math.atan2(faceX, faceZ); scene.add(m); signMeshes.push(m);
   const gl = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w, d) * .85, 2.3), shopGlass); gl.position.set(x + faceX * (half + .04), 1.3, z + faceZ * (half + .04)); gl.rotation.y = m.rotation.y; scene.add(gl);
   flat(x + faceX * (half + 3), z + faceZ * (half + 3), 7, 7, .16, M.pool);
+  if (sr() < .7) addNeon(x, z, w, d, 8.5, 1.7);
   { const ry = Math.atan2(faceX, faceZ) + Math.PI, px = -faceZ, pz = faceX, ox = x + faceX * (half + 1.1), oz = z + faceZ * (half + 1.1), W2 = Math.min(w, d) / 2 - .6;
     const nb = sr() < .5 ? 'Nobori' : 'Nobori_b'; addModel(nb, ox + px * W2, oz + pz * W2, 1, ry + Math.PI / 2); addModel(nb, ox + px * (W2 - .9), oz + pz * (W2 - .9), 1, ry + Math.PI / 2);
     addModel('ASign', ox - px * (W2 - .5), oz - pz * (W2 - .5), 1, ry);
@@ -1026,6 +1070,7 @@ function buildNightPoints() {
   const lg = new THREE.BufferGeometry().setFromPoints(LAMPS.map(l => new THREE.Vector3(l.x, l.y, l.z)));
   lampPoints = new THREE.Points(lg, new THREE.PointsMaterial({ size: 2.4, map: TEX.glow, color: 0xffdca0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(lampPoints);
+  buildWetGlow();
 }
 let lampPoints;
 // ---------- sea / ground / horizon ----------
@@ -1777,10 +1822,10 @@ function resetPlayer() {
 const WX = {
   day: { name: '晴れ（昼）', sunEl: 50, sunAz: 15, sky: true, bg: null, fog: [0xc3d2e0, 220, 2600], hemi: 1.0, sun: 3.2, env: .9, exp: .55, night: false, rain: 0, snow: 0, turb: 1.0, ray: 2.6, grip: 1 },
   evening: { name: '夕方', sunEl: 2.5, sunAz: 62, sky: true, bg: null, fog: [0xd8a07a, 160, 2200], hemi: .55, sun: 2.2, env: .5, exp: .62, night: false, rain: 0, snow: 0, turb: 6, ray: 2.5, grip: 1, dusk: true },
-  rain: { name: '雨', sunEl: 40, sunAz: 15, sky: false, bg: 0x6c747d, fog: [0x737b84, 25, 420], hemi: .9, sun: .45, env: .45, exp: .9, night: false, rain: 1, snow: 0, grip: .7 },
+  rain: { name: '雨', sunEl: 40, sunAz: 15, sky: false, bg: 0x6c747d, fog: [0x7a8088, 20, 380], hemi: .9, sun: .45, env: .45, exp: .9, night: false, rain: 1, snow: 0, grip: .7 },
   snow: { name: '雪', sunEl: 35, sunAz: 15, sky: false, bg: 0xc4cad1, fog: [0xc6ccd3, 18, 260], hemi: 1.15, sun: .5, env: .6, exp: .85, night: false, rain: 0, snow: 1, grip: .38 },
-  night: { name: '夜', sunEl: 40, sunAz: 120, sky: false, bg: 0x03060d, fog: [0x04070e, 40, 900], hemi: .07, sun: .12, env: .06, exp: 1.0, night: true, rain: 0, snow: 0, grip: 1 },
-  nightRain: { name: '雨の夜', sunEl: 40, sunAz: 120, sky: false, bg: 0x04060a, fog: [0x070a10, 18, 330], hemi: .06, sun: .06, env: .05, exp: 1.05, night: true, rain: 1, snow: 0, grip: .68 },
+  night: { name: '夜', sunEl: 40, sunAz: 120, sky: false, bg: 0x0a0812, fog: [0x1a1424, 30, 760], hemi: .07, sun: .12, env: .06, exp: 1.0, night: true, rain: 0, snow: 0, grip: 1 },
+  nightRain: { name: '雨の夜', sunEl: 40, sunAz: 120, sky: false, bg: 0x120e16, fog: [0x2a1e28, 14, 300], hemi: .06, sun: .06, env: .05, exp: 1.05, night: true, rain: 1, snow: 0, grip: .68 },
 };
 let sky, hemi, sunL, rainLines, snowPts, pmrem, envTex, clouds;
 function buildEnv() {
@@ -1830,6 +1875,8 @@ function applyWeather(k) {
   sunL.intensity = W.sun; sunL.color.set(W.night ? 0x9fb4ff : W.dusk ? 0xffa060 : 0xfff4e6); sunL.castShadow = renderer.shadowMap.enabled && (k === 'day' || k === 'evening');
   sunL.userData.dir = sunDir.clone();
   scene.environmentIntensity = W.env; renderer.toneMappingExposure = W.exp;
+  if (gradePass) { const u = gradePass.uniforms; const G = W.night ? [[.85, .95, 1.15], [1.12, .98, .86], .5, 1.12] : W.dusk ? [[.9, .95, 1.08], [1.12, .98, .82], .4, 1.1] : W.rain ? [[.92, 1, 1.05], [1.02, 1, .96], .4, .9] : W.snow ? [[.95, 1, 1.06], [1.02, 1, .97], .3, .92] : [[.94, 1, 1.05], [1.06, 1.01, .92], .3, 1.06];
+    u.sh.value.setRGB(...G[0]); u.hi.value.setRGB(...G[1]); u.vig.value = G[2]; u.sat.value = G[3]; }
   // wet / snow surfaces
   const wet = W.rain > 0, sn = W.snow > 0;
   M.road.color.set(sn ? 0xd8dadc : wet ? 0x5a5c60 : 0xffffff); M.road.roughness = wet ? 1 : sn ? .8 : .93; M.road.metalness = wet ? .2 : 0; M.road.roughnessMap = wet ? TEX.puddle : null; M.road.needsUpdate = true;
@@ -1842,7 +1889,7 @@ function applyWeather(k) {
   const n = W.night ? 1 : W.dusk ? .25 : 0;
   for (const m of FACADE_MATS) { m.emissive.set(n ? 0xffffff : 0x000000); m.emissiveIntensity = W.night ? .6 : .35; }
   M.lampHead.emissiveIntensity = n ? 3 : 0; M.pool.opacity = W.night ? (wet ? .55 : .42) : W.dusk ? .12 : 0; M.vend.emissiveIntensity = W.night ? .9 : W.dusk ? .4 : 0;
-  shopGlass.emissiveIntensity = W.night ? .55 : .05; for (const s of signMeshes) s.material.emissiveIntensity = W.night ? .22 : .05;
+  shopGlass.emissiveIntensity = W.night ? .55 : .05; for (const s of signMeshes) s.material.emissiveIntensity = W.night ? .9 : W.dusk ? .3 : .05; for (const m of NEON_MATS) if (m) m.emissiveIntensity = W.night ? 2.4 : W.dusk ? .9 : wet ? .5 : .18;
   M_head.emissiveIntensity = W.night || wet ? 3 : .2; M_tail.emissiveIntensity = W.night || wet ? 1.2 : .25;
   factoryPoints.visible = W.night || W.dusk || W.rain; factoryPoints.material.opacity = W.night ? 1 : .5; factoryPoints.material.size = W.night ? 1.3 : .9;
   lampPoints.visible = W.night || W.dusk; lampPoints.material.opacity = W.night ? 1 : .4;
@@ -1861,7 +1908,18 @@ function applyWeather(k) {
 const fx = $('fx'), fxc = fx.getContext('2d');
 const bloodC = mkCanvas(10, 10), bctx = bloodC.getContext('2d');
 let composer = null, bloomPass = null;
-if (!isTouch) { const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }); composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera)); bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .25, .5, .9); composer.addPass(bloomPass); composer.addPass(new OutputPass()); }
+let gradePass = null;
+const GradeShader = { uniforms: { tDiffuse: { value: null }, vig: { value: .35 }, sh: { value: new THREE.Color(.92, 1, 1.06) }, hi: { value: new THREE.Color(1.06, 1, .9) }, con: { value: .08 }, grain: { value: .035 }, t: { value: 0 }, sat: { value: 1.05 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float vig, con, grain, t, sat; uniform vec3 sh, hi; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float l = dot(col, vec3(.299, .587, .114));
+      col = mix(vec3(l), col, sat); col *= mix(sh, hi, smoothstep(.15, .75, l)); // 影は青緑、明るい所は暖色
+      col = mix(col, col * col * (3. - 2. * col), con); // コントラストのS字
+      vec2 q = vUv - .5; col *= 1. - vig * dot(q, q) * 2.2; // 周辺を暗く
+      col += (h(vUv * 1000. + t) - .5) * grain; // フィルムの粒子
+      gl_FragColor = vec4(col, c.a); }` };
+{ const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: isTouch ? 0 : 4 }); composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera)); const bs = isTouch ? .5 : 1; bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth * bs, innerHeight * bs), .25, .5, .9); composer.addPass(bloomPass); composer.addPass(new OutputPass()); gradePass = new ShaderPass(GradeShader); composer.addPass(gradePass); }
 function resize() { renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 80 : 62; camera.updateProjectionMatrix(); fx.width = innerWidth; fx.height = innerHeight; bloodC.width = innerWidth; bloodC.height = innerHeight; }
 addEventListener('resize', resize);
 const drops = []; let wiperT = 0, wiperA = 0, wiperPrev = 0;
@@ -2747,7 +2805,7 @@ function frame(now) {
   // mirror
   if (state !== 'menu') renderCurveMirrors();
   if (state !== 'menu' && (mirrorFrame++ % 2 === 0)) { renderer.setRenderTarget(mirrorRT); renderer.render(scene, rearCam); renderer.setRenderTarget(null); }
-  if (composer) { bloomPass.strength = WXc.night ? .55 : WXc.rain || WXc.snow ? .2 : .14; bloomPass.threshold = WXc.night ? .7 : .95; composer.render(); } else renderer.render(scene, camera);
+  if (composer) { bloomPass.strength = WXc.night ? .55 : WXc.rain || WXc.snow ? .2 : .14; bloomPass.threshold = WXc.night ? .7 : .95; if (gradePass) gradePass.uniforms.t.value = (now % 1000); updateWetGlow(); composer.render(); } else renderer.render(scene, camera);
   if (state !== 'menu') { if (!viewMode) { renderSideMirrors(); renderMirrorPip(); } if (viewMode) fxc.clearRect(0, 0, fx.width, fx.height); else drawFx(dt); }
 }
 function mirrorRects() { const W = innerWidth, H = innerHeight; const w = Math.max(80, Math.min(W * .11, 150)), h = w * .6, y = H * .47; return [[W * .012, y, w, h], [W - w - W * .012, y, w, h]]; }
@@ -2796,7 +2854,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
+window.__game = { get wetMesh() { return wetMesh; }, get neonN() { return NEON.length; }, get wetN() { return wetMesh ? wetMesh.count : -1; }, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

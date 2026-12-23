@@ -423,6 +423,34 @@ const stains=new R.InstancedMesh(new R.CircleGeometry(1,10).rotateX(-Math.PI/2),
 function stain(x,z){const m=new R.Matrix4().compose(V(x,.003+(stI%9)*.0002,z),eq(0,Math.random()*6,0),V(rnd(.004,.017),1,rnd(.004,.012)));stains.setMatrixAt(stI%140,m);stI++;stains.count=Math.min(140,stI);stains.instanceMatrix.needsUpdate=true}
 function updFace(dt){drops.forEach(m=>{if(m.visible){m.life-=dt;m.v.y-=9.8*dt;m.position.addScaledVector(m.v,dt);if(m.position.y<0.01||m.life<0){if(m.blood&&m.position.y<.03)stain(m.position.x,m.position.z);m.visible=false}}})}
 const kindOf=t=>t.endsWith('hook')?'hook':t.endsWith('upper')?'upper':t;
+// ---- ways to go down: every pose is a full target for the IK rig, in the fighter's own space (z = towards the player)
+function mixPose(P,T,w){if(w<=0)return P;P.root.lerp(T.root,w);P.rootQ.slerp(T.rootQ,w);P.chestQ.slerp(T.chestQ,w);P.headQ.slerp(T.headQ,w);for(let i=0;i<2;i++){P.fist[i].lerp(T.fist[i],w);P.fF[i].lerp(T.fF[i],w).normalize();P.fU[i].lerp(T.fU[i],w);P.pole[i].lerp(T.pole[i],w);P.foot[i].lerp(T.foot[i],w);P.footQ[i].slerp(T.footQ[i],w);P.knee[i]=P.knee[i].clone().lerp(T.knee[i],w)}return P}
+const backPose=(k,s,z,arms,legs)=>({root:V(.06*s,.125*k,z*k),rootQ:eq(-1.52,0,0).multiply(eq(0,-.22*s,0)),chestQ:eq(-1.50,.12*s,.06*s),headQ:eq(-1.42,.55*s,.1),fist:arms.map(a=>V(a[0]*k,.075,(a[1]+z)*k)),fF:arms.map((a,i)=>V((i?1:-1)*.6,.05,a[1]<-.6?-.7:-.2).normalize()),fU:[V(0,1,.1),V(0,1,.1)],pole:[V(-.4,.3,.5),V(.4,.3,.5)],foot:legs.map(l=>V(l[0]*k,.075,(l[1]+z)*k)),footQ:[eq(-1.15,-.6,0),eq(-1.15,.5,0)],knee:[V(-.45,1,.3),V(.35,1,.3)]});
+const kneelPose=(k,s)=>({root:V(0,.50*k,-.12*k),rootQ:eq(.30,-.15,0),chestQ:eq(.62,-.15,0),headQ:eq(.45,-.05,0),fist:[V(-.30*k,.10,.34*k),V(.16*k,.60*k,.36*k)],fF:[V(-.1,-.9,.4),V(-.3,-.2,.9)],fU:[V(-.4,.3,.8),V(.3,.9,.1)],pole:[V(-.6,-.1,-.7),V(.6,-.4,-.5)],foot:[V(-.14*k,.085,-.52*k),V(.14*k,.085,.26*k)],footQ:[eq(1.05,-.1,0),eq(0,-.1,0)],knee:[V(-.12,-.7,1),V(.1,.4,1)]});
+const FALLS={
+ // legs go, sits down and rolls onto his back
+ crumple:{T:.80,bounce:.045,end:(k,s)=>backPose(k,s,-.50,[[-.62,-.36],[.50,-.62]],[[-.20,.84],[.24,.77]]),go(P,u,k,s,e){P.root.y-=.34*k*sst(0,.45,u)*(1-sst(.3,.9,u));P.root.z-=.10*k*sst(0,.4,u);mixPose(P,e,Math.pow(sst(.14,.95,u),1.5))}},
+ // out on his feet: tips over backwards like a plank, arms frozen half raised
+ timber:{T:.86,bounce:.055,end:(k,s)=>{const e=backPose(k,s,-.92,[[-.34,-.10],[.30,-.40]],[[-.12,.90],[.12,.90]]);e.fist=[V(-.26*k,.42*k,-1.22*k),V(.30*k,.36*k,-1.34*k)];e.fF=[V(.2,.9,.3),V(-.2,.9,-.2)];e.fU=[V(-1,0,.3),V(1,0,.3)];e.pole=[V(-.8,-.3,.3),V(.8,-.3,.3)];e.knee=[V(-.1,1,.2),V(.1,1,.2)];return e},
+  go(P,u,k,s,e){const a=1.50*Math.pow(sst(0,1.12,u)/sst(0,1.12,1),1.6),h=.93*k,q=eq(-a,0,0),w=sst(0,.30,u),pv=V(0,.05,-.10*k);const at=(x,y,z)=>V(x*k,y*k,z*k).applyQuaternion(q).add(pv);
+   mixPose(P,{root:at(0,.93,0),rootQ:eq(-a,-.15*s,0),chestQ:eq(-a+.02,-.10*s,0),headQ:eq(-a-.30*(1-u)+.08,.25*s,0),fist:[at(-.26,1.22,.34),at(.30,1.32,.30)],fF:e.fF.map(f=>f.clone().applyQuaternion(eq(1.5-a,0,0))),fU:e.fU,pole:e.pole,foot:[at(-.12,.06,.02),at(.12,.06,.02)].map(f=>{f.y=Math.max(f.y,.075);return f}),footQ:[eq(-a*.8,-.35,0),eq(-a*.8,.35,0)],knee:[V(-.1,.2+a,1),V(.1,.2+a,1)]},w);mixPose(P,e,sst(.80,1,u))}},
+ // spun round by a hook, lands face down
+ spin:{T:.95,bounce:.035,end:(k,s)=>{const f=s*1.05,Y=eq(0,f,0),R=V(.10*s*k,.135*k,-.12*k),at=(x,y,z)=>V(x*k,y*k,z*k).applyQuaternion(Y).add(V(R.x,0,R.z));const m=(a,b,c)=>Y.clone().multiply(eq(a,b,c));
+   return{root:R,rootQ:m(1.50,0,.06*s),chestQ:m(1.52,.10*s,0),headQ:m(1.42,-1.05*s,0),fist:[at(-.42,.075,s>0?.92:.02),at(.42,.075,s>0?.02:.92)],fF:[V(-.2,-.1,.9),V(.2,-.1,.9)].map((v,i)=>((i?1:-1)===s?V(0,-.1,-1):v).applyQuaternion(Y)),fU:[V(0,1,0),V(0,1,0)],pole:[V(-1,.25,0).applyQuaternion(Y),V(1,.25,0).applyQuaternion(Y)],foot:[at(-.17,.08,-.86),at(.20,.08,-.72)],footQ:[m(2.35,-.4,0),m(2.25,.5,0)],knee:[V(-.25,-1,0).applyQuaternion(Y),V(.9,-.6,0).applyQuaternion(Y)]}},
+  go(P,u,k,s,e){const w=sst(0,.45,u),Y=eq(0,s*1.2*w,0);P.rootQ.premultiply(Y);P.chestQ.premultiply(eq(0,s*1.7*w,0)).multiply(eq(.45*w,0,-.25*s*w));P.headQ.premultiply(eq(0,s*1.9*w,0));P.root.y-=.26*k*sst(.10,.55,u)*(1-sst(.55,.95,u));P.root.x+=.10*s*k*w;P.fist.forEach((f,i)=>f.lerp(V((i?1:-1)*.38*k,.80*k,.12*k).applyQuaternion(eq(0,s*1.6*w,0)),w*.8));mixPose(P,e,Math.pow(sst(.34,1,u),1.35))}},
+ // lifted by an uppercut: rises on his toes, arms fly up, flat on his back spread-eagled
+ lift:{T:.98,bounce:.07,end:(k,s)=>{const e=backPose(k,s,-.72,[[-.66,-.92],[.70,-.80]],[[-.30,.82],[.26,.50]]);e.headQ=eq(-1.62,.25*s,0);e.knee=[V(-.5,1,.2),V(.5,1,.3)];e.footQ[1]=eq(-.5,.5,0);return e},
+  go(P,u,k,s,e){const h=Math.sin(sst(0,.42,u)*Math.PI);P.root.y+=.13*k*h;P.root.z-=.32*k*sst(0,.5,u);P.foot.forEach((f,i)=>{f.y+=(.10+.05*i)*k*h;f.z+=.10*k*sst(.1,.5,u)});P.footQ.forEach((q,i)=>q.multiply(eq(.7*h,0,0)));const w=sst(0,.32,u);P.chestQ.slerp(eq(-.55,0,.05*s),w);P.rootQ.slerp(eq(-.40,0,0),w);P.headQ.slerp(eq(-1.0,.1*s,0),sst(0,.2,u));P.fist.forEach((f,i)=>f.lerp(V((i?1:-1)*.52*k,1.52*k,.05*k),w));mixPose(P,e,Math.pow(sst(.32,1,u),1.5))}},
+ // body shot: a beat of nothing, then down on both knees and folded over the pain
+ fold:{T:1.25,bounce:0,end:(k,s)=>({root:V(0,.40*k,-.30*k),rootQ:eq(1.05,.08*s,0),chestQ:eq(1.62,.12*s,.05*s),headQ:eq(1.85,.45*s,0),fist:[V(-.05*k,.22*k,.02*k),V(.30*k,.075,.44*k)].map(v=>v),fF:[V(.9,-.1,.1),V(-.5,-.1,.8)],fU:[V(0,.3,-1),V(.1,1,0)],pole:[V(-1,-.2,-.2),V(1,-.1,-.2)],foot:[V(-.17*k,.085,-.60*k),V(.17*k,.085,-.62*k)],footQ:[eq(1.75,-.15,0),eq(1.75,.15,0)],knee:[V(-.3,-1,.9),V(.3,-1,.9)]}),
+  go(P,u,k,s,e){const w=sst(0,.25,u),kn=sst(.18,.56,u);P.chestQ.slerp(eq(.75,0,0),w);P.headQ.slerp(eq(.55,.1*s,0),w);[V(-.06*k,.98*k,.26*k),V(.08*k,.93*k,.26*k)].forEach((v,i)=>{P.fist[i].lerp(v,w);P.fF[i].lerp(V(i?-.95:.95,-.1,.2),w).normalize();P.pole[i].lerp(V(i?.9:-.9,-.6,-.2),w)});P.root.y-=.10*k*w;
+   const K={root:V(0,.50*k,-.16*k),rootQ:eq(.35,0,0),chestQ:eq(.85,0,0),headQ:eq(.75,.15*s,0),fist:[V(-.06*k,.60*k,.14*k),V(.08*k,.56*k,.16*k)],fF:[V(.95,-.1,.2),V(-.95,-.1,.2)],fU:[V(0,.9,-.3),V(0,.9,-.3)],pole:[V(-.9,-.6,-.2),V(.9,-.6,-.2)],foot:e.foot,footQ:e.footQ,knee:[V(-.25,-.6,1),V(.25,-.6,1)]};mixPose(P,K,kn);mixPose(P,e,sst(.62,1,u))}},
+ // driven into the ropes: sags on them and slides down to a sit, arms hooked over the bottom rope
+ ropes:{T:1.35,bounce:0,end:(k,s)=>({root:V(0,.14*k,-.02),rootQ:eq(-.30,0,0),chestQ:eq(-.20,.10*s,.12*s),headQ:eq(.45,.25*s,.28*s),fist:[V(-.60*k,.42,.10*k),V(.62*k,.38,.12*k)],fF:[V(-.5,-.7,.4),V(.5,-.75,.4)],fU:[V(-.4,.4,.8),V(.4,.4,.8)],pole:[V(-.4,.5,-.8),V(.4,.5,-.8)],foot:[V(-.26*k,.08,.72*k),V(.20*k,.08,.86*k)],footQ:[eq(-.55,-.5,0),eq(-.95,.45,0)],knee:[V(-.45,1,.3),V(.35,1,.2)]}),
+  go(P,u,k,s,e){const w=sst(.05,.40,u);const L={root:V(0,.80*k,-.04),rootQ:eq(-.18,0,0),chestQ:eq(-.42,.1*s,.05*s),headQ:eq(-.25,.3*s,.1*s),fist:[V(-.66*k,1.08*k,.02),V(.66*k,1.02*k,.04)],fF:[V(-.8,-.3,.4),V(.8,-.3,.4)],fU:[V(0,.9,.3),V(0,.9,.3)],pole:[V(-.3,-.4,-.9),V(.3,-.4,-.9)],foot:[V(-.18*k,.08,.30*k),V(.17*k,.08,.38*k)],footQ:[eq(-.1,-.4,0),eq(-.1,.4,0)],knee:[V(-.3,.2,1),V(.3,.2,1)]};mixPose(P,L,w);mixPose(P,e,sst(.48,1,u))}}};
+// which one: by the punch that did it, and by how close the ropes are behind him
+function pickFall(){const t=O.hitType||'jab',bx=O.x,bz=O.z;if(O.hitPart!=='body'){const back=bz<-1.75,sd=Math.abs(bx)>1.75;if(back||sd){O.fallK='ropes';if(back&&(!sd||bz+3.4<3.4-Math.abs(bx)))O.fp={x:clamp(bx,-2.4,2.4),z:-3.20,r:0};else O.fp={x:Math.sign(bx)*3.20,z:clamp(bz,-2.4,2.4),r:-Math.sign(bx)*Math.PI/2};return}}
+ O.fp=null;O.fallK=O.hitPart==='body'?'fold':t.endsWith('hook')?'spin':t.endsWith('upper')?'lift':t==='straight'?'timber':'crumple';if(O.fallK==='spin')O.fallS=t==='lhook'?-1:1}
 // ---- opponent animation
 const OA={y:0,yaw:0,hx:0,hy:0,hr:0,vx:0,vy:0,vr:0,bx:0,bv:0,fall:0,blink:2,lid:0,low:0,lean:0,roll:0,cr:0,fist:[V(-.1,1.5,.2),V(.1,1.5,.35)],F:[V(0,.7,.7),V(0,.7,.7)],U:[V(-1,0,.5),V(1,0,.5)],pole:[V(-.4,-1,0),V(.4,-1,0)],w:0,feet:[0,1].map(()=>({p:V(),a:V(),b:V(),t:1,y0:0})),init:false,aim:V(0,1.6,1),lastHit:0,chest:0,hip:0,fwd:[0,0],up:[0,0],ph:null};
 // the player's own face, shown in the corner and damaged like the opponent's
@@ -487,11 +515,11 @@ function poseOpp(dt){const H=oppH,k=H.scale,down=O.state==='down',A=OA,J=H.J;opp
   const Fn=A.F[i].clone().normalize();fist.push(A.fist[i].clone().addScaledVector(Fn,-.115));fF.push(Fn);fU.push(A.U[i].clone());pole.push(A.pole[i].clone());clav.push({fwd:A.fwd[i],up:A.up[i]})}
  const P={root,rootQ:rq,chestQ:cq,headQ:hq,clav,fist,fF,fU,pole,foot,footQ,knee:[V(-.55,0,.85),V(.32,0,1)],jaw:.02+.05*tired+A.st*.10+clamp(-A.hx,0,.3)*.3,gx:-.12,gy:0};
  // knock-down / getting up
- if(down)A.fall=Math.min(1,O.t/.78);else if(A.fall>0)A.fall=Math.max(0,A.fall-dt/1.5);
- if(A.fall>0){const u=A.fall,q=down?u:sst(0,1,u),kn=sst(0,.45,q),bkw=down?Math.pow(sst(.12,.92,q),1.5):sst(.1,1,q),bn=down?Math.exp(-Math.max(0,O.t-.72)*9)*Math.abs(Math.sin(Math.max(0,O.t-.72)*17))*.05:0,ss_=O.fallS||1;
-  root.lerp(V(.10*ss_,.125*k+bn,-.50*k),bkw);root.y-=.30*k*kn*(1-bkw);const lie=eq(-1.52,0,0).multiply(eq(0,-.25*ss_,0));P.rootQ.slerp(lie,bkw);P.chestQ.slerp(eq(-1.50,.12*ss_,.06*ss_),bkw);P.headQ.slerp(eq(-1.42,.55*ss_,.1),bkw);
-  const fl=[V(-.62*k,.075,-.86*k),V(.50*k,.075,-1.12*k)];fist.forEach((f,i)=>{const s=i?1:-1;f.lerp(fl[i],sst(.25,1,bkw));if(kn<1||bkw<.9)f.y=Math.max(.07,f.y);fF[i].lerp(V(s*.55,.05,i?-.8:-.35),bkw).normalize();fU[i].lerp(V(0,1,.1),bkw);pole[i].lerp(V(s*.4,.3,.5),bkw)});
-  const ft=[V(-.20*k,.075,.34*k),V(.24*k,.075,.27*k)];foot.forEach((f,i)=>{f.lerp(ft[i],sst(.3,1,bkw));footQ[i].slerp(eq(-1.15,i?.5:-.6,0),sst(.3,1,bkw))});P.knee=[V(-.4,1,.3),V(.35,1,.3)].map((v,i)=>P.knee[i].lerp(v,bkw));P.jaw=.2;if(bkw>.5)A.init=false}
+ const FT=FALLS[O.fallK]||FALLS.crumple;if(down)A.fall=Math.min(1,O.t/FT.T);else if(A.fall>0)A.fall=Math.max(0,A.fall-dt/1.8);
+ if(A.fall>0){const u=A.fall,ss_=O.fallS||1,end=FT.end(k,ss_);
+  if(down){FT.go(P,u,k,ss_,end);const b=Math.max(0,O.t-FT.T);if(FT.bounce&&b>0)P.root.y+=Math.exp(-b*9)*Math.abs(Math.sin(b*17))*FT.bounce}
+  else{const kn=kneelPose(k,ss_);if(u>.5){mixPose(P,kn,1);mixPose(P,end,sst(.5,1,u))}else mixPose(P,kn,sst(0,.5,u))} // back up by way of one knee
+  P.fist.forEach(f=>{f.y=Math.max(.065,f.y)});P.jaw=down?.2:.1;if(u>.5)A.init=false}
  H.pose(P);
  // eyes
  A.blink-=dt;if(A.blink<0)A.blink=1.6+Math.random()*3;const bl=A.blink<.14?Math.sin(A.blink/.14*Math.PI):0;A.lid=Math.max(0,A.lid-dt*5);const li=Math.max(bl,Math.min(1,A.lid)*.9,down?1:0,A.st*.35);const pn=A.pn=Math.max(0,(A.pn||0)-dt*1.7),lowH=clamp((45-S.ohp)/45,0,1),at=(O.state==='windup'?.5:O.state==='punch'?1:0),base=[.55,.75,.3,.4,.6,.5][(S.level-1)%6];
@@ -517,7 +545,7 @@ const REF={h:new Human(1,{}),g:new R.Group(),x:1.6,z:-1.5,yaw:0,A:{feet:[0,1].ma
  ['R','L'].forEach(q=>{const b=BI['lowerleg01.'+q],K=h.J[b],F=h.J[BI['foot.'+q]],a=K.clone().lerp(F,.42),e=K.clone().lerp(F,.97),y=a.clone().sub(e),c=new R.Mesh(new R.CylinderGeometry(.079,.083,y.length(),22,1,true),tr);c.position.copy(a).add(e).multiplyScalar(.5).sub(K);c.position.z-=.008;c.quaternion.setFromUnitVectors(YUP,y.normalize());c.scale.z=1.12;c.castShadow=true;h.bones[b].add(c)});h.clean()}
 function poseRef(dt){const h=REF.h,k=h.scale,A=REF.A,od=O.state==='down',md=S.down===1,cx=camera.position.x,cz=camera.position.z;
  // where to stand: behind and to one side of the opponent as the player sees it; beside a fallen fighter during a count
- let tx,tz,fx,fz;if(od){const s=S.cx>O.x?-1:1;tx=O.x+s*.95;tz=O.z-.15;fx=O.x;fz=O.z-.4}else if(md){const a=Math.atan2(opp.position.x-cx,opp.position.z-cz)+S.side*.30;tx=cx+Math.sin(a)*1.25;tz=cz+Math.cos(a)*1.25;fx=cx;fz=cz}
+ let tx,tz,fx,fz;if(od){const s=S.cx>O.x?-1:1;tx=O.x+s*.95;tz=O.z-.15;fx=O.x;fz=O.z-.4;if(O.fp){fz=O.z;if(O.fp.r){tx=O.x-Math.sign(O.x)*.45;tz=O.z+(O.z>-1.4?-1.05:1.05)}}}else if(md){const a=Math.atan2(opp.position.x-cx,opp.position.z-cz)+S.side*.30;tx=cx+Math.sin(a)*1.25;tz=cz+Math.cos(a)*1.25;fx=cx;fz=cz}
  else{const a=Math.atan2(O.x-S.px,O.z-1.1-S.pz);REF.s=REF.s||1;const px=q=>O.x+Math.sin(a+q)*1.85,pz=q=>O.z+Math.cos(a+q)*1.85;if(Math.abs(px(REF.s*.95))>2.75||pz(REF.s*.95)<-2.9)REF.s*=-1;tx=px(REF.s*.95);tz=pz(REF.s*.95);fx=(O.x+S.px)/2;fz=(O.z+S.pz+1.1)/2}
  tx=clamp(tx,-2.8,2.8);tz=clamp(tz,-2.9,2.8);let dx=tx-REF.x,dz=tz-REF.z,d=Math.hypot(dx,dz);REF.go=d>(REF.go?.08:.35);const sp=REF.go?Math.min(od||md?2.1:1.25,d*3):0;REF.sp=(REF.sp||0)+(sp-(REF.sp||0))*lerpK(6,dt);if(d>.01){REF.x+=dx/d*Math.min(d,REF.sp*dt);REF.z+=dz/d*Math.min(d,REF.sp*dt)}
  // never walk through a fighter
@@ -632,7 +660,7 @@ function resolvePunch(type,low){const isC=counterNow();const p=PUNCH[type];
  if(isC){O.stun=1;S.hitStop=.22;flash('#fff',.55);excite+=1;cheer(.12);shake=.25}else if(Math.random()<.12||low&&O.st<25)O.stun=.6;
  if(S.ohp<=0)knockdown();
 }
-function knockdown(){O.state='down';O.t=0;O.fallS=Math.random()<.5?-1:1;S.corner=1;S.cx=O.x>0?-2.1:2.1;S.cz=1.45;S.cnt=0;S.oppKD++;bell();excite=2.5;cheer(.2);pop('DOWN!');}
+function knockdown(){O.state='down';O.t=0;O.landed=0;O.fallS=Math.random()<.5?-1:1;pickFall();S.corner=1;S.cx=O.x>0?-2.1:2.1;S.cz=1.45;S.cnt=0;S.oppKD++;bell();excite=2.5;cheer(.2);pop('DOWN!');}
 
 // input: d-pad (tap ◀▶ = sway, hold = move), ▲ guard, ▼ body
 function dodge(d){if(!S.running||S.down||S.corner||S.dodgeT>0||S.st<10)return;(S.dh=S.dh||[]).push(d);if(S.dh.length>4)S.dh.shift();S.dodge=d;S.dodgeT=.45;S.dodgeAt=tt;S.st-=10;snd(400,.05,'sine',.05)}
@@ -675,7 +703,7 @@ const KINDS={jab:{wind:.25,dmg:8,dur:.20,at:.115},straight:{wind:.38,dmg:11,dur:
 function oppAI(dt){
  const tired=.6+.4*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1)*(O.grog>0?.65:1);O.grog=Math.max(0,(O.grog||0)-dt);
  O.diff=diff;O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(100,O.st+dt*3);
- if(O.state==='down'){const c=Math.floor((O.t-.8)/.8)+1;if(O.t>.8&&c!==S.cnt&&c<=9){S.cnt=c;pop(c+'');snd(500,.08,'square',.06)}if(O.t>4.2){S.corner=0;S.ret=1.3;if(S.oppKD>=3||Math.random()<.12+S.oppKD*.2){endScreen(S.oppKD>=3?'🏆 T.K.O. 勝利！':'🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=RISE[S.oppKD-1];O.st=25;O.grog=6;O.state='idle';O.t=0;O.next=2.6;pop('ファイト！')}}return}
+ if(O.state==='down'){if(!O.landed&&O.t>(FALLS[O.fallK]||FALLS.crumple).T*(O.fallK==='fold'?.55:.93)){O.landed=1;thud(O.fallK==='fold'||O.fp?.35:.75);shake=Math.max(shake,O.fallK==='timber'||O.fallK==='lift'?.22:.12)}const c=Math.floor((O.t-.8)/.8)+1;if(O.t>.8&&c!==S.cnt&&c<=9){S.cnt=c;pop(c+'');snd(500,.08,'square',.06)}if(O.t>4.2){S.corner=0;S.ret=1.3;if(S.oppKD>=3||Math.random()<.12+S.oppKD*.2){endScreen(S.oppKD>=3?'🏆 T.K.O. 勝利！':'🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=RISE[S.oppKD-1];O.st=25;O.grog=6;O.state='idle';O.t=0;O.next=2.6;pop('ファイト！')}}return}
  // follow the player sideways
  if(O.state!=='punch'&&Math.abs(O.svx||0)<.3){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.1*tired*(OP?Math.sqrt(OP.spd):1))}
  if(O.stun>0){O.guard=0;O.sway=0;return}
@@ -771,7 +799,7 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
  const lA=Math.atan2(opp.position.x-S.px,opp.position.z-1.04-S.pz),lX=Math.sin(lA)*S.lg,lZ=Math.cos(lA)*S.lg;
  camera.position.set(lX+cx+(Math.random()-.5)*shake*.7,cy+(Math.random()-.5)*shake*.7,1.04+S.pz+fz+lZ-(pG[0].type||pG[1].type?.03:0));
  S.ly=(S.ly||1.5)+((O.state==='down'||OA.fall>.3?.7:oppH.headP.y-.13-S.lowAmt*.34)-(S.ly||1.5))*lerpK(4,dt);S.lx=(S.lx||0)+(opp.position.x+Math.sin(opp.rotation.y)*.08-(S.lx||0))*lerpK(14,dt);S.lz=(S.lz||0)+(opp.position.z-(S.lz||0))*lerpK(14,dt);camera.lookAt(S.lx+Math.sin(tt*.6)*.03,S.ly,S.lz);S.kY=(S.kY||0)*Math.exp(-dt*6);S.kP=(S.kP||0)*Math.exp(-dt*6);camera.rotateY(S.twist+S.kY);camera.rotateX(S.kP);camera.rotateZ((S.rock||0)-dx*.7-S.kY*.5+(Math.random()-.5)*shake*.15-(S.vx||0)*.035);{const sp=tt-(S.stepT||-9);if(sp<.25)camera.position.y-=Math.sin(sp/.25*Math.PI)*.035}
- if(S.fall>0){const e=Math.pow(sst(0,1,S.fall),1.5),b=S.down===1?Math.exp(-Math.max(0,S.dT-.68)*7)*Math.abs(Math.sin(Math.max(0,S.dT-.68)*15))*.09:0;camera.position.y=mix(camera.position.y,.23,e)+b;camera.position.z+=.42*e;camera.rotateX(.16*e+(S.down===1?Math.sin(tt*1.3)*.03*e:0));camera.rotateZ((S.side||1)*1.12*e)}
+ if(S.fall>0){const e=Math.pow(sst(0,1,S.fall),1.5),b=S.down===1?Math.exp(-Math.max(0,S.dT-.68)*7)*Math.abs(Math.sin(Math.max(0,S.dT-.68)*15))*.09:0;camera.position.y=mix(camera.position.y,.23,e)+b;camera.position.z+=.42*e;{const kd=O.kind;S.fr=kd==='hook'?[.10,1.38]:kd==='upper'?[.46,.30]:kd==='straight'?[.32,.62]:[.16,1.12]}camera.rotateX(S.fr[0]*e+(S.down===1?Math.sin(tt*1.3)*.03*e:0));camera.rotateZ((S.side||1)*S.fr[1]*e)}
  // opponent pose (smoothed)
  const down=O.state==='down';
  O.sx+=(O.sway*.35-O.sx)*lerpK(10,dt);
@@ -781,7 +809,8 @@ function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.05
   if(far<-.02||tt-(S.movedAt||0)>react){const spd=(far>0?.55:.9)*(OP?Math.sqrt(OP.spd):1)*(.6+.4*O.st/100);O.bz+=Math.sign(far)*Math.min(Math.abs(far),dt*spd)}}
  if(O.svx&&!down){const cz=1.1+S.pz,rx0=O.x-S.px,rz0=O.bz-cz,d=Math.hypot(rx0,rz0);O.x=Math.max(-2.4,Math.min(2.4,O.x+O.svx*dt));const rx=Math.max(-.8*d,Math.min(.8*d,O.x-S.px));O.x=S.px+rx;O.bz=cz-Math.sqrt(Math.max(0,d*d-rx*rx));O.svx*=Math.exp(-dt*3.2);if(Math.abs(O.svx)<.05)O.svx=0}
  if(O.svz&&!down){O.bz+=O.svz*dt;O.bz=Math.min(O.bz,1.1+S.pz-.86);O.bz=Math.max(O.bz,-2.6);O.svz*=Math.exp(-dt*5);if(Math.abs(O.svz)<.05)O.svz=0}
- const tz=O.bz+(down?-.7:O.state==='windup'||O.state==='punch'?.12:O.state==='recover'?-.15:Math.sin(tt*.8)*.05);
+ if(down&&O.fp){const q=lerpK(5.5,dt);O.x+=(O.fp.x-O.x)*q;O.bz+=(O.fp.z-O.bz)*q;let a=O.fp.r-opp.rotation.y;opp.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*lerpK(5,dt)}
+ const tz=O.bz+(down?(O.fp?0:O.fallK==='fold'?-.10:O.fallK==='spin'?-.25:-.35):O.state==='windup'||O.state==='punch'?.12:O.state==='recover'?-.15:Math.sin(tt*.8)*.05);
  O.z+=(tz-O.z)*lerpK(O.state==='punch'?10:4,dt);
  {const on=(O.state==='windup'||O.state==='punch')&&!S.down,near=O.kind==='hook'?.70:O.kind==='upper'?.58:.88,D=Math.hypot(camera.position.x-O.x,camera.position.z-O.z)-.04;const want=on?clamp(D-near,0,O.kind==='hook'||O.kind==='upper'?.80:.55):0;O.lg=(O.lg||0)+(want-(O.lg||0))*lerpK(on?(O.kind==='jab'?16:13):6,dt)}
  const ow=O.state==='down'?0:1;opp.position.x=O.x+O.sx*.55+(Math.sin(tt*1.7)*.045+Math.sin(tt*.7)*.04)*ow;opp.position.z=O.z+Math.sin(tt*2.1+1)*.035*ow;opp.position.x+=Math.sin(opp.rotation.y)*O.lg;opp.position.z+=Math.cos(opp.rotation.y)*O.lg;
@@ -828,7 +857,7 @@ const ropes=[];
 const csT=new R.CanvasTexture(cv(64,64,g=>{const q=g.createRadialGradient(32,32,2,32,32,32);q.addColorStop(0,'rgba(0,0,0,.95)');q.addColorStop(.45,'rgba(0,0,0,.5)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,64,64)}));
 const cs=[0,1,2,3].map(()=>{const m=new R.Mesh(new R.PlaneGeometry(.30,.42).rotateX(-Math.PI/2),new R.MeshBasicMaterial({map:csT,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,color:0}));m.renderOrder=1;scene.add(m);return m});
 const YA=V(0,1,0);let rT=0;window.ringStep=dt=>{[[oppH,opp],[REF.h,REF.g]].forEach(([H,G],i)=>['R','L'].forEach((s,j)=>{const m=cs[i*2+j],b=BI['foot.'+s],p=G.localToWorld(H.P[b].clone().add(V(0,-.05,.07).applyQuaternion(H.Q[b])));m.position.set(p.x,.004,p.z);m.rotation.y=G.rotation.y+(j?.3:-.5);m.material.opacity=.8*clamp(1-(p.y-.02)*4.5,0,1)}));
- const near=Math.max(Math.abs(O.x),Math.abs(O.z),Math.abs(S.px),Math.abs(S.pz+1.1)),kick=O.state==='down'&&O.t<.8&&O.t>.6||S.down===1&&S.dT>.6&&S.dT<.8;
+ const near=Math.max(Math.abs(O.x),Math.abs(O.z),Math.abs(S.px),Math.abs(S.pz+1.1)),kick=O.state==='down'&&(O.fp?O.t<.45&&O.t>.25:O.t<.95&&O.t>.75)||S.down===1&&S.dT>.6&&S.dT<.8;
  ropes.forEach((r,i)=>{r.v+=(-70*r.k*r.a+(kick?rnd(-26,26):0)+(near>2.2?rnd(-9,9):0)+rnd(-.5,.5))*dt;r.v*=Math.exp(-1.6*dt);r.a=clamp(r.a+r.v*dt,-.8,.8);r.o.quaternion.copy(r.q).multiply(new R.Quaternion().setFromAxisAngle(YA,r.a))})};
 const ropeCols=[0x8a0a14,0xb8b8b8,0x0c1c66];scene.traverse(o=>{if(o.isMesh&&o.material===ropeM){const i=[.5,.9,1.3].findIndex(y=>Math.abs(o.position.y-y)<.01);o.material=new R.MeshPhysicalMaterial({color:ropeCols[i]||0xffffff,roughness:.35,clearcoat:.5});o.geometry=new R.CylinderGeometry(.034,.034,6.8,12,26);o.castShadow=true;
  // ropes sag under their own weight and swing when somebody leans or falls near them

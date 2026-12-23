@@ -46,7 +46,7 @@ function viewerSetup(){
   if(!EDITOR && demo==='face'){
     const id=new URLSearchParams(location.search).get('player');
     applyChar(human,CHARS.find(c=>c.id===id)||myChar);
-    vwStart('ready');vw.portrait=true;vw.az=Math.PI;vw.el=.025;vw.dist=1.17;
+    vwStart('ready');vw.portrait=true;vw.az=Math.PI+.45;vw.el=.025;vw.dist=.86;
   }else if (!EDITOR && ['rhythm','miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','fvlow','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
@@ -195,6 +195,10 @@ function viewerUpdate(dt){
   if (!a.startsWith('run') && a !== 'side' && a !== 'footwork' && a !== 'rhythm') { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
 }
 function viewerCamera(){
+  if(vw.portrait && human){
+    const model=rigs.find(r=>r.p===human);
+    if(model){model.racket.visible=vw.act!=='ready';model.handle.visible=vw.act!=='ready';}
+  }
   const p = human || { x: 0, y: HL - 2 }, cx = vw.act==='rhythm'?1.08:(vw.act==='miss'||vw.act==='rim')?1.08:vw.act==='fall'?.72:p.x*(vw.act==='footwork'?.83:1), cz = p.y, cy = vw.ly ?? 1.0;
   camera.position.set(cx + Math.sin(vw.az) * Math.cos(vw.el) * vw.dist, cy + Math.sin(vw.el) * vw.dist, cz + Math.cos(vw.az) * Math.cos(vw.el) * vw.dist);
   const rig=vw.act==='ready'&&(vw.portrait||vw.hands)&&rigs.find(r=>r.p===p);

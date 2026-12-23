@@ -492,11 +492,17 @@ function updateRig(R){
     if(obj){obj.rotation.y+=R.eyeYaw;obj.rotation.x+=R.eyePitch;}
   }
   if(R.hairX && p.char.hair!=='long' && p.char.hair!=='bun')R.hairX.quaternion.copy(R.head.quaternion);
+  if(R.head.userData.lid){
+    const interval=3.7+.29*p.team;
+    const elapsed=(((VIEWER?vw.t:gtime)+1.63*p.team+.61)%interval);
+    const tracking=cp.rally||serviceFeet||p.prep>.1;
+    R.head.userData.lid.value=tracking?0:serveEase(elapsed/.06)*(1-serveEase((elapsed-.07)/.094));
+  }
   if(R.band){
-    R.band.position.set(0,.063,.004).applyQuaternion(R.head.quaternion).add(R.head.position);
+    R.band.position.set(0,.059*R.kW,.004).applyQuaternion(R.head.quaternion).add(R.head.position);
     R.band.quaternion.copy(R.head.quaternion);
-    R.band.rotateX(Math.PI/2);
-    R.band.scale.set(.99,1.1,1);
+    R.band.rotateX(.095);
+    R.band.scale.set(R.kW,R.kW,1.14*R.kW);
   }
   // 腕
   // Pump the free arm opposite its leg, reaching back as that foot lands.

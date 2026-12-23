@@ -1,13 +1,14 @@
 // One mesh per hairstyle. Local coordinates follow the scaled head, front = -Z.
 const hairShapes=new Map();
-function hairShape(style){
-  if(hairShapes.has(style))return hairShapes.get(style);
+function hairShape(style,banded=false){
+  const key=style+(banded?'-band':'');
+  if(hairShapes.has(key))return hairShapes.get(key);
   const pos=[],rgb=[],idx=[],tau=Math.PI*2;
   const curly=style==='curly'||style==='knot',short=style==='crop',bob=style==='bob',long=style==='long';
-  const volume=short?.045:curly?.21:.125;
+  const volume=short?.042:curly?.19:.118;
   function strand(a,t,lift){
     const front=Math.cos(a),back=Math.max(0,-front);
-    const edge=1.55-.54*front+.24*back+.04*Math.sin(5*a)+.018*Math.sin(13*a);
+    const edge=1.55-.16*Math.exp(-(((front-.04)/.19)**2))+.038*Math.sin(23*a)+.026*Math.cos(41*a)+.065*Math.sin(3*a+.5)-.54*front+.24*back+.04*Math.sin(5*a)+.018*Math.sin(13*a);
     const u=t*edge, wave=curly?.045*Math.sin(17*a+18*t):.014*Math.cos(11*a-5*t);
     const r=1.015+volume*(1-.72*t)+wave*Math.sin(u)+lift;
     const x=Math.sin(a)*Math.sin(u)*r,z=-front*Math.sin(u)*(r+.065);
@@ -18,6 +19,12 @@ function hairShape(style){
     for(let i=0;i<=n;i++){
       for(let j=-1;j<=1;j++){
         const [p,c]=sample(i/n,j);
+        if(banded){
+          const h=p[1]+.08*p[2],r=Math.hypot(p[0],p[2]);
+          const tuck=THREE.MathUtils.smoothstep(h,.185,.275)*(1-THREE.MathUtils.smoothstep(h,.63,.76));
+          const limit=.874-.42*(h-.44);
+          if(r>limit){const scale=1-tuck*(1-limit/r);p[0]*=scale;p[2]*=scale;}
+        }
         pos.push(...p);rgb.push(c,c,c);
       }
       if(i<n){for(let k=0;k<2;k++){
@@ -28,13 +35,15 @@ function hairShape(style){
   }
   for(let i=0;i<48;i++)strip(14,(t,j)=>[strand((i+(j+1)/2)*tau/48,t,0),.66]);
   for(let i=0;i<144;i++){
-    const a=i*tau/144, seed=Math.sin(i*38.14), shade=1.02+.14*Math.sin(i*16.4);
+    const a=i*tau/144, seed=Math.sin(i*38.14);
+    const shade=.84+.155*Math.sin(11*a)+.13*Math.sin(i*16.4)+.075*seed;
     strip(16,(t,j)=>{
       const u=.015+t*(1.014+.043*seed);
-      const sweep=(short?.14:.48)*(1-t)+.055*Math.sin(6*t+seed);
-      const w=(.047+.012*seed)*(1-t**6);
-      const p=strand(a+sweep+j*w,u,(j?-.006:.037+.012*seed)*Math.sin(t*2.65));
-      return [p,shade*(j?.86:1.09)];
+      const sweep=(short?.13:.63)*(1-t)+(.065+.07*seed)*Math.sin(6*t+seed)
+        +.085*Math.sin(7*a)*Math.sin(Math.PI*t);
+      const w=(.052+.022*seed)*(1-t**4);
+      const p=strand(a+sweep+j*w,u,(j?-.003:.024+.018*seed)*Math.sin(t*2.65)+.029*Math.sin(9*a)*Math.sin(t*3.14));
+      return [p,shade*(j?.9:1.03)*(.73+.27*Math.sin(t*2.8))];
     });
     if((bob||long)&&Math.cos(a)<.27){
       strip(10,(t,j)=>{
@@ -43,6 +52,15 @@ function hairShape(style){
         return [[r*Math.sin(angle)*(long?1-.38*t:1),.33-t*((long?2:1.39)+.13*seed),.09-r*Math.cos(angle)+t*(long?.38:.05)],shade*(j?.64:1)];
       });
     }
+  }
+  // Fine broken silhouettes share the scalp material and draw call.
+  if(!short)for(let i=0;i<76;i++){
+    const a=i*2.39996,phase=Math.sin(i*42.13);
+    strip(7,(t,j)=>{
+      const u=.22+.22*phase+.55*t;
+      return [strand(a+.45*(1-u)+.11*Math.sin(5*u+phase)+j*.009*(1-t),
+        u,.008+(.047+.029*phase)*Math.sin(Math.PI*t)),.79+.16*phase];
+    });
   }
   // Tapered locks in front of the ears, sharing the scalp draw call.
   if(style!=='knot')for(const side of [-1,1])for(let k=-7;k<=7;k++){
@@ -56,13 +74,13 @@ function hairShape(style){
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
-  geo.setIndex(idx);geo.computeVertexNormals();hairShapes.set(style,geo);return geo;
+  geo.setIndex(idx);geo.computeVertexNormals();hairShapes.set(key,geo);return geo;
 }
 function applyHair(R){
   if(R.blendHair||!R.head)return;
   const ch=R.p.char||{},style=ch.hair||'short';
   const mat=M(ch.hairC||'#473126',{vertexColors:true,side:THREE.DoubleSide,roughness:.69});
-  const cap=new THREE.Mesh(hairShape(style),mat);
+  const cap=new THREE.Mesh(hairShape(style,!!ch.band),mat);
   cap.castShadow=true;R.head.add(cap);
   if(style==='bun'){
     const knot=new THREE.Mesh(hairShape('knot'),mat);
@@ -83,22 +101,51 @@ const portraitFit={
   univ:[246,132,43,178,3],hs:[251,154,44,207,4],kids:[248,167,46,216,-2]
 };
 const loadedPortraits=new Map(),portraitCache=new Map(),faceMeshes=new WeakMap();
-function portraitGeo(source){
-  if(faceMeshes.has(source))return faceMeshes.get(source);
+// Shoulder span, waist, limb mass, jaw, cheek width. Independent of gameplay reach.
+const physique={
+  mederer:[1.02,1,.97,1,.98],cinnamon:[.97,.95,.9,.92,.97],
+  nadare:[1.05,1.03,1.15,1.07,1.01],alcaros:[1.04,.98,1.12,1.04,1.02],
+  shakovic:[1,.94,.93,.91,.94],nishikigoi:[.98,.99,1,.97,1],
+  naoko:[.96,1,1.02,.96,1.03],kimiko:[.94,.93,.9,.89,.99],
+  univ:[1,.98,.94,.98,1],hs:[.94,.94,.89,.92,.98],kids:[.91,.94,.82,.97,1.04]
+};
+function portraitGeo(source,ch){
+  if(!faceMeshes.has(source))faceMeshes.set(source,new Map());
+  const cache=faceMeshes.get(source);
+  if(cache.has(ch.id))return cache.get(ch.id);
+  const [,,,mandible,width]=physique[ch.id]||[1,1,1,1,1];
+  const bell=(d,w)=>Math.exp(-((d/w)**2));
   const geo=source.clone(),p=geo.attributes.position,uv=new Float32Array(p.count*2);
+  const tint=new Float32Array(p.count*3);
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
     // Fade out before the ears. Keep the UV seam entirely in the plain skin margin.
     // Round the chin and keep the cheekbones wider than the jaw.
     const jaw=THREE.MathUtils.smoothstep(-y,.28,1);
-    p.setXYZ(i,x*(1+.26*jaw),y+.102*jaw*jaw,z);
+    const r=Math.abs(x),front=THREE.MathUtils.smoothstep(-z,.33,.81);
+    const socket=bell(r-.325,.19)*bell(y-.028,.099);
+    const brow=bell(r-.31,.263)*bell(y-.163,.076);
+    const cheek=bell(r-.43,.205)*bell(y+.185,.15);
+    const bridge=bell(x,.102)*bell(y+.063,.235);
+    const chin=bell(x,.32)*bell(y+.779,.167);
+    const lip=bell(x,.255)*bell(y+.506,.069);
+    const ear=bell(r-.936,.083)*bell(y+.169,.192);
+    const cavity=bell(r-.953,.11)*bell(y+.162,.14)*bell(z-.009,.098);
+    const helix=bell(r-.963,.078)*bell(y+.195,.242)*bell(z-.007,.15);
+    const occlusion=.17*socket+.11*bell(x,.17)*bell(y+.29,.039)+.15*bell(y+.91,.19);
+    tint.set([1-occlusion-.29*cavity,1-occlusion-.45*cavity-.11*helix,
+      1-occlusion-.40*cavity-.1*helix],3*i);
+    const shape=front*(.047*socket-.033*brow-.05*cheek-.034*bridge-.045*chin-.044*lip);
+    p.setXYZ(i,x*(width+(.134+mandible-1)*jaw)-Math.sign(x)*.043*ear,
+      y+.086*jaw*jaw+.038*bell(y+1.1,.12),z+shape);
     const temple=THREE.MathUtils.smoothstep(z,-.65,-.28);
     uv[2*i]=.5-.5*x*(1+.48*temple);
     uv[2*i+1]=z>.15?0:.5+.5*y;
   }
   geo.computeVertexNormals();
+  geo.setAttribute("color",new THREE.BufferAttribute(tint,3));
   geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
-  faceMeshes.set(source,geo);return geo;
+  cache.set(ch.id,geo);return geo;
 }
 function portraitMap(ch,skin){
   if(portraitCache.has(ch.photo))return portraitCache.get(ch.photo);
@@ -121,12 +168,14 @@ function portraitMap(ch,skin){
         for(let j=0;j<n;j++)for(let i=0;i<n;i++){
           const x=2*i/n-1,y=1-2*j/n;
           const shift=offset*n/(2*sx)*Math.exp(-9*x*x-14*(y+.22)**2);
-          const k=4*(j*n+Math.min(n-1,Math.max(0,Math.round(i+shift)))),dst=4*(j*n+i);
+          // Relax the corners of the smile in the menu photographs.
+          const lipsY=Math.round(j-.016*n*smooth(Math.abs(x),.09,.26)*Math.exp(-42*(y+.48)**2));
+          const k=4*(lipsY*n+Math.min(n-1,Math.max(0,Math.round(i+shift)))),dst=4*(j*n+i);
           const fade=1-smooth(Math.hypot(x/.83,(y+.14)/.88),.61,1);
-          const mask=.89*fade*(1-smooth(y,.37,.56))*(1-smooth(-y,.61,.88));
+          const mask=.96*fade*(1-smooth(y,.37,.56))*(1-smooth(-y,.61,.88));
           if(mask>.8){lo=Math.min(lo,src[k]);hi=Math.max(hi,src[k]);}
           for(let a=0;a<3;a++){
-            const tone=Math.pow(src[k+a]/255,.89);
+            const tone=Math.pow(src[k+a]/255,.95);
             out.data[dst+a]=255*(base[a]*(1-mask)+mask*(.1*base[a]+.9*tone));
           }
           out.data[dst+3]=255;
@@ -201,7 +250,15 @@ function sportsFabric(material,rig){
       float panel=smoothstep(.143,.168,side)*(1.-smoothstep(1.14,1.26,q.y));
       diffuseColor.rgb*=1.-.26*panel;
       float piping=(1.-smoothstep(.003,.007,seam))*(1.-smoothstep(1.12,1.24,q.y));
-      float cuff=smoothstep(.274,.282,side)*(1.-smoothstep(.299,.309,side));
+      float cuff=0.;
+      ${shirt?`
+      float neck=length(vec2(q.x*.93,q.z*1.18));
+      float collar=(1.-smoothstep(.071,.085,neck))*smoothstep(1.272,1.31,q.y);
+      float stitching=abs(q.y-1.143-.31*(side-.291));
+      cuff=smoothstep(.203,.229,side)*(1.-smoothstep(.003,.007,stitching));
+      diffuseColor.rgb*=1.-.47*collar;
+      diffuseColor.rgb*=1.-.15*(1.-smoothstep(.002,.006,abs(side-.169-.45*(1.26-q.y))))*smoothstep(1.14,1.25,q.y);
+      ` : ''}
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.92,.93),.8*max(piping,cuff));
     `);
   };
@@ -214,10 +271,11 @@ function footShadow(g){
 // Sculpt each bind mesh once. Bone weights and the wrist/ankle pivots stay intact.
 const bodyShapes=new WeakMap();
 function athleticShape(source,part,ch){
+  const [span,waist,mass]=physique[ch.id]||[1,1,1];
   const compact=ch.sex==='f'||ch.h<1.55;
   let variants=bodyShapes.get(source);
   if(!variants){variants=new Map();bodyShapes.set(source,variants);}
-  if(variants.has(compact))return variants.get(compact);
+  if(variants.has(ch.id))return variants.get(ch.id);
   const geo=source.clone(),pos=geo.attributes.position;
   const bell=(x,c,w)=>Math.exp(-(((x-c)/w)**2));
   const power=compact?.65:1;
@@ -231,29 +289,62 @@ function athleticShape(source,part,ch){
       x+=side*power*(.019*upper*Math.min(1,r/.145)*(1-sleeve)+.007*sleeve);
       z*=1+power*(.07+.2*upper+.09*chest*(z<0?1:.4));
       z-=.008*chest*bell(r,.083,.066);
-      y+=.009*bell(r,.218,.065)*bell(y,1.32,.064);
+      const trunk=1-THREE.MathUtils.smoothstep(r,.16,.247);
+      const hem=bell(y,.88,.058),rib=bell(y,1.05,.15);
+      x*=1+trunk*((waist-.92)*rib+.069*hem)+(span-1)*upper;
+      z*=1+.108*rib+.06*hem;
+      // Sloping trapezius, clavicle hollow, deltoid and cloth drape.
+      if(r>.21){
+        const armAxis=.24+.365*(1.29-y);
+        const cuff=bell(y,1.146,.071)*THREE.MathUtils.smoothstep(r,.21,.25);
+        x+=side*(r-armAxis)*.105*cuff;z*=1+.13*cuff;
+      }
+      y+=bell(y,1.35,.085)*(.021*bell(r,.064,.066)-.022*bell(r,.222,.073));
+      z+=.009*bell(y,1.278,.04)*bell(r,.104,.076)*(z<0?1:0);
+      z+=.004*trunk*bell(y,.947,.097)*Math.sin(93*y+32*x+Math.sin(40*x));
+    }else if(part==='Skin'&&y>1.32){
+      x*=.83+.21*bell(y,1.35,.048)+.065*bell(y,1.51,.048);
+      z*=.91;z-=.012*THREE.MathUtils.smoothstep(y,1.345,1.51);
+      z-=.004*bell(r,.033,.014)*bell(y,1.43,.08);
     }else if(part==='Skin' && r>.22){
       // Distance along the inclined arm in the rest pose, measured from the elbow.
       const t=(r-.363)*.342-(y-.952)*.94;
       const normal=(r-.363)*.94+(y-.952)*.342;
       const biceps=bell(t,-.143,.091),forearm=bell(t,.105,.092);
-      const gain=power*(.22*biceps+.19*forearm+.045*bell(t,0,.065));
+      const gain=-.115*bell(t,-.202,.053)+(mass-1)*(.65+.35*biceps)+power*(.24*biceps+.18*forearm)
+        -.125*bell(t,.005,.047)-.085*bell(t,.283,.062);
       x+=side*normal*gain*.94;y+=normal*gain*.342;
-      z=z*(1+gain)-.004*biceps+.003*bell(t,0,.035);
+      z=z*(1+gain)-.008*biceps+.009*bell(t,0,.035)-.005*forearm;
     }else if((part==='Skin'&&y<.64)||part==='Socks'){
       const axis=.11+(.42-y)*.029;
       const quad=bell(y,.559,.093),calf=bell(y,.286,.079);
-      const gain=power*(.22*quad+.17*calf-.06*bell(y,.14,.046));
+      const gain=(mass-1)*(.42+.42*quad)+power*(.206*quad+.166*calf)
+        -.117*bell(y,.413,.044)-.124*bell(y,.15,.044);
       x+=side*(r-axis)*gain;
-      z=z*(1+gain)+power*(.009*calf-.007*quad-.006*bell(y,.42,.037));
+      z=z*(1+gain)+power*(.015*calf-.009*quad-.012*bell(y,.42,.032));
     }else if(part==='Shorts'){
-      z*=1+.07*bell(y,.73,.08);
+      z*=1+.092*bell(y,.73,.08);
+      z+=.006*Math.sin(61*r+y*17)*bell(y,.66,.071);
+      x*=1+.04*bell(y,.802,.064);
       x*=1+.035*bell(y,.615,.055);
     }
     pos.setXYZ(i,x,y,z);
   }
+  if(part==='Skin'){
+    const tint=new Float32Array(pos.count*3);
+    for(let i=0;i<pos.count;i++){
+      const x=Math.abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i);
+      const leg=y<.62,neck=y>1.32;
+      const crease=leg?bell(y,.42,.05):neck?0:bell(y,.95,.045);
+      const shade=neck?.12+.22*bell(y,1.49,.08)+.09*bell(x,.027,.011):
+        leg?.22*bell(y,.61,.062)+.05*bell(y,.27,.025):.24*bell(y,1.14,.066);
+      const warmth=.055*crease+.023*bell(z,0,.06);
+      tint.set([1-shade,.975-shade-warmth,.96-shade-warmth],i*3);
+    }
+    geo.setAttribute('color',new THREE.BufferAttribute(tint,3));
+  }
   geo.computeVertexNormals();geo.computeBoundingSphere();
-  variants.set(compact,geo);return geo;
+  variants.set(ch.id,geo);return geo;
 }
 function setBody(R){
   if (R.body || !BODY_GLB || !R.g) return;
@@ -262,7 +353,7 @@ function setBody(R){
     if(o.isSkinnedMesh && !Array.isArray(o.material))o.geometry=athleticShape(o.geometry,o.material.name,ch);
     const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || p.color || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a', Socks: '#f4f4f4' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c);
         if(mt.name==='Shirt'||mt.name==='Shorts')sportsFabric(mt,R);
-        if(mt.name==='Skin')mt.roughness=.62; } return mt; };
+        if(mt.name==='Skin'){mt.vertexColors=!!o.geometry.attributes.color;mt.roughness=.74;} } return mt; };
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); } });
   if (!sm) return;
   R.g.add(sc); sc.updateMatrixWorld(true); const root = new THREE.Group(); R.g.add(root);
@@ -379,7 +470,7 @@ function buildRig(p){
   const chest = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), shirt); chest.scale.set(1, 0.5, 0.62); chest.castShadow = true;
   const hips = new THREE.Mesh(ch.sex === 'f' ? new THREE.CylinderGeometry(0.16, 0.27, 0.28, 16) : new THREE.CylinderGeometry(0.16, 0.19, 0.24, 14), shorts); // 女子はスカート hips.scale.z = 0.7; hips.castShadow = true;
   const neck = limbMesh(0.05, skin);
-  const head = new THREE.Mesh(HEAD_GEO, skin); head.castShadow = true; head.scale.set(0.115, 0.132, 0.115); // 人らしい形の頭
+  const head = new THREE.Mesh(HEAD_GEO, skin); head.castShadow = true; head.scale.set(.099,.126,.105); // 人らしい形の頭
   const hair = new THREE.Mesh(ch.hair === 'curly' ? new THREE.IcosahedronGeometry(0.135, 1) : new THREE.SphereGeometry(ch.hair === 'crop' ? 0.119 : 0.122, 14, 10, 0, Math.PI * 2, 0, Math.PI * (ch.hair === 'crop' ? 0.45 : ch.hair === 'bob' ? 0.68 : 0.55)), hairM);
   // 髪型ごとの追加パーツ：長髪（後ろに垂らす）、おだんご、ボブ。ヘアバンド
   const hairB = ch.hair === 'bob' || ch.hair === 'long' ? null : new THREE.Mesh(new THREE.SphereGeometry(ch.hair === 'curly' ? 0.132 : 0.126, 18, 14, 0, Math.PI, 0, Math.PI * 0.8), hairM); // 後頭部（頭全体をおおう大きさ）
@@ -388,7 +479,17 @@ function buildRig(p){
   if (ch.hair === 'long') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.075, 0.26, 10), hairM);
   else if (ch.hair === 'bun') hairX = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), hairM);
   else if (ch.hair === 'bob') hairX = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.135, 0.12, 16, 1, true), hairM);
-  const band = ch.band ? new THREE.Mesh(new THREE.TorusGeometry(.109,.013,10,48), M(ch.band)) : null;
+  const band = ch.band ? new THREE.Mesh(new THREE.CylinderGeometry(.093,.099,.031,56,3,true), M(ch.band,{side:THREE.DoubleSide,roughness:.96})) : null;
+  if(band){
+    // Press the band into the hair at the temples, close to the forehead in front.
+    const a=band.geometry.attributes.position;
+    for(let i=0;i<a.count;i++){
+      const x=a.getX(i),z=a.getZ(i),y=a.getY(i);
+      const front=THREE.MathUtils.smoothstep(z,-.09,-.034);
+      a.setXYZ(i,x*1.026,y+.0014*Math.cos(x*56),z+.009*(1-front)-.003*front);
+    }
+    band.geometry.computeVertexNormals();
+  }
   { // 顔：頭の前（ローカル −z）に目・まゆ・口を付ける（頭は半径で縮めてあるので、その分だけ戻す）
     const fg = new THREE.Group(); fg.name="features"; fg.scale.set(1 / 0.115, 1 / 0.132, 1 / 0.115); head.add(fg);
     const eyeM = M('#1a1010', { roughness: 0.4 }), browM = M(ch.hairC || '#3b2a1e'), mouthM = M('#8a3a2c'), whiteM = M('#ffffff', { roughness: 0.3 });
@@ -402,11 +503,29 @@ function buildRig(p){
   if(ch.photo && portraitFit[ch.id] && PHOTO_FACE){
     const applyPortrait=map=>{
       if(!map)return;
-      const mat=M(0xffffff,{map,roughness:.84,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.18});
-      head.geometry=portraitGeo(HEAD_GEO);
+      const mat=M(0xffffff,{map,vertexColors:true,roughness:.76,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.118});
+      // Eyelid shading uses the calibrated eye line in the player's own portrait.
+      const lid=head.userData.lid={value:0};
+      mat.customProgramCacheKey=()=>'player-eyelids';
+      mat.onBeforeCompile=shader=>{
+        shader.uniforms.eyelid=lid;
+        shader.fragmentShader='uniform float eyelid;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          if(eyelid>0.001){
+            vec2 eye=vec2(abs(vUv.x-.5)-.1625,vUv.y-.514);
+            float edge=1.-smoothstep(.047,.086,abs(eye.x));
+            float line=eye.y+.013-1.9*eye.x*eye.x;
+            float cover=edge*(1.-smoothstep(.025,.048,abs(eye.y)));
+            vec3 lidColor=texture2D(map,vec2(vUv.x,.466)).rgb;
+            lidColor*=.96-.46*(1.-smoothstep(.001,.007,abs(line)));
+            diffuseColor.rgb=mix(diffuseColor.rgb,lidColor,cover*eyelid);
+          }
+        `);
+      };
+      head.geometry=portraitGeo(HEAD_GEO,ch);
       head.material=mat;
       head.getObjectByName('features').visible=false;
-      if(!HEAD_MODEL)head.userData.onHeadReady=geo=>{head.geometry=portraitGeo(geo);};
+      if(!HEAD_MODEL)head.userData.onHeadReady=geo=>{head.geometry=portraitGeo(geo,ch);};
     };
     if(loadedPortraits.has(ch.photo))applyPortrait(loadedPortraits.get(ch.photo));
     else portraitMap(ch,skin).then(applyPortrait);

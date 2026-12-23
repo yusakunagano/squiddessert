@@ -3035,7 +3035,7 @@ function updateCars(dt) {
       continue;
     }
     if (c.wreck) { c.v *= Math.exp(-dt * 4); c.s += c.v * dt; placeCar(c); if (c.push) pushCar(c, dt); continue; }
-    const q = c.path.at(c.s); let target = c.vmax;
+    const q = c.path.at(c.s); let target = c.vmax, avL = 0, avR = 0;
     const q2 = c.path.at(c.s + 14); const da = Math.abs(angDiff(headingOf(q.tx, q.tz), headingOf(q2.tx, q2.tz))); if (da > .3) target = Math.min(target, 6.5);
     if (!c.reckless) {
       for (const st of c.path.stops) { const d = st.s - c.s; if (d < -.5 || d > 70) continue; const S = lightState(st.L, st.axis, q.tz, q.tx); if (st.L.jisa && st.turnR && d < 30 && lightState(st.L, st.axis, -q.tz, -q.tx) === 'G' && S === 'G') { target = Math.min(target, Math.max(0, (d + 3 - 1) * .55)); if (d + 3 < 1.2) target = 0; } if (S === 'R' || (S === 'Y' && d > c.v * 1.3 + 2)) { target = Math.min(target, Math.max(0, (d - 1) * .55)); if (d < 1.2) target = 0; } }
@@ -3057,13 +3057,21 @@ function updateCars(dt) {
             if (c.pStill > 2.6 && c.waveT <= 0 && nLat >= c.hw + .9) { c.goFirst = true; c.yieldP = false; c.react = 0; c.reactT = .5; say(spickR(['こっちが止まってたから、先に行ってくれたね', '先に行ってもらったね。じゃあ次こっちね']), 3, null, 1); } }
           if (c.v < .6 && !c.thanked) { c.thanked = true; c.waveT = 3.2; say(spickR(['止まってくれたよ。手で「どうぞ」ってしてくれてる', '譲ってくれたね。ありがとう〜']), 3, null, 2); } } }
       } else if (c.yieldP) c.yieldP = false;
+      c.blk = null;
       for (const o of OB) {
-        if (o.ent === c || Math.abs((o.y ?? (o.ent === player ? player.y || 0 : 0)) - (c.y || 0)) > 3) continue; const dx = o.x - c.x, dz = o.z - c.z; const al = dx * fx + dz * fz; if (al <= 0 || al > look + c.hl + 3) continue;
-        const la = dx * rx + dz * rz; if (Math.abs(la) > c.hw + o.r * .8 + .2) continue;
-        const gap = al - c.hl - (o.len || o.r); target = Math.min(target, Math.max(0, (gap - 2.5) * .6));
+        if (o.ent === c || c.passE === o.ent && gameTime < c.passU || Math.abs((o.y ?? (o.ent === player ? player.y || 0 : 0)) - (c.y || 0)) > 3) continue; const dx = o.x - c.x, dz = o.z - c.z; const al = dx * fx + dz * fz; if (al <= 0 || al > look + c.hl + 3) continue;
+        const la = dx * rx + dz * rz;
+        // 路上駐車や、中央線で立ち話をしている人は、少し横にずれて通り過ぎる (幅の広い車が止まったままにならないように)
+        if ((o.ent.parked || o.ent.mode === 'median' && !o.ent.mgo) && Math.abs(la) > .9) { const w = c.hw + (o.ent.parked ? o.r : .3); if (Math.abs(la) < w + .7) { if (la < 0) avL = 1; else avR = 1; } if (Math.abs(la) > w + (c.sqT > 4 ? -.15 : .12)) continue; }
+        else if (Math.abs(la) > c.hw + o.r * .8 + .2) continue;
+        const gap = al - c.hl - (o.len || o.r); if (gap < 5 && Math.max(0, (gap - 2.5) * .6) < target) c.blk = o.ent; target = Math.min(target, Math.max(0, (gap - 2.5) * .6));
         if (o.ent === player && gap < 12 && c.v < 1 && !amb.car && hornOk() && Math.random() < dt * .35) { carHorn(); if (!c.honked) { c.honked = true; say('後ろの車に鳴らされちゃった…青だよ、進もう', 2.5, null, 3); } }
       }
     }
+    if (!c.reckless && !c.ambY && !c.atStop && !c.mergeMode) { if (avL || avR) c.latT = avL && avR ? 0 : avL ? .6 : -.55; else if (c.avP) c.latT = 0; c.avP = avL || avR; } // 両側にあるときは真ん中を通る
+    c.sqT = c.v < .2 && c.blk && (c.blk.parked || c.blk.mode === 'median') ? (c.sqT || 0) + dt : c.sqT > 4 && (avL || avR) ? c.sqT : 0;
+    // 車どうしがお互いを待って固まったら、1台が先に抜ける
+    if (c.v < .2 && c.blk && c.blk.path && c.blk.s !== undefined && c.blk.hl) { c.blkT = (c.blkT || 0) + dt; if (c.blkT > 2.5) { let e = c.blk, n = 0; while (e && e !== c && n++ < 14) e = e.blk; if (e === c && (c.blkT > 7 || Math.abs(angDiff(c.h || 0, c.blk.h || 0)) > .25)) { c.passE = c.blk; c.passU = gameTime + 6; c.blkT = 0; } } } else c.blkT = 0;
     // 合流: 加速車線のプレイヤーに対して ゆずる / 車線変更してあける / ゆずらない
     if (c.path === PATHS.C1 && !c.reckless) {
       const inAcc = player.x > MG.x0 && player.x < MG.xEnd + 5 && player.z < -507.9 && player.z > -511, rel = player.x - c.x;
@@ -3156,7 +3164,7 @@ function updatePeds(dt) {
       if (p.road) for (const st of p.path.stops) { const d = st.s - p.s; if (d < -.5 || d > 35) continue; const S = lightState(st.L, st.axis, fz, fx); if (S === 'R' || (S === 'Y' && d > p.v * 1.2 + 2)) vT = Math.min(vT, Math.max(0, (d - 1.5) * .7)); }
       if (player.lock && al > 0 && al < 24 && la < 3.4) { vT = 0; if (p.latT !== undefined && al < 16) p.latT = p.lat; } // 取り締まり中は手前で待つ
       const cap = slowCap(p, p.moto ? .38 : .3, .9, p.v ?? p.speed, 5), v0 = p.v ?? p.speed; p.v = lerp(p.v || p.speed, Math.min(vT, cap), 1 - Math.exp(-dt * 3)); if (p.v > cap) { p.v = Math.max(cap, v0 - 9 * dt); if (p.v < .2) p.v = 0; }
-      p.s += p.v * dt; if (p.passing && p.s >= p.path.len) { dynGroup.remove(p.mesh); peds.splice(i, 1); continue; } if (p.s >= p.path.len) { const st = p.path.at(0); if (Math.hypot(st.x - player.x, st.z - player.z) > 80) p.s = 0; else p.s = p.path.len; }
+      p.s += p.v * dt; if (p.passing && p.s >= p.path.len) { dynGroup.remove(p.mesh); peds.splice(i, 1); continue; } if (p.s >= p.path.len) { const st = p.path.at(0); if (Math.hypot(st.x - player.x, st.z - player.z) > 80) { p.s = 0; p.v = p.speed; } else { p.s = p.path.len; p.x = p.z = 9999; p.mesh.position.set(9999, 0, 9999); continue; } } // 道の終わりに残って後ろをふさがない
       const q = p.path.at(p.s); const lt = p.lat || 0; p.x = q.x - q.tz * lt; p.z = q.z + q.tx * lt; p.h = headingOf(q.tx, q.tz) + (p.latT !== undefined ? clamp((p.latT - lt) * .12, -.25, .25) : 0);
       const B = p.bike; const wr = B.wr || (B.moto ? .3 : .34); if (B.wf) B.wf.rotation.x -= p.v * dt / wr; if (B.wb) B.wb.rotation.x -= p.v * dt / wr; p.phase += p.v * dt / 1.2; if (B.moto) { p.mesh.rotation.z = 0; p.phase = 0; } else if (B.crank) B.crank.rotation.x = -p.phase;
       if (B.moto) { p.limbs[2].rotation.x = p.limbs[3].rotation.x = B.scoot ? 1.45 : 1.25; p.mesh.position.set(p.x, pedY(p), p.z); p.mesh.rotation.y = -p.h; p.mesh.rotation.z = clamp(-(p.latT - lt) * .1, -.2, .2); continue; }
@@ -3759,8 +3767,8 @@ function startGame() {
     spawnTraffic(); spawnPeds(); spawnBusPeds(); spawnMedianYouths(); spawnBikes(); spawnRoadRiders(); clearStartArea(); setupEvents(); setupRules();
     $('loading').style.display = 'none';
     for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'flex'; $('info').style.display = 'block';
-    tilt.c = null; $('touch').style.display = isTouch ? 'block' : 'none'; $('lookBtns').style.display = 'block'; lookState = 0;
-    if (isTouch) { $('spd').style.bottom = 'auto'; $('spd').style.top = '86px'; $('spd').style.right = '12px'; $('spdNum').style.fontSize = '40px'; }
+    tilt.c = null; $('touch').style.display = 'block'; $('lookBtns').style.display = 'block'; lookState = 0;
+    { $('spd').style.bottom = 'auto'; $('spd').style.top = '86px'; $('spd').style.right = '12px'; $('spdNum').style.fontSize = '40px'; }
     state = 'play'; showMsg('コース：' + course.name.replace(/（.*）/, '') + '　天気：' + WXc.name, 3.5, '#ffffff');
     if (!AC) initAudio(); else AC.resume && AC.resume();
     setTimeout(() => { speak('案内を開始します。' + course.dest.name + 'まで、' + course.desc.match(/約[\d.]+km/)[0].replace('約', 'およそ').replace('km', 'キロ') + 'です', 1.05); }, 300);

@@ -228,7 +228,7 @@ def glove(p):
     cf=cap(p,(0,0,-.115),(0,0,.015),.052,.0405,(1,1.08,1));cf=smax(cf,-(z+.112),.007);d=smin(d,cf,.020)
     d=d-.0022*ss(-.082,-.079,z)*(1-ss(-.034,-.031,z))         # wrist strap
     d=d-.0016*gs(z+.109,.004)                                   # rolled edge
-    wr=cap(p,(0,0,-.15),(0,0,-.09),.0475,.042,(1,1.08,1));wr=smax(wr,-(z+.148),.004)
+    wr=cap(p,(0,0,-.15),(0,0,-.09),.0535,.044,(1,1.06,1));wr=smax(wr,-(z+.148),.004)
     return np.minimum(d,wr)
 gv,gn,gf=mc(glove,np.array([-.085,-.09,-.165]),np.array([.1,.085,.205]),.005)
 def hand(p): # referee's hand in a thin glove: z along the fingers, y = back of the hand, x = thumb side

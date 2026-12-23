@@ -228,7 +228,7 @@ def glove(p):
     cf=cap(p,(0,0,-.115),(0,0,.015),.052,.0405,(1,1.08,1));cf=smax(cf,-(z+.112),.007);d=smin(d,cf,.020)
     d=d-.0022*ss(-.082,-.079,z)*(1-ss(-.034,-.031,z))         # wrist strap
     d=d-.0016*gs(z+.109,.004)                                   # rolled edge
-    wr=cap(p,(0,0,-.15),(0,0,-.09),.041,.040,(1,1.08,1));wr=smax(wr,-(z+.148),.004)
+    wr=cap(p,(0,0,-.15),(0,0,-.09),.0475,.042,(1,1.08,1));wr=smax(wr,-(z+.148),.004)
     return np.minimum(d,wr)
 gv,gn,gf=mc(glove,np.array([-.085,-.09,-.165]),np.array([.1,.085,.205]),.005)
 def hand(p): # referee's hand in a thin glove: z along the fingers, y = back of the hand, x = thumb side
@@ -258,14 +258,14 @@ def trunks(p):
     tl=np.clip((hipy-y)/(hipy-hem),0,1);lx=hx+.012+(kx-hx)*.9*tl;lr=.102+.032*tl;ld=.116+.034*tl;lz=zc1+.01*tl+(.0)*tl
     ang=np.arctan2(z-lz,ax-lx);fold=(.0065*np.sin(ang*7+np.sin(y*21)*1.1)+.004*np.sin(ang*13+y*17+1))*ss(.05,.9,tl)+.003*np.sin(y*70+ang*2)*gs(tl-.1,.25)
     leg=np.sqrt(((ax-lx)/lr)**2+((z-lz)/ld)**2)*lr-lr-fold;leg=smax(leg,y-hipy-.02,.04)
-    d=smin(pel,leg,.045);d=d-.0018*np.sin(np.arctan2(z-zc,x)*46)*gs((wy-y-.055),.022)          # gathers under the waistband
+    d=smin(pel,leg,.075);d=d-.0018*np.sin(np.arctan2(z-zc,x)*46)*gs((wy-y-.055),.022)          # gathers under the waistband
     d=d-.003*(1-ss(.04,.046,wy-y))
     return np.maximum(np.maximum(d,y-wy),hem-y)
 tv,tn,tf=mc(trunks,np.array([-.27,hem-.012,-.22]),np.array([.27,wy+.012,.22]),.011)
 c_=tv[tf].mean(1);cn=np.abs(np.cross(tv[tf[:,1]]-tv[tf[:,0]],tv[tf[:,2]]-tv[tf[:,0]]));cn=cn[:,1]/np.linalg.norm(cn,axis=1).clip(1e-12)
 tf=tf[~((cn>.8)&((c_[:,1]<hem+.006)|(c_[:,1]>wy-.006)))];used=np.unique(tf);re_=np.full(len(tv),-1);re_[used]=np.arange(len(used));tf=re_[tf];tv=tv[used];tn=tn[used]
 nn=normals(tv,tf);tn=nn
-tw=np.zeros((len(tv),len(KEEP)));leg=ss(hipy+.06,hipy-.10,tv[:,1]);lr=ss(-.035,.035,tv[:,0]);up=ss(hipy+.03,wy,tv[:,1])*.45
+tw=np.zeros((len(tv),len(KEEP)));leg=ss(hipy+.09,hipy-.19,tv[:,1]);lr=ss(-.035,.035,tv[:,0]);up=ss(hipy+.03,wy,tv[:,1])*.45
 i=kp.index;tw[:,i('upperleg01.L')]=leg*lr;tw[:,i('upperleg01.R')]=leg*(1-lr);tw[:,i('spine03')]=(1-leg)*up;tw[:,i('root')]=(1-leg)*(1-up)
 FITT=[]
 for k in range(7):

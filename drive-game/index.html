@@ -62,7 +62,7 @@ body.stop #touch,body.stop #lookBtns,body.stop #spd,body.stop #sig,body.stop #na
 .tb{position:absolute;pointer-events:auto;border-radius:18px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.45);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
 .tb.on{background:rgba(255,255,255,.4)}
 html.side{overflow:hidden}html.side body{position:fixed;left:100vw;top:0;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
-#dirs button[aria-pressed=true]{background:#fff;color:#14251d}
+#dirs button[aria-pressed=true],#tilts button[aria-pressed=true]{background:#fff;color:#14251d}
 </style>
 <style id="narrowCss" media="(max-width:640px)">
 #msg{font-size:21px;white-space:normal;width:88vw;top:31%}#bubble{top:84px;max-width:61vw;font-size:15px}#nav{left:auto;right:8px;transform:none;min-width:0;padding-right:12px}#viewBtn{top:84px!important}#spd{top:138px!important}#sig{bottom:auto;top:132px;right:10px;padding:4px 6px}#sig i{width:13px;height:13px}
@@ -73,7 +73,7 @@ html.side{overflow:hidden}html.side body{position:fixed;left:100vw;top:0;width:1
 <style id="wideCss" media="(max-height:500px)">
 #nav{padding:3px 12px 3px 6px;gap:8px;border-width:1px;background:rgba(8,40,26,.72);min-width:0;top:8px}#navArrow{width:32px;height:32px}#navDist{font-size:19px}#navText{font-size:12px}#info{font-size:11px;padding:4px 8px;top:8px}
 #bubble{top:52px;left:10px;max-width:220px;background:rgba(18,22,28,.7);color:#fff;font-size:13px;line-height:1.4;padding:6px 10px;border-radius:12px}#bubble .who{color:#ffb3a8;font-size:11px}#msg{font-size:18px;white-space:normal;width:46%;top:19%}
-#viewBtn{top:8px!important;transform:scale(.85);transform-origin:right top}#sideBtn{left:auto!important;right:70px;top:8px!important;transform:scale(.85);transform-origin:right top}
+#viewBtn{top:8px!important;transform:scale(.85);transform-origin:right top}#sideBtn{left:auto!important;right:70px;top:8px!important;transform:scale(.85);transform-origin:right top}#ctrBtn{left:auto!important;right:132px;top:8px!important;transform:scale(.85);transform-origin:right top}
 #spd{top:50px!important;bottom:auto;right:12px!important;gap:6px!important}#spdNum{font-size:26px!important}#spdUnit{font-size:11px;margin-bottom:3px}#limit{width:24px;height:24px;border-width:4px;font-size:12px}#sig{top:104px!important;bottom:auto!important;right:12px;padding:4px 6px}#sig i{width:13px;height:13px}
 #lkL,#lkR{top:31%!important}#stick{transform:scale(.84);transform-origin:left bottom}#tH{right:122px!important;bottom:18px!important}
 #over h2{font-size:26px;margin:0 0 4px}#over p{font-size:14px;line-height:1.5;margin:2px 0 8px}#over .big{font-size:17px;padding:10px 26px}#over{overflow-y:auto}
@@ -94,7 +94,7 @@ html.side{overflow:hidden}html.side body{position:fixed;left:100vw;top:0;width:1
 <div id="cop" style="display:none"><b id="copWho"></b><p id="copT"></p><div id="copB"></div></div>
 <div id="tix" style="display:none"><div class="paper"><h3 id="tixH"></h3><dl id="tixD"></dl><p>上の違反をしたことに間違いありません。</p><div class="pad"><span>署名（指で書いてください）</span><canvas id="tixPad" width="640" height="190"></canvas></div><div class="row"><button id="tixClr">書き直す</button><button id="tixOk" disabled>サインして渡す</button></div></div></div>
 <div id="snack" class="hud">🍙</div>
-<div id="lookBtns" style="display:none"><div class="tb lk" id="lkL" style="left:8px;top:40%;width:54px;height:70px;font-size:14px">◀<br>見る</div><div class="tb lk" id="lkR" style="right:8px;top:40%;width:54px;height:70px;font-size:14px">見る<br>▶</div><div class="tb" id="viewBtn" style="right:8px;top:56px;width:64px;height:40px;font-size:14px">視点</div><div class="tb" id="sideBtn" style="left:8px;top:calc(40% - 52px);width:64px;height:40px;font-size:13px">横画面</div></div>
+<div id="lookBtns" style="display:none"><div class="tb lk" id="lkL" style="left:8px;top:40%;width:54px;height:70px;font-size:14px">◀<br>見る</div><div class="tb lk" id="lkR" style="right:8px;top:40%;width:54px;height:70px;font-size:14px">見る<br>▶</div><div class="tb" id="viewBtn" style="right:8px;top:56px;width:64px;height:40px;font-size:14px">視点</div><div class="tb" id="sideBtn" style="left:8px;top:calc(40% - 52px);width:64px;height:40px;font-size:13px">横画面</div><div class="tb" id="ctrBtn" style="display:none;left:80px;top:calc(40% - 52px);width:56px;height:40px;font-size:13px">正面</div></div>
 <div id="touch">
   <div class="tb" id="stick" style="left:18px;bottom:18px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.08),rgba(0,0,0,.28))"><span style="position:absolute;top:6px;font-size:13px;opacity:.8">前進</span><span style="position:absolute;bottom:6px;font-size:13px;opacity:.8">ブレーキ/後退</span><div id="knob" style="position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fafafa,#9aa2aa 70%,#5a6168);box-shadow:0 4px 10px rgba(0,0,0,.5);pointer-events:none"></div></div>
   <div class="tb" id="tB" style="right:14px;bottom:18px;width:96px;height:84px;background:rgba(220,60,60,.35)">ブレーキ</div>
@@ -109,8 +109,10 @@ html.side{overflow:hidden}html.side body{position:fixed;left:100vw;top:0;width:1
     <p id="courseDesc"></p>
     <div class="wxs" id="wxBtns" role="group" aria-label="天気"></div><select id="wxSel" hidden></select>
     <div class="wxs" id="dirs" role="group" aria-label="画面の向き" style="grid-template-columns:1fr 1fr"><button data-d="0" style="grid-column:auto">縦画面</button><button data-d="1">横画面（広く見える）</button></div>
+    <div class="wxs" id="tilts" role="group" aria-label="傾けて左右を見る" style="grid-template-columns:1fr 1fr;display:none"><button data-d="0" style="grid-column:auto">傾き なし</button><button data-d="1">傾けて左右を見る</button></div>
+    <p id="tiltMsg" role="status" style="font-size:13px;line-height:1.5;margin:-6px 2px 12px;display:none"></p>
     <button id="startBtn">運転をはじめる</button>
-    <details><summary>操作方法</summary><p><b>スマホ</b>　左のスティックで前進・後退とハンドル、右下でブレーキ、◀▶「見る」で左右の確認。</p><p><b>パソコン</b>　↑↓ アクセル・ブレーキ　←→ ハンドル　Q・E 左右の確認　H クラクション　V 視点</p></details>
+    <details><summary>操作方法</summary><p><b>スマホ</b>　左のスティックで前進・後退とハンドル、右下でブレーキ、◀▶「見る」で左右の確認。</p><p><b>傾けて見る</b>　ブラウザで開いたときだけ使えます。携帯の右側を下げると右、左側を下げると左を見ます。「正面」を押すと、今の持ち方が正面になります。</p><p><b>パソコン</b>　↑↓ アクセル・ブレーキ　←→ ハンドル　Q・E 左右の確認　H クラクション　V 視点</p></details>
   </div>
 </div>
 <div id="over" class="screen"><h2 id="oTitle"></h2><p id="oText"></p><div class="row"><button class="big" id="retryBtn">もう一度</button><button class="big sec" id="menuBtn">コース・天気を変える</button></div></div>
@@ -2856,6 +2858,22 @@ addEventListener('touchmove', e => { for (const t of e.changedTouches) lookMove(
 addEventListener('touchend', e => { for (const t of e.changedTouches) lookEnd('t' + t.identifier, PX(t)); }, { passive: true });
 addEventListener('touchcancel', e => { for (const t of e.changedTouches) lookEnd('t' + t.identifier, PX(t)); }, { passive: true });
 for (const [id, v] of [['lkL', -1], ['lkR', 1]]) { const el = $(id); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); lookHold = v; el.classList.add('on'); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, () => { lookHold = 0; el.classList.remove('on'); }); }
+// 傾けて左右を見る: 重力の向きから、画面の右側がどれだけ下がったかを出す (縦持ち・横持ち共通)。始めた時の持ち方が正面
+const tilt = { want: false, on: false, ok: false, a: 0, c: null, got: 0, tm: 0, perm: null }; try { tilt.want = localStorage.getItem('mdTilt') === '1'; } catch (e) {}
+function tiltEv(e) { if (e.beta == null || e.gamma == null) return; const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180, ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b); const an = ((((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) + (side ? 90 : 0)) % 360 + 360) % 360;
+  const up = an === 90 ? -uy : an === 270 ? uy : an === 180 ? -ux : ux, a = -Math.asin(clamp(up, -1, 1)) * 180 / Math.PI; if (tilt.an !== an) { tilt.an = an; tilt.c = null; } tilt.a = tilt.got++ ? lerp(tilt.a, a, .35) : a; if (tilt.c === null) { tilt.a = a; tilt.c = clamp(a, -35, 35); } else if (Math.abs(tilt.a - tilt.c) < 5) tilt.c = lerp(tilt.c, tilt.a, .004); }
+function tiltLook() { if (!tilt.on || tilt.c === null || COP.on || state !== 'play') return 0; const d = tilt.a - tilt.c, k = clamp((Math.abs(d) - 7) / 17, 0, 1); return Math.sign(d) * k * k * (3 - 2 * k); }
+function tiltUI(msg) { for (const b of $('tilts').children) b.setAttribute('aria-pressed', String((b.dataset.d === '1') === tilt.want)); $('tilts').style.display = tilt.ok ? '' : 'none'; $('ctrBtn').style.display = tilt.on ? '' : 'none'; if (msg !== undefined) { $('tiltMsg').textContent = msg; $('tiltMsg').style.display = msg ? '' : 'none'; } }
+function tiltSave(v) { tilt.want = v; try { localStorage.setItem('mdTilt', v ? '1' : '0'); } catch (e) {} }
+function tiltStop(msg) { removeEventListener('deviceorientation', tiltEv); clearTimeout(tilt.tm); tilt.on = false; tilt.c = null; tiltUI(msg); }
+// ボタンを押した流れの中で呼ぶ (iPhone は指で押した時しか許可を聞けない)
+async function tiltStart() { if (tilt.on) return; try { const D = window.DeviceOrientationEvent; if (!D) throw 0; if (D.requestPermission && await D.requestPermission() !== 'granted') throw 0; } catch (e) { tiltSave(false); tiltStop('携帯の動きの利用が許可されませんでした。'); return; }
+  if (!tilt.want || tilt.on) return; tilt.on = true; tilt.got = 0; tilt.c = null; addEventListener('deviceorientation', tiltEv); tilt.tm = setTimeout(() => { if (!tilt.got) { tiltSave(false); tiltStop('この端末では傾きを読み取れませんでした。◀▶「見る」を使ってください。'); if (state === 'play') showMsg('傾きを読み取れませんでした', 2, '#fff'); } }, 1500); tiltUI(''); }
+async function tiltPick(v) { tiltSave(v); if (!v) { tiltStop(''); return; } tiltUI(''); if (tilt.perm && tilt.st !== 'granted') { tiltUI('「動きの利用」の確認が出たら許可してください。'); try { await tilt.perm.request(['motion']); tilt.st = await tilt.perm.state('motion'); if (tilt.st !== 'granted') await wait(1500); } catch (e) { tilt.st = 'denied'; } /* 許可されるとページが読み直されるので少し待つ */ if (tilt.st !== 'granted') { tiltSave(false); tiltStop('動きの利用が許可されていません。ページの許可（Permissions）の設定から変えられます。'); return; } } tiltStart(); }
+for (const b of $('tilts').children) b.onclick = () => tiltPick(b.dataset.d === '1');
+$('ctrBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tilt.c = null; showMsg('今の持ち方を正面にしました', 1.2, '#fff'); });
+(async () => { if (!isTouch || !window.DeviceOrientationEvent) return; if (window.claude && window.claude.use) { try { tilt.perm = await window.claude.use('permissions'); tilt.st = tilt.perm ? await tilt.perm.state('motion') : 'unavailable'; } catch (e) { tilt.st = 'unavailable'; } if (tilt.st === 'unavailable') return; } else if (window.top !== window) return; // アプリの中など、傾きが届かない所ではボタンを出さない
+  tilt.ok = true; if (tilt.perm && tilt.st !== 'granted') tilt.want = false; tiltUI(); if (tilt.want && !DeviceOrientationEvent.requestPermission) tiltStart(); })();
 // virtual analog stick (ゲーム機のスティック風): ↑前進 ↓ブレーキ→止まったら後退, ←→ハンドル
 const stick = { id: null, x: 0, y: 0, hold: 0 }; let kHold = 0;
 { const el = $('stick'), kn = $('knob'); const R = 62;
@@ -2876,7 +2894,7 @@ function readInput(dt) {
     else stick.hold = 0;
     input.thr = lerp(input.thr, Math.max(0, fwd), 1 - Math.exp(-dt * 6)); input.brk = fwd < 0 && !stopped ? Math.min(1, -fwd * 1.2) : (fwd < 0 ? 1 : 0);
     if (touch.B) input.brk = 1;
-    input.look = lerp(input.look, (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) || lookHold, 1 - Math.exp(-dt * 5));
+    input.look = lerp(input.look, (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) || lookHold || tiltLook(), 1 - Math.exp(-dt * 5));
     return;
   }
   const up = keys.ArrowUp || keys.KeyW || touch.A, dn = keys.ArrowDown || keys.KeyS || touch.B;
@@ -2885,7 +2903,7 @@ function readInput(dt) {
   const kd = keys.ArrowDown || keys.KeyS, goK = gearText === 'R' ? kd : up, brK = touch.B || (gearText === 'R' ? up : kd);
   input.thr = lerp(input.thr, goK ? 1 : 0, 1 - Math.exp(-dt * 6)); input.brk = brK ? 1 : 0;
   input.steer = (r || l) ? (r ? 1 : 0) - (l ? 1 : 0) : dragSteer;
-  const lk = (keys.KeyE || keys.KeyQ) ? (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) : lookHold; input.look = lerp(input.look, lk, 1 - Math.exp(-dt * 5));
+  const lk = (keys.KeyE || keys.KeyQ) ? (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0) : lookHold || tiltLook(); input.look = lerp(input.look, lk, 1 - Math.exp(-dt * 5));
 }
 
 // ================= physics =================
@@ -3709,7 +3727,7 @@ function clearStartArea() { // スタート直後にぶつからないよう、�
 }
 $('loadBtn').addEventListener('click', () => startGame());
 function startGame() {
-  $('menu').style.display = 'none'; $('over').style.display = 'none'; $('loading').style.display = 'flex'; applySide(true); resize();
+  $('menu').style.display = 'none'; $('over').style.display = 'none'; $('loading').style.display = 'flex'; applySide(true); resize(); if (tilt.ok && tilt.want && !tilt.on) tiltStart();
   setTimeout(async () => {
     if (!built) { try { $('loadBtn').style.display = 'none'; await fetchPacks(); } catch (e) { console.warn('model load failed', e); showLoad('通信がうまくいかず、車のデータを読み込めませんでした'); $('loadBtn').style.display = 'block'; return; } showLoad('街をつくっています…'); await wait(40); await loadModels(); buildWorld(); }
     
@@ -3722,7 +3740,7 @@ function startGame() {
     spawnTraffic(); spawnPeds(); spawnBusPeds(); spawnMedianYouths(); spawnBikes(); spawnRoadRiders(); clearStartArea(); setupEvents(); setupRules();
     $('loading').style.display = 'none';
     for (const id of ['nav', 'spd', 'info']) $(id).style.display = 'flex'; $('info').style.display = 'block';
-    $('touch').style.display = isTouch ? 'block' : 'none'; $('lookBtns').style.display = 'block'; lookState = 0;
+    tilt.c = null; $('touch').style.display = isTouch ? 'block' : 'none'; $('lookBtns').style.display = 'block'; lookState = 0;
     if (isTouch) { $('spd').style.bottom = 'auto'; $('spd').style.top = '86px'; $('spd').style.right = '12px'; $('spdNum').style.fontSize = '40px'; }
     state = 'play'; showMsg('コース：' + course.name.replace(/（.*）/, '') + '　天気：' + WXc.name, 3.5, '#ffffff');
     if (!AC) initAudio(); else AC.resume && AC.resume();
@@ -3831,7 +3849,7 @@ function update(dt) {
 }
 resize();
 requestAnimationFrame(frame);
-window.__game = { SLOW, get GU() { return gradePass.uniforms; }, COP, copStart, copStep, nav, planRoute, updateNav, get ROUTE() { return ROUTE; }, get course() { return course; }, ROADS, roadAt, CR, crashStep: s => { for (let i = 0; i < s * 30; i++) { update(1 / 30 * crashSlow()); crashCam(1 / 30); } }, crash: (r, k) => crash(r, k), VEG, landmark, freeB, occupied, reserved, NAV_BLD, makeHuman, setDetail, HCHARS, animHuman, amb, startAmb, TALLY, makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, stopLines, get gt() { return gameTime; } };
+window.__game = { SLOW, tilt, get GU() { return gradePass.uniforms; }, COP, copStart, copStep, nav, planRoute, updateNav, get ROUTE() { return ROUTE; }, get course() { return course; }, ROADS, roadAt, CR, crashStep: s => { for (let i = 0; i < s * 30; i++) { update(1 / 30 * crashSlow()); crashCam(1 / 30); } }, crash: (r, k) => crash(r, k), VEG, landmark, freeB, occupied, reserved, NAV_BLD, makeHuman, setDetail, HCHARS, animHuman, amb, startAmb, TALLY, makeCarMesh, farCar, get neonN() { return NEON.length; }, input, renderer, scene, setQ: i => { qLock = true; setQuality(i); }, get qTier() { return qTier; }, lodPeds, police, makePoliceMesh, dynGroup, endGame: (w) => endGame(w), collAt: (x, z) => [...collNear(x, z)].filter(c => x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2), dbgPolice: () => police.state + " d" + Math.hypot(police.x - player.x, police.z - player.z).toFixed(0), BUS_STOPS, PATHS, get clouds() { return clouds; }, get sky() { return sky; }, sim(sec, fn) { for (let i = 0; i < sec * 30; i++) { if (fn) fn(); update(1 / 30); } }, get over(){return $('oText').innerText}, get crashed(){return player.crashed}, get dbg(){return [stillT,bikeCd,gearText,stick.id,stick.y.toFixed(2),stick.hold.toFixed(2),input.thr.toFixed(2),input.brk]}, get peds2(){return peds.filter(p=>p.kind==='bike').map(p=>[p.x|0,p.z|0])}, get cars2(){return cars.map(c=>[c.reckless?'R':c.parked?'P':'',c.x|0,c.z|0])}, get player() { return player; }, get state() { return state; }, cars, peds, startGame, applyWeather, keys, setSel: k => selWx = k, crackGlass, get gst() { return greenStillT; }, playerLight, camera, CMIR, newCar, Path, CAR_COLORS, LIGHTS, lightState, stopLines, get gt() { return gameTime; } };
 </script>
 </body>
 </html>

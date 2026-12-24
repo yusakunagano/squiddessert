@@ -3,7 +3,19 @@ try { if (THREE.GLTFLoader && window.PROPS_GLB_B64) new THREE.GLTFLoader().parse
 resize();
 
 if (VIEWER) viewerSetup();
-else setTimeout(makePortraits, 0);
+else if (quickMatch) {
+  const index = CHARS.findIndex(c => c.id === 'mederer');
+  document.querySelector(`#charGrid [data-ch="${index}"]`).click();
+  document.querySelector('[data-fmt2="match"]').click();
+  startMatch();
+  // Avoid rendering the whole roster while the first point is in progress.
+  const onMenu = new MutationObserver(() => {
+    if (menu.classList.contains('hidden')) return;
+    onMenu.disconnect();
+    makePortraits();
+  });
+  onMenu.observe(menu, {attributes: true, attributeFilter: ['class']});
+} else setTimeout(makePortraits, 0);
 
 let last = performance.now();
 function replayFrame(dt){

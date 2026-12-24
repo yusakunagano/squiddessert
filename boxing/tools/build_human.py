@@ -62,6 +62,10 @@ FIGHTERS=[
  dict(eth={S:.65,C:.15,A:.2},muscle=1,wmix=-.1,height=-.4,face={'head/head-round':.3,'head/head-square':.25,'cheek/cheek-bones-incr':.5,'nose/nose-width2-incr':.35,'nose/nose-scale-horiz-incr':.3,'chin/chin-width-incr':.25,'eyebrows/eyebrows-trans-forward':.35}),
  dict(eth={S:1},muscle=.85,wmix=-.2,height=-.2,face={'head/head-oval':.3,'chin/chin-width-decr':.15,'chin/chin-prominent-incr':.2,'nose/nose-scale-horiz-decr':.15,'nose/nose-scale-depth-incr':.15,'eyebrows/eyebrows-trans-forward':.15,'cheek/cheek-inner-decr':.25}),
  dict(eth={S:.7,C:.3},muscle=.9,wmix=-.05,height=0), # the player
+ # short, thick-necked and barrel-chested pressure fighter
+ dict(eth={A:.85,C:.15},muscle=1,wmix=.34,height=-.35,face={'head/head-square':.35,'head/head-round':.25,'neck/neck-scale-horiz-incr':1.0,'cheek/cheek-volume-incr':.35,'chin/chin-width-incr':.4,'nose/nose-width2-incr':.4,'nose/nose-scale-horiz-incr':.3,'eyebrows/eyebrows-trans-forward':.5,'eyebrows/eyebrows-trans-down':.35,'forehead/forehead-trans-forward':.15,'torso/torso-muscle-pectoral-incr':.35,'armslegs/upperarm-muscle-incr':.45,'armslegs/upperarm-shoulder-muscle-incr':.5}),
+ # tall, long-limbed, smooth-muscled heavyweight who fights off the back foot
+ dict(eth={A:.7,C:.3},muscle=.85,wmix=.02,height=.4,face={'head/head-oval':.55,'cheek/cheek-bones-incr':.25,'cheek/cheek-volume-incr':.2,'chin/chin-width-incr':.1,'nose/nose-width2-incr':.2,'eyes/eye-scale-incr':.15,'eyebrows/eyebrows-trans-forward':.15}),
 ]
 # ---------- skeleton: collapse 163 bones to the ones we animate
 rig=json.load(open(D+'/rigs/default.mhskel'));B=rig['bones']

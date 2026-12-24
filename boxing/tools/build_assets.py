@@ -8,7 +8,7 @@ rng=np.random.default_rng(7)
 gs=lambda x,s:np.exp(-(x/s)**2)
 def ss(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 # ---------- geometry: heights in metres
-HT=[1.72,1.79,1.80,1.93,1.68,1.72,1.78]
+HT=[1.72,1.79,1.80,1.93,1.68,1.72,1.78,1.74,1.90]
 Ftri=src[tri]
 nbr=[set() for _ in range(nb)]
 for a,b,c in Ftri:nbr[a]|={b,c};nbr[b]|={a,c};nbr[c]|={a,b}
@@ -203,7 +203,7 @@ for f in ef:
         if (a,b) not in ek:ek[a,b]=len(es);es.append(a);eu.append(evt[b])
         ix.append(ek[a,b])
     et+=[[ix[0],ix[j],ix[j+1]] for j in range(1,len(ix)-1)]
-es=np.array(es);EYP=np.array(EY)[:,es];eu=np.array(eu);et=np.array(et);EYN=[normals(np.array(EY)[i],es[et])[es] for i in range(7)]
+es=np.array(es);EYP=np.array(EY)[:,es];eu=np.array(eu);et=np.array(et);EYN=[normals(np.array(EY)[i],es[et])[es] for i in range(len(FIGHTERS))]
 print('eyes',len(es),len(et))
 # ---------- SDF modelling: gloves, boots, trunks
 def smin(a,b,k):q=np.clip(.5+.5*(b-a)/k,0,1);return b*(1-q)+a*q-k*q*(1-q)
@@ -268,7 +268,7 @@ nn=normals(tv,tf);tn=nn
 tw=np.zeros((len(tv),len(KEEP)));leg=ss(hipy+.09,hipy-.19,tv[:,1]);lr=ss(-.035,.035,tv[:,0]);up=ss(hipy+.03,wy,tv[:,1])*.45
 i=kp.index;tw[:,i('upperleg01.L')]=leg*lr;tw[:,i('upperleg01.R')]=leg*(1-lr);tw[:,i('spine03')]=(1-leg)*up;tw[:,i('root')]=(1-leg)*(1-up)
 FITT=[]
-for k in range(7):
+for k in range(len(FIGHTERS)):
     e=ext(k);jy=JJ[k][i('upperleg01.L'),1];FITT.append([max(e[0]/E[0],e[3]/E[3]),(jy-JJ[k][i('lowerleg01.L'),1])/(hipy-kny),max((e[2]-e[1])/(E[2]-E[1]),(e[5]-e[4])/(E[5]-E[4])),float(jy),float(hipy),float((e[1]+e[2])/2),float((E[1]+E[2])/2)])
 print('glove',len(gv),len(gf),'boot',len(bov),len(bof),'trunks',len(tv),len(tf))
 # ---------- pack
@@ -281,7 +281,7 @@ def q16(a):return np.round(a/2.2*32767)
 def top4(W):
     o=np.argsort(-W,1)[:,:4];v=np.take_along_axis(W,o,1);v/=v.sum(1,keepdims=True);q=np.round(v*255);q[:,0]+=255-q.sum(1);return o,q
 su=src[used];o,q=top4(W[:nb][su]);put('skinI',o,'uint8');put('skinW',q,'uint8');put('uv',np.clip(uv2[used],0,1)*65535,'uint16');put('body',bodyT,'uint16');put('head',headT,'uint16');put('pelv',pelvT,'uint16');put('ref',np.clip(P0[used]/9*32767,-32767,32767),'int16')
-for k in range(7):put(f'P{k}',q16(G[k][su]),'int16');put(f'N{k}',normals(G[k],Ftri)[su]*127,'int8');put(f'E{k}',q16(EYP[k]),'int16');put(f'EN{k}',EYN[k]*127,'int8')
+for k in range(len(FIGHTERS)):put(f'P{k}',q16(G[k][su]),'int16');put(f'N{k}',normals(G[k],Ftri)[su]*127,'int8');put(f'E{k}',q16(EYP[k]),'int16');put(f'EN{k}',EYN[k]*127,'int8')
 put('eyeUV',np.clip(eu,0,1)*65535,'uint16');put('eyeT',et,'uint16')
 for nme,v,nr,f in(('glove',gv,gn,gf),('hand',hv,hn,hf),('boot',bov,bon,bof),('trunk',tv,tn,tf)):put(nme+'P',q16(v),'int16');put(nme+'N',nr*127,'int8');put(nme+'T',f,'uint16')
 o,q=top4(tw);put('trunkI',o,'uint8');put('trunkW',q,'uint8')

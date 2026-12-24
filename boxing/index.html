@@ -17,7 +17,7 @@ body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff
 .bar .o{height:12px;background:#2a1208;border:2px solid #c9b9a0;overflow:hidden;margin-top:4px;box-shadow:0 0 0 1px #000}
 .bar label{font-family:'Russo One',system-ui;letter-spacing:.06em;text-shadow:0 2px 0 #000;font-size:13px}
 .bar .i{height:100%;width:100%;transition:width .15s}
-#php .i,#ohp .i{background:linear-gradient(#ff8a3a,#e8400c 60%,#b82800)}#pst .i{background:#fc3}
+#php .i,#ohp .i{background:linear-gradient(#ff8a3a,#e8400c 60%,#b82800)}#pst .i{background:#fc3}#pmo .o{position:relative}#pmo .i{background:#3fb7ff;transition:width .15s}#pmo.on .i{background:#ffd24a}#pmo b{position:absolute;left:70%;top:0;bottom:0;width:2px;background:#fff}#pad .acts [data-k=jab]{transform:scale(1.14);transform-origin:100% 100%}#pad .acts [data-k=jab].go{border-color:#7dff9a;box-shadow:0 0 14px rgba(110,255,150,.7)}
 #round{font-family:'Russo One',system-ui;font-size:15px;line-height:1.25;text-align:center;min-width:86px;color:#e9e2d0;text-shadow:0 2px 0 #000;border-bottom:2px solid #c9b9a0;padding-bottom:3px}
 #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(0,0,0,.6);padding:16px}
 #msg h1{font-size:44px;margin-bottom:10px}#msg p{line-height:1.7;margin-bottom:16px;max-width:460px}
@@ -44,7 +44,7 @@ body::before,body::after{content:'';position:fixed;left:0;right:0;height:0;backg
 #pad button:active{background:rgba(255,255,255,.4)}
 
 #blood{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
-#myface{position:fixed;top:94px;left:16px;width:64px;height:64px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#0b0c10;pointer-events:none}
+#myface{position:fixed;top:128px;left:16px;width:64px;height:64px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#0b0c10;pointer-events:none}
 #up{display:none;position:fixed;inset:0;padding-top:24vh;text-align:center;z-index:3;font-family:'Russo One',system-ui}#up b{font-size:104px;line-height:1;text-shadow:0 4px 18px #000}#up p{font-size:24px;margin:10px 0 14px;text-shadow:0 2px 8px #000}#up div{width:min(300px,70vw);height:16px;margin:auto;border:2px solid #fff;border-radius:9px;overflow:hidden;background:rgba(0,0,0,.5)}#up i{display:block;height:100%;width:0;background:#ffc83a}
 .kd{color:#ff5a4a;letter-spacing:.1em;margin:0 6px}
 #help{display:none}
@@ -57,7 +57,7 @@ body::before,body::after{content:'';position:fixed;left:0;right:0;height:0;backg
   <div id="round">ROUND1<br><span id="time">01:00</span></div>
   <div class="bar" id="ohp"><label style="float:right" id="oname">相手</label><span class="kd" id="okd" style="float:right"></span><div class="o" style="clear:both"><div class="i" style="margin-left:auto"></div></div></div>
 </div>
-<div id="hud2" style="position:fixed;top:56px;left:16px;width:30%;pointer-events:none"><div class="bar" id="pst"><label>スタミナ</label><div class="o" style="height:8px"><div class="i"></div></div></div></div>
+<div id="hud2" style="position:fixed;top:56px;left:16px;width:30%;pointer-events:none"><div class="bar" id="pst"><label>スタミナ</label><div class="o" style="height:8px"><div class="i"></div></div></div><div class="bar" id="pmo"><label>ペース</label><div class="o" style="height:8px"><div class="i"></div><b></b></div></div></div>
 <canvas id="blood"></canvas><canvas id="myface" width="144" height="144"></canvas><div id="up"><b id="upN">1</b><p>立て！ 画面を連打！</p><div><i id="upG"></i></div></div>
 <div id="flash"></div><div id="combo"></div>
 <div id="help">J/←クリック:左ジャブ K/右クリック:右ストレート I:アッパー スペース:ガード A/D:スウェー</div>
@@ -67,7 +67,7 @@ body::before,body::after{content:'';position:fixed;left:0;right:0;height:0;backg
   <div class="acts"><button data-k="jab">ジャブ</button><button data-k="straight">スト<br>レート</button><button data-k="lhook">左<br>フック</button><button data-k="rhook">右<br>フック</button><button data-k="lupper">左<br>アッパー</button><button data-k="rupper">右<br>アッパー</button></div>
 </div>
 <div id="slow">SLOW MOTION</div><button id="cskip" type="button">スキップ</button><div id="aim">顔狙い</div><div id="rng">◎ ジャブの間合い</div>
-<div id="msg"><h1>🥊 3D BOXING</h1><p>左スティック：上でガード、左右でスウェー、下でボディ狙い。<br>相手のグローブがじゃまなら、<b style="color:#fc3">横に回って角度をつけろ</b>。<br>真ん中のスティックで歩いて距離を調整。動きながらの<b style="color:#fc3">ジャブ</b>で試合を作れ。<br><b style="color:#fc3">前を押しながら打つ</b>と踏み込んで打つ。<br><b style="color:#fc3">左→右→左</b>と続けて押すとコンビネーション！<br>相手が打ってくる瞬間に打ち返すと<b style="color:#fc3">カウンター</b>！<br>倒すたびにもっと強い相手が出てくる。<br>3ラウンドで相手をKOしろ！</p><button id="start">ファイト！</button></div>
+<div id="msg"><h1>🥊 3D BOXING</h1><p>左スティック：上でガード、左右でスウェー、下でボディ狙い。<br>相手のグローブがじゃまなら、<b style="color:#fc3">横に回って角度をつけろ</b>。<br>真ん中のスティックで歩いて距離を調整。動きながらの<b style="color:#fc3">ジャブ</b>を当てると<b style="color:#7cf">ペース</b>がたまる。たまったら大きいパンチを狙え！<br><b style="color:#fc3">前を押しながら打つ</b>と踏み込んで打つ。<br><b style="color:#fc3">左→右→左</b>と続けて押すとコンビネーション！<br>相手が打ってくる瞬間に打ち返すと<b style="color:#fc3">カウンター</b>！<br>倒すたびにもっと強い相手が出てくる。<br>3ラウンドで相手をKOしろ！</p><button id="start">ファイト！</button></div>
 
 <script>
 const R=THREE;
@@ -618,7 +618,7 @@ let OP=null;
 const S={level:1,pz:0,wx:0,wy:0,php:100,ohp:100,st:100,round:1,time:60,running:false,guard:false,low:false,dodge:0,dodgeT:0,combo:0,comboT:0,oppKD:0,px:0,hold:0,lowAmt:0,twist:0};
 const O={bz:-.02,z:-.02,state:'idle',t:0,arm:1,next:1.5,stun:0,guard:0,gLow:false,sway:0,sx:0,x:0,hitT:0,kind:'jab',st:100,bodyHits:0,hitPart:'face'};
 const $=id=>document.getElementById(id);
-function hud(){{const on=S.running&&!S.down&&!S.corner&&O.state!=='down',q=S.seq,n=on&&q&&q.length&&tt-q[q.length-1].t<.95?q.length:0,j=n===2?'🔥 左！':n===1?'左 → 右 → 左':on&&isFar()?'◎ ジャブの間合い':'',a=$('aim');if(a.dataset.j!==j){a.dataset.j=j;const e=$('rng');if(j)e.textContent=j;e.style.opacity=j?1:0;e.style.color=n?'#ffc24a':''}}$('php').querySelector('.i').style.width=S.php+'%';$('ohp').querySelector('.i').style.width=S.ohp+'%';$('pst').querySelector('.i').style.width=S.st+'%';$('round').firstChild.textContent='ROUND'+S.round;{const t=Math.max(0,Math.ceil(S.time));$('time').textContent='0'+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};const kd=n=>'●'.repeat(n);if(S.kdS!==S.kd+'/'+S.oppKD){S.kdS=S.kd+'/'+S.oppKD;$('mkd').textContent=kd(S.kd||0);$('okd').textContent=kd(S.oppKD)}$('aim').textContent=S.low?'▼ ボディ狙い':'顔狙い'}
+const JB=document.querySelector('.acts [data-k=jab]');function hud(){{const on=S.running&&!S.down&&!S.corner&&O.state!=='down',q=S.seq,n=on&&q&&q.length&&tt-q[q.length-1].t<.95?q.length:0,j=n===2?'🔥 左！':n===1?'左 → 右 → 左':on&&(S.mo||0)>=PACE?'★ ペースを握った 大きいのを狙え':on&&isFar()?'◎ ジャブの間合い':'',a=$('aim');if(a.dataset.j!==j){a.dataset.j=j;const e=$('rng');if(j)e.textContent=j;e.style.opacity=j?1:0;e.style.color=n||(S.mo||0)>=PACE?'#ffc24a':''}const m=$('pmo');m.querySelector('.i').style.width=(S.mo||0)+'%';m.classList.toggle('on',(S.mo||0)>=PACE);JB.classList.toggle('go',!!on&&isFar())}$('php').querySelector('.i').style.width=S.php+'%';$('ohp').querySelector('.i').style.width=S.ohp+'%';$('pst').querySelector('.i').style.width=S.st+'%';$('round').firstChild.textContent='ROUND'+S.round;{const t=Math.max(0,Math.ceil(S.time));$('time').textContent='0'+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};const kd=n=>'●'.repeat(n);if(S.kdS!==S.kd+'/'+S.oppKD){S.kdS=S.kd+'/'+S.oppKD;$('mkd').textContent=kd(S.kd||0);$('okd').textContent=kd(S.oppKD)}$('aim').textContent=S.low?'▼ ボディ狙い':'顔狙い'}
 function flash(c,a){const f=$('flash');f.style.background=c;f.style.transition='none';f.style.opacity=a;requestAnimationFrame(()=>{f.style.transition='opacity .35s';f.style.opacity=0})}
 function pop(t){const c=$('combo');c.textContent=t.replace(/[^\p{L}\p{N}\p{P}\p{Zs}ー]/gu,'').replace(/^◎|^ +/,'').trim();c.style.opacity=1;clearTimeout(pop.h);pop.h=setTimeout(()=>c.style.opacity=0,700)}
 let shake=0;
@@ -640,11 +640,16 @@ function bell(){if(!ac)return;for(let i=0;i<3;i++){const t=ac.currentTime+i*.28;
 // player actions
 const PUNCH={lhook:{g:0,dmg:8,st:12,dur:.52,hit:.48,name:'LEFT HOOK!',jp:'左フック'},rhook:{g:1,dmg:10,st:14,dur:.56,hit:.48,name:'RIGHT HOOK!',jp:'右フック'},jab:{g:0,dmg:2,st:3,dur:.36,hit:.43},straight:{g:1,dmg:6,st:14,dur:.44,hit:.40},rupper:{g:1,dmg:11,st:22,dur:.6,hit:.58,name:'RIGHT UPPER!',jp:'右アッパー'},lupper:{g:0,dmg:9,st:18,dur:.55,hit:.56,name:'LEFT UPPER!',jp:'左アッパー'}};
 // how sure the opponent is that this punch is coming: grows with every repeat of the same technique (forgotten after 8 s)
+// ---------- pace: the jab wins it, and it makes the heavy punches count
+const PACE=70,paceK=()=>(S.mo||0)/100;
+function pace(n){const a=S.mo||0;S.mo=clamp(a+n,0,100);if(n>0)S.moT=tt;return a<PACE&&S.mo>=PACE}
+const setUp=()=>tt-(S.jabHit||-9)<1.1; // a jab has just landed: he is still looking at it
 const onMove=()=>tt-(S.mvAt||-9)<.35;
 function readChance(type){const h=S.hist=(S.hist||[]).filter(x=>tt-x.t<8).slice(-6);let run=0;for(let i=h.length-1;i>=0&&h[i].k===type;i--)run++;S.run=run;
- if(type==='jab'&&onMove())return[.02,.03,.06,.11,.17,.25][Math.min(5,run)]; // stick and move
- const n=h.slice(-5).filter(x=>x.k===type).length,c=Math.max([0,0,.55,.85,1][Math.min(4,run)],n>=3?.6:0);if(type==='jab'&&h.length&&isFar())return[.04,.10,.36,.60,.80,.92][Math.min(tt-h[h.length-1].t>(tt-(S.movedAt||-9)<.6?.7:1)?1:5,run)]; // stick and move is harder to time
- return type==='jab'?[0,.12,.36,.62,.82,.92][Math.min(5,run)]:Math.min(1,c+(c?.03*(S.level-1):0))}
+ if(type.startsWith('jab')&&run===1&&tt-(S.jabHit||-9)<.9)return .02; // the double jab
+ if(type.startsWith('jab')&&onMove())return[.02,.03,.06,.11,.17,.25][Math.min(5,run)]; // stick and move
+ const n=h.slice(-5).filter(x=>x.k===type).length,c=Math.max([0,0,.55,.85,1][Math.min(4,run)],n>=3?.6:0);if(type.startsWith('jab')&&h.length&&isFar())return[.04,.10,.36,.60,.80,.92][Math.min(tt-h[h.length-1].t>(tt-(S.movedAt||-9)<.6?.7:1)?1:5,run)]; // stick and move is harder to time
+ return type.startsWith('jab')?[0,.12,.36,.62,.82,.92][Math.min(5,run)]:Math.min(1,c+(c?.03*(S.level-1):0))}
 // a tap that comes too early waits for its turn, so quick taps chain into a combination
 function flow(){const q=S.q;if(!q||!q.length)return;if(tt-q[0].t>.9||S.down||S.corner){q.shift();return}const p=PUNCH[q[0].k],o=pG[1-p.g];if(pG[p.g].type||(o.type&&o.t<PUNCH[o.type].dur*PUNCH[o.type].hit+.06))return;const k=q.shift().k;punch(k,true)}
 function nzStep(v){if(!ac)return;const t=ac.currentTime;nz(t,'lowpass',210,.8,.30*v,.002,.07);nz(t+.012,'bandpass',1900+Math.random()*900,6,.035*v,.004,.05)} // boot on canvas
@@ -655,10 +660,10 @@ function punch(type,now){if(!S.running||S.down||S.guard||S.corner||S.ret>0||O.st
  let sq=S.seq=(S.seq&&S.seq.length&&tt-S.seq[S.seq.length-1].t<.95)?S.seq:[];if(sq.length&&sq[sq.length-1].g===p.g)sq.length=0;if(!sq.length&&p.g===1){}else sq.push({g:p.g,k:type,t:tt});g.cb=sq.length;
  if(sq.length===3){const sg=sq.map(x=>x.k).join();S.cbs=(S.cbs||[]).filter(x=>tt-x.t<14);if(S.cbs.filter(x=>x.s===sg).length>=2){g.cb=0;S.stale=tt}S.cbs.push({s:sg,t:tt});sq.length=0}
  if(g.cb>=2){const need=Math.hypot(S.px-O.x,1.1+S.pz-O.z)-(REACH[kindOf(type)]-.16);if(need>0&&need<.75)S.step=need} // the feet follow the combination in
- {const D=Math.hypot(S.px-O.x,1.1+S.pz-O.z),kk=kindOf(type);g.in=S.wy<-.3&&D>1.12;if(g.in){S.step=Math.max(S.step>.05?S.step:0,clamp(D-(REACH[kk]-.30),kk==='jab'?.12:.18,kk==='jab'?.38:.60));S.inAt=tt;S.st=Math.max(0,S.st-(kk==='jab'?1:3));nzStep(.5)}}
- const read=!(g.cb>=2)&&Math.random()<Math.max(readChance(type),S.stale===tt?.85:0)&&(O.state==='idle'||O.state==='recover'||type==='jab'&&S.run>=2)&&(O.stun<=0||type==='jab'&&S.run>=3)&&!(O.grog>0);S.hist.push({k:type,t:tt});g.read=read;if(type==='jab'){S.jabT=S.jabP||-9;S.jabP=tt}
+ {const D=Math.hypot(S.px-O.x,1.1+S.pz-O.z),kk=kindOf(type);g.in=S.wy<-.3&&D>1.12;if(g.in){S.step=Math.max(S.step>.05?S.step:0,clamp(D-(REACH[kk]-.30),kk==='jab'?.12:.18,kk==='jab'?.38:.60));S.inAt=tt;S.st=Math.max(0,S.st-(kk==='jab'?1:3));nzStep(.5)}else if(type==='jab'&&D>1.76&&D<2.48){g.as=1;S.step=Math.max(S.step||0,Math.min(.56,D-1.66));nzStep(.3)}else g.as=0} // the lead foot slides in under a long jab
+ const read=!(g.cb>=2)&&Math.random()<Math.max(readChance(type==='jab'&&S.low?'jabL':type),S.stale===tt?.85:0)&&(O.state==='idle'||O.state==='recover'||type==='jab'&&S.run>=2)&&(O.stun<=0||type==='jab'&&S.run>=3)&&!(O.grog>0);S.hist.push({k:type==='jab'&&S.low?'jabL':type,t:tt});g.read=read;if(type==='jab'){S.jabT=S.jabP||-9;S.jabP=tt}
  if(read){if(O.state==='recover'){O.state='idle';O.t=0}O.sway=0;O.guard=.75;O.gLow=S.low&&!type.endsWith('upper');O.next=Math.max(O.next,.7)}
- else if(!(g.cb>=2)&&O.state==='idle'&&O.stun<=0&&Math.random()<(.16+.05*(S.level-1))*(type==='jab'?(onMove()?.35:.8):1)*(OP&&OP.r.ev||1)){O.sway=Math.random()<.5?-1:1;O.swayT=.4;if(Math.random()<.4)O.svx=O.sway*2}
+ else if(!(g.cb>=2)&&O.state==='idle'&&O.stun<=0&&Math.random()<(.16+.05*(S.level-1))*(type==='jab'?(onMove()?.35:.8):setUp()?.3:1)*(OP&&OP.r.ev||1)){O.sway=Math.random()<.5?-1:1;O.swayT=.4;if(Math.random()<.4)O.svx=O.sway*2}
  S.st=Math.max(0,S.st-p.st*(g.cb===3?.4:1));if(p.jp)pop(p.jp+'!');g.type=type;g.t=0;g.hit=false;g.low=S.low&&!type.endsWith('upper');g.crouchUp=S.low&&type.endsWith('upper');snd(200,.05,'sawtooth',.06)}
 const ease=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
 const _w=new R.Vector3(),_r=new R.Vector3(),_f=new R.Vector3();
@@ -671,31 +676,34 @@ function glovesInTheWay(type,low,side){
  if(up){const fw=H.clone().sub(_w).setY(0).normalize();O0.addScaledVector(fw,.5)}
  const D=H.clone().sub(O0),L2=D.lengthSq();
  // the closest glove on the punch's path, or null
- let hitG=null,bt=9;oArms.forEach(a=>{a.fist.getWorldPosition(_f);const t=Math.max(0,Math.min(1,_f.clone().sub(O0).dot(D)/L2));if(t<.35)return;if(_f.distanceTo(O0.clone().addScaledVector(D,t))<(type==='jab'&&O.guard<=0&&onMove()?.048:.105)&&t<bt){bt=t;hitG=_f.clone()}});return hitG}
+ let hitG=null,bt=9;oArms.forEach(a=>{a.fist.getWorldPosition(_f);const t=Math.max(0,Math.min(1,_f.clone().sub(O0).dot(D)/L2));if(t<.35)return;if(_f.distanceTo(O0.clone().addScaledVector(D,t))<(type==='jab'&&O.guard<=0?(onMove()?.045:.085):.105)&&t<bt){bt=t;hitG=_f.clone()}});return hitG}
 const FAR=1.50,isFar=()=>{const g=Math.hypot(S.px-O.x,1.1+S.pz-O.z);return g>FAR&&g<=REACH.jab}; // the jab's own distance: long range, where hooks and uppercuts do not reach
 const REACH={jab:1.92,straight:2.18,hook:1.56,upper:1.48},GAP=.52; // GAP: how much further apart the fighters stand
 function counterNow(){return O.state==='windup'||(O.state==='punch'&&!O.resolved)}
 function resolvePunch(type,low){const isC=counterNow()&&!(type==='jab'&&S.hitG&&S.hitG.read);const p=PUNCH[type];
  if(O.state==='down')return;const g3=S.hitG&&S.hitG.cb===3;
- const stepIn=!!(S.hitG&&S.hitG.in),far=type==='jab'&&isFar(),one2=type==='straight'&&tt-(S.jabAt||-9)<.9;const gap=Math.hypot(S.px-O.x,1.1+S.pz-O.z);if(gap>REACH[kindOf(type)]+(S.hitG&&(S.hitG.cb>=2||S.hitG.in)?.16:0)){pop('届かない！');return}
+ const stepIn=!!(S.hitG&&S.hitG.in),far=type==='jab'&&isFar(),one2=type==='straight'&&setUp(),su=type!=='jab'&&type!=='straight'&&setUp(),jab=type==='jab';const gap=Math.hypot(S.px-O.x,1.1+S.pz-O.z);if(gap>REACH[kindOf(type)]+(S.hitG&&(S.hitG.cb>=2||S.hitG.in||jab&&S.hitG.as)?.16:0)){if(!jab)pace(-6);pop('届かない！');return}
  if(S.hitG&&S.hitG.cb===2&&O.state!=='punch'){OA.opn=1;O.guard=0;O.sway=0;O.svz=0;O.svx=0;O.next=Math.max(O.next,.5)}if(g3)O.sway=0;
- if(S.hitG&&S.hitG.read&&(O.stun<=0||type==='jab')&&!isC){thud(.22);O.guard=Math.max(O.guard,.35);O.next=Math.min(O.next,.12);S.st=Math.max(0,S.st-6);S.combo=0;pop('読まれた！ 別のパンチを');return}
- if(O.sway!==0&&!low&&!counterNow()){pop('MISS');return}
- if(type==='jab'&&!isC&&O.stun<=0&&!g3&&Math.random()<(onMove()?.04+.015*(S.level-1):Math.min(.30,(S.run>=1&&S.jabP-(S.jabT||-9)<1?.15:.07)+.025*(S.level-1))+(OP&&OP.r.mv==='float'?.10:0))){thud(.12);pop(Math.random()<.5?'PARRY':'SLIP');O.sx+=(Math.random()<.5?-1:1)*.12;return}
+ if(S.hitG&&S.hitG.read&&(O.stun<=0||type==='jab')&&!isC){thud(.22);O.guard=Math.max(O.guard,.35);O.next=Math.min(O.next,.12);S.st=Math.max(0,S.st-6);S.combo=0;pace(-6);pop('読まれた！ 別のパンチを');return}
+ if(O.sway!==0&&!low&&!counterNow()){if(!jab)pace(-6);pop('MISS');return}
+ if(type==='jab'&&!isC&&O.stun<=0&&!g3&&Math.random()<(onMove()?.09+.018*(S.level-1):Math.min(.30,(S.run>=1&&S.jabP-(S.jabT||-9)<1?.15:.07)+.025*(S.level-1))+(OP&&OP.r.mv==='float'?.10:0))){thud(.12);pop(Math.random()<.5?'PARRY':'SLIP');O.sx+=(Math.random()<.5?-1:1)*.12;return}
  const blocked=glovesInTheWay(type,low,p.g?1:-1); // any glove in the path stops the punch, guard or not
- if(blocked){OA.bkT=type==='jab'?.5:1.1;OA.bkI=p.g?1:0;OA.vx-=type==='jab'?1:3;if(far)O.next=Math.max(O.next,.4);thud(.15);O.guard=Math.max(O.guard,.5);S.st=Math.max(0,S.st-3);pop(low?'BODY BLOCK':'BLOCK — 角度をつけろ');return}
- const afterDodge=tt-(S.dodgeAt||-9)<.9;let d=p.dmg*(S.cUp?1.4:1)*(isC?2.2:1)*(afterDodge?1.7:1)*(far&&!isC&&!afterDodge?1.25:1)*(stepIn?(type==='jab'?1.1:1.25):1)*(type!=='jab'&&tt<(S.pace||0)?1.3:1)*(type==='straight'&&gap>1.6&&!isC?1.25:1)*(g3?1.35:1)*(one2&&!isC?1.4:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.8:1);
+ if(blocked){OA.bkT=type==='jab'?.5:1.1;OA.bkI=p.g?1:0;OA.vx-=type==='jab'?1:3;if(far)O.next=Math.max(O.next,.4);thud(.15);O.guard=Math.max(O.guard,.5);if(jab&&!low){O.gLow=false;pace(6);pop('ガードが上がった！ ボディが空いた');return}S.st=Math.max(0,S.st-3);pop(low?'BODY BLOCK':'BLOCK — 角度をつけろ');return}
+ const afterDodge=tt-(S.dodgeAt||-9)<.9;let d=p.dmg*(S.cUp?1.4:1)*(isC?2.2:1)*(afterDodge?1.7:1)*(far&&!isC&&!afterDodge?1.25:1)*(stepIn?(type==='jab'?1.1:1.25):1)*(jab?1:(.85+.6*paceK())*(su?1.2:1))*(type==='straight'&&gap>1.6&&!isC?1.25:1)*(g3?1.35:1)*(one2&&!isC?1.4:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.8:1);
  if(isC){O.state='recover';O.t=0;O.resolved=true}
+ let won=false;if(jab){won=pace((onMove()?16:10)+(isC?12:0));S.jabHit=tt;if(!low)jabEye()}else if((S.mo||0)>=PACE&&!(S.hitG&&S.hitG.cb===2))pace(-30);
  if(type==='jab'&&onMove()){O.next=Math.max(O.next,.45);O.svz=Math.min(O.svz||0,-.7);S.jabAt=tt}if(type!=='jab'&&d>7)O.svz=Math.min(O.svz||0,-1.5);
  if(far){S.jabAt=tt;S.st=Math.min(100,S.st+4);O.next=Math.max(O.next,.55);O.svz=Math.min(O.svz||0,-.9); // it stops him coming in
-  S.fj=tt-(S.fjAt||-9)<3?(S.fj||0)+1:1;S.fjAt=tt;if(S.fj>=3&&Math.random()<.5){S.fj=0;O.svz=2.8;O.stepT=tt}} // until he has had enough and rushes
- S.combo++;S.comboT=1;if(isC)pop('💥 COUNTER!!');else if(g3){pop(type==='jab'?'🔥 左右左！':'🔥 コンビネーション！');O.stun=Math.max(O.stun,.35);S.hitStop=.14;excite+=.5;cheer(.08)}else if(afterDodge)pop('⚡ '+(p.name||'NICE SHOT!'));else if(type==='jab'&&(S.jr=tt-(S.jrAt||-9)<2.6?(S.jr||0)+1:1,S.jrAt=tt,S.jr>=3)&&onMove()){S.jr=0;S.pace=tt+3.5;O.stun=Math.max(O.stun,.3);O.next=Math.max(O.next,.9);excite+=.4;cheer(.07);pop('ペースを握った！')}else if(one2)pop('ワンツー！');else if(stepIn&&type!=='jab')pop('踏み込み'+(p.jp||'ストレート')+'！');else if(far)pop('◎ 距離ジャブ！');else if(p.name)pop(p.name);else if(S.combo>=3)pop(S.combo+' HIT COMBO!');else if(low)pop('BODY!');
+  S.fj=tt-(S.fjAt||-9)<3?(S.fj||0)+1:1;S.fjAt=tt;if(S.fj>=4&&Math.random()<.4){S.fj=0;O.svz=2.8;O.stepT=tt}} // until he has had enough and rushes
+ S.combo++;S.comboT=1;if(won){O.stun=Math.max(O.stun,.35);O.next=Math.max(O.next,.9);excite+=.4;cheer(.07);pop('ペースを握った！')}else if(isC)pop(jab?'出ばなをくじいた！':'💥 COUNTER!!');else if(g3){pop(type==='jab'?'🔥 左右左！':'🔥 コンビネーション！');O.stun=Math.max(O.stun,.35);S.hitStop=.14;excite+=.5;cheer(.08)}else if(afterDodge)pop('⚡ '+(p.name||'NICE SHOT!'));else if(one2)pop('ワンツー！');else if(stepIn&&type!=='jab')pop('踏み込み'+(p.jp||'ストレート')+'！');else if(su)pop('ジャブから'+(p.jp||'パンチ')+'！');else if(jab&&S.run===1&&S.jabP-(S.jabT||-9)<1)pop('ダブルジャブ！');else if(far)pop('◎ 距離ジャブ！');else if(p.name)pop(p.name);else if(S.combo>=3)pop(S.combo+' HIT COMBO!');else if(low)pop('BODY!');
  if(low){O.st=Math.max(0,O.st-p.dmg*3);O.bodyHits++}
  O.hitD=d;O.hitPart=low?'body':'face';O.hitType=type;if(!low)faceDamage(d,type);else{const j=oppH.J[BI.spine02];const hp={x:(PUNCH[type].g?-1:1)*-rnd(.02,.10),y:j.y+rnd(-.09,.07),z:j.z+.12};oppH.hitBody(hp);oppH.thump(hp,clamp(d/7,.45,1.3),PUNCH[type].g?-1:1)}
  S.ohp=Math.max(0,S.ohp-d);O.hitT=.3;S.hitStop=afterDodge?.16:g3?.14:low?.07:.09;O.z-=.07;shake=Math.max(shake,.12);if(S.hitG){const w=new R.Vector3();S.hitG.g.getWorldPosition(w);const c=facePoint(low);w.sub(c);w.setLength(Math.min(w.length(),.10));spark(w.add(c),d>7)}thud(.5);snd(low?70:90,.1,'sine',.3);excite=Math.min(1.5,excite+.35+(S.combo>=3?.4:0));if(excite>.8)cheer(.05);
  if(isC){O.stun=1;S.hitStop=.22;flash('#fff',.55);excite+=1;cheer(.12);shake=.25}else if(Math.random()<.12||low&&O.st<25)O.stun=.6;
  if(S.ohp<=0)knockdown();
 }
+// jab after jab closes his eye: he sees less, guards later and moves slower
+function jabEye(){O.jabN=(O.jabN||0)+1;const e=O.jabN>=20?2:O.jabN>=10?1:0;if(e>(O.eye||0)){O.eye=e;faceDamage(15,'jab');setTimeout(()=>S.running&&pop(e===1?'相手の目が腫れてきた！':'目がふさがった！ 一気に行け'),650)}}
 function knockdown(){O.state='down';O.t=0;O.landed=0;O.fallS=Math.random()<.5?-1:1;pickFall();S.corner=1;S.cx=O.x>0?-2.1:2.1;S.cz=1.45;S.cnt=0;S.oppKD++;S.cine=1;bell();excite=2.5;cheer(.2);pop('DOWN!');}
 
 // input: d-pad (tap ◀▶ = sway, hold = move), ▲ guard, ▼ body
@@ -730,30 +738,32 @@ document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k,d=b.dat
  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);}
 
 $('start').onclick=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ambience();startMatch()};
-function startMatch(){REF.x=1.3;REF.z=-1.3;REF.A.init=false;REF.pv.set(1.3,0,-1.3);blG.clearRect(0,0,480,320);Object.assign(S,{down:0,fall:0,kd:0,fd:0,nb:0,mb:0,cb:0,blo:0,php:100,ohp:100,st:100,round:1,time:60,combo:0,oppKD:0,px:0,pz:0,corner:0,ret:0,hist:[],dh:[],q:[],seq:[],cbs:[]});myF.clean();S.faceDirty=true;applyOpp();Object.assign(O,{grog:0,lg:0,x:0,st:100,bz:-GAP,z:-GAP,bodyHits:0,state:'idle',t:0,stun:0,hitT:0,svx:0,svz:0,sway:0,sx:0,guard:0});opp.rotation.set(0,0,0);opp.position.set(0,0,-GAP);oPrev.copy(opp.position);startRound()}
+function startMatch(){REF.x=1.3;REF.z=-1.3;REF.A.init=false;REF.pv.set(1.3,0,-1.3);blG.clearRect(0,0,480,320);Object.assign(S,{mo:0,jabHit:-9,down:0,fall:0,kd:0,fd:0,nb:0,mb:0,cb:0,blo:0,php:100,ohp:100,st:100,round:1,time:60,combo:0,oppKD:0,px:0,pz:0,corner:0,ret:0,hist:[],dh:[],q:[],seq:[],cbs:[]});myF.clean();S.faceDirty=true;applyOpp();Object.assign(O,{jabN:0,eye:0,grog:0,lg:0,x:0,st:100,bz:-GAP,z:-GAP,bodyHits:0,state:'idle',t:0,stun:0,hitT:0,svx:0,svz:0,sway:0,sx:0,guard:0});opp.rotation.set(0,0,0);opp.position.set(0,0,-GAP);oPrev.copy(opp.position);startRound()}
 function startRound(){if(S.round===1&&!S.introShown){S.introShown=true;endScreen('Lv.'+S.level+' VS',`<b style="font-size:22px">${OP.name}</b><br>${OP.r.t}`,'ファイト！',startRound);{const m=$('msg'),d=document.createElement('div'),go=n=>{S.level=n;S.introShown=false;startMatch()},N=Math.max(ROSTER.length,S.level);d.className='pick';d.innerHTML='<button aria-label="前の相手">◀</button><span>相手を選ぶ '+S.level+' / '+N+'</span><button aria-label="次の相手">▶</button>';const b=d.querySelectorAll('button');b[0].onclick=()=>go(S.level>1?S.level-1:N);b[1].onclick=()=>go(S.level<N?S.level+1:1);m.appendChild(d)}return}S.introShown=false;S.running=true;S.time=60;Object.assign(O,{state:'idle',t:0,next:1.5,stun:0,st:Math.max(O.st,70)});$('msg').style.display='none';bell();excite=1;hud()}
 function endScreen(title,txt,btn,fn){S.running=false;const m=$('msg');m.style.display='flex';m.innerHTML=`<h1>${title}</h1><p>${txt}</p><button>${btn}</button>`;m.querySelector('button').onclick=fn}
 
 // opponent AI
-const KINDS={jab:{wind:.25,dmg:8,dur:.20,at:.115},straight:{wind:.38,dmg:11,dur:.24,at:.13},hook:{wind:.36,dmg:13,dur:.30,at:.17},upper:{wind:.42,dmg:16,dur:.32,at:.18}};
+const KINDS={jab:{wind:.25,dmg:5.5,dur:.20,at:.115},straight:{wind:.38,dmg:11,dur:.24,at:.13},hook:{wind:.36,dmg:13,dur:.30,at:.17},upper:{wind:.42,dmg:16,dur:.32,at:.18}};
 // he fights at three distances: long (jab and straight, in and out), middle, and inside; each fighter mixes them his own way
 const OREACH={jab:1.78,straight:1.92,hook:1.62,upper:1.62};
-function range(dt){O.md=(O.md||0)-dt;if(O.md<=0||!O.pg){const a=clamp(((OP?OP.agg:1)-.9)*.35,0,.30),x=Math.random();const mv=OP&&OP.r.mv;O.pg=mv==='bob'?(x<.66?1.30:x<.86?1.56:1.78):mv==='float'?(x<.10?1.34:x<.26?1.58:1.78+Math.random()*.08):x<.20+a?1.32:x<.55+a?1.54:1.74+Math.random()*.10;O.md=O.pg<1.4?rnd(1.4,2.6):rnd(2.4,5)}return O.pg}
+function range(dt){if((S.mo||0)>=PACE&&O.pg<1.5&&!(OP&&OP.r.mv==='bob'))O.pg=1.62; // he respects the jab and stays off
+ O.md=(O.md||0)-dt;if(O.md<=0||!O.pg){const a=clamp(((OP?OP.agg:1)-.9)*.35,0,.30),x=Math.random();const mv=OP&&OP.r.mv;O.pg=mv==='bob'?(x<.66?1.30:x<.86?1.56:1.78):mv==='float'?(x<.10?1.34:x<.26?1.58:1.78+Math.random()*.08):x<.20+a?1.32:x<.55+a?1.54:1.74+Math.random()*.10;O.md=O.pg<1.4?rnd(1.4,2.6):rnd(2.4,5)}return O.pg}
 function oppAI(dt){range(dt);
- const tired=.6+.4*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1)*(O.grog>0?.65:1);O.grog=Math.max(0,(O.grog||0)-dt);
- O.diff=diff;O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(100,O.st+dt*3);
+ const tired=.6+.4*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1)*(O.grog>0?.65:1)*(1-.06*(O.eye||0));O.grog=Math.max(0,(O.grog||0)-dt);
+ if(tt-(S.moT||0)>2.5)S.mo=Math.max(0,(S.mo||0)-dt*5);O.diff=diff;O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(100,O.st+dt*3);
  if(O.state==='down'){if(!O.landed&&O.t>(FALLS[O.fallK]||FALLS.crumple).T*(O.fallK==='fold'?.55:.93)){O.landed=1;thud(O.fallK==='fold'||O.fp?.35:.75);shake=Math.max(shake,O.fallK==='timber'||O.fallK==='lift'?.22:.12)}const c=Math.floor((O.t-.8)/.8)+1;if(O.t>.8&&c!==S.cnt&&c<=9){S.cnt=c;pop(c+'');snd(500,.08,'square',.06)}if(O.t>4.2){S.corner=0;S.ret=1.3;if(S.oppKD>=3||Math.random()<.12+S.oppKD*.2){endScreen(S.oppKD>=3?'🏆 T.K.O. 勝利！':'🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=RISE[S.oppKD-1];O.st=25;O.grog=6;O.state='idle';O.t=0;O.next=2.6;pop('ファイト！')}}return}
  // follow the player sideways
  if(O.state!=='punch'&&Math.abs(O.svx||0)<.3&&Math.abs(S.px-O.x)>.42){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.1*tired*(OP?Math.sqrt(OP.spd):1))}
  if(O.stun>0){O.guard=0;O.sway=0;return}
  if(O.state==='idle'){
-  O.next-=dt*diff;O.guard=Math.max(0,O.guard-dt);
-  if(O.guard<=0&&!(OA.opn>.1)&&Math.random()<dt*(3+S.combo*1.2)*(OP?OP.grd:1)*(O.grog>0?.35:1)*(isFar()&&tt-((S.hist&&S.hist.length?S.hist[S.hist.length-1].t:-9))>(onMove()?.25:.6)?.10:1)){O.guard=1+Math.random()*1.2;O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
+  O.next-=dt*diff*(1-.28*paceK());O.guard=Math.max(0,O.guard-dt);
+  if(O.guard<=0&&!(OA.opn>.1)&&Math.random()<dt*(3+S.combo*1.2)*(1-.45*paceK())*(1-.15*(O.eye||0))*(OP?OP.grd:1)*(O.grog>0?.35:1)*(isFar()&&tt-((S.hist&&S.hist.length?S.hist[S.hist.length-1].t:-9))>(onMove()?.25:.6)?.10:1)){O.guard=1+Math.random()*1.2;O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
   if(O.sway===0&&Math.random()<dt*.25*diff*(isFar()?.4:1)){O.sway=Math.random()<.5?-1:1;O.swayT=.4}
-  if(Math.abs(O.svz||0)<.15&&Math.random()<dt*2*Math.max(1,OP?OP.agg:1)){const gap=1.1+S.pz-O.bz,r=Math.random();O.svz=r<.12?-3.2:r<.22?3:(gap>O.pg+.16?1:gap<O.pg-.14?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*1.1);O.stepT=tt}
+  if(Math.abs(O.svz||0)<.15&&Math.random()<dt*2*Math.max(1,OP?OP.agg:1)){const gap=1.1+S.pz-O.bz,r=Math.random();O.svz=r<.12&&gap<1.8?-3.2:gap>2.15?2.2:r<.22?3:(gap>O.pg+.16?1:gap<O.pg-.14?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*1.1);O.stepT=tt}
   if(Math.abs(O.svx||0)<.2&&Math.random()<dt*(OP&&OP.r.mv==='float'?1.7:.7)*Math.max(1,OP?OP.agg:1)){O.svx=(Math.random()<.5?-1:1)*(1.6+Math.random()*.8)}
   const dg=Math.hypot(S.px-O.x,1.1+S.pz-O.z);if(O.next<=0&&offAngle()<.34&&dg<2.12){const W=OP?OP.w:{jab:.34,straight:.26,hook:.22,upper:.18};let r=Math.random(),k='jab';for(const q in W){r-=W[q];if(r<0){k=q;break}}
    if(dg>1.86&&(k==='hook'||k==='upper'))k=Math.random()<.6?'jab':'straight'; // too far for short punches
+   if(k!=='jab'&&dg>1.62&&Math.random()<.4)k='jab'; // at long range it is a duel of jabs
    O.kind=k;if(KINDS[k].jp)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));O.state='windup';O.t=0;O.guard=0;{const nd=dg-OREACH[k]+.14;if(nd>0||Math.random()<.35){O.svz=clamp(nd*5.6,1.2,2.8);O.stepT=tt}}}
  }else if(O.state==='windup'){if(O.t>KINDS[O.kind].wind/diff){O.state='punch';O.t=0;O.resolved=false}}
  else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0;if(O.pg>1.4&&Math.random()<.75){O.svz=O.kind==='jab'?-2.4:-1.9;O.stepT=tt}}}
@@ -765,9 +775,9 @@ function offAngle(){return Math.abs(Math.atan2(S.px-O.x,Math.max(.01,1.1+S.pz-O.
 function oppHit(){const k=KINDS[O.kind];
  if(S.lowAmt>.55&&O.kind!=='upper'){pop('DUCK!');snd(700,.08,'sine',.08);excite+=.3;if(Math.random()<.5)O.stun=.5;return}
  if(S.dodgeT>0&&S.dh&&S.dh.length>=3&&S.dh.slice(-3).every(v=>v===S.dodge)&&Math.random()<.55){pop('よける方向を読まれた！');S.dodgeT=0}
- if(S.dodgeT>0||offAngle()>.40||Math.hypot(S.px-O.x,1.1+S.pz-O.z)>OREACH[O.kind]){pop(S.dodgeT>0?'NICE DODGE!':'MISS');snd(800,.1,'sine',.1);if(S.dodgeT>0)O.stun=.7;excite+=.3;return}
- if(S.guard&&!(O.kind==='upper'&&Math.random()<.3)){S.php=Math.max(0,S.php-k.dmg*.15);S.st=Math.max(0,S.st-10);thud(.2);shake=.1;pop('GUARD');return}
- S.php=Math.max(0,S.php-k.dmg*(1+(S.round-1)*.15)*(OP?OP.pow:1));S.combo=0;shake=.55;S.kP=(S.kP||0)-.12;S.kY=(S.kY||0)+(Math.random()-.5)*.25;if(O.kind==='hook')S.kY=(O.arm?-1:1)*.35;if(O.kind==='upper')S.kP=.4;thud(.6);flash('#f00',.45);excite+=.5;
+ if(S.dodgeT>0||offAngle()>.40||Math.hypot(S.px-O.x,1.1+S.pz-O.z)>OREACH[O.kind]){pop(S.dodgeT>0?'NICE DODGE!':'MISS');snd(800,.1,'sine',.1);if(S.dodgeT>0){O.stun=.7;pace(6)}excite+=.3;return}
+ if(S.guard&&!(O.kind==='upper'&&Math.random()<.3)){S.php=Math.max(0,S.php-k.dmg*.15);S.st=Math.max(0,S.st-10);thud(.2);shake=.1;pace(-4);pop('GUARD');return}
+ S.php=Math.max(0,S.php-k.dmg*(1+(S.round-1)*.15)*(OP?OP.pow:1));S.combo=0;pace(-18);shake=.55;S.kP=(S.kP||0)-.12;S.kY=(S.kY||0)+(Math.random()-.5)*.25;if(O.kind==='hook')S.kY=(O.arm?-1:1)*.35;if(O.kind==='upper')S.kP=.4;thud(.6);flash('#f00',.45);excite+=.5;
  const dm=k.dmg*(OP?OP.pow:1);hurtFace(myF,S,dm*.8,O.arm===1,false);S.faceDirty=true;S.ouch=tt+.7;S.os=O.arm===1?0:1;S.faceBack=true;screenBlood(dm);
  if(S.php<=0)meDown();
 }

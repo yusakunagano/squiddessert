@@ -449,7 +449,7 @@ function updateRig(R){
   if(R.tension)R.tension.value.set(twist-hipTurn,pose.bend+(gait?.load||0)*.42);
   if (!R.blendHair && R.g) applyHair(R);
   if (R.body) { const fwd = T => { const h = heading(T); return new V3(-Math.sin(h), 0, -Math.cos(h)); };
-    R.bj = { pelvis: W(0, 0, 0.75), belly: W(0, 0, 0.87), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, 0, 1.40), clav: W(0, 0, 1.18) };
+    R.bj = { pelvis: W(0, 0, 0.75), belly: W(0, 0, 0.87), chest: W(0, 0, 1.06), neck0: W(0, 0, 1.22), neck1: W(0, .019, 1.364), clav: W(0, 0, 1.18) };
     R.bref = { f: fwd(twist * 0.6) }; R.bfw = { hips: fwd(hipTurn), spine: fwd(spineTurn), chest: fwd(twist * 0.85), neck: fwd(twist * 0.5), legs: fwd(0) }; }
   // 胴体・腰・頭
   const tilt = Math.atan(0.55 * (pose.bend || 0)); // ＋で前かがみ、−で背中を反らす
@@ -458,8 +458,8 @@ function updateRig(R){
   R.chest.position.copy(W(0, 0, 1.21)); R.chest.rotation.set(-tilt, heading(twist * 0.85), 0, 'YXZ');
   R.hips.position.copy(W(0, 0, 0.7)); R.hips.rotation.set(0, heading(hipTurn), 0);
   setLimb(R.neck, W(0, 0, 1.22), W(0, 0, 1.36));
-  R.head.position.copy(W(0, 0.0, 1.43)); R.head.rotation.set(headP, heading(twist * 0.5 + headY), 0, 'YXZ');
-  R.hair.position.copy(W(0, -0.015, 1.455)); R.hair.rotation.set(headP, heading(twist * 0.5 + headY), 0, 'YXZ'); R.hair.scale.y = 1.1 * R.kW;
+  R.head.position.copy(W(0, .022, 1.387)); R.head.rotation.set(headP, heading(twist * 0.5 + headY), 0, 'YXZ');
+  R.hair.position.copy(W(0, .007, 1.412)); R.hair.rotation.set(headP, heading(twist * 0.5 + headY), 0, 'YXZ'); R.hair.scale.y = 1.1 * R.kW;
   R.hair.rotateX(-0.35 * (1)); // 後頭部側を厚く
   if (R.hairB) { R.hairB.position.copy(W(0, 0, 1.435)); R.hairB.rotation.set(headP, heading(twist * 0.5 + headY), 0, 'YXZ'); }
   if (R.hairX) {

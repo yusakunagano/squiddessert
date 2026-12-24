@@ -69,6 +69,7 @@ function render3d(){
   }
 
   if(VIEWER)placeCamera(0);
+  for(const rig of rigs)playerDetail(rig,camera);
   claySpray.tick(Math.min(.05,frameDt));
   STAFF.updateBoard?.();
   renderer.render(scene, camera);

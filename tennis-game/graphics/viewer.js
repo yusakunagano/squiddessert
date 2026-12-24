@@ -72,10 +72,8 @@ function viewerSetup(){
     if(lawn){vw.az=.12;vw.el=.23;vw.ly=1.24;vw.dist=5.5;}
     if(demo==='rhythm'){vw.az=.16;vw.el=.15;vw.ly=1;vw.dist=innerHeight>innerWidth?6.6:4.65;}
     if(demo==='medero')mederoReview();
-    else if(demo==='footwork'){
-      vw.az=3.32;vw.el=.085;vw.ly=.94;vw.dist=innerHeight>innerWidth?4.25:4.6;
-      document.querySelector('[data-act=footwork]').click();
-    }else if(demo==='hands'){
+    else if(demo==='footwork')footworkReview();
+    else if(demo==='hands'){
       vwStart('ready');vw.hands=true;vw.az=3.86;vw.el=.15;vw.dist=.93;
     }else if(demo==='body'){
       vw.az=3.64;vw.el=.045;vw.dist=innerHeight>innerWidth?3.06:4.6;vw.ly=.94;
@@ -84,6 +82,41 @@ function viewerSetup(){
   } else vwStart('ready');
   if (EDITOR) editorSetup();
   window.__vwReady = true;
+}
+function footworkReview(){
+  applyChar(human, CHARS.find(c=>c.id==='mederer'));
+  const box=document.getElementById('vwPanel');
+  const link=box.querySelector('.vwHead a');
+  link.href='?play=medero';
+  link.textContent='試合へ →';
+  const bar=document.createElement('div');
+  bar.className='vwDrills';
+  const drills=[
+    ['serveF','サーブ',-.21,1.36,4.85],
+    ['footwork','切り返し',3.32,.94,4.25],
+    ['runF','前進',1.9,.92,3.93],
+    ['side','横移動',3.82,.92,4.0]
+  ];
+  const select=act=>{
+    const drill=drills.find(d=>d[0]===act);
+    if(drill){
+      vw.az=drill[2]; vw.ly=drill[3]; vw.el=.085;
+      vw.dist=drill[4]*Math.max(1,.45*innerHeight/innerWidth);
+    }
+    for(const b of bar.children)b.setAttribute('aria-pressed',String(b.dataset.drill===act));
+  };
+  for(const [act,name] of drills){
+    const b=document.createElement('button');
+    b.type='button';b.textContent=name;b.dataset.drill=act;
+    b.onclick=()=>box.querySelector('[data-act='+act+']').click();
+    bar.appendChild(b);
+  }
+  box.addEventListener('click',event=>{
+    const act=event.target.closest('[data-act]')?.dataset.act;
+    if(act)select(act);
+  });
+  box.after(bar);
+  bar.querySelector('[data-drill=footwork]').click();
 }
 // On-court A/B study. Only the visible rig animates. Re-simulate to the same
 // timestamp on a swap so contact, camera and playback speed stay comparable.
@@ -169,7 +202,18 @@ function vwReset(p){
   Object.assign(p, { x: 0, y: HL - 2, mv: 0, walk: 0, vxs: 0, vys: 0, st: 9, prep: 0, prepType: null, shot: null, jumpT: 9, lungeT: 9, fallT: 9, label: 0, tag: '', serveSwing: false, fromPose: null });
   state = 'rally'; tossing = false; timer = 0; tossT = 0; ball.x = 99;
 }
-function vwStart(act){ server=act==='receive'?1:0; vw.act = act; vw.t = 0; vw.fired = {}; vwReset(human); if (act === 'net' || act === 'side' || act === 'fvlow' || act === 'fv' || act === 'bv' || act === 'bvc') human.y = 3.2; }
+function vwStart(act){
+  server=act==='receive'?1:0;
+  vw.act=act;vw.t=0;vw.fired={};
+  vwReset(human);
+  if(['net','side','fvlow','fv','bv','bvc'].includes(act))human.y=3.2;
+  // A new drill starts at a different court position.
+  const r=rigs.find(r=>r.p===human);
+  if(r){
+    r.gait=r.plants=r.sm=r.bendPlane=r.lastGrip=r.drivePlant=null;
+    r.settle=1;r.strideY=r.runBlend=r.armPhase=r.counter=0;
+  }
+}
 function vwOnce(key){ if (vw.fired[key]) return false; vw.fired[key] = true; return true; }
 function viewerUpdate(dt){
   if (EDITOR || vw.frozen) return; // ポーズ編集中は止めたまま
@@ -185,7 +229,6 @@ function viewerUpdate(dt){
       if (Math.abs(vx) > 2) p.lastVx = vx; }
     else if (state === 'dead' || state === 'serve') p.stam += dt * (0.014 + 0.003 * ((p.char && p.char.sta) || 3));
     p.stam = Math.max(0.05, Math.min(1, p.stam)); }
-  const run = (vx, vy, spd) => { p.mv = Math.min(1, (p.mv || 0) + dt * 6); p.walk += dt * spd * 3.8; p.x+=vx*dt;p.y+=vy*dt; p.vxs = vx; p.vys = vy; };
   const label = (txt) => { if (vwOnce('lb')) { p.label = 1.2; p.tag = ''; } };
   // 打つまで準備（テイクバック）→ スイング
   const stroke = (shot, prepType, hitAt) => {
@@ -217,11 +260,19 @@ function viewerUpdate(dt){
       break;
     }
     case 'receive': state='serve'; break;
+    case 'runL': case 'runR': case 'runF': case 'side':
     case 'rhythm':
     case 'footwork': {
       const x=p.x,z=p.y;
-      const target=a==='rhythm'?(t<.18?0:t<.96?1.48:0):t<.34?0:t<1.39?1.85:t<2.91?-1.85:t<3.62?-.82:0;
-      movePlayer(p,target,HL-2,dt,3.3);
+      if(a==='rhythm'||a==='footwork'){
+        const target=a==='rhythm'?(t<.18?0:t<.96?1.48:0):t<.34?0:t<1.39?1.85:t<2.91?-1.85:t<3.62?-.82:0;
+        movePlayer(p,target,HL-2,dt,3.3);
+      }else{
+        // Match acceleration, braking and changes of direction in live play.
+        const v=t<.12||t>1.53?0:a==='side'?1.65:3.3;
+        const sign=a==='runL'||(a==='side'&&t>.81)?-1:1;
+        accelerate(p,a==='runF'?0:sign*v,a==='runF'?-v:0,dt);
+      }
       const vx=(p.x-x)/Math.max(.001,dt),vz=(p.y-z)/Math.max(.001,dt);
       const speed=Math.hypot(vx,vz);
       p.vxs=vx;p.vys=vz;p.walk+=speed*dt*3.8;

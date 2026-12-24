@@ -45,7 +45,8 @@ function render3d(){
   for (const R of rigs) {
     if (state === 'over' && R.p.throwT !== undefined) { R.p.throwT += frameDt; R.p.st += frameDt; } // 試合後の投げつけは、試合の計算が止まっても動かす
     if(!VIEWER||!vw.frozen)updateRig(R);
-    { const q = R.p, st = Math.floor((q.walk || 0) / Math.PI); if (R.stepN !== undefined && st !== R.stepN && (q.mv || 0) > 0.35 && !replay && (state === 'rally' || state === 'serve')) playStep((q === human ? 1 : 0.45) * Math.min(1, q.mv)); R.stepN = st; }
+    if (!replay && (R.p.mv || 0) > .35 && R.gait?.active && R.gait.feet.some(f=>f.landed))
+      playStep((R.p === human ? 1 : .45) * Math.min(1, R.p.mv));
     if(VIEWER)continue;
     const p = R.p, el = labelFor(R);
     tmpV.copy(R.head.position);tmpV.y+=.36;tmpV.project(camera);

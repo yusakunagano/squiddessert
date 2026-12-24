@@ -22,7 +22,8 @@ function replayFrame(dt){
   const r = replay, el = document.getElementById('rpBadge');
   if (!r.live) { r.live = { ps: players.map(p => RP_KEYS.map(k => p[k])), b: [ball.x, ball.y, ball.z], fov: camera.fov }; el.classList.remove('hidden'); document.getElementById('rpSkip').classList.remove('hidden'); msgEl.style.visibility = 'hidden'; }
   if (serveRequest) { serveRequest = false; r.skip = true; } // スペースキーでも飛ばせる
-  r.t += dt * 0.45;
+  r.motionScale = .45;
+  r.t += dt * r.motionScale;
   let acc = 0, i = 0; while (i < r.frames.length - 1 && acc + r.frames[i].dt < r.t) { acc += r.frames[i].dt; i++; }
   const f = r.frames[i], apply = (fr) => { players.forEach((p, j) => { const a = fr.ps[j]; if (a) RP_KEYS.forEach((k, n) => { p[k] = a[n]; }); }); ball.x = fr.b[0]; ball.y = fr.b[1]; ball.z = fr.b[2]; };
   apply(f);

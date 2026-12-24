@@ -67,6 +67,7 @@ function hairShape(style,banded=false,far=false){
       }
     }
   }
+  const swept=style==='swept';
   const panels=far?16:36;
   for(let i=0;i<panels;i++)strip(far?9:18,(t,j)=>[scalp((i+(j+1)/2)*tau/panels,t,.001),.48],true);
   // Overlapping, swept locks. Tips break up the silhouette above and behind the ears.
@@ -79,7 +80,7 @@ function hairShape(style,banded=false,far=false){
       const sweep=(crop ? .128:.54)*(1-u)+(.058+.052*phase)*Math.sin(6*u+phase)
         +.086*Math.sin(7*a)*Math.sin(Math.PI*u)+(curly ? .115*Math.sin(16*u+a):0);
       const w=((far ? .145:.089)+.024*noise)*(1-.87*t**4);
-      const lift=(.016+.028*phase+.032*(1-j*j)+.018*Math.sin(7*a))*
+      const lift=(swept?.026*Math.sin(a*8+13*u)*Math.sin(Math.PI*u):0)+(.016+.028*phase+.032*(1-j*j)+.018*Math.sin(7*a))*
         Math.sin(u*2.64)+(curly ? .043*Math.sin(14*u+2*a):0);
       return [scalp(a+sweep+j*w,u,lift*(crop ? .51:1)),shade*(j ? .76:1.2)*(.8+.24*Math.sin(u*3.4))];
     });
@@ -92,13 +93,14 @@ function hairShape(style,banded=false,far=false){
       });
     }
   }
+  const bellWave=(t,x)=>Math.sin(Math.PI*t)*(1.04+.45*Math.cos(x*9.2+8*t));
   // A separate front wave crosses the crown instead of converging to a pole.
   if(!crop&&style!=='bun')for(let i=0;i<90;i+=far?4:1){
     const x=i/45-1,s=seed(i+91),q=seed(i+45),k=curly ? .12:.058;
     strip(far?7:17,(t,j)=>{
       const a=(banded ? .81:1.035)-t*(1.69+.32*q)+.092*s;
-      const angle=x*1.13+j*.074-.24*Math.sin(3*t)+k*.76*Math.sin(9*t+s);
-      const r=1.021+(.094+.043*s+(j?0:.021)+k*.55*Math.sin(t*9+x*4))*Math.sin(t*Math.PI);
+      const angle=x*1.13+j*.074-(swept?.45:.24)*Math.sin(3*t)+k*.76*Math.sin(9*t+s);
+      const r=1.021+(swept?.062*bellWave(t,x):0)+(.094+.043*s+(j?0:.021)+k*.55*Math.sin(t*9+x*4))*Math.sin(t*Math.PI);
       return [[.836*Math.sin(angle)*r,.043+r*Math.cos(a)*Math.cos(angle),
         .061-1.016*r*Math.sin(a)*Math.cos(angle)],(.99+.21*q)*(j ? .84:1.2)];
     });
@@ -147,9 +149,10 @@ function sweatBand(color){
 }
 function applyHair(R){
   if(R.blendHair||!R.head)return;
-  const ch=R.p.char||{},style=ch.hair||'short';
+  const ch=R.p.char||{},style=ch.id==='mederer'&&!R.p.classic?'swept':ch.hair||'short';
+  R.hairStyle=style;
   const mat=M(ch.hairC||'#473126',{vertexColors:true,side:THREE.DoubleSide,roughness:.77,map:hairFibers(),alphaTest:.38});
-  mat.color.multiplyScalar(.79);
+  mat.color.multiplyScalar(style==='swept'?.636:.79);
   const cap=new THREE.Mesh(hairShape(style,!!ch.band),mat);
   cap.castShadow=true;R.head.add(cap);R.scalp=cap;
   if(style==='bun'){
@@ -345,7 +348,7 @@ function playerDetail(rig,cam){
   const far=distance>(rig.head.userData.far?49:81);
   if(far===!!rig.head.userData.far)return;
   rig.head.userData.far=far;
-  rig.scalp.geometry=hairShape(ch.hair||'short',!!ch.band,far);
+  rig.scalp.geometry=hairShape(rig.hairStyle,!!ch.band,far);
   if(rig.knot)rig.knot.geometry=hairShape('knot',false,far);
   if(rig.head.userData.hasPortrait)rig.head.geometry=portraitGeo(HEAD_GEO,ch,far);
 }
@@ -378,7 +381,11 @@ const BODY_REST = (() => { const J = { pelvis: [0, 0.78], belly: [0, 0.93], ches
   for (const [s, n] of [[1, 'R'], [-1, 'L']]) Object.assign(J, { ['sho' + n]: [0.24 * s, 1.29], ['elb' + n]: [0.363 * s, 0.952], ['wri' + n]: [0.483 * s, 0.623], ['hip' + n]: [0.1 * s, 0.78], ['kne' + n]: [0.11 * s, 0.42], ['ank' + n]: [0.12 * s, 0.08] });
   const B = { hips: ['pelvis', 'belly', 'f'], spine: ['belly', 'chest', 'f'], chest: ['chest', 'neck0', 'f'], neck: ['neck0', 'neck1', 'f'] };
   for (const n of 'RL') Object.assign(B, { ['clav' + n]: ['clav', 'sho' + n, 'f'], ['uarm' + n]: ['sho' + n, 'elb' + n, 'p' + n], ['farm' + n]: ['elb' + n, 'wri' + n, 'p' + n], ['thigh' + n]: ['hip' + n, 'kne' + n, 'f'], ['shin' + n]: ['kne' + n, 'ank' + n, 'f'] });
-  const v = k => new V3(J[k][0], J[k][1], 0), ref = { f: new V3(0, 0, -1), pR: new V3(0.95, 0, 0.3).normalize(), pL: new V3(-0.95, 0, 0.3).normalize() };
+  for(const side of ['R','L']){
+    J['scap'+side]=[side==='R'?.061:-.061,1.255,.068];
+    B['blade'+side]=['scap'+side,'sho'+side,'f'];
+  }
+  const v = k => new V3(J[k][0], J[k][1], J[k][2]||0), ref = { f: new V3(0, 0, -1), pR: new V3(0.95, 0, 0.3).normalize(), pL: new V3(-0.95, 0, 0.3).normalize() };
   return { B, v, ref }; })();
 const _m0 = new THREE.Matrix4(), _m1 = new THREE.Matrix4(), _q = new THREE.Quaternion();
 function frameM(m, d, f){ const y = d.clone().normalize(), z = f.clone().addScaledVector(y, -f.dot(y)); if (z.lengthSq() < 1e-8) z.set(0, 0, 1); z.normalize(); const x = new V3().crossVectors(y, z); return m.makeBasis(x, y, z); }
@@ -386,8 +393,9 @@ function frameM(m, d, f){ const y = d.clone().normalize(), z = f.clone().addScal
 function sportsFabric(material,rig){
   const tension=rig.tension??={value:new THREE.Vector2()};
   const shirt=material.name==='Shirt';
+  const matchKit=shirt&&rig.p.char?.id==='mederer'&&!rig.p.classic;
   material.roughness=shirt ? .83:.91;
-  material.customProgramCacheKey=()=>shirt?'jersey':'shorts';
+  material.customProgramCacheKey=()=>matchKit?'medero-kit':shirt?'jersey':'shorts';
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 clothPos;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nclothPos=position;');
     shader.uniforms.tension=tension;
@@ -422,7 +430,17 @@ function sportsFabric(material,rig){
       float vents=smoothstep(.005,.045,q.z)*smoothstep(1.104,1.25,q.y)
         *(1.-smoothstep(.075,.142,side))*(1.-smoothstep(1.24,1.265,q.y));
       diffuseColor.rgb*=1.-.12*vents*(1.+sin(q.x*360.)*cos(q.y*438.));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.964,.99),max(ink,max(.61*insert,.87*cuff)));
+      ${matchKit?`
+      float line=q.y-1.247+.048*cos(q.x*12.);
+      float yoke=smoothstep(-.02,.065,line);
+      float mesh=smoothstep(.12,.173,side)*(1.-smoothstep(1.12,1.27,q.y));
+      float stitchLine=abs(q.y-1.153-.36*(side-.293));
+      float trim=smoothstep(.215,.25,side)*(1.-smoothstep(.009,.017,stitchLine));
+      diffuseColor.rgb*=1.-.127*yoke-.23*mesh-.12*abs(sin(q.y*216.))*mesh;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.056,.069,.116),max(trim,.84*collar));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.945,.96,.995),max(ink,max(.37*insert,.916*cuff)));
+      `:`
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.964,.99),max(ink,max(.61*insert,.87*cuff)));`}
       `:`
       float outer=smoothstep(.146,.18,side);
       float tape=(1.-smoothstep(.005,.012,abs(q.z-.018)))*outer;
@@ -663,11 +681,45 @@ const skinHighlight=`
   gl_FragColor.rgb+=high/(1.+high*2.45)-high;
   #include <tonemapping_fragment>
 `;
+// Load the one-piece prototype alongside the shared rig. On failure, keep the
+// standard character and its controls available, including in the motion viewer.
+let MEDERER_GLB=null;
+let loadingMedero=!!(window.MEDERER_GLB_B64 && THREE.GLTFLoader && THREE.SkeletonUtils);
+if(loadingMedero){
+  const complete=gltf=>{
+    loadingMedero=false;
+    MEDERER_GLB=gltf?.scene||null;
+    if(!MEDERER_GLB)return;
+    MEDERER_GLB.traverse(mesh=>{
+      if(!mesh.isSkinnedMesh||mesh.material.name!=='Skin')return;
+      // The skin shader preserves radius around these rest-space centre lines.
+      const p=mesh.geometry.attributes.position,axis=p.clone();
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),y=p.getY(i),side=Math.sign(x);
+        if(y<.61)axis.setXYZ(i,side*(.11+(.42-y)*.029),y,0);
+        else if(Math.abs(x)>.2){
+          const t=(Math.abs(x)-.363)*.342-(y-.952)*.94;
+          axis.setXYZ(i,side*(.363+.342*t),.952-.94*t,0);
+        }
+      }
+      mesh.geometry.setAttribute('limbAxis',axis);
+    });
+  };
+  try{
+    const bytes=Uint8Array.from(atob(window.MEDERER_GLB_B64),c=>c.charCodeAt(0));
+    new THREE.GLTFLoader().parse(bytes.buffer,'',complete,()=>complete(null));
+  }catch{complete(null);}
+}
 function setBody(R){
-  if (R.body || !BODY_GLB || !R.g) return;
-  const p = R.p, ch = p.char || {}, sc = THREE.SkeletonUtils.clone(BODY_GLB); let sm = null;
+  if(R.body||!R.g)return;
+  const p=R.p,ch=p.char||{},medero=ch.id==='mederer'&&!p.classic;
+  if(medero&&loadingMedero)return;
+  const prototype=medero&&MEDERER_GLB;
+  if(!prototype&&!BODY_GLB)return;
+  const sc=THREE.SkeletonUtils.clone(prototype||BODY_GLB);
+  let sm=null;
   sc.traverse(o => { if (o.isSkinnedMesh) sm = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow=true; o.frustumCulled = false;
-    if(o.isSkinnedMesh && !Array.isArray(o.material))o.geometry=athleticShape(o.geometry,o.material.name,ch,o.skeleton.bones);
+    if(!prototype && o.isSkinnedMesh && !Array.isArray(o.material))o.geometry=athleticShape(o.geometry,o.material.name,ch,o.skeleton.bones);
     const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || p.color || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a', Socks: '#f4f4f4' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c);
         if(mt.name==='Shirt'||mt.name==='Shorts')sportsFabric(mt,R);
         mt.vertexColors=true;
@@ -677,7 +729,7 @@ function setBody(R){
   R.g.add(sc); sc.updateMatrixWorld(true); const root = new THREE.Group(); R.g.add(root);
   const bones = {}; for (const b of sm.skeleton.bones) { root.attach(b); bones[b.name] = { b, q0: b.quaternion.clone(), s0: b.scale.clone() }; }
   for (const [n, [a, c, rk]] of Object.entries(BODY_REST.B)) if (bones[n]) { const d0 = BODY_REST.v(c).sub(BODY_REST.v(a)); bones[n].inv0 = frameM(new THREE.Matrix4(), d0, BODY_REST.ref[rk]).invert(); bones[n].len0 = d0.length(); }
-  R.body = { sc, sm, bones };
+  R.body = { sc, sm, bones, medero:!!prototype };
   const hide = [R.torso, R.belly, R.chest, R.neck, ...R.ua, ...R.fa, ...R.sleeves, ...R.shoulders, ...R.traps, ...R.elbows, ...R.th, ...R.sh, ...R.knees, ...R.hands];
   hide.push(R.hips); for (const m of hide) if (m) m.visible = false; }
 function driveBody(R, J, ref, hsc){
@@ -814,9 +866,28 @@ function buildRig(p){
       const mat=M(0xffffff,{map,vertexColors:true,roughness:.76,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.094});
       // Eyelid shading uses the calibrated eye line in the player's own portrait.
       const lid=head.userData.lid={value:0};
-      mat.customProgramCacheKey=()=>'player-eyelids';
+      const expressive=ch.id==='mederer'&&!p.classic;
+      const effort=expressive?(head.userData.effort={value:new THREE.Vector2()}):null;
+      mat.customProgramCacheKey=()=>expressive?'medero-expression':'player-eyelids';
       mat.onBeforeCompile=shader=>{
         shader.uniforms.eyelid=lid;
+        if(effort){
+          shader.uniforms.exertion=effort;
+          // Keep portrait UVs attached to the sculpt. Knit the brows on the
+          // load, then relax the lower lip and jaw on the exhale.
+          shader.vertexShader='uniform vec2 exertion;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+            #include <begin_vertex>
+            float mask=smoothstep(.48,.82,-position.z);
+            float brow=(1.-smoothstep(.035,.128,abs(position.y-.147)))
+              *(1.-smoothstep(.15,.58,abs(position.x)));
+            float jaw=(1.-smoothstep(.15,.565,abs(position.x)))*smoothstep(.491,.64,-position.y);
+            float smile=smoothstep(.055,.23,abs(position.x))*(1.-smoothstep(.22,.38,abs(position.x)))
+              *(1.-smoothstep(.012,.152,abs(position.y+.485)));
+            transformed.y-=mask*(.037*brow*exertion.x+.041*jaw*exertion.y+.032*smile);
+            transformed.x-=mask*.084*position.x*brow*exertion.x;
+            transformed.z+=.013*jaw*mask*exertion.y;
+          `);
+        }
         shader.fragmentShader='uniform float eyelid;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
           #include <map_fragment>
           if(eyelid>0.001){

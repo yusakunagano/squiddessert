@@ -61,13 +61,13 @@ body::before,body::after{content:'';position:fixed;left:0;right:0;height:0;backg
 <div id="flash"></div><div id="combo"></div>
 <div id="help">J/←クリック:左ジャブ K/右クリック:右ストレート I:アッパー スペース:ガード A/D:スウェー</div>
 <div id="pad">
-  <div id="stL" class="stk"><i class="jl t">左アッパー</i><i class="jl r">左<br>フック</i><i class="jl b">左ボディ</i><div class="kb">ジャブ</div></div>
+  <div id="stL" class="stk"><i class="jl t">左アッパー</i><i class="jl l">踏込<br>フック</i><i class="jl r">左<br>フック</i><i class="jl b">左ボディ</i><div class="kb">ジャブ</div></div>
   <div id="joy2" class="stk"><i class="jl t">前へ</i><i class="jl b">後ろへ</i><i class="jl l">◀</i><i class="jl r">▶</i><div class="kb">移動</div></div>
   <div id="stR" class="stk"><i class="jl t">右アッパー</i><i class="jl l">右<br>フック</i><i class="jl r">ｵｰﾊﾞｰ<br>ﾊﾝﾄﾞ</i><i class="jl b">右ボディ</i><div class="kb">ストレート</div></div>
 </div>
 <div id="slow">SLOW MOTION</div><button id="cskip" type="button">スキップ</button><div id="aim">顔狙い</div><div id="rng">◎ ジャブの間合い</div>
 <div id="msg"><h1>🥊 3D BOXING</h1><div id="how"><p><b>左が左手、右が右手、中央が移動</b></p>
-<dl><dt>押す</dt><dd>左 ジャブ ／ 右 ストレート</dd><dt>内側へはじく</dt><dd>フック</dd><dt>上へはじく</dt><dd>アッパー</dd><dt>下へはじく</dt><dd>ボディ</dd><dt>右手を外側へ</dt><dd>オーバーハンド</dd><dt>両方を押す</dt><dd>ガード</dd><dt>両方を上</dt><dd>顔面ガード</dd><dt>両方を右／左</dt><dd>ウィービング</dd><dt>両方を下</dt><dd>ダッキング</dd></dl>
+<dl><dt>押す</dt><dd>左 ジャブ ／ 右 ストレート</dd><dt>内側へはじく</dt><dd>フック</dd><dt>上へはじく</dt><dd>アッパー</dd><dt>下へはじく</dt><dd>ボディ</dd><dt>左手を外側へ</dt><dd>踏み込み左フック</dd><dt>右手を外側へ</dt><dd>オーバーハンド</dd><dt>両方を押す</dt><dd>ガード</dd><dt>両方を上</dt><dd>顔面ガード</dd><dt>両方を右／左</dt><dd>ウィービング</dd><dt>両方を下</dt><dd>ダッキング</dd></dl>
 <p>右によけて<b>右フック</b>、左によけて<b>左フック</b>、<br>かがんで<b>アッパー</b>は体重が乗る！</p>
 <p>歩きながら空いた手で押すとジャブ、<br>続けて押すとワンツー。</p></div><button id="start">ファイト！</button></div>
 
@@ -664,13 +664,14 @@ function flow(){const q=S.q;if(!q||!q.length)return;if(tt-q[0].t>.9||S.down||S.c
 function nzStep(v){if(!ac)return;const t=ac.currentTime;nz(t,'lowpass',210,.8,.30*v,.002,.07);nz(t+.012,'bandpass',1900+Math.random()*900,6,.035*v,.004,.05)} // boot on canvas
 function punch(type,now,low){if(!S.running||S.down||S.guard||S.corner||S.ret>0||O.state==='down')return;const p=PUNCH[type],g=pG[p.g],o=pG[1-p.g];S.q=S.q||[];
  if(!now&&(S.q.length||g.type||(o.type&&!o.hit))){if(S.q.length<3)S.q.push({k:type,t:tt,low});return}
+ const leap=low==='leap';if(leap)low=false; // the leaping lead hook
  if(g.type||S.st<p.st*.5)return;
  // left, right, left within a beat of each other: the second punch prises the guard open, the third goes through it
  let sq=S.seq=(S.seq&&S.seq.length&&tt-S.seq[S.seq.length-1].t<.95)?S.seq:[];if(sq.length&&sq[sq.length-1].g===p.g)sq.length=0;if(!sq.length&&p.g===1){}else sq.push({g:p.g,k:type,t:tt});g.cb=sq.length;
  if(sq.length===3){const sg=sq.map(x=>x.k).join();S.cbs=(S.cbs||[]).filter(x=>tt-x.t<14);if(S.cbs.filter(x=>x.s===sg).length>=2){g.cb=0;S.stale=tt}S.cbs.push({s:sg,t:tt});sq.length=0}
  if(g.cb>=2){const need=Math.hypot(S.px-O.x,1.1+S.pz-O.z)-(REACH[kindOf(type)]-.16);if(need>0&&need<.75)S.step=need} // the feet follow the combination in
  {const D=Math.hypot(S.px-O.x,1.1+S.pz-O.z),kk=kindOf(type);S.inD=0;g.in=S.wy<-.3&&D>1.12;if(g.in){S.step=Math.max(S.step>.05?S.step:0,clamp(D-(REACH[kk]-.30),kk==='jab'?.12:.18,kk==='jab'?.38:.60));S.inAt=tt;S.st=Math.max(0,S.st-(kk==='jab'?1:3));nzStep(.5)}else if(type==='jab'&&D>1.76&&D<2.48){g.as=1;S.step=Math.max(S.step||0,Math.min(.56,D-1.66));nzStep(.3)}else g.as=0} // the lead foot slides in under a long jab
- g.sl=1;g.lng=0;{const kk=kindOf(type);if(kk!=='jab'&&type!=='straight'){const D=Math.hypot(S.px-O.x,1.1+S.pz-O.z),need=D-(REACH[kk]-.24);if(need>.10&&need<1.35){g.in=true;g.lng=need>.32?1:0;g.sl=1+clamp((need-.10)/.9,0,1)*(S.wy<-.3?.65:.85);S.step=Math.max(need,S.wy<-.3?.18:0);S.stepK=clamp(3.4/(PUNCH[type].dur*PUNCH[type].hit*g.sl),6,16);S.inAt=tt;S.inD=PUNCH[type].dur*PUNCH[type].hit*g.sl+.12;if(g.lng)S.st=Math.max(0,S.st-3);nzStep(.6)}}}
+ g.sl=1;g.lng=0;{const kk=kindOf(type);if(kk!=='jab'&&type!=='straight'){const D=Math.hypot(S.px-O.x,1.1+S.pz-O.z),need=D-(REACH[kk]-.24);if(leap||need>.10&&need<1.35){g.in=true;g.lng=need>.32&&!leap?1:0;g.sl=1+clamp((need-.10)/.9,0,1)*(leap?.50:S.wy<-.3?.65:.85);S.step=Math.min(1.5,Math.max(need,leap?.30:S.wy<-.3?.18:0));if(leap){g.sl=Math.max(1.12,g.sl);S.st=Math.max(0,S.st-4);S.foot=1}S.stepK=clamp(3.4/(PUNCH[type].dur*PUNCH[type].hit*g.sl),6,16);S.inAt=tt;S.inD=PUNCH[type].dur*PUNCH[type].hit*g.sl+.12;if(g.lng)S.st=Math.max(0,S.st-3);nzStep(.6)}}}
  const read=!(g.cb>=2)&&Math.random()<Math.max(readChance(type==='jab'&&(S.low||low)?'jabL':type),S.stale===tt?.85:0)&&(O.state==='idle'||O.state==='recover'||type==='jab'&&S.run>=2)&&(O.stun<=0||type==='jab'&&S.run>=3)&&!(O.grog>0);S.hist.push({k:type==='jab'&&(S.low||low)?'jabL':type,t:tt});g.read=read;if(type==='jab'){S.jabT=S.jabP||-9;S.jabP=tt}
  if(read){if(O.state==='recover'){O.state='idle';O.t=0}O.sway=0;O.guard=.75;O.gLow=(S.low||low)&&!type.endsWith('upper');O.next=Math.max(O.next,.7)}
  else if(!(g.cb>=2)&&O.state==='idle'&&O.stun<=0&&Math.random()<(.16+.05*(S.level-1))*(type==='jab'?(onMove()?.35:.8):setUp()?.3:1)*(OP&&OP.r.ev||1)){O.sway=Math.random()<.5?-1:1;O.swayT=.4;if(Math.random()<.4)O.svx=O.sway*2}
@@ -732,14 +733,14 @@ function stance(c){if(c===pose)return;const was=pose;pose=c;S.guard=c==='G'?1:c=
  else if(c==='D'&&S.running&&!S.down){S.low=true;S.lowTill=0;if(S.st>6){S.st-=5;coil('D')}}}
 // two sticks, one for each hand. A flick waits a moment to see whether the other hand makes the same move.
 const nowS=()=>performance.now()/1000,WAIT=.075,ST={L:null,R:null};let walkId=null,neut=0,altT=-9,altK='';
-const act=(k,low)=>punch(k,false,low),SOLO={L:{U:'lupper',R:'lhook'},R:{U:'rupper',L:'rhook',R:'over'}};
+const act=(k,low)=>punch(k,false,low),SOLO={L:{U:'lupper',R:'lhook',L:'leap'},R:{U:'rupper',L:'rhook',R:'over'}};
 // to the body: straight from range, dug in with a shovel punch up close
 function bodyShot(h){const D=Math.hypot(S.px-O.x,1.1+S.pz-O.z);act((h==='L'?'l':'r')+(D>1.60?'straight':'body'),true)}
 function tapHand(h){if(S.guard)return;let k=h==='L'?'jab':'straight';if(walkId!==null){k=tt-altT<.8&&altK==='jab'?'straight':'jab';altT=tt;altK=k}act(k)}
 function sticks(){const L=ST.L,R=ST.R,t=nowS();
  if(L.zone&&L.zone===R.zone){L.pend=R.pend=null;neut=0;stance(L.zone);return}
  if(L.id!==null&&R.id!==null&&!L.zone&&!R.zone&&!L.pend&&!R.pend){if(!neut)neut=t;if(t-neut>.11){L.used=R.used=true;stance('G')}else if(pose!=='G'&&pose!=='U')stance('')}else{neut=0;stance('')}
- for(const [h,a,o] of [['L',L,R],['R',R,L]]){const p=a.pend;if(!p)continue;const near=o.id!==null&&!o.zone&&(p.z==='U'?-o.y:p.z==='D'?o.y:p.z==='R'?o.x:-o.x)>7;if(t-p.t<(near?.16:WAIT))continue;a.pend=null;if(p.z==='D')bodyShot(h);else{const k=SOLO[h][p.z];if(k)act(k)}}}
+ for(const [h,a,o] of [['L',L,R],['R',R,L]]){const p=a.pend;if(!p)continue;const near=o.id!==null&&!o.zone&&(p.z==='U'?-o.y:p.z==='D'?o.y:p.z==='R'?o.x:-o.x)>7;if(t-p.t<(near?.16:WAIT))continue;a.pend=null;if(p.z==='D')bodyShot(h);else{const k=SOLO[h][p.z];if(k==='leap')act('lhook','leap');else if(k)act(k)}}}
 for(const h of ['L','R']){const el=$('st'+h),kb=el.querySelector('.kb'),a=ST[h]={id:null,x:0,y:0,zone:'',pend:null,used:false,t0:0};let sx=0,sy=0;
  const mv=e=>{const RR=el.clientWidth*.36;let x=e.clientX-sx,y=e.clientY-sy;const d=Math.hypot(x,y);if(d>RR){sx+=x*(1-RR/d);sy+=y*(1-RR/d);x*=RR/d;y*=RR/d}a.x=x;a.y=y;kb.style.transform=`translate(${x}px,${y}px)`;
   const m=Math.hypot(x,y),z=m<(a.zone?RR*.32:RR*.52)?'':Math.abs(x)>Math.abs(y)?(x>0?'R':'L'):(y>0?'D':'U');if(z!==a.zone){a.zone=z;if(z){a.used=true;a.pend={z,t:nowS()}}}sticks()};
@@ -754,8 +755,8 @@ for(const h of ['L','R']){const el=$('st'+h),kb=el.querySelector('.kb'),a=ST[h]=
  el.addEventListener('pointermove',e=>{if(e.pointerId===walkId)from(e)});
  ['pointerup','pointercancel','lostpointercapture'].forEach(n=>el.addEventListener(n,e=>{if(e.pointerId===walkId)end()}))}
 // keyboard: arrows walk, A/D weave, S duck, W high guard, space guard
-{const held={},ar=()=>{S.wx=(held.arrowright?1:0)-(held.arrowleft?1:0);S.wy=(held.arrowdown?1:0)-(held.arrowup?1:0)},SK={a:'L',d:'R',s:'D',w:'U',' ':'G'},KM={j:'jab',k:'straight',u:'lhook',o:'rhook',n:'lupper',m:'rupper',h:'BL',l:'BR',p:'over'};
- addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k.startsWith('arrow')){e.preventDefault();held[k]=1;ar();return}if(e.repeat){if(SK[k])e.preventDefault();return}if(SK[k]){if(document.activeElement&&document.activeElement.tagName==='BUTTON')return;e.preventDefault();held.st=k;stance(SK[k]);return}const m=KM[k];if(m){if(pose&&pose!=='D')stance('');m[0]==='B'?bodyShot(m[1]):act(m)}});
+{const held={},ar=()=>{S.wx=(held.arrowright?1:0)-(held.arrowleft?1:0);S.wy=(held.arrowdown?1:0)-(held.arrowup?1:0)},SK={a:'L',d:'R',s:'D',w:'U',' ':'G'},KM={j:'jab',k:'straight',u:'lhook',o:'rhook',n:'lupper',m:'rupper',h:'BL',y:'leap',l:'BR',p:'over'};
+ addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k.startsWith('arrow')){e.preventDefault();held[k]=1;ar();return}if(e.repeat){if(SK[k])e.preventDefault();return}if(SK[k]){if(document.activeElement&&document.activeElement.tagName==='BUTTON')return;e.preventDefault();held.st=k;stance(SK[k]);return}const m=KM[k];if(m){if(pose&&pose!=='D')stance('');m==='leap'?act('lhook','leap'):m[0]==='B'?bodyShot(m[1]):act(m)}});
  addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k.startsWith('arrow')){held[k]=0;ar()}else if(SK[k]&&held.st===k){held.st='';stance('')}});window.keyPose=()=>held.st}
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')act(e.button===2?'straight':'jab')});
 addEventListener('contextmenu',e=>e.preventDefault());

@@ -77,8 +77,11 @@ function wipe(cb){
   const w = document.getElementById('wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go');
   setTimeout(cb, 430); setTimeout(() => w.classList.remove('go'), 1050);
 }
+// The shared play link enters a CPU match without opening a tour or lobby.
+const lobbyLink = /[?&](host|join|localsig|room)/.test(location.search);
+const quickMatch = !VIEWER && !lobbyLink && new URLSearchParams(location.search).get('play') === 'medero';
 { const t = document.getElementById('title');
-  if (VIEWER || /[?&](host|join|localsig|room)/.test(location.search)) t.classList.add('hidden');
+  if (VIEWER || lobbyLink || quickMatch) t.classList.add('hidden');
   const go = () => { audio(); musicStart('menu'); wipe(() => { t.classList.add('hidden'); menu.classList.remove('hidden'); }); };
   t.onclick = e => { if (e.target.closest('a') || e.target.closest('#rankOv') || e.target.closest('#tMusic')) return;
     if (!music.on && !e.target.closest('#tPlay') && lsGet('tennis-music', '1') !== '0') { audio(); musicStart(); return; } // 1回目のタップは音楽だけ

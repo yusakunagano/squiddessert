@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>3D ボクシング</title>
-<meta name="claude:search" content="一人称視点の3Dボクシングゲーム。ジャブ、ストレート、フック、アッパーをボタンで打ち、スティックで歩き、ガード、スウェーをして29人の相手を順に倒す。暗い会場のリングと人体モデルの選手を描いた、リアル調の格闘ゲーム。First-person 3D boxing fighting game.">
+<meta name="claude:search" content="一人称視点の3Dボクシングゲーム。ジャブ、ストレート、フック、アッパーをボタンで打ち、スティックで歩き、ガード、スウェーをして30人の相手を順に倒す。暗い会場のリングと人体モデルの選手を描いた、リアル調の格闘ゲーム。First-person 3D boxing fighting game.">
 <meta name="description" content="一人称視点で戦う3Dボクシングゲーム。">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="human.js"></script>
@@ -516,7 +516,7 @@ function footPlant(A,want,yaw,dt,vel){ // feet stay on the canvas and step when 
  F.forEach((f,i)=>{if(f.t<1){f.t=Math.min(1,f.t+dt/f.d);f.b.lerp(want[i].clone().addScaledVector(vel,.05),.35);const e=sst(0,1,f.t);f.p.lerpVectors(f.a,f.b,e);f.p.y=want[i].y+Math.sin(f.t*Math.PI)*f.h}});
  const busy=F.some(f=>f.t<.62);if(!busy){let bi=-1,bd=A===OA?.046:.062;F.forEach((f,i)=>{if(f.t<1)return;const d=f.p.distanceTo(want[i])+(vel.lengthSq()>.04?.05*Math.sign(vel.dot(want[i])-vel.dot(want[1-i])):0);if(d>bd){bd=d;bi=i}});if(bi>=0){const f=F[bi];f.a.copy(f.p);f.b.copy(want[bi]).addScaledVector(vel,.10);f.t=0;f.d=clamp(.18-bd*.14,.095,.18);f.h=clamp(.024+bd*.12,.02,.065);if(A===OA&&S.running&&Math.random()<.6)nzStep(.14)}}}
 let oPrev=V(),oVel=V();
-const FLO={float:1,loose:1.15,dart:.45,ghost:.7};
+const FLO={float:1,loose:1.15,dart:.45,ghost:.7,angle:.8};
 function poseOpp(dt){const H=oppH,k=H.scale,down=O.state==='down',A=OA,J=H.J;opp.updateMatrixWorld();
  {const q=opp.position.clone().sub(oPrev).multiplyScalar(1/Math.max(dt,.004));q.x*=mir();oVel.lerp(q,lerpK(14,dt))}oPrev.copy(opp.position);if(oVel.length()>4)oVel.setLength(4);
  // phases
@@ -667,6 +667,7 @@ const ROSTER=[
  {n:'闘牛 レオ・バルデス',bd:30,mv:'bob',ctr:.42,low:.40,tough:.10,br:1,t:'上体だけでパンチを外し、重い一撃を返す。<br>大振りは禁物。ジャブとボディで足を止めろ',gl:0x101010,tb:0xc02020,bo:0x101010,sk:0xc49a7c,tr:0x0c5030,hs:'spiky',bald:false,spd:1.85,pow:1.9,grd:1.6,agg:1.25,combo:0.55,ev:1.5,w:{jab:0.22,straight:0.26,hook:0.32,upper:0.2}},
  {n:'舞王 キング・オーガスト',bd:8,mv:'float',t:'両手を下げて踊るように回り、遠くから速いジャブを突く王者。<br>踏み込んでコンビネーションで崩せ',gl:0x9a1216,tb:0x101010,bo:0xf0f0f0,sk:0x80543a,tr:0xf2f2f2,h:1.06,face:{w:.98,h:1.02,jaw:.24,chin:.02,nose:.03,noseW:.12,brow:.014,cheek:.014,sock:.02,bridge:.012,lip:1.12,eyeY:.003},hs:'curly',bald:false,spd:2.0,pow:1.5,grd:.9,agg:1.3,combo:.6,ev:1.15,w:{jab:.52,straight:.30,hook:.12,upper:.06}},
  {n:'幻影 ジェイド・ファントム',bd:21,mv:'ghost',south:1,ctr:.34,dodge:.45,must:1,br:.85,t:'目の前にいるのに当たらない、史上最高の守り。サウスポー。<br>顔への単発は空を切る。ボディと3連打で捕まえろ',gl:0x8a1014,tb:0x20a060,bo:0xf0f0f0,sk:0x6a4430,tr:0x0e6a3a,hs:'buzz',bald:false,spd:2.1,pow:1.05,grd:1.0,agg:1.1,combo:0.6,ev:2.0,w:{jab:0.44,straight:0.32,hook:0.14,upper:0.1}},
+ {n:'迷宮 ヴィクトル・オルロフ',bd:31,mv:'angle',south:1,ctr:.28,br:.9,t:'細かいジャブを散らし、気づくと横に回り込んでいるサウスポー。<br>正面に置き続けろ。回る先へフック、足はボディで止めろ',gl:0x141414,tb:0x2060c0,bo:0xf0f0f0,sk:0xc79e82,tr:0xf0c020,hs:'buzz',bald:false,spd:2.15,pow:1.3,grd:1.4,agg:1.6,combo:.8,ev:1.4,w:{jab:.42,straight:.30,hook:.16,upper:.12}},
  {n:'鉄壁 ビリオン・カーター',bd:14,mv:'shell',ctr:.62,t:'左肩でパンチを流し、即座に右を返す守りの達人。<br>単発は返される。フェイントのジャブとボディで崩せ',gl:0x101010,tb:0xd8b048,bo:0xd8b048,sk:0x70462e,tr:0x101012,hs:'bald',bald:true,spd:2.1,pow:1.35,grd:1.9,agg:.8,combo:.35,ev:1.35,w:{jab:.38,straight:.40,hook:.16,upper:.06}},
  {n:'超感覚 レイ・ヴァンガード',bd:19,mv:'loose',ctr:.40,br:.95,t:'両手を下げ、ありえない速さの左フックが飛んでくる天才。<br>両手が下がった瞬間こそ罠。誘ってから打て',gl:0x8a1014,tb:0x2040c0,bo:0x101010,sk:0x5c3a26,tr:0x14161c,hs:'buzz',bald:false,spd:2.25,pow:1.6,grd:1.2,agg:1.4,combo:0.8,ev:1.7,w:{jab:0.16,straight:0.26,hook:0.46,upper:0.12}},
  {n:'完璧 スウィート・ジョー・ウォレス',bd:9,mv:'float',ctr:.25,t:'速さ、力、技のすべてがそろった、最後の王者。<br>前に出ても下がっても打てる。持てる技を全部使え',gl:0x7a1a10,tb:0x101010,bo:0x141414,sk:0x5e3c28,tr:0xf4f0e6,hs:'buzz',must:1,bald:false,spd:2.15,pow:1.75,grd:1.4,agg:1.6,combo:.75,ev:1.2,w:{jab:.30,straight:.26,hook:.26,upper:.18}}];
@@ -900,7 +901,7 @@ const KINDS={jab:{wind:.25,dmg:5.5,dur:.20,at:.115},straight:{wind:.38,dmg:11,du
 const OREACH={jab:1.78,straight:1.92,hook:1.62,upper:1.62};
 const oReach=k=>OREACH[k]+(OP&&OP.r.reach||0);
 function range(dt){if((S.mo||0)>=PACE&&O.pg<1.5&&!(OP&&/bob|press/.test(OP.r.mv)))O.pg=1.62; // he respects the jab and stays off
- O.md=(O.md||0)-dt;if(O.md<=0||!O.pg){const a=clamp(((OP?OP.agg:1)-.9)*.35,0,.30),x=Math.random();const mv=OP&&OP.r.mv;O.pg=mv==='press'?(x<.60?1.30:x<.88?1.50:1.74):mv==='dart'?((O.pi=!O.pi)?1.30:1.84):mv==='tall'?(x<.08?1.40:x<.26?1.64:1.84):mv==='ghost'?(x<.42?1.38:x<.80?1.56:1.76):mv==='shell'?(x<.18?1.36:x<.62?1.56:1.76):mv==='loose'?(x<.22?1.34:x<.44?1.58:1.82):mv==='bob'?(x<.66?1.30:x<.86?1.56:1.78):mv==='float'?(x<.10?1.34:x<.26?1.58:1.78+Math.random()*.08):x<.20+a?1.32:x<.55+a?1.54:1.74+Math.random()*.10;O.md=mv==='dart'?(O.pg<1.4?rnd(.7,1.3):rnd(1,2)):O.pg<1.4?rnd(1.4,2.6):rnd(2.4,5);if(mv==='press'&&O.pg<1.4)O.md+=1.4}return O.pg}
+ O.md=(O.md||0)-dt;if(O.md<=0||!O.pg){const a=clamp(((OP?OP.agg:1)-.9)*.35,0,.30),x=Math.random();const mv=OP&&OP.r.mv;O.pg=mv==='press'?(x<.60?1.30:x<.88?1.50:1.74):mv==='dart'?((O.pi=!O.pi)?1.30:1.84):mv==='tall'?(x<.08?1.40:x<.26?1.64:1.84):mv==='angle'?(x<.40?1.40:x<.80?1.58:1.78):mv==='ghost'?(x<.42?1.38:x<.80?1.56:1.76):mv==='shell'?(x<.18?1.36:x<.62?1.56:1.76):mv==='loose'?(x<.22?1.34:x<.44?1.58:1.82):mv==='bob'?(x<.66?1.30:x<.86?1.56:1.78):mv==='float'?(x<.10?1.34:x<.26?1.58:1.78+Math.random()*.08):x<.20+a?1.32:x<.55+a?1.54:1.74+Math.random()*.10;O.md=mv==='dart'?(O.pg<1.4?rnd(.7,1.3):rnd(1,2)):O.pg<1.4?rnd(1.4,2.6):rnd(2.4,5);if(mv==='press'&&O.pg<1.4)O.md+=1.4}return O.pg}
 function oppAI(dt){range(dt);
  const tired=.52+.48*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1)*(O.grog>0?.65:1)*(1-.06*(O.eye||0));O.grog=Math.max(0,(O.grog||0)-dt);
  if(tt-(S.moT||0)>2.5)S.mo=Math.max(0,(S.mo||0)-dt*5);O.diff=diff;O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(O.cap||100,O.st+dt*4);
@@ -919,7 +920,7 @@ function oppAI(dt){range(dt);
    if(k!=='jab'&&dg>1.62&&Math.random()<.4)k='jab'; // at long range it is a duel of jabs
    if(tt<(O.punish||0)){O.punish=0;k=dg<1.6?'hook':'straight'}O.kind=k;if(KINDS[k].jp)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));O.low=(k==='straight'||k==='hook')&&Math.random()<(OP&&OP.r.low||.24)+(S.guard===2?.22:0);if(O.low)pop('ボディ！');O.state='windup';O.t=0;O.guard=0;{const nd=dg-oReach(k)+.14;if(nd>0||Math.random()<.35){O.svz=clamp(nd*5.6,1.2,2.8);O.stepT=tt}}}
  }else if(O.state==='windup'){if(O.t>KINDS[O.kind].wind/diff){O.state='punch';O.t=0;O.resolved=false}}
- else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0;if(O.pg>1.4&&Math.random()<.75){O.svz=O.kind==='jab'?-2.4:-1.9;O.stepT=tt}}}
+ else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0;if(OP&&OP.r.mv==='angle'&&Math.random()<.65){O.od=Math.abs(O.x-S.px)>.35?-Math.sign(O.x-S.px):Math.random()<.5?-1:1;O.svx=O.od*3.1;O.ot=rnd(.8,1.5);O.stepT=tt}else if(O.pg>1.4&&Math.random()<.75){O.svz=O.kind==='jab'?-2.4:-1.9;O.stepT=tt}}}
  else if(O.state==='recover'){if(O.t>.5/(OP?OP.spd:1)){O.state='idle';O.t=0;O.next=Math.random()<(OP?OP.combo:.3)?.05:(.6+Math.random()*1.6)/(OP?OP.agg:1)}}
  if(O.sway){O.swayT-=dt;if(O.swayT<=0)O.sway=0}
 }
@@ -1089,7 +1090,7 @@ function loop(){requestAnimationFrame(loop);if(!(window.keyPose&&keyPose()))stic
  if(S.running&&!S.down&&!down&&O.state!=='punch'){const want=S.pz+1.1-(O.pg||1.6),far=want-O.bz,react=1.1/(OP?OP.spd:1);
   // waits, then stalks forward at walking pace; backs off quickly if crowded
   if(far<-.02||tt-(S.movedAt||0)>react){const spd=(far>0?.55:.9)*(OP?Math.sqrt(OP.spd):1)*(.6+.4*O.st/100);O.bz+=Math.sign(far)*Math.min(Math.abs(far),dt*spd*(far<0&&S.wy<-.15?.55:1)*(OA.opn>.1?.2:1))}}
- if(S.running&&!S.train&&!S.down&&!down&&O.state==='idle'&&O.stun<=0){O.ot=(O.ot||0)-dt;if(O.ot<=0){O.ot=rnd(1.1,2.8);O.od=Math.random()<.5?-1:1;if(Math.abs(O.x-S.px)>.4)O.od=-Math.sign(O.x-S.px)}const q=(OP&&OP.r.mv==='float'?.95:.55)*(.6+.4*O.st/100);if(Math.abs(O.svx||0)<q)O.svx=(O.svx||0)+(O.od*q-(O.svx||0))*lerpK(5,dt)}
+ if(S.running&&!S.train&&!S.down&&!down&&O.state==='idle'&&O.stun<=0){O.ot=(O.ot||0)-dt;if(O.ot<=0){O.ot=rnd(1.1,2.8);O.od=Math.random()<.5?-1:1;if(Math.abs(O.x-S.px)>.4)O.od=-Math.sign(O.x-S.px)}const q=(OP&&OP.r.mv==='angle'?1.25:OP&&OP.r.mv==='float'?.95:.55)*(.6+.4*O.st/100);if(Math.abs(O.svx||0)<q)O.svx=(O.svx||0)+(O.od*q-(O.svx||0))*lerpK(5,dt)}
  if(O.svx&&!down){const cz=1.1+S.pz,rx0=O.x-S.px,rz0=O.bz-cz,d=Math.hypot(rx0,rz0);O.x=Math.max(-2.4,Math.min(2.4,O.x+O.svx*dt));const rx=Math.max(-.8*d,Math.min(.8*d,O.x-S.px));O.x=S.px+rx;O.bz=cz-Math.sqrt(Math.max(0,d*d-rx*rx));O.svx*=Math.exp(-dt*3.2);if(Math.abs(O.svx)<.05)O.svx=0}
  if(O.svz&&!down){O.bz+=O.svz*dt;O.bz=Math.min(O.bz,1.1+S.pz-.86);O.bz=Math.max(O.bz,-2.6);O.svz*=Math.exp(-dt*5);if(Math.abs(O.svz)<.05)O.svz=0}
  if(down&&O.fp){const q=lerpK(5.5,dt);O.x+=(O.fp.x-O.x)*q;O.bz+=(O.fp.z-O.bz)*q;let a=O.fp.r-opp.rotation.y;opp.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*lerpK(5,dt)}

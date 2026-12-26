@@ -112,6 +112,8 @@ FIGHTERS=[
  dict(eth={S:.5,C:.5},muscle=.9,wmix=-.06,height=.06,face={'head/head-square':.35,'head/head-rectangular':.2,'chin/chin-width-incr':.35,'chin/chin-bones-incr':.3,'nose/nose-width2-incr':.25,'eyebrows/eyebrows-trans-forward':.35,'cheek/cheek-bones-incr':.3,'neck/neck-scale-horiz-incr':.4}),
  # 30 thick-necked counter puncher
  dict(eth={C:.85,S:.15},muscle=1,wmix=.10,height=-.12,face={'head/head-round':.3,'head/head-square':.3,'neck/neck-scale-horiz-incr':.85,'chin/chin-width-incr':.3,'cheek/cheek-volume-incr':.2,'nose/nose-scale-horiz-incr':.2,'nose/nose-hump-incr':.3,'eyebrows/eyebrows-trans-forward':.4,'armslegs/upperarm-muscle-incr':.4,'armslegs/upperarm-shoulder-muscle-incr':.35}),
+ # 31 light-footed southpaw who works the angles
+ dict(eth={C:1},muscle=.85,wmix=-.2,height=-.25,face={'head/head-oval':.35,'head/head-square':.2,'chin/chin-width-incr':.1,'chin/chin-prominent-incr':.2,'nose/nose-scale-vert-incr':.2,'nose/nose-point-down':.2,'cheek/cheek-bones-incr':.3,'cheek/cheek-inner-decr':.2,'eyebrows/eyebrows-trans-forward':.3,'eyebrows/eyebrows-angle-down':.15}),
 ]
 # ---------- skeleton: collapse 163 bones to the ones we animate
 rig=json.load(open(D+'/rigs/default.mhskel'));B=rig['bones']

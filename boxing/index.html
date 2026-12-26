@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>3D ボクシング</title>
+<meta property="og:image" content="https://yusakunagano.github.io/squiddessert/boxing/title-l.jpg">
 <meta name="claude:search" content="一人称視点の3Dボクシングゲーム。ジャブ、ストレート、フック、アッパーをボタンで打ち、スティックで歩き、ガード、スウェーをして30人の相手を順に倒す。暗い会場のリングと人体モデルの選手を描いた、リアル調の格闘ゲーム。First-person 3D boxing fighting game.">
 <meta name="description" content="一人称視点で戦う3Dボクシングゲーム。">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -62,6 +63,14 @@ body.train #tr,body.train #trq{display:block}body.train #hud,body.train #hud2,bo
 .rec{color:#9fd2ff;font-size:14px;font-weight:700}#msg p.rec{margin:4px 0 8px}#bout{font-size:12px;font-weight:700;color:#ffc24a;white-space:nowrap}
 #how{margin-bottom:14px}#how summary{list-style:none;display:inline-block;cursor:pointer;font-size:16px;font-weight:700;padding:10px 22px;border-radius:22px;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}#how summary::-webkit-details-marker{display:none}#how summary::after{content:' ▼';font-size:.75em;color:#fc3}#how[open] summary::after{content:' ▲'}
 #how>div{margin-top:10px;max-height:calc(100vh - 250px);overflow-y:auto;touch-action:pan-y}@media(max-height:480px){#how{margin-bottom:8px}#how summary{font-size:14px;padding:6px 18px}#how>div{margin-top:6px;max-height:calc(100vh - 150px)}}@media(max-height:620px) and (max-width:480px){#how summary{padding:7px 20px}#how>div{max-height:calc(100vh - 205px)}#how dl{font-size:14px;gap:1px 12px}}
+/* title picture: rendered in Blender from the game's own fighter */
+#msg.title{background:#07080c url(title-p.jpg) center 22%/cover no-repeat;justify-content:flex-end;padding-bottom:max(26px,env(safe-area-inset-bottom));z-index:6}
+#msg.title::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(4,5,9,.80) 78%,#040509);pointer-events:none}#msg.title>*{position:relative}
+#msg.title .logo{display:flex;flex-direction:column;align-items:center;line-height:.86;margin-bottom:16px;font-family:'Russo One',Impact,system-ui;font-style:italic;font-weight:900;letter-spacing:-.02em;text-shadow:0 4px 0 #000,0 0 26px rgba(0,0,0,.8)}
+.logo span{font-size:min(38px,9.4vw);color:#ff4a3a;align-self:flex-start;margin-left:.1em}.logo b{font-size:min(92px,19.5vw);background:linear-gradient(#fff 18%,#f3dfb0 48%,#d18a1c 52%,#ffd980 88%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #1a0c04) drop-shadow(0 0 16px rgba(0,0,0,.7));text-shadow:none;padding:0 .08em .04em 0}
+.logo i{font-size:min(16px,4vw);font-family:system-ui,sans-serif;font-style:normal;font-weight:800;letter-spacing:.18em;color:#fff;margin-top:12px;text-shadow:0 2px 6px #000}
+#msg.title #how[open]>div{background:rgba(5,7,12,.82);border-radius:14px;padding:10px 12px}#msg.title #how[open]~*{margin-top:0}#msg.title #how[open]>div{max-height:calc(100vh - 215px)}#msg.title:has(#how[open]) .logo{display:none}
+@media(orientation:landscape){#msg.title{background-image:url(title-l.jpg);background-position:78% 30%;align-items:flex-start;padding:16px max(5vw,env(safe-area-inset-left)) 20px}#msg.title::before{background:linear-gradient(90deg,rgba(4,5,9,.86),rgba(4,5,9,.45) 42%,transparent 62%)}#msg.title .logo b{font-size:min(120px,12vw,25vh)}#msg.title .logo span{font-size:min(48px,5.4vw,11vh)}#msg.title .logo{margin-bottom:14px}#msg.title #how[open]>div{max-width:60vw;max-height:calc(100vh - 175px)}}
 </style>
 </head>
 <body>
@@ -81,7 +90,7 @@ body.train #tr,body.train #trq{display:block}body.train #hud,body.train #hud2,bo
 </div>
 <div id="tr"><div id="trn"></div><div id="trc"></div><div id="trs"></div><div id="trh"></div><div id="trt"><b></b></div></div><button id="trq" type="button">やめる</button>
 <div id="slow">SLOW MOTION</div><button id="cskip" type="button">スキップ</button><div id="aim">顔狙い</div><div id="rng">◎ ジャブの間合い</div>
-<div id="msg"><h1>🥊 3D BOXING</h1><details id="how"><summary>使い方</summary><div><p><b>左が左手、右が右手、中央が移動</b></p>
+<div id="msg" class="title"><h1 class="logo"><span>3D</span><b>BOXING</b><i>30人の強敵を倒せ</i></h1><details id="how"><summary>使い方</summary><div><p><b>左が左手、右が右手、中央が移動</b></p>
 <dl><dt>押す</dt><dd>左 ジャブ ／ 右 ストレート</dd><dt>内側へはじく</dt><dd>フック</dd><dt>上へはじく</dt><dd>アッパー</dd><dt>下へはじく</dt><dd>ボディ</dd><dt>左手を外側へ</dt><dd>踏み込み左フック</dd><dt>右手を外側へ</dt><dd>オーバーハンド</dd><dt>両方を押す</dt><dd>ガード</dd><dt>両方を上</dt><dd>顔面ガード</dd><dt>両方を右／左</dt><dd>ウィービング</dd><dt>両方を下</dt><dd>ダッキング</dd></dl>
 <p>右によけて<b>右フック</b>、左によけて<b>左フック</b>、<br>かがんで<b>アッパー</b>は体重が乗る！</p>
 <p>歩きながら空いた手で押すとジャブ、<br>続けて押すとワンツー。</p></div></details><p class="rec" id="rec0"></p><div class="two"><button id="start">ファイト！</button><button id="train0" class="sub">トレーニング</button></div></div>
@@ -97,7 +106,7 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 
 // lights
 scene.add(new R.HemisphereLight(0x8899ff,0x110808,0.25));
-const spot=new R.SpotLight(0xfff0dc,2.75,30,0.5,0.6);spot.position.set(0,9,0);spot.castShadow=true;spot.shadow.mapSize.set(2048,2048);spot.shadow.bias=-.0004;spot.shadow.normalBias=.02;scene.add(spot);scene.add(spot.target);const fl=new R.DirectionalLight(0xffe6d0,.34);fl.position.set(1.6,2.6,3.2);scene.add(fl);const rim=new R.DirectionalLight(0x88aaff,1.2);rim.position.set(-2,3,-5);scene.add(rim);const rim2=new R.DirectionalLight(0xffaa66,.6);rim2.position.set(3,2,-4);scene.add(rim2);
+const spot=new R.SpotLight(0xfff0dc,2.75,30,0.5,0.6);spot.position.set(0,9,0);spot.castShadow=true;spot.shadow.mapSize.set(2048,2048);spot.shadow.bias=-.0004;spot.shadow.normalBias=.02;scene.add(spot);scene.add(spot.target);const fl=new R.DirectionalLight(0xffe6d0,.27);fl.position.set(1.6,2.6,3.2);scene.add(fl);const rim=new R.DirectionalLight(0x5f92ff,2.3);rim.position.set(-4.2,1.9,-3.2);scene.add(rim);const rim2=new R.DirectionalLight(0xff8c42,1.9);rim2.position.set(4.2,1.7,-2.6);scene.add(rim2);
 const M=(c,o={})=>new R.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o));
 
 // ring
@@ -145,7 +154,7 @@ const TAT=(()=>{const c=document.createElement('canvas');c.width=c.height=1024;c
  g.font='italic bold 92px Georgia,serif';g.textAlign='center';g.fillText('Never Quit',512,930);
  const t=new R.CanvasTexture(c);t.wrapS=R.RepeatWrapping;t.generateMipmaps=false;t.minFilter=R.LinearFilter;return t})();
 function skinMat(map,normalMap){const m=new R.MeshPhysicalMaterial({map,normalMap,roughness:.56,clearcoat:.0,clearcoatRoughness:.32,skinning:true,envMapIntensity:.55});m.normalScale.set(1,1);m.shadowSide=R.FrontSide;m.userData.u={uSweat:{value:.2},uShirt:{value:new R.Vector4(0,0,0,0)},uBl:{value:0},uLip:{value:new R.Vector3(0,9,0)},tTat:{value:TAT},uTat:{value:new R.Vector3()},uTA:{value:new R.Vector3()},uTB:{value:new R.Vector3(0,1,0)},uFB:{value:new R.Vector3(0,.5,0)},uFil:{value:new R.Vector2(.1,0)},uCh:{value:new R.Vector3(0,1.5,0)},uHit:{value:[0,0,0,0,0,0].map(()=>new R.Vector4(0,-9,0,0))}};
- m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.userData.u);s.vertexShader='varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');s.fragmentShader=SKIN_PARS+s.fragmentShader
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,m.userData.u);s.vertexShader='attribute float aAO;varying float vAO;varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;vAO=aAO;');s.fragmentShader='varying float vAO;\n'+SKIN_PARS+s.fragmentShader
   .replace('#include <color_fragment>',`#include <color_fragment>
    float bead=0.,wet=0.,vein=0.;{vec3 q=vec3(abs(vP.x),vP.yz),ax=uFB-uTB;float L=length(ax);ax/=L;float al=dot(q-uTB,ax);
      if(al>-.05&&al<L&&length(q-uTB-ax*al)<.09){vec3 k=(q-ax*al*.80)*34.+vec3(0.,vP.x>0.?0.:7.,0.);k+=.55*(n3(q*26.)-.5);float a=1.-abs(n3(k)*2.-1.),b=1.-abs(n3(k*1.9+5.)*2.-1.);vein=(smoothstep(.80,.97,a)+.45*smoothstep(.84,.98,b))*smoothstep(-.05,.03,al)*smoothstep(L,L-.03,al)*smoothstep(.35,.60,n3(q*13.+2.));
@@ -179,7 +188,8 @@ function skinMat(map,normalMap){const m=new R.MeshPhysicalMaterial({map,normalMa
     reflectedLight.directSpecular+=vec3(.62,.76,1.)*pow(1.-nv,3.5)*.16*(.4+.6*saturate(geometry.normal.y+.4))*(1.-uFil.y);
     if(uFil.y>.5){float b=max(reflectedLight.directDiffuse.r,.0001);reflectedLight.directDiffuse*=.98/(1.+1.05*b);reflectedLight.directSpecular*=.7;}
     else{float b=reflectedLight.directDiffuse.r;reflectedLight.directDiffuse*=1./(1.+.62*max(b-.22,0.));}
-    reflectedLight.indirectDiffuse*=mix(vec3(1.18,.94,.86),vec3(1.),nv);}`)};return m}
+    reflectedLight.indirectDiffuse*=mix(vec3(1.18,.94,.86),vec3(1.),nv);
+    {float o=clamp(vAO*1.08,0.,1.);vec3 w=pow(vec3(o),vec3(.85,1.2,1.3));reflectedLight.indirectDiffuse*=w;reflectedLight.directDiffuse*=mix(vec3(.42),vec3(1.),w);reflectedLight.directSpecular*=o*o;reflectedLight.indirectSpecular*=o*o;}}`)};return m}
 const NO=V(0,0,0),_q1=new R.Quaternion(),_m4=new R.Matrix4(),YUP=V(0,1,0),ZUP=V(0,0,1);
 function basisQ(y,n,out){const x=n.clone().addScaledVector(y,-n.dot(y)).normalize(),z=new R.Vector3().crossVectors(x,y);return(out||new R.Quaternion()).setFromRotationMatrix(_m4.makeBasis(x,y,z))}
 function gloveQ(f,u,out){const z=f.clone().normalize(),y=u.clone().addScaledVector(z,-u.dot(z)).normalize(),x=new R.Vector3().crossVectors(y,z);return(out||new R.Quaternion()).setFromRotationMatrix(_m4.makeBasis(x,y,z))}
@@ -227,7 +237,7 @@ const trunkMat=(c,t)=>{const m=restMat(new R.MeshPhysicalMaterial({color:c,rough
   diffuseColor.rgb=mix(diffuseColor.rgb,uTrim,max(max(band,hem),max(st,pin)));
   diffuseColor.rgb*=1.-.30*band*smoothstep(.55,1.,sin((vR.y-wy)*900.))-.45*exp(-pow((vR.y-wy+.050)/.0016,2.))-.35*exp(-pow((vR.y-hm-.0135)/.0012,2.));
   if(uBl>.01){float q=n3(vR*42.)*.65+n3(vR*110.)*.35;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.004,.005),smoothstep(.83-.16*uBl,.86-.16*uBl,q)*step(0.,vR.z)*.85);}
-  if(!gl_FrontFacing)diffuseColor.rgb*=.35;
+  diffuseColor.rgb=min(diffuseColor.rgb,vec3(.64,.63,.61));if(!gl_FrontFacing)diffuseColor.rgb*=.35;
   totalEmissiveRadiance+=diffuseColor.rgb*(gl_FrontFacing?.10:.0)*smoothstep(${(HM.trunk[2]+.06).toFixed(3)},${(HM.trunk[2]-.04).toFixed(3)},vR.y)*smoothstep(.13,.04,abs(vR.x));}`,`roughnessFactor=mix(roughnessFactor,.8,smoothstep(wyB-.050,wyB-.049,vR.y));`.replace(/wyB/g,HM.trunk[0].toFixed(4)));Object.assign(m.userData.u,{uTrim:{value:new R.Color(t)}});return m};
 
 class Human{
@@ -242,7 +252,7 @@ class Human{
  set(k,st){this.k=k;this.st=st;this.J=HM.J[k].map(a=>V(...a));this.meshes.forEach(m=>{this.g.remove(m);m.geometry.dispose()});this.meshes=[];
   this.skel=new R.Skeleton(this.bones,this.J.map(j=>new R.Matrix4().makeTranslation(-j.x,-j.y,-j.z)));
   const sk=(geo,mat,shadow=true)=>{const m=new R.SkinnedMesh(geo,mat);m.bind(this.skel,new R.Matrix4());m.frustumCulled=false;m.castShadow=shadow;m.receiveShadow=true;this.g.add(m);this.meshes.push(m);return m};
-  const base=()=>{const g=new R.BufferGeometry();g.setAttribute('position',new R.BufferAttribute(hpos('P'+k),3));g.setAttribute('normal',new R.BufferAttribute(hnor('N'+k),3));g.setAttribute('uv',new R.BufferAttribute(harr('uv'),2,true));g.setAttribute('skinIndex',new R.BufferAttribute(harr('skinI'),4));g.setAttribute('skinWeight',new R.BufferAttribute(harr('skinW'),4,true));return g};
+  const base=()=>{const g=new R.BufferGeometry();g.setAttribute('position',new R.BufferAttribute(hpos('P'+k),3));g.setAttribute('normal',new R.BufferAttribute(hnor('N'+k),3));g.setAttribute('uv',new R.BufferAttribute(harr('uv'),2,true));g.setAttribute('aAO',new R.BufferAttribute(harr('ao'),1,true));g.setAttribute('skinIndex',new R.BufferAttribute(harr('skinI'),4));g.setAttribute('skinWeight',new R.BufferAttribute(harr('skinW'),4,true));return g};
   this.geo=base();
   // the thigh under the trunks is slimmed near the hem and left out higher up, so a deep knee bend never pushes through the cloth
   const f_=HM.fit[k],yr=r=>(r-f_[4])*f_[1]+f_[3],wy_=yr(HM.trunk[0]),hm_=yr(HM.trunk[1]);
@@ -582,7 +592,7 @@ function poseOpp(dt){const H=oppH,k=H.scale,down=O.state==='down',A=OA,J=H.J;opp
  H.lid[0]=Math.max(li,A.hs===0?sst(.35,.8,pn):0);H.lid[1]=Math.max(li,A.hs===1?sst(.35,.8,pn):0);
  if(down)H.feel({glare:0,slit:0,grit:0,pain:.25,open:.55,wide:0},dt,5);else H.feel({glare:clamp(base+.35*at-A.st*.8-pn,0,1),slit:clamp(.22+.25*at+.3*pn+.2*lowH-A.st*.3,0,1),grit:clamp((O.state==='punch'||O.guard>0&&S.hitStop>0?.95:.0)+.12*lowH-A.st,0,1)*(1-pn),pain:clamp(pn*1.15+.22*lowH,0,1),open:clamp(.10*tired+.42*A.st+(pn>.75?.32:0),0,.8),wide:clamp((O.stun>.6?.7:0),0,1)},dt,pn>.8?40:12);
  H.wobble(dt);H.lids();H.cloth(dt);H.flesh(dt,tired);
- H.sweat(clamp(.25+(S.round-1)*.2+(100-S.ohp)/170,0,1));
+ H.sweat(clamp(.48+(S.round-1)*.2+(100-S.ohp)/170,0,1));
  // hooks used by the game rules
  head.position.copy(H.headP).add(V(0,.03,.03).applyQuaternion(H.headQ));body.position.copy(H.P[BI.spine03]).add(V(0,-.22,.0));oArms.forEach((a,i)=>a.fist.position.copy(H.fistP[i]))}
 // ---- referee: circles the fighters, steps in and counts over whoever is down
@@ -836,7 +846,7 @@ function startMatch(){if(!HX&&!S.train&&ROSTER[seatOf(S.level)-1].bd>=18){S.runn
 function startRound(){if(S.round===1&&!S.introShown){S.introShown=true;endScreen('第'+S.level+'戦',(lapB()?`<span style="color:#ffc24a;font-weight:700">${lapOf(S.level)}周目・強化版</span><br>`:'')+`<b style="font-size:22px">${OP.name}</b><br>${OP.r.t}<br><span class="rec">自己記録 ${CAREER.txt()}まで到達${S.level>CAREER.at?'<br>先の相手との練習試合（記録には残りません）':''}</span>`,'ファイト！',startRound);{const m=$('msg'),d=document.createElement('div'),go=n=>{S.level=n;S.introShown=false;startMatch()},N=Math.max(ROSTER.length,S.level,CAREER.at);d.className='pick';d.innerHTML='<button aria-label="前の相手">◀</button><span>相手を選ぶ '+S.level+' / '+N+'</span><button aria-label="次の相手">▶</button>';const b=d.querySelectorAll('button');b[0].onclick=()=>go(S.level>1?S.level-1:N);b[1].onclick=()=>go(S.level<N?S.level+1:1);m.appendChild(d);const t=document.createElement('button');t.className='sub';t.textContent='トレーニング';t.onclick=trainMenu;m.appendChild(t)}return}S.introShown=false;S.running=true;S.time=60;Object.assign(O,{state:'idle',t:0,next:1.5,stun:0,st:Math.max(O.st,70)});$('msg').style.display='none';bell();excite=1;hud()}
 function wonTxt(){const n=S.level,rec=CAREER.win(n);return(seatOf(n)===ROSTER.length?`<b style="color:#ffc24a">全${ROSTER.length}人に勝利！ ${lapOf(n)+1}周目へ。</b><br>全員が前より速く、強くなって帰ってくる。`:'次はもっと強い相手が待っている…')+(rec?`<br><span class="rec">自己記録 ${CAREER.txt()}まで到達</span>`:'')}
 function nextBout(){S.level++;S.introShown=false;startMatch()}
-function endScreen(title,txt,btn,fn){S.running=false;const m=$('msg');m.style.display='flex';m.innerHTML=`<h1>${title}</h1><p>${txt}</p><button>${btn}</button>`;m.querySelector('button').onclick=fn}
+function endScreen(title,txt,btn,fn){S.running=false;const m=$('msg');m.className='';m.style.display='flex';m.innerHTML=`<h1>${title}</h1><p>${txt}</p><button>${btn}</button>`;m.querySelector('button').onclick=fn}
 
 // ===== training: a coach holds the mitts, calls the punches and marks how they are thrown =====
 const TR={h:[0,1].map(()=>({p:V(0,-.1,.34),n:V(0,0,1),f:V(0,1,0),rec:0})),mitt:[],seen:{},aimI:0};
@@ -861,7 +871,7 @@ DRILL.mix={n:'総合',c:18,w:2.7,l:[...DRILL.base.l,...DRILL.combo.l,...DRILL.co
 let voice=null;function say(t){try{const y=window.speechSynthesis;if(!y||!window.SpeechSynthesisUtterance)return;y.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=1.25;u.pitch=.75;voice=voice||(y.getVoices()||[]).find(v=>/^ja/.test(v.lang));if(voice)u.voice=voice;y.speak(u)}catch(_){}}
 function hint(k){document.querySelectorAll('.hint').forEach(e=>e.classList.remove('hint'));const m=MOVE[k];if(!m)return;for(const h of m[1]){const el=$('st'+h),q=m[2]?el.querySelector('.jl.'+m[2]):el.querySelector('.kb');if(q)q.classList.add('hint')}}
 function trainMenu(){S.train=null;S.running=false;document.body.classList.remove('train');hint();TR.mitt.forEach(m=>m.visible=false);const m=$('msg');m.style.display='flex';
- m.innerHTML='<h1>トレーニング</h1><p>トレーナーが構えるミットに、<br>言われたパンチを打ち込もう。</p><div class="menu">'+[['base','1発ずつ覚える'],['combo','つなげて打つ'],['def','よけて打ち返す'],['mix','全部まぜて速く']].map(([k,t])=>`<button data-k="${k}">${DRILL[k].n}<small>${t}</small></button>`).join('')+'</div><button class="sub" id="tofight">試合へ</button>';
+ m.className='';m.innerHTML='<h1>トレーニング</h1><p>トレーナーが構えるミットに、<br>言われたパンチを打ち込もう。</p><div class="menu">'+[['base','1発ずつ覚える'],['combo','つなげて打つ'],['def','よけて打ち返す'],['mix','全部まぜて速く']].map(([k,t])=>`<button data-k="${k}">${DRILL[k].n}<small>${t}</small></button>`).join('')+'</div><button class="sub" id="tofight">試合へ</button>';
  m.querySelectorAll('.menu button').forEach(b=>b.onclick=()=>trainStart(b.dataset.k));$('tofight').onclick=()=>{S.introShown=false;startMatch()}}
 function trainStart(k){S.train=k;S.introShown=true;startMatch();document.body.classList.add('train');Object.assign(TR,{d:DRILL[k],i:0,ok:0,half:0,best:0,run:0,log:{},rt:[],bag:[],cmd:null,gap:1.1,seen:{}});TR.mitt.forEach(m=>m.visible=true);$('trc').textContent='構えて';$('trs').innerHTML='';$('trh').textContent=TR.d.n;$('trn').textContent='';$('trt').firstChild.style.width='100%';say('よし、いくぞ')}
 const defends=k=>k==='G'||k==='L'||k==='R'||k==='D';

@@ -8,7 +8,7 @@ rng=np.random.default_rng(7)
 gs=lambda x,s:np.exp(-(x/s)**2)
 def ss(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 # ---------- geometry: heights in metres
-HT=[1.72,1.79,1.80,1.93,1.68,1.72,1.78,1.74,1.90,1.80,1.66,1.83,1.99,1.68,1.74,1.79,1.73,1.76]
+HT=[1.72,1.79,1.80,1.93,1.68,1.72,1.78,1.74,1.90,1.80,1.66,1.83,1.99,1.68,1.74,1.79,1.73,1.76, 1.80,1.81,1.67,1.71,1.93,1.88,1.65,1.64,1.66,1.65,1.67,1.79,1.74]
 Ftri=src[tri]
 nbr=[set() for _ in range(nb)]
 for a,b,c in Ftri:nbr[a]|={b,c};nbr[b]|={a,c};nbr[c]|={a,b}
@@ -128,9 +128,9 @@ base*=1+(nose*.10+chk*.07)[...,None]*np.array([.7,-.8,-.7])
 sock=gs(ax-.31,.2)*gs(y-7.29,.11)*front;base*=1-(sock*.2)[...,None]*np.array([.8,1,.95])
 nost=gs(ax-.075,.045)*gs(y-6.83,.035)*(z>1.2)*ss(.2,.7,-n[...,1]);base*=1-.75*nost[...,None]
 # wrinkles
-wr=front*((gs((y-7.72-.05*np.cos(ax*5)),.012)+gs(y-7.86-.05*np.cos(ax*5),.012)+gs(y-7.99-.04*np.cos(ax*5),.012))*(1-ss(.35,.55,ax)))*.00035
-wr+=front*(gs(x-.055-.02*np.sin(y*9),.012)+gs(x+.055,.012))*gs(y-7.43,.07)*.00035
-nl=.17+.16*np.clip((6.95-y)/.4,0,1.2);wr+=front*gs(ax-nl,.018)*ss(6.5,6.62,y)*(1-ss(6.85,6.97,y))*.0004
+wr=front*((gs((y-7.72-.05*np.cos(ax*5)),.012)+gs(y-7.86-.05*np.cos(ax*5),.012)+gs(y-7.99-.04*np.cos(ax*5),.012))*(1-ss(.30,.50,ax))*ss(.38,.62,noise(g,9,2)))*.00013
+wr+=front*(gs(x-.055-.02*np.sin(y*9),.012)+gs(x+.055,.012))*gs(y-7.43,.07)*.0002
+nl=.17+.16*np.clip((6.95-y)/.4,0,1.2);wr+=front*gs(ax-nl,.018)*ss(6.5,6.62,y)*(1-ss(6.85,6.97,y))*.00024
 for a in(-.35,0,.35):wr+=front*gs((y-7.27)-(ax-.45)*a,.008)*ss(.46,.5,ax)*(1-ss(.56,.64,ax))*.0003
 h-=wr;base*=1-(wr*380)[...,None]*.5
 nmH=tonormal(h,g);TEX['headN']=jpg(nmH*.5+.5,84)
@@ -141,22 +141,23 @@ hl=np.where((z>.0)&(ax>.55)&(z<.75),7.15,hl)               # sideburn
 hl=np.where(z<=-.05,6.62+.35*ss(-.35,-.05,z),hl)
 scalp=ss(-.02,.06,y-hl-(noise(g,160)-.5)*.05)*(y>6.5)
 earm=np.zeros_like(y);
-bt=np.clip((ax-.10)/.44,0,1);by=7.405+.085*np.sin(np.clip(bt,0,1)*2.2)-.02*bt;bw=.034*(1-.6*bt**2)+.007
-brow=ss(1.15,.55,np.abs(y-by)/bw)*ss(.075,.13,ax)*(1-ss(.5,.56,ax))*front
+bt=np.clip((ax-.10)/.44,0,1);by=7.405+.085*np.sin(np.clip(bt,0,1)*2.2)-.02*bt;bw=.027*(1-.72*bt**1.6)+.006
+brow=ss(1.5,.25,np.abs(y-by)/bw)*ss(.085,.20,ax)*(1-ss(.44,.555,ax))*front
 # local uv directions of the face x/y axes, for hair orientation
 def uvdir(d3):
     du=np.gradient(p,axis=1);dv=np.gradient(p,axis=0);return np.arctan2((dv*d3).sum(2)/np.maximum((dv**2).sum(2),1e-9),(du*d3).sum(2)/np.maximum((du**2).sum(2),1e-9))
 sg=np.sign(x)[...,None]
-browS=strokes(W_,H_,brow,uvdir(np.concatenate([sg*1.,.35-0*sg,0*sg],2)),2600,6,1)*.85
+browS=strokes(W_,H_,brow,uvdir(np.concatenate([sg*1.,.95-1.5*np.clip((ax[...,None]-.10)/.30,0,1),0*sg],2)),5200,5,1)*.72
 lash=np.zeros_like(y)
-mustM=ss(6.665,6.70,y-.02*gs(ax,.03))*(1-ss(6.77,6.81,y+.10*ax))*(1-ss(.20,.27,ax))*front
+mustM=ss(6.700,6.745,y+.10*ss(.12,.30,ax))*(1-lip)*(1-ss(6.79,6.85,y+.10*ax))*(1-ss(.20,.27,ax))*front
 beardM=np.maximum(ss(.27,.33,ax),1-ss(6.44,6.50,y))*(1-ss(6.62,6.80,y-.75*np.clip(ax-.3,0,.3)))*ss(5.98,6.15,y)*(z>.35)*(1-lip)
 beardM=np.maximum(beardM,ss(.27,.31,ax)*(1-ss(.36,.42,ax))*(y<6.78)*(y>6.4)*front)
 down=uvdir(np.concatenate([sg*.25,-1+0*sg,0*sg],2))
-mustS=np.maximum(strokes(W_,H_,mustM,down,9000,6,2)*.9,mustM*.3);beardS=np.maximum(strokes(W_,H_,beardM,down,42000,6,3),beardM*.3)
+mustS=np.maximum(strokes(W_,H_,mustM,down,5200,5,2)*.85,mustM*.16);beardS=np.maximum(strokes(W_,H_,beardM,down,42000,6,3),beardM*.2)
 dots=np.clip((noise(g,1100)-.5)*2.2+.35,0,1)
-scalpS=scalp*(.62+.38*dots)
-TEX['headC']=jpg(base*.7,87);TEX['maskA']=jpg(np.stack([scalpS,browS,mustS],2),85);TEX['maskB']=jpg(np.stack([beardS,scalp,(beardM+mustM)*dots],2),85)
+soft=ss(-.13,.10,y-hl-(noise(g,90)-.5)*.10)*(y>6.5);scalpS=np.maximum(scalp*(.62+.38*dots),np.clip(soft*1.35-(1-dots)*.9,0,1)*.8)
+scalp=ss(-.05,.12,y-hl-(noise(g,300)-.5)*.10)*(y>6.5)
+TEX['headC']=jpg(base*.7,87);TEX['maskA']=jpg(np.stack([scalpS,browS,mustS],2),85);TEX['maskB']=jpg(np.stack([beardS,scalp,np.maximum(beardM*dots,mustM*(.80+.20*dots))],2),85)
 # where to paint blood and bruises: uv of landmarks
 def uvat(q,cond=None):
     d=((P0-np.array(q))**2).sum(1);ok=np.zeros(len(src),bool);ok[hv]=True;d[~ok]=9e9;i=d.argmin();return [float(uv2[i,0]),float(1-uv2[i,1])]
@@ -273,15 +274,16 @@ for k in range(len(FIGHTERS)):
 print('glove',len(gv),len(gf),'boot',len(bov),len(bof),'trunks',len(tv),len(tf))
 # ---------- pack
 used=np.unique(np.concatenate([bodyT,headT,pelvT]));rm=np.full(len(src),-1);rm[used]=np.arange(len(used));bodyT=rm[bodyT];headT=rm[headT];pelvT=rm[pelvT]
-BIN=bytearray();IDX={}
-def put(name,a,dt):
-    while len(BIN)%4:BIN.append(0)
-    a=np.asarray(a).astype(dt);IDX[name]=[len(BIN),int(a.size),dt];BIN.extend(a.tobytes())
+BIN=bytearray();IDX={};BIN2=bytearray();IDX2={};SPLIT=18 # bodies from here on go to human2.js, loaded after the page is up
+def put(name,a,dt,two=False):
+    B,I=(BIN2,IDX2) if two else (BIN,IDX)
+    while len(B)%4:B.append(0)
+    a=np.asarray(a).astype(dt);I[name]=[len(B),int(a.size),dt];B.extend(a.tobytes())
 def q16(a):return np.round(a/2.2*32767)
 def top4(W):
     o=np.argsort(-W,1)[:,:4];v=np.take_along_axis(W,o,1);v/=v.sum(1,keepdims=True);q=np.round(v*255);q[:,0]+=255-q.sum(1);return o,q
 su=src[used];o,q=top4(W[:nb][su]);put('skinI',o,'uint8');put('skinW',q,'uint8');put('uv',np.clip(uv2[used],0,1)*65535,'uint16');put('body',bodyT,'uint16');put('head',headT,'uint16');put('pelv',pelvT,'uint16');put('ref',np.clip(P0[used]/9*32767,-32767,32767),'int16')
-for k in range(len(FIGHTERS)):put(f'P{k}',q16(G[k][su]),'int16');put(f'N{k}',normals(G[k],Ftri)[su]*127,'int8');put(f'E{k}',q16(EYP[k]),'int16');put(f'EN{k}',EYN[k]*127,'int8')
+for k in range(len(FIGHTERS)):put(f'P{k}',q16(G[k][su]),'int16',k>=SPLIT);put(f'N{k}',normals(G[k],Ftri)[su]*127,'int8',k>=SPLIT);put(f'E{k}',q16(EYP[k]),'int16',k>=SPLIT);put(f'EN{k}',EYN[k]*127,'int8',k>=SPLIT)
 put('eyeUV',np.clip(eu,0,1)*65535,'uint16');put('eyeT',et,'uint16')
 for nme,v,nr,f in(('glove',gv,gn,gf),('hand',hv,hn,hf),('boot',bov,bon,bof),('trunk',tv,tn,tf)):put(nme+'P',q16(v),'int16');put(nme+'N',nr*127,'int8');put(nme+'T',f,'uint16')
 o,q=top4(tw);put('trunkI',o,'uint8');put('trunkW',q,'uint8')
@@ -314,4 +316,4 @@ SC=[float(h/np.ptp(body(**f)[:nb,1])) for f,h in zip(FIGHTERS,HT)]
 meta=dict(ex=EXPR,sc=SC,bones=KEEP,par=par,J=np.round(JJ,5).tolist(),idx=IDX,lm=LM,fit=np.round(FITT,5).tolist(),trunk=[wy,hem,hipy],ht=HT)
 def cl(o):return float(o) if isinstance(o,(np.floating,)) else int(o)
 js='// Generated by tools/build_human.py + build_assets.py. Body derived from the CC0 MakeHuman base mesh (makehumancommunity.org).\nwindow.HUMAN='+json.dumps(dict(meta=meta,tex=TEX,bin=base64.b64encode(bytes(BIN)).decode()),default=cl,separators=(',',':'))+';\n'
-open(OUT+'/human.js','w').write(js);print('human.js',len(js)//1024,'KB bin',len(BIN)//1024,{k:len(v)//1024 for k,v in TEX.items()})
+open(OUT+'/human.js','w').write(js);open(OUT+'/human2.js','w').write('// More bodies for human.js, generated by the same tools.\nwindow.HUMAN2='+json.dumps(dict(idx=IDX2,bin=base64.b64encode(bytes(BIN2)).decode()),separators=(',',':'))+';');print('human2',len(BIN2)//1024,'KB');print('human.js',len(js)//1024,'KB bin',len(BIN)//1024,{k:len(v)//1024 for k,v in TEX.items()})

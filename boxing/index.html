@@ -13,11 +13,12 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;touch-action:none}
 body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff}
 #hud{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:flex;gap:12px;align-items:center;pointer-events:none}
-.bar{flex:1}.bar label{font-size:12px;font-weight:700}
+#hud{align-items:flex-start!important}#oname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;letter-spacing:0!important}#ohp{min-width:0}.bar{flex:1}.bar label{font-size:12px;font-weight:700}
 .bar .o{height:12px;background:#2a1208;border:2px solid #c9b9a0;overflow:hidden;margin-top:4px;box-shadow:0 0 0 1px #000}
 .bar label{font-family:'Russo One',system-ui;letter-spacing:.06em;text-shadow:0 2px 0 #000;font-size:13px}
+.bar .o{position:relative}.bar .o s{position:absolute;top:0;bottom:0;left:auto;width:0;background:repeating-linear-gradient(45deg,#5a1c14 0 3px,#1c0a06 3px 6px)}#ost{height:7px;margin-top:3px}#ost s{left:0}
 .bar .i{height:100%;width:100%;transition:width .15s}
-#php .i,#ohp .i{background:linear-gradient(#ff8a3a,#e8400c 60%,#b82800)}#pst .i{background:#fc3}#pmo .o{position:relative}#pmo .i{background:#3fb7ff;transition:width .15s}#pmo.on .i{background:#ffd24a}#pmo b{position:absolute;left:70%;top:0;bottom:0;width:2px;background:#fff}
+#php .i,#ohp .i{background:linear-gradient(#ff8a3a,#e8400c 60%,#b82800)}#pst .i,#ost .i{background:#fc3}#pmo .o{position:relative}#pmo .i{background:#3fb7ff;transition:width .15s}#pmo.on .i{background:#ffd24a}#pmo b{position:absolute;left:70%;top:0;bottom:0;width:2px;background:#fff}
 #round{font-family:'Russo One',system-ui;font-size:15px;line-height:1.25;text-align:center;min-width:86px;color:#e9e2d0;text-shadow:0 2px 0 #000;border-bottom:2px solid #c9b9a0;padding-bottom:3px}
 #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(0,0,0,.6);padding:16px}
 #msg h1{font-size:min(44px,10.5vw);white-space:nowrap;margin-bottom:10px}#msg p{line-height:1.7;margin-bottom:16px;max-width:460px}
@@ -54,9 +55,9 @@ body::before,body::after{content:'';position:fixed;left:0;right:0;height:0;backg
 <div id="hud">
   <div class="bar" id="php"><label>YOU</label><span class="kd" id="mkd"></span><div class="o"><div class="i"></div></div></div>
   <div id="round">ROUND1<br><span id="time">01:00</span></div>
-  <div class="bar" id="ohp"><label style="float:right" id="oname">相手</label><span class="kd" id="okd" style="float:right"></span><div class="o" style="clear:both"><div class="i" style="margin-left:auto"></div></div></div>
+  <div class="bar" id="ohp"><label style="float:right" id="oname">相手</label><span class="kd" id="okd" style="float:right"></span><div class="o" style="clear:both"><div class="i" style="margin-left:auto"></div></div><div class="o st2" id="ost"><div class="i" style="margin-left:auto"></div><s></s></div></div>
 </div>
-<div id="hud2" style="position:fixed;top:56px;left:16px;width:30%;pointer-events:none"><div class="bar" id="pst"><label>スタミナ</label><div class="o" style="height:8px"><div class="i"></div></div></div><div class="bar" id="pmo"><label>ペース</label><div class="o" style="height:8px"><div class="i"></div><b></b></div></div></div>
+<div id="hud2" style="position:fixed;top:56px;left:16px;width:30%;pointer-events:none"><div class="bar" id="pst"><label>スタミナ</label><div class="o" style="height:8px"><div class="i"></div><s style="right:0"></s></div></div><div class="bar" id="pmo"><label>ペース</label><div class="o" style="height:8px"><div class="i"></div><b></b></div></div></div>
 <canvas id="blood"></canvas><canvas id="myface" width="144" height="144"></canvas><div id="up"><b id="upN">1</b><p>立て！ 画面を連打！</p><div><i id="upG"></i></div></div>
 <div id="flash"></div><div id="combo"></div>
 <div id="help">J/←クリック:左ジャブ K/右クリック:右ストレート I:アッパー スペース:ガード A/D:スウェー</div>
@@ -640,7 +641,7 @@ let OP=null;
 const S={level:1,pz:0,wx:0,wy:0,php:100,ohp:100,st:100,round:1,time:60,running:false,guard:false,low:false,dodge:0,dodgeT:0,combo:0,comboT:0,oppKD:0,px:0,hold:0,lowAmt:0,twist:0};
 const O={bz:-.02,z:-.02,state:'idle',t:0,arm:1,next:1.5,stun:0,guard:0,gLow:false,sway:0,sx:0,x:0,hitT:0,kind:'jab',st:100,bodyHits:0,hitPart:'face'};
 const $=id=>document.getElementById(id);
-const JB=$('stL');function hud(){{const on=S.running&&!S.down&&!S.corner&&O.state!=='down',q=S.seq,n=on&&q&&q.length&&tt-q[q.length-1].t<.95?q.length:0,j=n===2?'🔥 左！':on&&loaded()?({R:'⚡ 右フック！',L:'⚡ 左フック！',D:'⚡ アッパー！'})[loaded()]:n===1?'左 → 右 → 左':on&&(S.mo||0)>=PACE?'★ ペースを握った 大きいのを狙え':on&&isFar()?'◎ ジャブの間合い':'',a=$('aim');if(a.dataset.j!==j){a.dataset.j=j;const e=$('rng');if(j)e.textContent=j;e.style.opacity=j?1:0;e.style.color=n||loaded()||(S.mo||0)>=PACE?'#ffc24a':''}const m=$('pmo');m.querySelector('.i').style.width=(S.mo||0)+'%';m.classList.toggle('on',(S.mo||0)>=PACE);JB.classList.toggle('go',!!on&&isFar())}$('php').querySelector('.i').style.width=S.php+'%';$('ohp').querySelector('.i').style.width=S.ohp+'%';$('pst').querySelector('.i').style.width=S.st+'%';$('round').firstChild.textContent='ROUND'+S.round;{const t=Math.max(0,Math.ceil(S.time));$('time').textContent='0'+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};const kd=n=>'●'.repeat(n);if(S.kdS!==S.kd+'/'+S.oppKD){S.kdS=S.kd+'/'+S.oppKD;$('mkd').textContent=kd(S.kd||0);$('okd').textContent=kd(S.oppKD)}{const ld=loaded();$('aim').textContent=S.guard===2?'顔面ガード':S.guard?'ガード':S.wv>0?'右へウィービング':S.wv<0?'左へウィービング':S.low?'ダッキング':'';$('stR').classList.toggle('pw',ld==='R'||ld==='D');JB.classList.toggle('pw',ld==='L'||ld==='D')}}
+const JB=$('stL');function hud(){{const on=S.running&&!S.down&&!S.corner&&O.state!=='down',q=S.seq,n=on&&q&&q.length&&tt-q[q.length-1].t<.95?q.length:0,j=n===2?'🔥 左！':on&&loaded()?({R:'⚡ 右フック！',L:'⚡ 左フック！',D:'⚡ アッパー！'})[loaded()]:n===1?'左 → 右 → 左':on&&(S.mo||0)>=PACE?'★ ペースを握った 大きいのを狙え':on&&isFar()?'◎ ジャブの間合い':'',a=$('aim');if(a.dataset.j!==j){a.dataset.j=j;const e=$('rng');if(j)e.textContent=j;e.style.opacity=j?1:0;e.style.color=n||loaded()||(S.mo||0)>=PACE?'#ffc24a':''}const m=$('pmo');m.querySelector('.i').style.width=(S.mo||0)+'%';m.classList.toggle('on',(S.mo||0)>=PACE);JB.classList.toggle('go',!!on&&isFar())}$('php').querySelector('.i').style.width=S.php+'%';$('ohp').querySelector('.i').style.width=S.ohp+'%';$('pst').querySelector('.i').style.width=S.st+'%';$('pst').querySelector('s').style.width=100-(S.cap||100)+'%';$('ost').querySelector('.i').style.width=O.st+'%';$('ost').querySelector('s').style.width=100-(O.cap||100)+'%';$('round').firstChild.textContent='ROUND'+S.round;{const t=Math.max(0,Math.ceil(S.time));$('time').textContent='0'+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};const kd=n=>'●'.repeat(n);if(S.kdS!==S.kd+'/'+S.oppKD){S.kdS=S.kd+'/'+S.oppKD;$('mkd').textContent=kd(S.kd||0);$('okd').textContent=kd(S.oppKD)}{const ld=loaded();$('aim').textContent=S.guard===2?'顔面ガード':S.guard?'ガード':S.wv>0?'右へウィービング':S.wv<0?'左へウィービング':S.low?'ダッキング':'';$('stR').classList.toggle('pw',ld==='R'||ld==='D');JB.classList.toggle('pw',ld==='L'||ld==='D')}}
 function flash(c,a){const f=$('flash');f.style.background=c;f.style.transition='none';f.style.opacity=a;requestAnimationFrame(()=>{f.style.transition='opacity .35s';f.style.opacity=0})}
 function pop(t){const c=$('combo');c.textContent=t.replace(/[^\p{L}\p{N}\p{P}\p{Zs}ー]/gu,'').replace(/^◎|^ +/,'').trim();c.style.opacity=1;clearTimeout(pop.h);pop.h=setTimeout(()=>c.style.opacity=0,700)}
 let shake=0;
@@ -708,6 +709,9 @@ function counterNow(){return O.state==='windup'||(O.state==='punch'&&!O.resolved
 const offBal=()=>tt<(S.open||0);
 function punishOver(p){if(O.state==='idle'&&O.stun<=0&&Math.random()<p){O.guard=0;O.sway=0;O.next=0;O.punish=tt+.8}}
 function resolvePunch(type,low){if(type==='over'){const h=S.ohp;resolve2(type,low);if(O.state!=='down')punishOver(S.ohp<h?.25:.80)}else resolve2(type,low)}
+const TOUGH=.82; // both men take more to put down
+// body shots: little damage, but they empty the tank and lower how far it refills until the bell
+function sap(w,v){w.cap=Math.max(w===O?35:45,(w.cap||100)-v*.26);w.st=Math.max(0,Math.min(w.cap,w.st-v))}
 function resolve2(type,low){if(type==='over'&&O.state==='idle'&&O.stun<=0&&Math.random()<(O.guard>0?.12:.42)){O.sx+=(Math.random()<.5?-1:1)*.14;thud(.08);pace(-6);pop('見切られた！');return} // wide and slow: only a man behind his gloves cannot see it
  const isC=counterNow()&&!(type==='jab'&&S.hitG&&S.hitG.read);const p=PUNCH[type];
  if(O.state==='down')return;const g3=S.hitG&&S.hitG.cb===3;
@@ -718,16 +722,16 @@ function resolve2(type,low){if(type==='over'&&O.state==='idle'&&O.stun<=0&&Math.
  if(type==='jab'&&!isC&&O.stun<=0&&!g3&&Math.random()<(onMove()?.09+.018*(S.level-1):Math.min(.30,(S.run>=1&&S.jabP-(S.jabT||-9)<1?.15:.07)+.025*(S.level-1))+(OP&&OP.r.mv==='float'?.10:0))){thud(.12);pop(Math.random()<.5?'PARRY':'SLIP');O.sx+=(Math.random()<.5?-1:1)*.12;return}
  const blocked=glovesInTheWay(type,low,p.g?1:-1); // any glove in the path stops the punch, guard or not
  if(blocked){OA.bkT=type==='jab'?.5:1.1;OA.bkI=p.g?1:0;OA.vx-=type==='jab'?1:3;if(far)O.next=Math.max(O.next,.4);thud(.15);O.guard=Math.max(O.guard,.5);if(jab&&!low){O.gLow=false;pace(6);pop('ガードが上がった！ ボディが空いた');return}S.st=Math.max(0,S.st-3);pop(low?'BODY BLOCK':'BLOCK — 角度をつけろ');return}
- const pw=S.hitG&&S.hitG.pw||0,pd=S.hitG&&S.hitG.pd,afterDodge=!!pd;let d=p.dmg*(S.cUp?1.4:1)*(isC?2.2:1)*(pw||1)*(far&&!isC&&!afterDodge?1.25:1)*(stepIn?(type==='jab'?1.1:1.25):1)*(jab?1:(.85+.6*paceK())*(su?1.2:1))*(type==='straight'&&gap>1.6&&!isC?1.25:1)*(g3?1.35:1)*(one2&&!isC?1.4:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.8:1);
+ const pw=S.hitG&&S.hitG.pw||0,pd=S.hitG&&S.hitG.pd,afterDodge=!!pd;let d=p.dmg*(S.cUp?1.4:1)*(isC?2.2:1)*(pw||1)*(far&&!isC&&!afterDodge?1.25:1)*(stepIn?(type==='jab'?1.1:1.25):1)*(jab?1:(.85+.6*paceK())*(su?1.2:1))*(type==='straight'&&gap>1.6&&!isC?1.25:1)*(g3?1.35:1)*(one2&&!isC?1.4:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.36:1);
  if(isC){O.state='recover';O.t=0;O.resolved=true}
  let won=false;if(jab){won=pace((onMove()?16:10)+(isC?12:0));S.jabHit=tt;if(!low)jabEye()}else if((S.mo||0)>=PACE&&!(S.hitG&&S.hitG.cb===2))pace(-30);
  if(type==='jab'&&onMove()){O.next=Math.max(O.next,.45);O.svz=Math.min(O.svz||0,-.7);S.jabAt=tt}if(type!=='jab'&&d>7)O.svz=Math.min(O.svz||0,-1.5);
- if(far){S.jabAt=tt;S.st=Math.min(100,S.st+4);O.next=Math.max(O.next,.55);O.svz=Math.min(O.svz||0,-.9); // it stops him coming in
+ if(far){S.jabAt=tt;S.st=Math.min(S.cap||100,S.st+4);O.next=Math.max(O.next,.55);O.svz=Math.min(O.svz||0,-.9); // it stops him coming in
   S.fj=tt-(S.fjAt||-9)<3?(S.fj||0)+1:1;S.fjAt=tt;if(S.fj>=4&&Math.random()<.4){S.fj=0;O.svz=2.8;O.stepT=tt}} // until he has had enough and rushes
  S.combo++;S.comboT=1;if(won){O.stun=Math.max(O.stun,.35);O.next=Math.max(O.next,.9);excite+=.4;cheer(.07);pop('ペースを握った！')}else if(isC)pop(jab?'出ばなをくじいた！':'💥 COUNTER!!');else if(g3){pop(type==='jab'?'🔥 左右左！':'🔥 コンビネーション！');O.stun=Math.max(O.stun,.35);S.hitStop=.14;excite+=.5;cheer(.08)}else if(afterDodge){pop('⚡ '+(pd==='D'?'ダッキング':'ウィービング')+'から'+(p.jp||'ストレート')+'！');shake=Math.max(shake,.22);excite+=.4;cheer(.06)}else if(one2)pop('ワンツー！');else if(stepIn&&type!=='jab')pop((S.hitG.lng?'ロング':'踏み込み')+(p.jp||'ストレート')+'！');else if(su)pop('ジャブから'+(p.jp||'パンチ')+'！');else if(jab&&S.run===1&&S.jabP-(S.jabT||-9)<1)pop('ダブルジャブ！');else if(far)pop('◎ 距離ジャブ！');else if(p.name)pop(p.name);else if(S.combo>=3)pop(S.combo+' HIT COMBO!');else if(low)pop('BODY!');
- if(low){O.st=Math.max(0,O.st-p.dmg*3);O.bodyHits++}
- O.hitD=d;O.hitPart=low?'body':'face';O.hitType=type;if(!low)faceDamage(d,type);else{const j=oppH.J[BI.spine02];const hp={x:(PUNCH[type].g?-1:1)*-rnd(.02,.10),y:j.y+rnd(-.09,.07),z:j.z+.12};oppH.hitBody(hp);oppH.thump(hp,clamp(d/7,.45,1.3),PUNCH[type].g?-1:1)}
- S.ohp=Math.max(0,S.ohp-d);O.hitT=.3;S.hitStop=afterDodge?.16:g3?.14:low?.07:.09;O.z-=.07;shake=Math.max(shake,.12);if(S.hitG){const w=new R.Vector3();S.hitG.g.getWorldPosition(w);const c=facePoint(low);w.sub(c);w.setLength(Math.min(w.length(),.10));spark(w.add(c),d>7)}thud(.5);snd(low?70:90,.1,'sine',.3);excite=Math.min(1.5,excite+.35+(S.combo>=3?.4:0));if(excite>.8)cheer(.05);
+ if(low){const a=O.st;sap(O,(10+p.dmg*2.1)*(isC?1.4:1)*Math.min(1.35,pw||1));O.bodyHits++;if(O.st<22&&a>=22&&tt-(O.gasp||-9)>7){O.gasp=tt;O.stun=Math.max(O.stun,.9);O.next=Math.max(O.next,1.4);O.guard=0;excite+=.4;cheer(.08);pop('相手の息が上がった！')}}
+ O.hitD=d;O.hitPart=low?'body':'face';O.hitType=type;if(!low)faceDamage(d,type);else{const j=oppH.J[BI.spine02];const hp={x:(PUNCH[type].g?-1:1)*-rnd(.02,.10),y:j.y+rnd(-.09,.07),z:j.z+.12};oppH.hitBody(hp);oppH.thump(hp,clamp(p.dmg/8,.6,1.3),PUNCH[type].g?-1:1)}
+ S.ohp=Math.max(0,S.ohp-d*TOUGH);O.hitT=.3;S.hitStop=afterDodge?.16:g3?.14:low?.07:.09;O.z-=.07;shake=Math.max(shake,.12);if(S.hitG){const w=new R.Vector3();S.hitG.g.getWorldPosition(w);const c=facePoint(low);w.sub(c);w.setLength(Math.min(w.length(),.10));spark(w.add(c),d>7)}thud(.5);snd(low?70:90,.1,'sine',.3);excite=Math.min(1.5,excite+.35+(S.combo>=3?.4:0));if(excite>.8)cheer(.05);
  if(isC){O.stun=1;S.hitStop=.22;flash('#fff',.55);excite+=1;cheer(.12);shake=.25}else if(Math.random()<.12||low&&O.st<25)O.stun=.6;
  if(S.ohp<=0)knockdown();
 }
@@ -775,7 +779,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse
 addEventListener('contextmenu',e=>e.preventDefault());
 
 $('start').onclick=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ambience();startMatch()};
-function startMatch(){REF.x=1.3;REF.z=-1.3;REF.A.init=false;REF.pv.set(1.3,0,-1.3);blG.clearRect(0,0,480,320);Object.assign(S,{open:0,load:null,lowTill:0,dip:0,wv:0,mo:0,jabHit:-9,down:0,fall:0,kd:0,fd:0,nb:0,mb:0,cb:0,blo:0,php:100,ohp:100,st:100,round:1,time:60,combo:0,oppKD:0,px:0,pz:0,corner:0,ret:0,hist:[],dh:[],q:[],seq:[],cbs:[]});myF.clean();S.faceDirty=true;applyOpp();Object.assign(O,{jabN:0,eye:0,grog:0,lg:0,x:0,st:100,bz:-GAP,z:-GAP,bodyHits:0,state:'idle',t:0,stun:0,hitT:0,svx:0,svz:0,sway:0,sx:0,guard:0});opp.rotation.set(0,0,0);opp.position.set(0,0,-GAP);oPrev.copy(opp.position);startRound()}
+function startMatch(){REF.x=1.3;REF.z=-1.3;REF.A.init=false;REF.pv.set(1.3,0,-1.3);blG.clearRect(0,0,480,320);Object.assign(S,{cap:100,open:0,load:null,lowTill:0,dip:0,wv:0,mo:0,jabHit:-9,down:0,fall:0,kd:0,fd:0,nb:0,mb:0,cb:0,blo:0,php:100,ohp:100,st:100,round:1,time:60,combo:0,oppKD:0,px:0,pz:0,corner:0,ret:0,hist:[],dh:[],q:[],seq:[],cbs:[]});myF.clean();S.faceDirty=true;applyOpp();Object.assign(O,{cap:100,gasp:-9,jabN:0,eye:0,grog:0,lg:0,x:0,st:100,bz:-GAP,z:-GAP,bodyHits:0,state:'idle',t:0,stun:0,hitT:0,svx:0,svz:0,sway:0,sx:0,guard:0});opp.rotation.set(0,0,0);opp.position.set(0,0,-GAP);oPrev.copy(opp.position);startRound()}
 function startRound(){if(S.round===1&&!S.introShown){S.introShown=true;endScreen('Lv.'+S.level+' VS',`<b style="font-size:22px">${OP.name}</b><br>${OP.r.t}`,'ファイト！',startRound);{const m=$('msg'),d=document.createElement('div'),go=n=>{S.level=n;S.introShown=false;startMatch()},N=Math.max(ROSTER.length,S.level);d.className='pick';d.innerHTML='<button aria-label="前の相手">◀</button><span>相手を選ぶ '+S.level+' / '+N+'</span><button aria-label="次の相手">▶</button>';const b=d.querySelectorAll('button');b[0].onclick=()=>go(S.level>1?S.level-1:N);b[1].onclick=()=>go(S.level<N?S.level+1:1);m.appendChild(d)}return}S.introShown=false;S.running=true;S.time=60;Object.assign(O,{state:'idle',t:0,next:1.5,stun:0,st:Math.max(O.st,70)});$('msg').style.display='none';bell();excite=1;hud()}
 function endScreen(title,txt,btn,fn){S.running=false;const m=$('msg');m.style.display='flex';m.innerHTML=`<h1>${title}</h1><p>${txt}</p><button>${btn}</button>`;m.querySelector('button').onclick=fn}
 
@@ -786,15 +790,15 @@ const OREACH={jab:1.78,straight:1.92,hook:1.62,upper:1.62};
 function range(dt){if((S.mo||0)>=PACE&&O.pg<1.5&&!(OP&&OP.r.mv==='bob'))O.pg=1.62; // he respects the jab and stays off
  O.md=(O.md||0)-dt;if(O.md<=0||!O.pg){const a=clamp(((OP?OP.agg:1)-.9)*.35,0,.30),x=Math.random();const mv=OP&&OP.r.mv;O.pg=mv==='bob'?(x<.66?1.30:x<.86?1.56:1.78):mv==='float'?(x<.10?1.34:x<.26?1.58:1.78+Math.random()*.08):x<.20+a?1.32:x<.55+a?1.54:1.74+Math.random()*.10;O.md=O.pg<1.4?rnd(1.4,2.6):rnd(2.4,5)}return O.pg}
 function oppAI(dt){range(dt);
- const tired=.6+.4*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1)*(O.grog>0?.65:1)*(1-.06*(O.eye||0));O.grog=Math.max(0,(O.grog||0)-dt);
- if(tt-(S.moT||0)>2.5)S.mo=Math.max(0,(S.mo||0)-dt*5);O.diff=diff;O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(100,O.st+dt*3);
- if(O.state==='down'){if(!O.landed&&O.t>(FALLS[O.fallK]||FALLS.crumple).T*(O.fallK==='fold'?.55:.93)){O.landed=1;thud(O.fallK==='fold'||O.fp?.35:.75);shake=Math.max(shake,O.fallK==='timber'||O.fallK==='lift'?.22:.12)}const c=Math.floor((O.t-.8)/.8)+1;if(O.t>.8&&c!==S.cnt&&c<=9){S.cnt=c;pop(c+'');snd(500,.08,'square',.06)}if(O.t>4.2){S.corner=0;S.ret=1.3;if(S.oppKD>=3||Math.random()<.12+S.oppKD*.2){endScreen(S.oppKD>=3?'🏆 T.K.O. 勝利！':'🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=RISE[S.oppKD-1];O.st=25;O.grog=6;O.state='idle';O.t=0;O.next=2.6;pop('ファイト！')}}return}
+ const tired=.52+.48*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1)*(O.grog>0?.65:1)*(1-.06*(O.eye||0));O.grog=Math.max(0,(O.grog||0)-dt);
+ if(tt-(S.moT||0)>2.5)S.mo=Math.max(0,(S.mo||0)-dt*5);O.diff=diff;O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);O.st=Math.min(O.cap||100,O.st+dt*4);
+ if(O.state==='down'){if(!O.landed&&O.t>(FALLS[O.fallK]||FALLS.crumple).T*(O.fallK==='fold'?.55:.93)){O.landed=1;thud(O.fallK==='fold'||O.fp?.35:.75);shake=Math.max(shake,O.fallK==='timber'||O.fallK==='lift'?.22:.12)}const c=Math.floor((O.t-.8)/.8)+1;if(O.t>.8&&c!==S.cnt&&c<=9){S.cnt=c;pop(c+'');snd(500,.08,'square',.06)}if(O.t>4.2){S.corner=0;S.ret=1.3;if(S.oppKD>=3||Math.random()<.12+S.oppKD*.2){endScreen(S.oppKD>=3?'🏆 T.K.O. 勝利！':'🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>次はもっと強い相手が待っている…`,'次の相手へ',()=>{S.level++;startMatch()})}else{S.ohp=RISE[S.oppKD-1];O.st=Math.min(O.cap||100,30);O.grog=6;O.state='idle';O.t=0;O.next=2.6;pop('ファイト！')}}return}
  // follow the player sideways
  if(O.state!=='punch'&&Math.abs(O.svx||0)<.3&&Math.abs(S.px-O.x)>.42){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.1*tired*(OP?Math.sqrt(OP.spd):1))}
  if(O.stun>0){O.guard=0;O.sway=0;return}
  if(O.state==='idle'){
   O.next-=dt*diff*(1-.28*paceK());O.guard=Math.max(0,O.guard-dt);
-  if(O.guard<=0&&!(OA.opn>.1)&&Math.random()<dt*(3+S.combo*1.2)*(1-.45*paceK())*(1-.15*(O.eye||0))*(OP?OP.grd:1)*(O.grog>0?.35:1)*(isFar()&&tt-((S.hist&&S.hist.length?S.hist[S.hist.length-1].t:-9))>(onMove()?.25:.6)?.10:1)){O.guard=1+Math.random()*1.2;O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
+  if(O.guard<=0&&!(OA.opn>.1)&&Math.random()<dt*(3+S.combo*1.2)*(1-.45*paceK())*(1-.15*(O.eye||0))*(OP?OP.grd:1)*(.5+.5*O.st/100)*(O.grog>0?.35:1)*(isFar()&&tt-((S.hist&&S.hist.length?S.hist[S.hist.length-1].t:-9))>(onMove()?.25:.6)?.10:1)){O.guard=1+Math.random()*1.2;O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
   if(O.sway===0&&Math.random()<dt*.25*diff*(isFar()?.4:1)){O.sway=Math.random()<.5?-1:1;O.swayT=.4}
   if(Math.abs(O.svz||0)<.15&&Math.random()<dt*2*Math.max(1,OP?OP.agg:1)){const gap=1.1+S.pz-O.bz,r=Math.random();O.svz=r<.12&&gap<1.8?-3.2:gap>2.15?2.2:r<.22?3:(gap>O.pg+.16?1:gap<O.pg-.14?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*1.1);O.stepT=tt}
   if(Math.abs(O.svx||0)<.2&&Math.random()<dt*(OP&&OP.r.mv==='float'?1.7:.7)*Math.max(1,OP?OP.agg:1)){O.svx=(Math.random()<.5?-1:1)*(1.6+Math.random()*.8)}
@@ -809,19 +813,19 @@ function oppAI(dt){range(dt);
 }
 // how far the player has circled out of the opponent's line of fire
 function offAngle(){return Math.abs(Math.atan2(S.px-O.x,Math.max(.01,1.1+S.pz-O.z))-opp.rotation.y)}
-function oppHit(){let k=KINDS[O.kind];const ob=offBal();if(ob)k={...k,dmg:k.dmg*1.6};
+function oppHit(){let k=KINDS[O.kind];k={...k,dmg:k.dmg*TOUGH*(.70+.30*O.st/100)};const ob=offBal();if(ob)k={...k,dmg:k.dmg*1.6};
  if(!ob&&S.lowAmt>.55&&O.kind!=='upper'&&!O.low){pop('DUCK!');snd(700,.08,'sine',.08);excite+=.3;if(Math.random()<.5)O.stun=.5;return}
  if(S.dodgeT>0&&S.dh&&S.dh.length>=3&&S.dh.slice(-3).every(v=>v===S.dodge)&&Math.random()<.55){pop('よける方向を読まれた！');S.dodgeT=0}
  if(S.dodgeT>0||offAngle()>.40||Math.hypot(S.px-O.x,1.1+S.pz-O.z)>OREACH[O.kind]){pop(S.dodgeT>0?'NICE DODGE!':'MISS');snd(800,.1,'sine',.1);if(S.dodgeT>0){O.stun=.7;pace(6)}excite+=.3;return}
  if(ob?false:S.guard===2?!O.low:S.guard&&!(O.kind==='upper'&&Math.random()<.4)){S.php=Math.max(0,S.php-k.dmg*(S.guard===2?.04:O.low?.08:.22));S.st=Math.max(0,S.st-(S.guard===2?6:10));thud(.2);shake=.1;pace(-4);pop('GUARD');return}
  if(ob){S.open=0;S.hitStop=.16;excite+=.6;cheer(.08);setTimeout(()=>S.running&&!S.down&&pop('カウンターを食らった！'),60)}
- if(O.low){S.php=Math.max(0,S.php-k.dmg*.75*(1+(S.round-1)*.15)*(OP?OP.pow:1));S.st=Math.max(0,S.st-22);S.combo=0;pace(-14);shake=.4;S.kP=(S.kP||0)-.22;thud(.7);flash('#f00',.25);excite+=.4;pop('ボディを打たれた！');if(S.php<=0)meDown();return}
+ if(O.low){S.php=Math.max(0,S.php-k.dmg*.36*(1+(S.round-1)*.15)*(OP?OP.pow:1));sap(S,32);S.combo=0;pace(-14);shake=.4;S.kP=(S.kP||0)-.22;thud(.7);flash('#f00',.25);excite+=.4;pop('ボディを打たれた！');if(S.php<=0)meDown();return}
  S.php=Math.max(0,S.php-k.dmg*(1+(S.round-1)*.15)*(OP?OP.pow:1));S.combo=0;pace(-18);shake=.55;S.kP=(S.kP||0)-.12;S.kY=(S.kY||0)+(Math.random()-.5)*.25;if(O.kind==='hook')S.kY=(O.arm?-1:1)*.35;if(O.kind==='upper')S.kP=.4;thud(.6);flash('#f00',.45);excite+=.5;
- const dm=k.dmg*(OP?OP.pow:1);hurtFace(myF,S,dm*.8,O.arm===1,false);S.faceDirty=true;S.ouch=tt+.7;S.os=O.arm===1?0:1;S.faceBack=true;screenBlood(dm);
+ const dm=k.dmg/TOUGH*(OP?OP.pow:1);hurtFace(myF,S,dm*.8,O.arm===1,false);S.faceDirty=true;S.ouch=tt+.7;S.os=O.arm===1?0:1;S.faceBack=true;screenBlood(dm);
  if(S.php<=0)meDown();
 }
 // ---------- the player goes down and may beat the count, under the same rules as the opponent
-const RISE=[35,25];
+const RISE=[40,32];
 function meDown(){S.cine=1;$('combo').style.zIndex=2;Object.assign(S,{down:1,dT:0,mash:0,cnt:0,kd:S.kd+1,side:O.arm?-1:1,combo:0,wx:0,wy:0});S.need=10+S.kd*5+S.level;pG.forEach(g=>{g.type=null;g.T=null;g.fw=g.up=0});Object.assign(O,{state:'idle',t:0,guard:0,sway:0,svx:0,svz:0,stun:0,next:3});S.oc=S.px>0?-1.9:1.9;bell();excite=2.5;cheer(.2);thud(.8);pop('DOWN!')}
 function lose(t,x){S.running=false;$('up').style.display='none';endScreen(t,x,'リベンジ',startMatch)}
 function downStep(dt){S.dT+=dt;O.t+=dt;O.hitT=0;const u=$('up');
@@ -830,7 +834,7 @@ function downStep(dt){S.dT+=dt;O.t+=dt;O.hitT=0;const u=$('up');
   if(S.kd>=3){u.style.display='none';if(S.dT>2.4)lose('💫 T.K.O. 負け…','3度目のダウンで試合を止められた…');return}
   u.style.display=S.dT>1.1?'block':'none';if(S.dT>1.05)$('combo').style.opacity=0;$('upN').textContent=Math.max(1,Math.min(9,S.cnt));$('upG').style.width=Math.min(100,S.mash/S.need*100)+'%';
   if(S.mash>=S.need&&S.cnt>=3){S.down=2;S.dT=0;u.style.display='none';cheer(.15);excite=1.5}else if(S.cnt>=10)lose('💫 K.O. 負け…','10カウント。立ち上がれなかった…')}
- else{S.fall=1-sst(0,1,S.dT/1.3);if(S.dT>1.3){S.down=0;S.fall=0;S.php=RISE[S.kd-1];S.st=55;S.ret=1.3;O.next=2.4;O.t=0;pop('ファイト！')}}}
+ else{S.fall=1-sst(0,1,S.dT/1.3);if(S.dT>1.3){S.down=0;S.fall=0;S.php=RISE[S.kd-1];S.st=Math.min(S.cap||100,55);S.ret=1.3;O.next=2.4;O.t=0;pop('ファイト！')}}}
 ['pointerdown','keydown'].forEach(e=>addEventListener(e,ev=>{if(S.down===1&&S.dT>.8&&!ev.repeat)S.mash++},true));
 // blood and sweat in the player's own eyes
 const blC=$('blood'),blG=blC.getContext('2d');blC.width=480;blC.height=320;
@@ -929,7 +933,7 @@ function loop(){requestAnimationFrame(loop);if(!(window.keyPose&&keyPose()))stic
  if(S.running){
   if(!S.down&&O.state!=='down')S.time-=dt;if(S.time<=0){S.running=false;bell();
    if(S.round>=3){const w=S.php>S.ohp;endScreen(w?'🏆 判定勝ち！':S.php===S.ohp?'ドロー':'判定負け…',`あなた ${Math.round(S.php)} - 相手 ${Math.round(S.ohp)}`,w?'次の相手へ':'もう一度',()=>{if(w)S.level++;startMatch()})}
-   else endScreen(`ラウンド${S.round} 終了`,'少し休憩。体力が少し回復します。','次のラウンドへ',()=>{S.round++;S.php=Math.min(100,S.php+20);S.ohp=Math.min(100,S.ohp+15);S.st=100;startRound()})}
+   else endScreen(`ラウンド${S.round} 終了`,'少し休憩。体力が少し回復します。','次のラウンドへ',()=>{S.round++;S.php=Math.min(100,S.php+20);S.ohp=Math.min(100,S.ohp+15);S.cap=Math.min(100,(S.cap||100)+25);O.cap=Math.min(100,(O.cap||100)+20);S.st=S.cap;O.st=O.cap;startRound()})}
   flow();if(S.down)downStep(dt);else oppAI(dt);
   // walking: holding ◀▶ after the sway moves you
   // side step: snappy burst on press, then circles around the opponent keeping distance
@@ -944,7 +948,7 @@ function loop(){requestAnimationFrame(loop);if(!(window.keyPose&&keyPose()))stic
   {const mv=Math.min(1,Math.hypot(S.wy,(S.vx||0)/2.4));if(Math.abs(S.wy)>.15||Math.abs(S.vx)>.4)S.mvAt=tt;const o=S.ph||0;if(mv>.2){S.ph=o+dt*(3.1+1.1*mv);if(Math.floor(S.ph)!==Math.floor(o)){S.foot=-(S.foot||1);nzStep(.28+.22*mv);S.pl=1}}else S.ph=Math.ceil(o-.001);
    const pu=mv>.2?.50+.80*Math.sin((S.ph%1)*Math.PI):1;S.vz=(S.vz||0)+((S.wy||0)*2.75*pu-(S.vz||0))*lerpK(S.wy?16:13,dt);if(Math.abs(S.vz)>.01)S.pz=Math.min(1.8,S.pz+S.vz*dt);S.mvA=(S.mvA||0)+(mv-(S.mvA||0))*lerpK(9,dt)}
   S.pz=Math.max(S.pz,O.z-1.1+.80,-1.5);}
-  S.st=Math.min(100,S.st+dt*(S.guard?6:14));S.dodgeT=Math.max(0,S.dodgeT-dt);if(S.dodgeT<=0)S.dodge=0;
+  S.st=Math.min(S.cap||100,S.st+dt*(S.guard?6:14));S.dodgeT=Math.max(0,S.dodgeT-dt);if(S.dodgeT<=0)S.dodge=0;
   S.comboT-=dt;if(S.comboT<=0)S.combo=0;
   hud();
  }

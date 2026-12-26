@@ -73,6 +73,79 @@ function render3d(){
   for(const rig of rigs)playerDetail(rig,camera);
   claySpray.tick(Math.min(.05,frameDt));
   STAFF.updateBoard?.();
-  renderer.render(scene, camera);
+  drawCourt();
   updateMatchUI();
+}
+
+// A close lens for the motion viewer. Sample depth in metres so the ball,
+// strings and hands stay crisp, even with a stand directly behind them.
+// Match play keeps the original single render and native multisampling.
+let closeLens;
+function drawCourt(){
+  if(!VIEWER || EDITOR || !renderer.capabilities.isWebGL2 || vw.dist>=7 || !rigs.length){
+    renderer.render(scene,camera);
+    return;
+  }
+  if(!closeLens){
+    const depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);
+    const target=new THREE.WebGLRenderTarget(1,1,{depthTexture,stencilBuffer:false});
+    const uniforms={
+      colorTex:{value:target.texture},zTex:{value:depthTexture},
+      lens:{value:new THREE.Vector4()},size:{value:new THREE.Vector2()}
+    };
+    const material=new THREE.ShaderMaterial({
+      uniforms,depthWrite:false,depthTest:false,
+      vertexShader:`
+        varying vec2 coord;
+        void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}
+      `,
+      fragmentShader:`
+        uniform sampler2D colorTex,zTex;
+        uniform vec4 lens;
+        uniform vec2 size;
+        varying vec2 coord;
+        float blur(vec2 uv){
+          float z=texture2D(zTex,uv).x;
+          float invDist=mix(lens.x,lens.y,z);
+          return smoothstep(.0,.84,1.-lens.z*invDist);
+        }
+        void main(){
+          vec3 color=texture2D(colorTex,coord).rgb;
+          float amount=blur(coord)*lens.w;
+          if(amount>.02){
+            vec3 sum=color*1.35;
+            float weight=1.35;
+            // Rotate by the golden angle. Reject nearby silhouettes to
+            // avoid pulling skin and racket colours into the seats.
+            vec2 dir=vec2(1.,0.);
+            for(int i=0;i<16;i++){
+              vec2 uv=coord+dir*size*amount*sqrt((float(i)+.5)/16.);
+              float w=smoothstep(.02,.3,blur(uv));
+              sum+=texture2D(colorTex,uv).rgb*w;
+              weight+=w;
+              dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+            }
+            color=mix(color,sum/weight,smoothstep(.02,.31,amount));
+          }
+          gl_FragColor=vec4(color,1.);
+        }
+      `
+    });
+    const screen=new THREE.Scene();
+    screen.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),material));
+    closeLens={target,uniforms,screen,cam:new THREE.Camera()};
+  }
+  const {target,uniforms,screen,cam}=closeLens;
+  const px=Math.min(renderer.getPixelRatio()*1.5,2,Math.sqrt(1080000/Math.max(1,cv.clientWidth*cv.clientHeight)));
+  const w=Math.max(1,Math.round(cv.clientWidth*px)),h=Math.max(1,Math.round(cv.clientHeight*px));
+  target.setSize(w,h);
+  const focus=vw.dist+((vw.portrait||vw.hands) ? .32 : 1.32);
+  const aperture=1-THREE.MathUtils.smoothstep(vw.dist,4.5,7);
+  uniforms.lens.value.set(1/camera.near,1/camera.far,focus,aperture);
+  const radius=Math.min(.009,.014/(vw.dist+.46));
+  uniforms.size.value.set(radius*h/w,radius);
+  renderer.setRenderTarget(target);
+  renderer.render(scene,camera);
+  renderer.setRenderTarget(null);
+  renderer.render(screen,cam);
 }

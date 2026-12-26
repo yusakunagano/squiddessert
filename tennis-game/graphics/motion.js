@@ -546,7 +546,9 @@ function updateRig(R){
   const strideY=gait?rebound-gait.down:Math.abs(Math.sin(ph))*.04*mv;
   R.strideY=(R.strideY??strideY)+(strideY-(R.strideY??strideY))*(1-Math.exp(-motionDt*32));
   const bob = hop-cushion-landK + (serviceFeet?strideY:R.strideY) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
-  const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
+  const spineLength=p.char?.id==='mederer'&&!p.classic ? .046 : 0;
+  // Keep the peak shoulder height matched to the toss as trunk length varies.
+  const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-spineLength*hsc-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9, lean = !(p.fallT<FALL_T) && lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
   const bendV = pose.bend || 0;
@@ -605,7 +607,6 @@ function updateRig(R){
   }
   // Slightly lengthen the rib cage between hip and clavicle in Medero's
   // skeleton. The contact constraints still use court coordinates.
-  const spineLength=p.char?.id==='mederer'&&!p.classic ? .046 : 0;
   const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG+(.008*breathing+spineLength)*THREE.MathUtils.smoothstep(u,.78,1.18); a += sway * hand * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
     const weight=noBob?0:THREE.MathUtils.smoothstep(u,0,1.25);
     return new V3(p.x+stepX*weight+rx*a2*hsc+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+stepZ*weight+fz*(f2+(med?0:.16*drive))*hsc+(shift?shift*gait.dz:0)); };
@@ -797,13 +798,22 @@ function updateRig(R){
       Ht.lerp(grip,reach);
       if(i===0&&cp.rally.twoHands&&time>0)Ht.z-=fz*.115*Math.sin(Math.PI*Math.min(1,time/.14))**2;
     }
-    // 肩から打点へ腕を伸ばし、手首から面の中心までの長さを残す。
+    // Allow for the palm offset as well as the grip length. The shoulder
+    // can elevate slightly, but the elbow must not force the wrist beyond
+    // this target after the IK solve.
+    let serveReach=0;
     if(i===0 && svTime!==null && Math.abs(svTime)<.09){
-      const point=tossing && ball?new V3(ball.x,ball.z+.055,ball.y):p.hitPt;
+      const point=tossing && ball?new V3(ball.x-(ball.vx||0)*svTime,
+        serveContactZ(p)+.055,ball.y-(ball.vy||0)*svTime):p.hitPt;
       if(point){
+        serveReach=serveEase(1-Math.abs(svTime)/.09);
+        const length=Math.hypot(.48,.067*R.kW,.012*R.kW);
         const reach=point.clone().sub(S0);
-        const grip=point.clone().addScaledVector(reach.normalize(),-.48);
-        Ht.lerp(grip,serveEase(1-Math.abs(svTime)/.09));
+        const span=length+L1+L2-.009*hsc;
+        const height=Math.sqrt(Math.max(0,span*span-reach.x*reach.x-reach.z*reach.z));
+        S0.y+=serveReach*THREE.MathUtils.clamp(reach.y-height,-.035,.055);
+        const grip=point.clone().addScaledVector(reach.subVectors(point,S0).normalize(),-length);
+        Ht.lerp(grip,serveReach);
       }
     }
     // Catch up to the ready pose in shoulder space, independent of the run speed.
@@ -814,7 +824,7 @@ function updateRig(R){
       Ht.copy(S0).add(R.freeArm).add(target);
     }
     const dir = new V3().subVectors(Ht, S0); let d = dir.length(); dir.normalize();
-    const ekA = ((i === 0 ? pose.er : pose.el) || 0)*(i===0 && kinetic ? 1-cp.rally.reach : 1), maxD = L1 + L2 - (ekA > 0.97 ? 1e-5 : 0.002); // 伸ばし切るときは完全にまっすぐ
+    const ekA = ((i === 0 ? pose.er : pose.el) || 0)*(i===0 && kinetic ? 1-cp.rally.reach : 1)*(1-serveReach), maxD = L1 + L2 - (ekA > 0.97 ? 1e-5 : 0.002); // 伸ばし切るときは完全にまっすぐ
     if (ekA > 0) d += (L1 + L2 - d) * Math.min(1, ekA / 0.97); else if (ekA < 0) d *= 1 + 0.75 * ekA; // ひじを伸ばす／たたむ（肩と手の距離を変える）
     d = Math.min(d, maxD); d = Math.max(d, 0.12);
     let H = S0.clone().addScaledVector(dir, d);

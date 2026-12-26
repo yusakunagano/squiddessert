@@ -60,6 +60,8 @@ body.train #tr,body.train #trq{display:block}body.train #hud,body.train #hud2,bo
 @media(max-height:480px){#trc{font-size:26px;margin-top:0}#trh,#trs i{font-size:12px}#msg button.sub{margin-top:8px;padding:8px 20px}}
 @media(max-height:620px) and (max-width:480px){#msg h1{margin-bottom:4px}#msg p{line-height:1.5;margin-bottom:8px;font-size:14px}}
 .rec{color:#9fd2ff;font-size:14px;font-weight:700}#msg p.rec{margin:4px 0 8px}#bout{font-size:12px;font-weight:700;color:#ffc24a;white-space:nowrap}
+#how{margin-bottom:14px}#how summary{list-style:none;display:inline-block;cursor:pointer;font-size:16px;font-weight:700;padding:10px 22px;border-radius:22px;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.35);-webkit-tap-highlight-color:transparent}#how summary::-webkit-details-marker{display:none}#how summary::after{content:' ▼';font-size:.75em;color:#fc3}#how[open] summary::after{content:' ▲'}
+#how>div{margin-top:10px;max-height:calc(100vh - 250px);overflow-y:auto;touch-action:pan-y}@media(max-height:480px){#how{margin-bottom:8px}#how summary{font-size:14px;padding:6px 18px}#how>div{margin-top:6px;max-height:calc(100vh - 150px)}}@media(max-height:620px) and (max-width:480px){#how summary{padding:7px 20px}#how>div{max-height:calc(100vh - 205px)}#how dl{font-size:14px;gap:1px 12px}}
 </style>
 </head>
 <body>
@@ -79,10 +81,10 @@ body.train #tr,body.train #trq{display:block}body.train #hud,body.train #hud2,bo
 </div>
 <div id="tr"><div id="trn"></div><div id="trc"></div><div id="trs"></div><div id="trh"></div><div id="trt"><b></b></div></div><button id="trq" type="button">やめる</button>
 <div id="slow">SLOW MOTION</div><button id="cskip" type="button">スキップ</button><div id="aim">顔狙い</div><div id="rng">◎ ジャブの間合い</div>
-<div id="msg"><h1>🥊 3D BOXING</h1><div id="how"><p><b>左が左手、右が右手、中央が移動</b></p>
+<div id="msg"><h1>🥊 3D BOXING</h1><details id="how"><summary>使い方</summary><div><p><b>左が左手、右が右手、中央が移動</b></p>
 <dl><dt>押す</dt><dd>左 ジャブ ／ 右 ストレート</dd><dt>内側へはじく</dt><dd>フック</dd><dt>上へはじく</dt><dd>アッパー</dd><dt>下へはじく</dt><dd>ボディ</dd><dt>左手を外側へ</dt><dd>踏み込み左フック</dd><dt>右手を外側へ</dt><dd>オーバーハンド</dd><dt>両方を押す</dt><dd>ガード</dd><dt>両方を上</dt><dd>顔面ガード</dd><dt>両方を右／左</dt><dd>ウィービング</dd><dt>両方を下</dt><dd>ダッキング</dd></dl>
 <p>右によけて<b>右フック</b>、左によけて<b>左フック</b>、<br>かがんで<b>アッパー</b>は体重が乗る！</p>
-<p>歩きながら空いた手で押すとジャブ、<br>続けて押すとワンツー。</p></div><p class="rec" id="rec0"></p><div class="two"><button id="start">ファイト！</button><button id="train0" class="sub">トレーニング</button></div></div>
+<p>歩きながら空いた手で押すとジャブ、<br>続けて押すとワンツー。</p></div></details><p class="rec" id="rec0"></p><div class="two"><button id="start">ファイト！</button><button id="train0" class="sub">トレーニング</button></div></div>
 
 <script>
 const R=THREE;

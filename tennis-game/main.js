@@ -3,14 +3,27 @@ try { if (THREE.GLTFLoader && window.PROPS_GLB_B64) new THREE.GLTFLoader().parse
 resize();
 
 if (VIEWER) viewerSetup();
-else setTimeout(makePortraits, 0);
+else if (quickMatch) {
+  const index = CHARS.findIndex(c => c.id === 'mederer');
+  document.querySelector(`#charGrid [data-ch="${index}"]`).click();
+  document.querySelector('[data-fmt2="match"]').click();
+  startMatch();
+  // Avoid rendering the whole roster while the first point is in progress.
+  const onMenu = new MutationObserver(() => {
+    if (menu.classList.contains('hidden')) return;
+    onMenu.disconnect();
+    makePortraits();
+  });
+  onMenu.observe(menu, {attributes: true, attributeFilter: ['class']});
+} else setTimeout(makePortraits, 0);
 
 let last = performance.now();
 function replayFrame(dt){
   const r = replay, el = document.getElementById('rpBadge');
   if (!r.live) { r.live = { ps: players.map(p => RP_KEYS.map(k => p[k])), b: [ball.x, ball.y, ball.z], fov: camera.fov }; el.classList.remove('hidden'); document.getElementById('rpSkip').classList.remove('hidden'); msgEl.style.visibility = 'hidden'; }
   if (serveRequest) { serveRequest = false; r.skip = true; } // スペースキーでも飛ばせる
-  r.t += dt * 0.45;
+  r.motionScale = .45;
+  r.t += dt * r.motionScale;
   let acc = 0, i = 0; while (i < r.frames.length - 1 && acc + r.frames[i].dt < r.t) { acc += r.frames[i].dt; i++; }
   const f = r.frames[i], apply = (fr) => { players.forEach((p, j) => { const a = fr.ps[j]; if (a) RP_KEYS.forEach((k, n) => { p[k] = a[n]; }); }); ball.x = fr.b[0]; ball.y = fr.b[1]; ball.z = fr.b[2]; };
   apply(f);

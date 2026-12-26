@@ -136,6 +136,10 @@ html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-
   #vwPanel button.on{background:#f2d43d;outline:2px solid #fff}
   #vwPanel .vwNote{font-size:12px;opacity:.8}
   #vwPanel.folded .vwBody{display:none}
+  .vwDrills{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:3px;padding:5px;border:1px solid #ffffff40;border-radius:16px;background:#071a24eb;box-shadow:0 5px 16px #08192e33}
+  .vwDrills button{background:transparent;color:white;font:700 14px system-ui;min-height:44px;white-space:nowrap;padding:0 clamp(7px,2.7vw,15px);border:0;border-radius:11px;touch-action:manipulation}
+  .vwDrills button[aria-pressed=true]{background:#f2d43d;color:#142216}
+  @media(max-width:600px),(max-height:580px){#vwPanel:not(.folded)+.vwDrills{display:none}}
   #edPanel{position:absolute;right:0;top:0;bottom:0;width:380px;box-sizing:border-box;background:#10241a;border-left:1px solid #2c5a43;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:13px;overflow-y:auto}
   @media (orientation:portrait){ #edPanel{left:0;right:0;top:auto;bottom:0;width:auto;height:46%;border-left:none;border-top:1px solid #2c5a43} }
   body.editor canvas{inset:auto;left:0;top:0}

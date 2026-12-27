@@ -29,11 +29,12 @@ function hairShape(style,banded=false,far=false){
   if(hairShapes.has(key))return hairShapes.get(key);
   const pos=[],rgb=[],idx=[],uv=[],tau=Math.PI*2,smooth=THREE.MathUtils.smoothstep;
   const curly=style==='curly'||style==='knot',crop=style==='crop',bob=style==='bob',long=style==='long';
-  const volume=crop ? .072:curly ? .186:style==='bun' ? .089:.114;
+  const volume=crop ? .072:curly ? .186:style==='bun' ? .089:style==='swept'?.082:.114;
   const seed=i=>Math.sin(341.2*Math.sin(i*456.13+.31));
   function scalp(a,t,lift){
     const front=Math.cos(a),back=Math.max(0,-front);
     const cut=1.591-(banded ? .502:crop ? .483:.555)*front+.357*back-.16*Math.exp(-(((front-.015)/.22)**2))+
+      (style==='swept'?.18*Math.exp(-(((front-.35)/.23)**2))-.18*back:0)+
       .025*Math.sin(7*a)+.018*Math.sin(13*a)+.03*Math.cos(6*a);
     const u=cut*t,top=Math.sin(u);
     const r=1+volume*(1-.62*t)+lift;
@@ -100,7 +101,7 @@ function hairShape(style,banded=false,far=false){
     strip(far?7:17,(t,j)=>{
       const a=(banded ? .81:1.035)-t*(1.69+.32*q)+.092*s;
       const angle=x*1.13+j*.074-(swept?.45:.24)*Math.sin(3*t)+k*.76*Math.sin(9*t+s);
-      const r=1.021+(swept?.062*bellWave(t,x):0)+(.094+.043*s+(j?0:.021)+k*.55*Math.sin(t*9+x*4))*Math.sin(t*Math.PI);
+      const r=1.021+(swept?.041*bellWave(t,x):0)+(.094+.043*s+(j?0:.021)+k*.55*Math.sin(t*9+x*4))*Math.sin(t*Math.PI);
       return [[.836*Math.sin(angle)*r,.043+r*Math.cos(a)*Math.cos(angle),
         .061-1.016*r*Math.sin(a)*Math.cos(angle)],(.99+.21*q)*(j ? .84:1.2)];
     });
@@ -152,7 +153,7 @@ function applyHair(R){
   const ch=R.p.char||{},style=ch.id==='mederer'&&!R.p.classic?'swept':ch.hair||'short';
   R.hairStyle=style;
   const mat=M(ch.hairC||'#473126',{vertexColors:true,side:THREE.DoubleSide,roughness:.77,map:hairFibers(),alphaTest:.38});
-  mat.color.multiplyScalar(style==='swept'?.636:.79);
+  mat.color.multiplyScalar(style==='swept'?.72:.79);
   const cap=new THREE.Mesh(hairShape(style,!!ch.band),mat);
   cap.castShadow=true;R.head.add(cap);R.scalp=cap;
   if(style==='bun'){
@@ -207,6 +208,7 @@ function portraitGeo(source,ch,far=false){
   if(cache.has(key))return cache.get(key);
   const [,,,jaw,width]=physique[ch.id]||[1,1,1,1,1];
   const soft=ch.sex==='f'||ch.h<1.55;
+  const medero=ch.id==='mederer';
   const bell=(d,w)=>Math.exp(-((d/w)**2)),smooth=THREE.MathUtils.smoothstep;
   const pos=[],uv=[],tint=[],idx=[],geo=new THREE.BufferGeometry();
   // Wind each closed ring without a normal seam.
@@ -235,14 +237,15 @@ function portraitGeo(source,ch,far=false){
       const jowl=bell(r-.434,.183)*bell(y+.423,.18);
       const brow=bell(r-.322,.25)*bell(y-.145+.15*(r-.317),.073);
       const lid=bell(y-.023,.054)*bell(r-.32,.117);
-      const lips=bell(x,.237),line=y+.508-.029*(r/.24)**2;
+      const lips=bell(x,.237),line=y+.508-(medero?.007:.029)*(r/.24)**2;
       const top=lips*bell(line-.033,.029),bottom=lips*bell(line+.038,.04);
       const chin=bell(x,.28)*bell(y+.751,.144);
       const relief=(soft ? .83:1)*(.088*bridge+.116*tip+.071*wing-.019*nostril)
         +.053*cheek-.02*jowl+.039*brow-.034*eye+.027*lid
         +.014*bell(r-.043,.025)*bell(y+.385,.076)+.046*top+.045*bottom
         +.03*lips*bell(line,.132)+.037*chin-.013*bell(y+.603,.038)*lips;
-      const z=cs>0?f*cs**.87-relief*front:b*(-cs);
+      const orbit=medero?.019*brow-.022*eye+.014*cheek+.014*chin+.018*bridge-.014*lips*bell(line,.018):0;
+      const z=cs>0?f*cs**.87-(relief+orbit)*front:b*(-cs);
       const mandible=smooth(-y,.31,.78);
       pos.push(x*(width+(jaw-1)*mandible),y,z);
       // The original portrait supplies albedo only on the front of the face.
@@ -250,8 +253,9 @@ function portraitGeo(source,ch,far=false){
       const shade=front*(.03*eye+.38*nostril+.14*bell(y+.305,.031)*bell(x,.158)
         +.093*lips*bell(line+.097,.027)+.048*jowl)+.16*smooth(-y,.786,.965)
         +.12*bell(y-.385,.092)*(ch.band?1:.14)+.077*bell(cs,.26)+.047*bell(y+.682,.14)*bell(r-.46,.17);
-      const flush=.055*cheek+.052*tip;
-      tint.push(1-shade,1-shade-flush,1-shade-1.05*flush);
+      const flush=.069*cheek+.063*tip+.028*eye;
+      const stubble=medero?(.054+.055*bell(y+.42,.087))*smooth(-y,.3,.62)*(1-top-bottom):0;
+      tint.push(1-shade-stubble,1-shade-flush-.78*stubble,1-shade-1.05*flush-.55*stubble);
     });
   }
   // Two recessed ear bowls with a rolled helix, split inner ridge and tapered lobe.
@@ -303,8 +307,12 @@ function portraitMap(ch,skin){
           const shift=offset*n/(2*sx)*Math.exp(-9*x*x-14*(y+.22)**2)
             -.35*n*turn*smooth(Math.abs(x),.304,.664);
           // Relax the corners of the smile in the menu photographs.
-          const lipsY=Math.round(j-.016*n*smooth(Math.abs(x),.09,.26)*Math.exp(-42*(y+.48)**2));
-          const k=4*(lipsY*n+Math.min(n-1,Math.max(0,Math.round(i+shift)))),dst=4*(j*n+i);
+          const neutral=ch.id==='mederer';
+          const mouth=neutral?Math.exp(-48*(y+.504)**2):0;
+          const lift=neutral?.031*smooth(Math.abs(x),.12,.34)*mouth:
+            .016*smooth(Math.abs(x),.09,.26)*Math.exp(-42*(y+.48)**2);
+          const lipsY=Math.round(j-n*lift);
+          const k=4*(lipsY*n+Math.min(n-1,Math.max(0,Math.round(i+shift+n*.091*x*mouth)))),dst=4*(j*n+i);
           const fade=1-smooth(Math.hypot(x/edge,(y+.115)/.917),.574,1);
           const mask=fade*(1-smooth(y,.31,.55))*(1-smooth(-y,.629,.9));
           if(mask>.8){lo=Math.min(lo,src[k]);hi=Math.max(hi,src[k]);}
@@ -319,7 +327,7 @@ function portraitMap(ch,skin){
               const pixel=src[k+a]/255;
               const blur=(src[k+a-12]+src[k+a+12]+src[k+a-12*n]+src[k+a+12*n])/1020;
               const crisp=Math.max(-.12,Math.min(.12,(pixel-blur)*(.28+.86*details)));
-              const amount=.575+.41*details;
+              const amount=(.575+.41*details)*(1-.84*mouth*smooth(Math.abs(x),.228,.36));
               const albedo=Math.pow(pixel,.95)+crisp;
               const glare=smooth(src[k+1]/255,.75,.97)*Math.exp(-21*x*x-23*(y+.18)**2);
               tone+=mask*amount*(albedo-base[a])*(1-.83*glare);
@@ -407,9 +415,15 @@ function sportsFabric(material,rig){
       float crease=sin(91.*q.y+sin(q.x*23.+pull*4.)*1.7+q.z*18.+pull*7.);
       float gather=sin(139.*q.y+9.*sin(5.*q.x+pull)+q.z*24.);
       float folds=(1.-smoothstep(.01,.22,abs(q.y-${shirt?'0.93':'0.72'})));
-      float weave=sin(650.*q.x)*sin(690.*q.y);
+      float detail=1.-smoothstep(.001,.005,length(fwidth(q)));
+      float weave=sin(650.*q.x)*sin(690.*q.y)*detail;
       float stress=clamp(abs(pull)*1.8,0.,1.);
-      diffuseColor.rgb*=.96+(.068+.066*stress)*folds*crease+.033*gather*folds+.016*weave;
+      // Bias the diagonal folds toward the loaded hip. Treat them as
+      // relief in the fabric so the bright edge changes with the light.
+      float tensionFold=sin(68.*q.y+18.*q.x+33.*pull+3.*sin(12.*q.x+8.*q.z));
+      float strain=${shirt?'smoothstep(.87,1.,q.y)*(1.-smoothstep(1.05,1.28,q.y))':'smoothstep(.58,.74,q.y)'};
+      float drape=folds*(crease+.41*gather)+strain*(.38+stress)*tensionFold;
+      diffuseColor.rgb*=.937+(.055+.039*stress)*drape+.024*weave;
       float hem=abs(q.y-${shirt?'0.856':'0.59'});
       diffuseColor.rgb*=1.-.16*(1.-smoothstep(.002,.008,hem));
       ${shirt?`
@@ -429,7 +443,7 @@ function sportsFabric(material,rig){
       float ink=(1.-smoothstep(.003,.005,mark))*(1.-smoothstep(.012,.015,abs(logo.y)));
       float vents=smoothstep(.005,.045,q.z)*smoothstep(1.104,1.25,q.y)
         *(1.-smoothstep(.075,.142,side))*(1.-smoothstep(1.24,1.265,q.y));
-      diffuseColor.rgb*=1.-.12*vents*(1.+sin(q.x*360.)*cos(q.y*438.));
+      diffuseColor.rgb*=1.-.12*vents*(1.+detail*sin(q.x*360.)*cos(q.y*438.));
       ${matchKit?`
       float line=q.y-1.247+.048*cos(q.x*12.);
       float yoke=smoothstep(-.02,.065,line);
@@ -448,6 +462,13 @@ function sportsFabric(material,rig){
       diffuseColor.rgb*=1.-.32*panel;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.86,.98),.87*tape);
       `}
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+      vec3 tangentX=cross(dy,normal),tangentY=cross(normal,dx);
+      float area=dot(dx,tangentX);
+      vec3 gradient=dFdx(drape)*tangentX+dFdy(drape)*tangentY;
+      normal=normalize(normal-.00121*sign(area)*gradient/max(abs(area),.0000001));
     `);
   };
   return material;
@@ -659,7 +680,7 @@ function athleticShape(source,part,ch,bones){
 // Linear skinning loses volume as adjacent bones approach a right angle.
 // Restore the radius around the blended axis, leaving joint centres untouched.
 function skinResponse(mt){
-  mt.roughness=.81;
+  mt.roughness=.62;
   mt.customProgramCacheKey=()=>'court-skin';
   mt.onBeforeCompile=shader=>{
     shader.vertexShader='attribute vec3 limbAxis;\n'+shader.vertexShader.replace('#include <skinning_vertex>',`
@@ -677,14 +698,63 @@ function skinResponse(mt){
   };
 }
 const skinHighlight=`
-  vec3 high=max(gl_FragColor.rgb-.56,0.);
-  gl_FragColor.rgb+=high/(1.+high*2.45)-high;
+  // A little warm fill through the skin, cooler reflected sky at grazing
+  // angles. Roll off each channel before the white highlights clip.
+  float edgeLight=1.-max(dot(normal,normalize(vViewPosition)),0.);
+  gl_FragColor.rgb*=vec3(1.015,.947,.898);
+  gl_FragColor.rgb+=diffuseColor.rgb*vec3(.049,.019,.012)
+    +vec3(.057,.069,.08)*edgeLight*edgeLight*edgeLight;
+  vec3 high=max(gl_FragColor.rgb-.63,0.);
+  gl_FragColor.rgb+=high/(1.+high*2.65)-high;
   #include <tonemapping_fragment>
 `;
 // Load the one-piece prototype alongside the shared rig. On failure, keep the
 // standard character and its controls available, including in the motion viewer.
 let MEDERER_GLB=null;
 let loadingMedero=!!(window.MEDERER_GLB_B64 && THREE.GLTFLoader && THREE.SkeletonUtils);
+// Sculpt in bind space once. Keep the very ends of the limbs unchanged
+// where the skin meets a sleeve, sweatband, hem or sock.
+function mederoAnatomy(geometry){
+  const {position:p,color}=geometry.attributes,axis=p.clone();
+  const bell=(x,w)=>Math.exp(-((x/w)**2));
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),side=Math.sign(x);
+    const front=-z,outer=Math.abs(x);
+    let shape=0,shade=0,flush=0;
+    if(y<.61){
+      const mid=.11+(.42-y)*.029,lateral=outer-mid;
+      axis.setXYZ(i,side*mid,y,0);
+      const quad=bell(y-.506,.047),patella=bell(y-.425,.025);
+      const calf=bell(y-.311-.24*lateral,.057);
+      const tendon=bell(lateral+.014,.015)*bell(y-.342,.08);
+      shape=.077*quad+.055*calf+.083*tendon*bell(front-.044,.026)
+        +.065*patella*bell(lateral,.027)-.038*bell(y-.387,.021);
+      shade=.17*bell(y-.565,.027)+.11*bell(y-.391,.013)
+        +.09*bell(y-.427,.047)*bell(front+.039,.024)
+        +.084*bell(y-.22,.012)+.072*bell(lateral+.046,.019);
+      flush=.057*patella+.022*calf;
+    }else if(outer>.2){
+      const t=(outer-.363)*.342-(y-.952)*.94;
+      const lateral=.94*(outer-.363)+.342*(y-.952);
+      axis.setXYZ(i,side*(.363+.342*t),.952-.94*t,0);
+      const flexor=bell(t-.091,.066);
+      const biceps=bell(t+.126,.05)*bell(front-.049,.042);
+      const triceps=bell(t+.113,.061)*bell(front+.041,.042);
+      shape=.11*biceps+.12*triceps+flexor*(.049+.102*bell(lateral-.022,.022))
+        +.061*bell(t-.18,.047)*bell(lateral+.003,.012);
+      shade=.16*bell(t+.184,.021)+.09*bell(t,.024)
+        +.079*bell(t-.232,.015)+.078*bell(lateral+.026,.018);
+      flush=.08*bell(t,.029)+.028*flexor;
+    }else{
+      shade=.18*bell(y-1.47,.057)+.12*bell(y-1.37,.017);
+    }
+    p.setXYZ(i,x+(x-axis.getX(i))*shape,y+(y-axis.getY(i))*shape,z*(1+shape));
+    color.setXYZ(i,color.getX(i)*(1-shade),color.getY(i)*(1-shade-flush),
+      color.getZ(i)*(1-shade-.9*flush));
+  }
+  geometry.setAttribute('limbAxis',axis);
+  geometry.computeVertexNormals();
+}
 if(loadingMedero){
   const complete=gltf=>{
     loadingMedero=false;
@@ -692,17 +762,7 @@ if(loadingMedero){
     if(!MEDERER_GLB)return;
     MEDERER_GLB.traverse(mesh=>{
       if(!mesh.isSkinnedMesh||mesh.material.name!=='Skin')return;
-      // The skin shader preserves radius around these rest-space centre lines.
-      const p=mesh.geometry.attributes.position,axis=p.clone();
-      for(let i=0;i<p.count;i++){
-        const x=p.getX(i),y=p.getY(i),side=Math.sign(x);
-        if(y<.61)axis.setXYZ(i,side*(.11+(.42-y)*.029),y,0);
-        else if(Math.abs(x)>.2){
-          const t=(Math.abs(x)-.363)*.342-(y-.952)*.94;
-          axis.setXYZ(i,side*(.363+.342*t),.952-.94*t,0);
-        }
-      }
-      mesh.geometry.setAttribute('limbAxis',axis);
+      mederoAnatomy(mesh.geometry);
     });
   };
   try{
@@ -723,7 +783,9 @@ function setBody(R){
     const fix = mt => { const c = { Skin: ch.skin || '#f0c8a6', Shirt: ch.shirt || p.color || '#f4f4f4', Shorts: R.g.userData.shortsC || '#1d2b5a', Socks: '#f4f4f4' }[mt.name]; if (c) { mt = mt.clone(); mt.color.set(c);
         if(mt.name==='Shirt'||mt.name==='Shorts')sportsFabric(mt,R);
         mt.vertexColors=true;
-        if(mt.name==='Skin')skinResponse(mt); } return mt; };
+        if(mt.name==='Skin')skinResponse(mt);
+        if(mt.name==='Socks'&&prototype)knitBands(mt);
+      } return mt; };
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); } });
   if (!sm) return;
   R.g.add(sc); sc.updateMatrixWorld(true); const root = new THREE.Group(); R.g.add(root);
@@ -784,6 +846,46 @@ let HEAD_MODEL = false; // Blenderで作った頭（あご・頬骨・鼻・耳�
 try { if (THREE.GLTFLoader && window.HEAD_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HEAD_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { let geo = null; gl.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry; }); if (!geo) return;
   HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head) { R.head.geometry = geo; const ready=R.head.userData.onHeadReady; if(ready){ready(geo);delete R.head.userData.onHeadReady;} const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
 try { if (THREE.GLTFLoader && THREE.SkeletonUtils && window.BODY_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.BODY_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { BODY_GLB = gl.scene; for (const R of rigs) if (R.p && R.g) setBody(R); }); } catch (e) {}
+function knitBands(mat){
+  mat.roughness=.94;
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 knit;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nknit=position;');
+    shader.fragmentShader='varying vec3 knit;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      // Keep the trim on the calf, above the reinforced heel section.
+      float line=min(abs(knit.y-.182),abs(knit.y-.194));
+      float stripe=1.-smoothstep(.002,.004+min(.008,fwidth(knit.y)),line);
+      float rib=cos(knit.x*1140.)*cos(knit.z*980.);
+      diffuseColor.rgb*=.91+.048*rib*(1.-smoothstep(.001,.004,fwidth(knit.x)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.078,.106,.175),stripe);
+    `);
+  };
+}
+// Bake the shade of the lacing channel, ankle opening, heel counter and
+// two-part outsole into the shared shoe vertices. No extra material passes.
+function finishShoe(model){
+  model.traverse(m=>{
+    if(!m.isMesh)return;
+    const mat=m.material,sole=mat.name==='Sole';
+    if(!sole && mat.name!=='Upper')return;
+    const p=m.geometry.attributes.position;
+    const tint=new THREE.BufferAttribute(new Float32Array(p.count*3),3);
+    const smooth=THREE.MathUtils.smoothstep;
+    for(let i=0;i<p.count;i++){
+      const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i);
+      const opening=1-smooth(Math.hypot(x/.05,(z+.038)/.061),.54,.94);
+      const laces=(1-smooth(x,.014,.033))*smooth(z,-.015,.028)*(1-smooth(z,.074,.10));
+      const heel=(1-smooth(z,-.059,-.026))*smooth(y,-.022,.016);
+      const rand=Math.sin(528*x+92*y)*Math.cos(572*z);
+      const shade=sole?.135+.71*smooth(y-.048*z,-.047,-.036):
+        .807-.29*heel-.34*opening-.19*laces+.047*rand+.088*smooth(y,-.027,-.009);
+      tint.setXYZ(i,.976*shade,shade,shade*1.026);
+    }
+    m.geometry.setAttribute('color',tint);
+    mat.vertexColors=true;mat.roughness=sole?.94:.71;
+  });
+}
 function setShoeModel(sg, p){ // Blenderで作った靴に差し替える（ラインの色はチームで変える）
   while (sg.children.length) sg.remove(sg.children[0]);
   const m = SHOE_GLB.clone(true); // つま先は +z（今までの靴と同じ向き）
@@ -791,7 +893,7 @@ function setShoeModel(sg, p){ // Blenderで作った靴に差し替える（ラ�
     const fix = mt => { if (mt.name === 'Accent') { mt = mt.clone(); mt.color.set(p.team === 0 ? '#2f6fd6' : '#d23a2a'); } return mt; };
     o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material); });
   sg.add(m); }
-try { if (THREE.GLTFLoader && window.SHOE_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.SHOE_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { SHOE_GLB = gl.scene; for (const R of rigs) if (R.shoes && R.p) for (const sh of R.shoes) setShoeModel(sh, R.p); }); } catch (e) {}
+try { if (THREE.GLTFLoader && window.SHOE_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.SHOE_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { SHOE_GLB = gl.scene; finishShoe(SHOE_GLB); for (const R of rigs) if (R.shoes && R.p) for (const sh of R.shoes) setShoeModel(sh, R.p); }); } catch (e) {}
 function setRacketModel(rk, p){
   while (rk.children.length) rk.remove(rk.children[0]);
   const m = RACKET_GLB.clone(true);
@@ -863,7 +965,7 @@ function buildRig(p){
   if(ch.photo && portraitFit[ch.id] && PHOTO_FACE){
     const applyPortrait=map=>{
       if(!map)return;
-      const mat=M(0xffffff,{map,vertexColors:true,roughness:.76,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.094});
+      const mat=M(0xffffff,{map,vertexColors:true,roughness:.58,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.08});
       // Eyelid shading uses the calibrated eye line in the player's own portrait.
       const lid=head.userData.lid={value:0};
       const expressive=ch.id==='mederer'&&!p.classic;
@@ -883,13 +985,18 @@ function buildRig(p){
             float jaw=(1.-smoothstep(.15,.565,abs(position.x)))*smoothstep(.491,.64,-position.y);
             float smile=smoothstep(.055,.23,abs(position.x))*(1.-smoothstep(.22,.38,abs(position.x)))
               *(1.-smoothstep(.012,.152,abs(position.y+.485)));
-            transformed.y-=mask*(.037*brow*exertion.x+.041*jaw*exertion.y+.032*smile);
+            transformed.y-=mask*((.019+.036*exertion.x)*brow+.049*jaw*exertion.y+.012*smile);
             transformed.x-=mask*.084*position.x*brow*exertion.x;
             transformed.z+=.013*jaw*mask*exertion.y;
           `);
         }
-        shader.fragmentShader='uniform float eyelid;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        shader.fragmentShader=(effort?'uniform vec2 exertion;\n':'')+'uniform float eyelid;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
           #include <map_fragment>
+          ${effort?`
+          vec2 lip=vec2(abs(vUv.x-.5),vUv.y-.244);
+          float part=1.-smoothstep(.001,.0065+.006*exertion.y,abs(lip.y+.002+.021*lip.x));
+          diffuseColor.rgb*=1.-(.25+.49*exertion.y)*part*(1.-smoothstep(.068,.126,lip.x));
+          `:''}
           if(eyelid>0.001){
             vec2 eye=vec2(abs(vUv.x-.5)-.1625,vUv.y-.514);
             float edge=1.-smoothstep(.047,.086,abs(eye.x));

@@ -1,6 +1,31 @@
 // Blenderで作った小物（観客・線審・ボールパーソン・看板・ネット・ボール・髪型）
 const STAFF = { ads: [], people: [], crowd: null, adMat: null }; let PROPS = null;
 
+// The head instances already rotate with the spectators. Colour the hairline,
+// ears and shaded sockets in head space and keep a single draw for the stand.
+function spectatorHeads(){
+  const mat=M('#ffffff',{roughness:.94});
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec4 spectator;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      spectator=vec4(position*10.,fract(dot(instanceMatrix[3].xz,vec2(1.416,3.19))));
+    `);
+    shader.fragmentShader='varying vec4 spectator;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 p=spectator.xyz;
+      float seed=spectator.w;
+      float brow=.13-.35*p.z-.28*abs(p.x)+.14*seed;
+      float crown=smoothstep(brow-.1,brow+.04,p.y);
+      vec3 hair=mix(vec3(.035,.026,.023),vec3(.26,.136,.06),seed*seed);
+      if(seed>.75)hair=vec3(.32,.30,.29);
+      if(seed>.86)hair=seed>.929?vec3(.74,.72,.69):vec3(.064,.107,.157);
+      float shadow=.26*(1.-smoothstep(.0,.25,abs(p.y-.08)))*smoothstep(.33,.76,-p.z);
+      diffuseColor.rgb=mix(diffuseColor.rgb*(.97-shadow),hair,crown);
+    `);
+  };
+  return mat;
+}
+
 function applyProps(){
   const o = n => PROPS.getObjectByName(n), geoOf = n => { let g = null; o(n).traverse(m => { if (m.isMesh && !g) g = m.geometry; }); return g; };
   if (STAFF.crowd) { STAFF.crowd[0].geometry = geoOf('SpecBody'); STAFF.crowd[1].geometry = geoOf('SpecHead'); }
@@ -93,7 +118,7 @@ function applyProps(){
   });
   scene.add(seats);
   const bodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.42, 0.26), M('#ffffff'), bodies.length);
-  const headIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), M('#ffffff'), heads.length);
+  const headIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), spectatorHeads(), heads.length);
   const mtx = new THREE.Matrix4(), col = new THREE.Color();
   const shirtCols = ['#ffffff', '#f4f1ea', '#dfe7f0', '#c9dcf2', '#2f3b52', '#e9d8a6', '#9fb8d6', '#ac5357', '#6396be', '#dacc87', '#479883', '#81688b', '#f3e3d8', '#7ea5a7', '#e4acac', '#34495e']; // 白っぽい服と、色とりどりの服をまぜる
   const skinCols = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];

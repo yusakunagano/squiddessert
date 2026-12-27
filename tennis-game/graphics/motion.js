@@ -291,7 +291,7 @@ function computePose(p,onCourt=state==='rally'){
     const ready=lerpPose(READY,READY_NET,close,true);
     ready.yw*=1-.7*mv;
     const running={h:[.352,.33,.935],l:[-.25,.32,1.025],tw:.1,wr:-.28,wf:-.13,
-      bend:.28+.075*hustle,cr:.069+.034*hustle};
+      bend:.38+.075*hustle,cr:.055-.041*sprint};
     pose=lerpPose(ready,running,(1-.9*shuffle)*mv*serveEase((spd-.18)/1.85),true);
   } else if(state==='serve' && p.team!==server){
     pose=RECEIVE_READY;
@@ -305,8 +305,8 @@ function liftShoe(f, beat, moving, run, brake, first, early=0){
   f.flight={
     from:f.point.clone(),beat,early,
     span:1+(first?0:.32*run+.14*moving*(1-run))*(1-.69*brake),
-    height:(.027+.052*moving+.096*run)*(1-.36*brake),
-    roll:.16*moving+.78*run
+    height:(.027+.052*moving+.117*run)*(1-.36*brake),
+    roll:(.17*moving+1.02*run)*(1-.53*brake)
   };
 }
 // Schedule takeoffs in seconds, retaining the fractional step at each frame.
@@ -393,7 +393,9 @@ function placeStep(g,i,foot,toe,h,side,p){
     // previous shoe can still be finishing its flight at phase > 1.
     const phase=g.swing.u+g.swing.index-flight.beat;
     const u=Math.min(1,(phase+flight.early)/(flight.span+flight.early));
-    const t=.74*serveEase(u)+.26*u;
+    // Stay over the toes during push-off, then bring the shoe through
+    // underneath the pelvis. Zero travel speed on both ends of the arc.
+    const t=serveEase(u-.26*g.run*u*(1-u));
     const arc=Math.sin(Math.PI*u);
     // Predict the landing in court space. Reduce lead sharply under braking.
     const ahead=g.duration*(flight.span-phase+.5*(2-flight.span));
@@ -440,7 +442,7 @@ function placeStep(g,i,foot,toe,h,side,p){
     }
     const turn=toe-f.toe;
     f.toe+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,10*g.dt+2.1*t)*track;
-    f.roll=flight.roll*arc*arc*(.25+1.08*Math.cos(Math.PI*u));
+    f.roll=flight.roll*arc*arc*(.38+1.28*Math.cos(Math.PI*u));
     if(u>=1){f.flight=null;f.landed=true;}
   }
   // A planted shoe is fixed in court coordinates. Limit only the swing.
@@ -544,7 +546,9 @@ function updateRig(R){
   const strideY=gait?rebound-gait.down:Math.abs(Math.sin(ph))*.04*mv;
   R.strideY=(R.strideY??strideY)+(strideY-(R.strideY??strideY))*(1-Math.exp(-motionDt*32));
   const bob = hop-cushion-landK + (serviceFeet?strideY:R.strideY) - (1 - Math.abs(Math.sin(swayT))) * 0.025 * idle * rK - crouch - (wideOK ? 0.06 : 0) * idle - (pose.cr || 0) - 0.07 * rK;
-  const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
+  const spineLength=p.char?.id==='mederer'&&!p.classic ? .046 : 0;
+  // Keep the peak shoulder height matched to the toss as trunk length varies.
+  const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-spineLength*hsc-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9, lean = !(p.fallT<FALL_T) && lt < 0.8 ? Math.sin(Math.PI * Math.min(1, lt / 0.8)) * (p.lungeDir || 1) : 0;
   const bendV = pose.bend || 0;
@@ -601,7 +605,9 @@ function updateRig(R){
     stepX-=sg*hand*.14*hsc*plant;
     stepZ+=fz*.09*hsc*plant;
   }
-  const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG+.008*breathing*THREE.MathUtils.smoothstep(u,.78,1.22); a += sway * hand * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
+  // Slightly lengthen the rib cage between hip and clavicle in Medero's
+  // skeleton. The contact constraints still use court coordinates.
+  const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG+(.008*breathing+spineLength)*THREE.MathUtils.smoothstep(u,.78,1.18); a += sway * hand * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
     const weight=noBob?0:THREE.MathUtils.smoothstep(u,0,1.25);
     return new V3(p.x+stepX*weight+rx*a2*hsc+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+stepZ*weight+fz*(f2+(med?0:.16*drive))*hsc+(shift?shift*gait.dz:0)); };
   // Match the position that simulation.js commits at the end of the fall.
@@ -651,7 +657,7 @@ function updateRig(R){
       const want = Math.atan2(-(tx - hp0.x), -(tz - hp0.z)); let cur = R.head.rotation.y, dlt = want - cur; dlt = Math.atan2(Math.sin(dlt), Math.cos(dlt));
       const yv = cur + dlt * R.lookK; for (const o of [R.head, R.hair, R.hairB, R.hairX]) if (o && o !== R.hairX) o.rotation.y = yv; } }
   // Track the incoming ball, hold the contact point briefly, then follow the exit.
-  const holdPoint=cp.rally && cp.rally.time>=0 && cp.rally.time<.115;
+  const holdPoint=cp.rally && cp.rally.time>=0 && cp.rally.time<(med ? .196 : .115);
   const eye=R.head.position;
   const focus=holdPoint?cp.rally.point:null;
   const dx=(focus?focus.x:ball?.x)-eye.x,dz=(focus?focus.z:ball?.y)-eye.z;
@@ -659,14 +665,26 @@ function updateRig(R){
   const track=onCourt && !serviceFeet && !EDITOR && ft>=FALL_T &&
     Number.isFinite(dx+dy+dz) && Math.abs(dx)<18 && dz*sg<.32;
   const wrapAngle=x=>Math.atan2(Math.sin(x),Math.cos(x));
-  const local=track?wrapAngle(Math.atan2(-dx,-dz)-R.head.rotation.y):0;
-  const gazeYaw=THREE.MathUtils.clamp(local,-.82,.82);
-  const gazePitch=track?THREE.MathUtils.clamp(Math.atan2(dy,Math.hypot(dx,dz)),-.36,.42):0;
+  // Lead the ball with the eyes, not the whole neck. Keep the head still in
+  // court space through the contact, even while the chest continues to turn.
+  const baseYaw=R.head.rotation.y;
+  const local=track?wrapAngle(Math.atan2(-dx,-dz)-baseYaw):0;
+  const gazeYaw=THREE.MathUtils.clamp(local*.84,-.96,.96);
+  const gazePitch=track?THREE.MathUtils.clamp(Math.atan2(dy,Math.hypot(dx,dz))*.79,-.35,.42):0;
   const followEyes=1-Math.exp(-motionDt*(track?15:8));
   R.eyeYaw=(R.eyeYaw||0)+(gazeYaw-(R.eyeYaw||0))*followEyes;
   R.eyePitch=(R.eyePitch||0)+(gazePitch-(R.eyePitch||0))*followEyes;
   for(const obj of [R.head,R.hair,R.hairB]){
     if(obj){obj.rotation.y+=R.eyeYaw;obj.rotation.x+=R.eyePitch;}
+  }
+  if(med){
+    const t=cp.rally.time;
+    const still=serveEase((t+.076)/.076)*(1-serveEase((t-.123)/.192));
+    const point=cp.rally.point;
+    const fixation=Math.atan2(eye.x-point.x,eye.z-point.z);
+    const direction=wrapAngle(fixation-(sg>0?0:Math.PI));
+    const target=(sg>0?0:Math.PI)+THREE.MathUtils.clamp(direction*.79,-.82,.82);
+    R.head.rotation.y+=still*wrapAngle(target-R.head.rotation.y);
   }
   if(R.hairX && p.char.hair!=='long' && p.char.hair!=='bun')R.hairX.quaternion.copy(R.head.quaternion);
   if(R.head.userData.effort){
@@ -780,13 +798,22 @@ function updateRig(R){
       Ht.lerp(grip,reach);
       if(i===0&&cp.rally.twoHands&&time>0)Ht.z-=fz*.115*Math.sin(Math.PI*Math.min(1,time/.14))**2;
     }
-    // 肩から打点へ腕を伸ばし、手首から面の中心までの長さを残す。
+    // Allow for the palm offset as well as the grip length. The shoulder
+    // can elevate slightly, but the elbow must not force the wrist beyond
+    // this target after the IK solve.
+    let serveReach=0;
     if(i===0 && svTime!==null && Math.abs(svTime)<.09){
-      const point=tossing && ball?new V3(ball.x,ball.z+.055,ball.y):p.hitPt;
+      const point=tossing && ball?new V3(ball.x-(ball.vx||0)*svTime,
+        serveContactZ(p)+.055,ball.y-(ball.vy||0)*svTime):p.hitPt;
       if(point){
+        serveReach=serveEase(1-Math.abs(svTime)/.09);
+        const length=Math.hypot(.48,.067*R.kW,.012*R.kW);
         const reach=point.clone().sub(S0);
-        const grip=point.clone().addScaledVector(reach.normalize(),-.48);
-        Ht.lerp(grip,serveEase(1-Math.abs(svTime)/.09));
+        const span=length+L1+L2-.009*hsc;
+        const height=Math.sqrt(Math.max(0,span*span-reach.x*reach.x-reach.z*reach.z));
+        S0.y+=serveReach*THREE.MathUtils.clamp(reach.y-height,-.035,.055);
+        const grip=point.clone().addScaledVector(reach.subVectors(point,S0).normalize(),-length);
+        Ht.lerp(grip,serveReach);
       }
     }
     // Catch up to the ready pose in shoulder space, independent of the run speed.
@@ -797,7 +824,7 @@ function updateRig(R){
       Ht.copy(S0).add(R.freeArm).add(target);
     }
     const dir = new V3().subVectors(Ht, S0); let d = dir.length(); dir.normalize();
-    const ekA = ((i === 0 ? pose.er : pose.el) || 0)*(i===0 && kinetic ? 1-cp.rally.reach : 1), maxD = L1 + L2 - (ekA > 0.97 ? 1e-5 : 0.002); // 伸ばし切るときは完全にまっすぐ
+    const ekA = ((i === 0 ? pose.er : pose.el) || 0)*(i===0 && kinetic ? 1-cp.rally.reach : 1)*(1-serveReach), maxD = L1 + L2 - (ekA > 0.97 ? 1e-5 : 0.002); // 伸ばし切るときは完全にまっすぐ
     if (ekA > 0) d += (L1 + L2 - d) * Math.min(1, ekA / 0.97); else if (ekA < 0) d *= 1 + 0.75 * ekA; // ひじを伸ばす／たたむ（肩と手の距離を変える）
     d = Math.min(d, maxD); d = Math.max(d, 0.12);
     let H = S0.clone().addScaledVector(dir, d);
@@ -1164,10 +1191,21 @@ function updateRig(R){
       if(length>travel)foot.lerpVectors(planted,foot,travel/length);
     }
     R.plants[i]=foot.clone();
-    const sole=.03+Math.max(0,foot.y-.05*hsc);
-    const ankle=foot.clone();ankle.y=sole+.091*R.kW;
-
     const ahead=new V3(-Math.sin(toe),0,-Math.cos(toe));
+    // Solve from the heel cup in the tilted shoe's local frame. The sole
+    // bounds are measured from the heel, forefoot and toe of shoe.glb.
+    const stepping=gait?.feet[i],shoe=R.shoes[i],size=R.kW;
+    const heelTurn=med&&!gait&&i===1?med.pivot:0;
+    const roll=(stepping?.roll||0)+.43*heelTurn;
+    const sn=Math.sin(roll),cs=Math.cos(roll);
+    const clearance=Math.max(.054*cs+.043*sn,.047*cs+.114*sn,
+      .043*cs+.128*sn,.027*cs+.158*sn,.048*cs-.059*sn);
+    const ground=.03,flightHeight=Math.max(0,foot.y-.05*hsc);
+    shoe.position.copy(foot).addScaledVector(ahead,size*(.032+.127*(1-cs)+.054*sn));
+    shoe.position.y=ground+Math.max(size*clearance,flightHeight+.054*size);
+    shoe.rotation.set(roll,toe+Math.PI,0,'YXZ');
+    const ankle=shoe.position.clone().addScaledVector(ahead,size*(.037*sn-.032*cs));
+    ankle.y+=size*(.037*cs+.032*sn);
     const axis=ankle.clone().sub(hip),length=Math.max(.001,axis.length());
     axis.divideScalar(length);
     const bendDir=ahead.clone().addScaledVector(axis,-ahead.dot(axis)).normalize();
@@ -1180,33 +1218,26 @@ function updateRig(R){
     if (R.body) { const n = Math.sign(la) * hand > 0 ? 'R' : 'L'; R.bj['hip' + n] = hip; R.bj['kne' + n] = knee; R.bj['ank' + n] = ankle; }
     setLimb(R.th[i], hip, knee); setLimb(R.sh[i], knee, foot);
     R.knees[i].position.copy(knee);
-    const shoe=R.shoes[i];
-    shoe.position.copy(foot).addScaledVector(ahead,.032*R.kW);
-    shoe.position.y=sole+.054*R.kW;
     if(R.cuffs){
-      const cuff=R.cuffs[i],bottom=ankle.clone(),top=ankle.clone();
-      bottom.y=sole+.048*R.kW;
+      const cuff=R.cuffs[i],bottom=ankle.clone().addScaledVector(ahead,-.043*sn*size),top=ankle.clone();
+      bottom.y-=.043*cs*size;
       top.addScaledVector(knee.clone().sub(ankle).normalize(),.062*hsc);
       cuff.position.lerpVectors(bottom,top,.5);
       cuff.scale.set(R.kW,bottom.distanceTo(top),R.kW);
       cuff.quaternion.setFromUnitVectors(new V3(0,1,0),top.sub(bottom).normalize());
     }
     const contact=R.contacts[i];
-    contact.position.copy(shoe.position).addScaledVector(ahead,.03);contact.position.y=.046;
+    contact.position.copy(shoe.position).addScaledVector(ahead,(.034+.115*sn)*size);contact.position.y=.042;
     contact.rotation.z=toe;
 
-    // Toe-off and heel-first landing, without rotating the foot through the surface.
-    const stepping=gait?.feet[i];
-    const roll=stepping?.roll||0;
     if(stepping?.landed && gait.speed>.9 && typeof leaveClayMark==='function')
       leaveClayMark(shoe,toe,gait.load);
     if(stepping?.landed && gait.speed>1.5 && typeof claySpray!=="undefined")
       claySpray.emit(shoe,gait.vx,gait.vz,gait.load);
-    const shadowHeight=Math.max(0,sole-.03);
-    contact.scale?.setScalar(R.kW*(1+Math.min(.48,shadowHeight*1.6)));
-    contact.material.opacity=.76*Math.exp(-12*shadowHeight);
-    const release=med&&!gait&&i===1?.33*med.pivot:0;
-    shoe.rotation.set(roll+release,toe+Math.PI,0,'YXZ'); // つま先を前に
+    const gap=Math.max(0,shoe.position.y-ground-size*clearance);
+    const spread=size*(1+Math.min(.55,gap*2));
+    contact.scale.set(spread,spread*(1-.48*Math.abs(sn)),1);
+    contact.material.opacity=.88*Math.exp(-17*gap);
   });
 
   if (R.body) { const rf = R.bref, fw = R.bfw, refs = { f: rf.f, pR: rf.pR || rf.f, pL: rf.pL || rf.f };

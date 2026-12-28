@@ -102,21 +102,21 @@ function toMenu(){ wipe(toMenu0); }
 function toMenu0(){ crEnd(); document.getElementById('stamBox').classList.add('hidden'); musicStart('menu'); state = 'menu'; players = []; human = null; msgEl.textContent = ''; document.getElementById('result').classList.add('hidden'); menu.classList.remove('hidden'); }
 
 const switchCamera = document.getElementById('switchCamera');
-let courtLevel = new URLSearchParams(location.search).get('camera') === 'low';
+let serveZoom = new URLSearchParams(location.search).get('camera') !== 'normal';
 function labelCamera(){
-  switchCamera.querySelector('span').textContent = courtLevel ? '通常視点へ' : '低い視点へ';
+  switchCamera.querySelector('span').textContent = serveZoom ? '通常視点へ' : 'サーブ拡大';
 }
 labelCamera();
 switchCamera.onclick = () => {
-  courtLevel = !courtLevel;
+  serveZoom = !serveZoom;
   labelCamera();
   switchCamera.blur();
 };
 
 function updateMatchUI(){
-  switchCamera.classList.toggle('hidden', VIEWER || !human || state==='menu' || state==='over' || !!replay?.live);
   { const inGame = state !== 'menu' && !!human && !VIEWER; document.getElementById('joy').classList.toggle('hidden', !inGame); document.getElementById('pad').classList.toggle('hidden', !inGame); }
   { const sv = state === 'serve' && human && servingPlayer() === human;
+    switchCamera.classList.toggle('hidden', !sv || VIEWER || !!replay?.live);
     if (sv !== lastPadServe) { lastPadServe = sv;
       for (const id of ['bPower', 'bLob', 'bDrop', 'bCut']) document.getElementById(id).classList.toggle('hidden', sv);
       for (const id of ['bFlat', 'bSlice', 'bKick']) document.getElementById(id).classList.toggle('hidden', !sv); } }

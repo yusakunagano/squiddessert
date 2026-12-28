@@ -101,7 +101,20 @@ document.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { rkTab = 
 function toMenu(){ wipe(toMenu0); }
 function toMenu0(){ crEnd(); document.getElementById('stamBox').classList.add('hidden'); musicStart('menu'); state = 'menu'; players = []; human = null; msgEl.textContent = ''; document.getElementById('result').classList.add('hidden'); menu.classList.remove('hidden'); }
 
+const switchCamera = document.getElementById('switchCamera');
+let courtLevel = new URLSearchParams(location.search).get('camera') === 'low';
+function labelCamera(){
+  switchCamera.querySelector('span').textContent = courtLevel ? '通常視点へ' : '低い視点へ';
+}
+labelCamera();
+switchCamera.onclick = () => {
+  courtLevel = !courtLevel;
+  labelCamera();
+  switchCamera.blur();
+};
+
 function updateMatchUI(){
+  switchCamera.classList.toggle('hidden', VIEWER || !human || state==='menu' || state==='over' || !!replay?.live);
   { const inGame = state !== 'menu' && !!human && !VIEWER; document.getElementById('joy').classList.toggle('hidden', !inGame); document.getElementById('pad').classList.toggle('hidden', !inGame); }
   { const sv = state === 'serve' && human && servingPlayer() === human;
     if (sv !== lastPadServe) { lastPadServe = sv;

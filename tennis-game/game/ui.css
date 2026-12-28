@@ -334,3 +334,11 @@ html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-
 #hud div:not(.scoreHead) span:last-child{color:#ddff69;background:#ffffff10;font-weight:800}
 #stamBox{top:max(10px,env(safe-area-inset-top));left:auto;right:10px;transform:none;flex-direction:column;gap:5px;padding:5px 7px;border-radius:5px;background:#081a2aba}
 #stamBox .bar{width:clamp(36px,15vw,88px);height:5px}
+#switchCamera{
+  position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 57px);
+  right:max(10px,env(safe-area-inset-right));display:flex;align-items:center;gap:6px;
+  min-height:44px;padding:0 11px;border-radius:10px;border:1px solid #ffffff52;
+  background:#081a2ae3;color:white;font:700 13px system-ui;touch-action:manipulation
+}
+#switchCamera svg{color:#ddff69}
+#switchCamera:active{background:#244555}

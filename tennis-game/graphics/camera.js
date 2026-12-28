@@ -36,6 +36,50 @@ const camera = new THREE.PerspectiveCamera(45, 1, EDITOR ? 0.05 : 0.5, 300);
 function viewSign(){ return human && human.team === 1 ? -1 : 1; }
 let camBase = { fov: 50, y: 6.2, z: HL + 8.5, ly: 0.6, lz: -5 }, camX = 0;
 let followDepth=0,followPlayer=null;
+// Keep the camera outside the player's hitting shoulder. Work in coordinates
+// facing the far baseline, including when the local player is on team 1.
+let lowRig=null;
+function placeLowCamera(m,dt){
+  const clamp=THREE.MathUtils.clamp, px=human.x*m, pz=human.y*m;
+  const shoulder=human.lefty?-1:1;
+  const start=lowRig?.player!==human || (state==='serve' && lowRig.ball!==ball);
+  if(start) lowRig={player:human,ball,x:px,z:pz,aim:0,height:1,fov:34,offset:0};
+  const r=lowRig;
+  const follow=(a,b,rate)=>start?b:a+(b-a)*(1-Math.exp(-rate*dt));
+  r.x=follow(r.x,px,9);
+  r.z=follow(r.z,pz,10);
+  // Keep the far baseline player in view on both service diagonals.
+  const far=players.find(p=>p.team!==human.team && p.role==='back');
+  const line=far ? (r.x-far.x*m)*7.8/Math.max(14,r.z-far.y*m) : r.x*.33;
+  r.offset=follow(r.offset,clamp(line+1.12*shoulder,-3.7,3.7),4);
+  const cx=r.x+r.offset, cz=r.z+7.8, depth=cz-pz;
+  const serving=state==='serve' && human===servingPlayer();
+  // Project the ball onto the player's depth plane. A distant crosscourt
+  // shot should cause a small pan, not drag the camera across the court.
+  const tracking=ball && (state==='rally' || state==='serve') && cz-m*ball.y>depth-1;
+  const scale=tracking?depth/(cz-m*ball.y):0;
+  const dx=tracking?cx+(ball.x*m-cx)*scale-px:0;
+  const top=tracking?1.38+(ball.z+.055-1.38)*scale:1.38;
+  const aim=clamp(dx*.46+.12*shoulder,-.72,.72);
+  r.aim=follow(r.aim,serving ? .06*shoulder : aim,11);
+  r.height=follow(r.height,serving ? 1.29 : clamp(.91+.48*(top-1.9),.91,1.68),9);
+  const ax=r.x+r.aim, width=Math.max(1.1,Math.abs(px-ax)+.56,Math.abs(px+dx-ax)+.19);
+  const height=Math.max(r.height+.38,(top-r.height)*1.26);
+  const fit=2*Math.atan(Math.max(height,width/camera.aspect)/depth)*180/Math.PI;
+  const target=clamp(fit,serving ? 36 : 34,68);
+  // Open quickly on lobs and wide passes, settle slowly after the shot.
+  r.fov=follow(r.fov,target,target>r.fov?25:4);
+  camera.fov=r.fov;
+  camera.position.set(cx*m,1.38,cz*m);
+  camera.lookAt(ax*m,r.height,pz*m);
+  // Clip the rear rail and courtside staff when retreating to the stands.
+  camera.near=clamp(cz-HL-2.4,.45,depth-1.5);
+  // Continue the court below the near cut. At a low angle it would
+  // otherwise expose the sky at the bottom of the phone screen.
+  lowApron.visible=true;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+}
 function placeCamera(tx){
   if (VIEWER) { if (window.__vwReady) viewerCamera(); return; }
   const m=viewSign(), portrait=camera.aspect<1;
@@ -47,6 +91,16 @@ function placeCamera(tx){
   if(followPlayer!==human){camX=x;followDepth=z;followPlayer=human;}
   camX+=(x-camX)*(1-Math.exp(-(portrait?8:5)*dt));
   followDepth+=(z-followDepth)*(1-Math.exp(-(z>followDepth?9:3)*dt));
+  if(courtLevel && human && state!=='menu' && !replay?.live){
+    placeLowCamera(m,dt);
+    return;
+  }
+  lowRig=null;
+  lowApron.visible=false;
+  if(!replay?.live && camera.fov!==camBase.fov){
+    camera.fov=camBase.fov;
+    camera.updateProjectionMatrix();
+  }
   const retreat=portrait?followDepth:0;
   camera.position.set(camX*m,camBase.y,(camBase.z+retreat)*m);
   if(focus){

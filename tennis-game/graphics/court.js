@@ -6,6 +6,9 @@ function plane(w, h, mat, x, z, y = 0){
 plane(160, 160, M('#244a2e'), 0, 0);
 // コート：落ち着いた濃い青のハードコート
 const courtOut = plane(DW * 2 + 4.4, HL * 2 + 7.6, M('#3f7cc4'), 0, 0, 0.02);
+// Share the surround's material when switching between surfaces.
+const lowApron = plane(48, 64, courtOut.material, 0, 0, -4.5);
+lowApron.visible = lowApron.receiveShadow = false;
 const courtIn = plane(DW * 2, HL * 2, M('#2f66ad'), 0, 0, 0.028);
 function surfTex(kind){ // 表面の模様：クレーは細かい粒、芝は刈り込みのしま
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');

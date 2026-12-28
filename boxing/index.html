@@ -93,7 +93,7 @@ body.train #tr,body.train #trq{display:block}body.train #hud,body.train #hud2,bo
 <div id="slow">SLOW MOTION</div><button id="cskip" type="button">スキップ</button><div id="aim">顔狙い</div><div id="rng">◎ ジャブの間合い</div>
 <div id="msg" class="title"><h1 class="logo"><span>PFP</span><b>BOXING</b><i>30人の強敵を倒せ</i></h1><details id="how"><summary>使い方</summary><div><p><b>左が左手、右が右手、中央が移動</b></p>
 <dl><dt>押す</dt><dd>左 ジャブ ／ 右 ストレート</dd><dt>内側へはじく</dt><dd>フック</dd><dt>上へはじく</dt><dd>アッパー</dd><dt>下へはじく</dt><dd>ボディ</dd><dt>左手を外側へ</dt><dd>踏み込み左フック</dd><dt>右手を外側へ</dt><dd>オーバーハンド</dd><dt>両方を押す</dt><dd>ガード</dd><dt>両方を上</dt><dd>顔面ガード</dd><dt>両方を右／左</dt><dd>ウィービング</dd><dt>両方を下</dt><dd>ダッキング</dd></dl>
-<p><b>離れて戦うのが基本</b><br>遠くから押すと踏み込んで打ち、<br>打ち終わると元の距離へ戻る。<br>相手の踏み込みは下がればかわせる。</p>
+<p><b>離れて戦うのが基本</b><br>遠くから押すと踏み込んで打ち、<br>打ち終わると元の距離へ戻る。<br>相手の踏み込みは下がればかわせる。<br><b>後ろへ引いてすぐ横</b>でLステップ、<br>直後のパンチは威力アップ。</p>
 <p>右によけて<b>右フック</b>、左によけて<b>左フック</b>、<br>かがんで<b>アッパー</b>は体重が乗る！</p>
 <p>歩きながら空いた手で押すとジャブ、<br>続けて押すとワンツー。</p></div></details><p class="rec" id="rec0"></p><div class="two"><button id="start">ファイト！</button><button id="train0" class="sub">トレーニング</button></div></div>
 
@@ -426,15 +426,15 @@ function strike(kind,i,G,T,ld,ex,bk){
   r.chest=-.42*l*(1-c)+1.25*c;r.hip=-.25*l*(1-c)+.75*c;r.lean=.30*c;r.roll=-s*.16*l*(1-c)+s*.24*c;r.dip=.10*c;r.fwd=.45*c;r.up=.42*Math.max(l*.6,c);r.heel=c;return r}const s=i?1:-1,r={p:G.clone(),F:null,U:null,pole:null,w:0,hip:0,chest:0,dip:0,lean:0,roll:0,fwd:0,up:0};const on=ex>0?1-sst(0,1,bk):ld,L=V();let k=ex>0?ex:0;
  const loadP=G.clone(),B=1-sst(0,1,bk);
  if(kind==='jab'){const c=ex>0?ex*B:-.0;r.p.lerp(T,c);r.p.y-=Math.sin(c*Math.PI)*.02;r.F=V(0,.0,1);r.U=V(s*.9,.15,0).lerp(V(-s*.15,1,0),sst(.2,.95,c));r.w=c;r.pole=V(s*.55,-1,-.05);r.chest=-.46*c+.08*ld*(1-k);r.hip=-.20*c;r.lean=.07*c;r.fwd=.58*c;r.up=.30*c;r.tuck=.6*c;r.zc=.05*c}
- else if(kind==='straight'){loadP.add(V(s*.02,-.01,-.05));const c=ex*B;r.p.lerp(loadP,ld*(1-c));r.p.lerp(T,c);r.F=V(0,0,1);r.U=V(s*.9,.15,0).lerp(V(-s*.15,1,0),sst(.2,.95,c));r.w=c;r.pole=V(s*.6,-1,-.05);const t=i?-1:1,h=ex>0?sst(0,.75,ex)*B:0,l=ld*(1-c);r.chest=t*(-.30*l+(i?1.0:1.72)*c);r.hip=t*(-.16*l+(i?.55:1.08)*h);r.lean=-.04*l+.17*c;r.roll=s*(-.05*l+.10*c);r.fwd=.64*c;r.up=.40*c;r.zc=-.03*l+.17*h;r.dip=.045*l+.055*c;r.heel=i?0:1.62*h;r.heelL=i?.5*h:0;r.tuck=c}
+ else if(kind==='straight'){loadP.add(V(s*.02,-.01,-.05));const c=ex*B;r.p.lerp(loadP,ld*(1-c));r.p.lerp(T,c);r.F=V(0,0,1);r.U=V(s*.9,.15,0).lerp(V(-s*.15,1,0),sst(.2,.95,c));r.w=c;r.pole=V(s*.6,-1,-.05);const t=i?-1:1,h=ex>0?sst(0,.75,ex)*B:0,l=ld*(1-c);r.chest=t*(-.30*l+(i?1.0:1.72)*c);r.hip=t*(-.16*l+(i?.55:1.08)*h);r.lean=-.04*l+.24*c;r.roll=s*(-.05*l+.10*c);r.fwd=.64*c;r.up=.40*c;r.zc=-.03*l+.21*h;r.dip=.045*l+.055*c;r.heel=i?0:1.62*h;r.heelL=i?.5*h:0;r.tuck=c}
  else if(kind==='hook'){ // elbow lifts level with the fist, forearm stays across; the body turn swings it round
-  loadP.set(G.x*.5+s*.20,mix(G.y,T.y,.8)-.05,Math.min(G.z,T.z*.62));const pre=bez(G,V(G.x+s*.10,mix(G.y,loadP.y,.5),G.z),loadP,outQ(ld)),R0=.27,end=V(T.x-s*.20,T.y-.015,T.z-.15);
+  loadP.set(G.x*.5+s*.20,mix(G.y,T.y,.8)-.05,Math.min(G.z,T.z*.62));const pre=bez(G,V(G.x+s*.10,mix(G.y,loadP.y,.5),G.z),loadP,outQ(ld)),R0=.21,end=V(T.x-s*.20,T.y-.015,T.z-.15);
   const th=mix(1.75,0,sst(0,1,k)),arc=V(T.x+s*R0*Math.sin(th),T.y,T.z-R0*(1-Math.cos(th))); // quarter circle into the side of the jaw
   let q=loadP.clone().lerp(arc,sst(0,.45,k));if(ex<=0)q=pre;if(bk>0){const m=sst(0,.32,bk);q=T.clone().lerp(end,m).lerp(G,sst(.22,1,bk))}r.p=q;
   const c=ex*B,l=ld*B;r.w=Math.max(l,c);const a=mix(.35,1.32,sst(.05,.85,ex>0?k:0));r.F=V(-s*Math.sin(a),.02,Math.cos(a));r.U=V(-s*.05,1,-.05).lerp(V(s*.25,.75,.5),1-sst(0,.6,k));r.pole=V(s*1,mix(-.25,.03,Math.max(ld*.6,k)),mix(-.35,.10,k));
   const t=i?-1:1;r.chest=t*(-.50*ld*(1-c)+(i?.80:1.10)*c);r.hip=t*(-.28*ld*(1-c)+(i?.62:.66)*c);r.dip=.06*ld*(1-c)+.03*c;r.roll=s*.12*ld*(1-c)-s*.07*c;r.fwd=.40*c;r.up=.36*r.w;r.lean=.05*c;r.heel=i?0:c;r.heelL=i?c:0}
  else{ // fist drops beside the ribs, then drives straight up the middle, palm facing yourself
-  loadP.set(T.x*.35+s*.16,T.y-.46,Math.min(.30,T.z*.46));const pre=bez(G,V(G.x+s*.07,mix(G.y,loadP.y,.45),G.z*.9),loadP,sst(0,1,ld)),low=V(T.x+s*.03,T.y-.40,T.z*.98),end=V(T.x-s*.03,T.y+.20,T.z-.10);
+  loadP.set(T.x*.35+s*.16,T.y-.46,Math.min(.30,T.z*.46));const pre=bez(G,V(G.x+s*.07,mix(G.y,loadP.y,.45),G.z*.9),loadP,sst(0,1,ld)),low=V(T.x+s*.03,T.y-.40,T.z*.98),end=V(T.x-s*.03,T.y+.10,T.z-.10);
   let q=bez(loadP,low,T,Math.min(1,k/.88));if(ex<=0)q=pre;if(bk>0)q=T.clone().lerp(end,sst(0,.30,bk)).lerp(G,sst(.28,1,bk));r.p=q;const c=ex*B,a=ld*B,kk=ex>0?k:0;r.w=Math.max(a,c);
   r.F=V(-s*.10,mix(-.15,1,sst(.05,.70,kk)),mix(1,.20,sst(.10,.80,kk)));r.U=V(s*.15,-1,-.15).lerp(V(s*.05,-.12,1),sst(.05,.75,kk));if(ex<=0)r.U=V(s*.8,-.25,.6).lerp(V(s*.15,-1,-.15),ld);r.pole=V(s*.30,-1,-.40);
   const t=i?-1:1;r.chest=t*(-.42*ld*(1-c)+(i?.55:.90)*c);r.hip=t*(-.30*ld*(1-c)+.52*c);r.dip=.17*ld*(1-sst(0,.7,c))-.045*c;r.lean=.17*ld*(1-c)-.10*c;r.roll=s*.20*ld*(1-c)-s*.08*c;r.fwd=.34*c;r.up=.10*ld+.32*c;r.heel=i?0:c;r.heelL=i?c:0}
@@ -548,13 +548,14 @@ function footPlant(A,want,yaw,dt,vel){ // feet stay on the canvas and step when 
  const busy=F.some(f=>f.t<.58);if(!busy){let bi=-1,bd=A===OA?.046:.062;F.forEach((f,i)=>{if(f.t<1)return;const d=f.p.distanceTo(want[i])+(vel.lengthSq()>.04?.05*Math.sign(vel.dot(want[i])-vel.dot(want[1-i])):0);if(d>bd){bd=d;bi=i}});if(bi>=0){const f=F[bi];f.a.copy(f.p);f.b.copy(want[bi]).addScaledVector(vel,.10);f.t=0;f.d=clamp(.25-bd*.42-vel.length()*.03,.12,.25);f.h=clamp(.024+bd*.12,.02,.065);if(A===OA&&S.running&&Math.random()<.6)nzStep(.14)}}}
 let oPrev=V(),oVel=V();
 const FLO={dance:.30,float:1,loose:1.15,dart:.45,ghost:.7,angle:.8};
+const HOME={jab:.17,straight:.22,hook:.26,upper:.28}; // how fast the hand comes home
 function poseOpp(dt){const H=oppH,k=H.scale,down=O.state==='down',A=OA,J=H.J;opp.updateMatrixWorld();
  {const q=opp.position.clone().sub(oPrev).multiplyScalar(1/Math.max(dt,.004));q.x*=mir();oVel.lerp(q,lerpK(10,dt))}oPrev.copy(opp.position);if(oVel.length()>4)oVel.setLength(4);
  // phases
  let ld=0,ex=0,bk=1,kind=O.kind,ai=O.arm;const K=KINDS[kind];
  if(O.state==='windup'){ld=sst(0,1,O.t/(K.wind/(O.diff||1))*1.05);ex=0;bk=0;A.aimW=camera.position.clone()}
- else if(O.state==='punch'){ld=1;ex=clamp(O.t/K.at,.001,1);ex=kind==='jab'||kind==='straight'?Math.pow(ex,1.35):Math.pow(ex,1.2);bk=clamp((O.t-K.at-.025)/.32,0,1)}
- else if(O.state==='recover'&&O.punched){ld=1;ex=1;bk=clamp((K.dur+O.t-K.at-.025)/.32,0,1)}
+ else if(O.state==='punch'){ld=1;ex=clamp(O.t/K.at,.001,1);ex=kind==='jab'||kind==='straight'?Math.pow(ex,1.35):Math.pow(ex,1.2);bk=clamp((O.t-K.at-.025)/HOME[kind],0,1)}
+ else if(O.state==='recover'&&O.punched){ld=1;ex=1;bk=clamp((K.dur+O.t-K.at-.025)/HOME[kind],0,1)}
  if(O.state==='idle'||down)O.punched=false;if(O.state==='punch')O.punched=true;
  // hit reactions: springs kicked by impacts
  if(O.hitT>A.lastHit+.01){const t=O.hitType||'jab',s=(/^l|jab/.test(t)?-1:1)*mir(),q=clamp((O.hitD||4)/9,.35,1.7);if(O.hitPart==='face'){if(t.endsWith('upper')){A.vx-=17*q;A.vr+=s*3*q}else if(t.endsWith('hook')){A.vy+=s*22*q;A.vr+=s*9*q;A.vx-=3*q}else{A.vx-=10*q;A.vy+=s*6*q}A.bv-=2.2*q;A.pn=clamp(.55+.45*q,0,1);A.hs=s<0?0:1;const up=t.endsWith('upper'),hk=t.endsWith('hook');H.slap((hk?s*.62:s*.18)*q,(up?.55:-.07)*q,(hk?-.12:-.38)*q,s<0?0:1)}else{A.bv+=7*q;A.vx+=4*q;A.pn=.9;A.hs=-1}}A.lastHit=O.hitT;
@@ -563,7 +564,7 @@ function poseOpp(dt){const H=oppH,k=H.scale,down=O.state==='down',A=OA,J=H.J;opp
  const stun=O.stun>0&&!down?1:0;A.st=(A.st||0)+(stun-(A.st||0))*lerpK(9,dt);const tired=clamp((55-O.st)/55,0,1)*.6+clamp((40-S.ohp)/40,0,1)*.4;
  const lo=S.lowAmt>.5&&O.guard>0?1:0;A.low+=((O.gLow&&O.guard>0?1:0)-A.low)*lerpK(10,dt);A.gd=(A.gd||0)+((O.guard>0&&O.state==='idle'?1:0)-(A.gd||0))*lerpK(16,dt);
  // body placement
- const beat=tt*5.2*(OP?Math.pow(OP.spd,.25):1),mvS=O.stun>0||down||A.fall>0||!S.running?0:1,bob=A.bob=(A.bob||0)+((OP&&OP.r.mv==='bob'&&O.state!=='punch'?mvS:0)-(A.bob||0))*lerpK(5,dt),flo=A.flo=(A.flo||0)+((OP&&FLO[OP.r.mv]||0)*mvS-(A.flo||0))*lerpK(5,dt),shl=A.shl=(A.shl||0)+((OP&&OP.r.mv==='shell'&&!OP.r.plain&&O.stun<=0&&!down?1:0)-(A.shl||0))*lerpK(5,dt),bounce=Math.pow(Math.sin(beat),2)*(.032+.020*flo)*(1-A.st)*(1-tired*.5)*(down?0:1),sway=O.sx*mir()+bob*.15*Math.sin(tt*4.4)+(OP&&OP.r.mv==='loose'?.10*mvS*Math.sin(tt*3.1)*Math.sin(tt*1.3+1):0),shift=Math.sin(beat*.5)*.03;
+ A.tpT=(A.tpT||0)-dt;if(A.tpT<=0){A.tpT=rnd(1.6,3.8);A.tpW=Math.random()<.45?rnd(.62,.80):rnd(1.0,1.35)}A.tp=(A.tp||1)+(((O.state==='idle'?A.tpW:1.1)||1)-(A.tp||1))*lerpK(3,dt);A.bt=(A.bt||0)+dt*5.2*(OP?Math.pow(OP.spd,.25):1)*A.tp;const beat=A.bt,mvS=O.stun>0||down||A.fall>0||!S.running?0:1,bob=A.bob=(A.bob||0)+((OP&&OP.r.mv==='bob'&&O.state!=='punch'?mvS:0)-(A.bob||0))*lerpK(5,dt),flo=A.flo=(A.flo||0)+((OP&&FLO[OP.r.mv]||0)*mvS-(A.flo||0))*lerpK(5,dt),shl=A.shl=(A.shl||0)+((OP&&OP.r.mv==='shell'&&!OP.r.plain&&O.stun<=0&&!down?1:0)-(A.shl||0))*lerpK(5,dt),bounce=Math.pow(Math.sin(beat),2)*(.032+.020*flo)*(1-A.st)*(1-tired*.5)*(down?0:1),sway=O.sx*mir()+bob*.15*Math.sin(tt*4.4)+(OP&&OP.r.mv==='loose'?.10*mvS*Math.sin(tt*3.1)*Math.sin(tt*1.3+1):0),shift=Math.sin(beat*.5)*.03;
  const hp=H.headP.lengthSq()>.1?H.headP.clone():V(0,1.55*k,.1);if(A.fall>0)hp.set(0,1.5*k,.12);
  const flk=A.flk=(A.flk||0)+((OP&&OP.r.mv==='flick'?mvS:OP&&OP.r.mv==='tall'?.45*mvS:0)-(A.flk||0))*lerpK(5,dt),fe=Math.sin(clamp((O.fe||0)/.34,0,1)*Math.PI),rock=A.rk=(A.rk||0)+((O.state==='idle'&&mvS?Math.sin(beat*.5)*(1-tired*.4)*(1-bob):0)-(A.rk||0))*lerpK(9,dt);
  const g0=[V(-.085,-.055-.02*tired,.235),V(.115,-.045-.03*tired,.345)],gh=[V(-.068,.045,.205),V(.068,.050,.225)],gl=[V(-.13,-.36,.20),V(.13,-.36,.24)],gs_=[V(-.2,-.42,.2),V(.2,-.36,.26)];
@@ -573,7 +574,7 @@ function poseOpp(dt){const H=oppH,k=H.scale,down=O.state==='down',A=OA,J=H.J;opp
  let st=null;const active=(O.state==='windup'||O.state==='punch'||(O.state==='recover'&&O.punched))&&bk<1;
  if(active){if(A.aimW)A.aim.copy(toOpp(A.aimW));const T=A.aim.clone(),sd=ai?1:-1;if(O.low)T.y-=.46;let dir=T.clone().sub(H.sh[ai]).normalize();
   if(S.guard){T.addScaledVector(dir,-.30)}else T.addScaledVector(dir,-.13);
-  if(kind==='upper'){T.y-=.17;T.z-=.06}if(kind==='hook'){T.x+=sd*.10;T.y-=.17;T.z-=.07}if(kind==='jab'||kind==='straight')T.y-=.13;
+  if(kind==='upper'){T.y-=.17;T.z-=.06}if(kind==='hook'){T.x+=sd*.10;T.y-=.17;T.z-=.07;const d=T.clone().sub(H.sh[ai]),m=(H.arm[ai].L1+H.arm[ai].L2)*.90;if(d.length()>m)T.copy(H.sh[ai]).add(d.setLength(m))}if(kind==='jab'||kind==='straight')T.y-=.13;
   st=strike(kind,ai,G[ai],T,ld,ex,bk);if(O.low){const q=Math.max(ld,ex)*(1-bk);st.dip=(st.dip||0)+.13*q;st.lean=(st.lean||0)+.20*q}if(kind==='jab'||kind==='straight'){st.F=V(0,.65,.75).lerp(st.p.clone().sub(H.sh[ai]).normalize(),sst(0,.4,st.w))}}
  const w=st||{chest:0,hip:0,dip:0,lean:0,roll:0,zc:0,heel:0,heelL:0};
  const m=lerpK(st&&ex>0&&bk<.3?60:18,dt);A.chest+=(w.chest-A.chest)*m;A.hip+=(w.hip-A.hip)*m;A.cr+=((w.dip||0)+A.st*.06+tired*.015-A.cr)*m;A.lean+=((w.lean||0)+A.st*.12-A.lean)*m;A.roll+=((w.roll||0)-A.roll)*m;A.zc=(A.zc||0)+((w.zc||0)-(A.zc||0))*m;A.heel=(A.heel||0)+((w.heel||0)-(A.heel||0))*m;A.heelL=(A.heelL||0)+((w.heelL||0)-(A.heelL||0))*m;
@@ -582,10 +583,10 @@ function poseOpp(dt){const H=oppH,k=H.scale,down=O.state==='down',A=OA,J=H.J;opp
  const rq=eq(lean*.35,0,roll*.3,'XZY').multiply(eq(0,Yhip,0)),cq=eq(lean,0,roll,'XZY').multiply(eq(0,Ych,0));
  const root=V(shift*.7-slip*.03+wob*.6,J[BI.root].y-.078*k-bob*(.055+.045*Math.cos(tt*8.8))-A.cr-Math.abs(slip)*.05-fe*.035+bounce,-.03+rock*.034+fe*.05-flk*.03+A.zc+A.bx*-.05);
  const look=toOpp(camera.position).sub(hp);const ly=clamp(Math.atan2(look.x,Math.max(.2,look.z)),-.7,.7);
- let hq=eq(.16+.10*A.gd+A.st*.25+A.hx+lean*.25,ly*.85-A.hy*0+A.hy-flk*.16*(1-Math.min(1,A.gd)),A.hr+roll*.35+A.st*Math.sin(tt*5)*.12);
+ let hq=eq(.22+.08*A.gd+A.st*.25+A.hx+lean*.25,ly*.85-A.hy*0+A.hy-flk*.16*(1-Math.min(1,A.gd)),A.hr+roll*.35+A.st*Math.sin(tt*5)*.12);
  A.tk=(A.tk||0)+((st&&st.tuck||0)-(A.tk||0))*m;hq.multiply(eq(.13*A.tk,0,(ai?-1:1)*.09*A.tk));
  // feet
- const want=[V(-.135*k,0,-.235*k),V(.095*k,0,.215*k)].map(v=>{v.y=H.ankle;return opp.localToWorld(v)});want.forEach(v=>v.y=H.ankle);
+ const want=[V(-.215*k,0,-.225*k),V(.110*k,0,.215*k)].map(v=>{v.y=H.ankle;return opp.localToWorld(v)});want.forEach(v=>v.y=H.ankle);
  footPlant(A,want,0,dt,V(oVel.x,0,oVel.z));const foot=A.feet.map(f=>toOpp(f.p));
  const heel=[.22+.30*A.heel+bounce*4,.06+.35*A.heelL+bounce*3],yaw=[-.95+.55*A.heel,-.30-.45*A.heelL],footQ=[0,1].map(i=>eq(heel[i]+(A.feet[i].t<1?.25*Math.sin(A.feet[i].t*Math.PI):0),yaw[i],0));
  foot.forEach((f,i)=>{f.y+=Math.sin(heel[i])*.10*k*.8}); // pivot on the ball of the foot
@@ -812,7 +813,7 @@ function resolve2(type,low){if(type==='over'&&O.state==='idle'&&O.stun<=0&&Math.
  if(type==='jab'&&!isC&&O.stun<=0&&!g3&&Math.random()<(onMove()?.09+.018*lvl():Math.min(.30,(S.run>=1&&S.jabP-(S.jabT||-9)<1?.15:.07)+.025*lvl())+(OP&&/float|dance/.test(OP.r.mv)?.10:0))){thud(.12);pop(Math.random()<.5?'PARRY':'SLIP');O.sx+=(Math.random()<.5?-1:1)*.12;return}
  const blocked=glovesInTheWay(type,low,p.g?1:-1); // any glove in the path stops the punch, guard or not
  if(blocked){OA.bkT=type==='jab'?.5:1.1;OA.bkI=(p.g?1:0)^(mir()<0?1:0);OA.vx-=type==='jab'?1:3;if(far)O.next=Math.max(O.next,.4);thud(.15);O.guard=Math.max(O.guard,.5);if(jab&&!low){O.gLow=false;pace(6);pop('ガードが上がった！ ボディが空いた');return}S.st=Math.max(0,S.st-3);ctr(low?.4:1);pop(low?'BODY BLOCK':'BLOCK — 角度をつけろ');return}
- const pw=S.hitG&&S.hitG.pw||0,pd=S.hitG&&S.hitG.pd,afterDodge=!!pd;let d=p.dmg*(S.cUp?1.4:1)*(isC?2.2:1)*(pw||1)*(far&&!isC&&!afterDodge?1.1:1)*(stepIn?(type==='jab'?1.1:1.25):1)*(jab?1:(.85+.6*paceK())*(su?1.2:1))*(type==='straight'&&gap>1.6&&!isC?1.1:1)*(g3?1.35:1)*(one2&&!isC?1.4:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.36:1);
+ const pw=S.hitG&&S.hitG.pw||0,pd=S.hitG&&S.hitG.pd,afterDodge=!!pd;let d=p.dmg*(S.cUp?1.4:1)*(isC?2.2:1)*(pw||1)*(far&&!isC&&!afterDodge?1.1:1)*(stepIn?(type==='jab'?1.1:1.25):1)*(jab?1:(.85+.6*paceK())*(su?1.2:1))*(type==='straight'&&gap>1.6&&!isC?1.1:1)*(tt-(S.lsT||-9)<1.2?1.3:1)*(g3?1.35:1)*(one2&&!isC?1.4:1)/(OP?OP.def:1)*(O.stun>0?1.3:1)*(S.st<15?.6:1)*(low?.36:1);
  if(isC){O.state='recover';O.t=0;O.resolved=true}
  let won=false;if(jab){won=pace((onMove()?16:10)+(isC?12:0));S.jabHit=tt;if(!low)jabEye()}else if((S.mo||0)>=PACE&&!(S.hitG&&S.hitG.cb===2))pace(-30);
  if(type==='jab'&&onMove()){O.next=Math.max(O.next,.45);O.svz=Math.min(O.svz||0,-.7);S.jabAt=tt}if(type!=='jab'&&d>7)O.svz=Math.min(O.svz||0,-1.5);
@@ -872,7 +873,7 @@ S.level=CAREER.at;if(CAREER.at>1){$('rec0').textContent='自己記録 '+CAREER.t
 const wake=()=>{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();ambience()}};
 $('start').onclick=()=>{wake();startMatch()};$('train0').onclick=()=>{wake();trainMenu()};
 function needPack(){return !HX&&!S.train&&ROSTER[seatOf(S.level)-1].bd>=18}
-function startMatch(){if(needPack()){S.running=false;const m=$('msg');m.style.display='flex';m.innerHTML='<p id="wait">選手が入場しています…</p>';pack2(startMatch);return}REF.x=1.3;REF.z=-1.3;REF.A.init=false;REF.pv.set(1.3,0,-1.3);blG.clearRect(0,0,480,320);Object.assign(S,{cap:100,open:0,load:null,lowTill:0,dip:0,wv:0,mo:0,jabHit:-9,down:0,fall:0,kd:0,bk:0,fd:0,nb:0,mb:0,cb:0,blo:0,php:100,ohp:100,st:100,round:1,time:60,combo:0,oppKD:0,px:0,pz:0,corner:0,ret:0,hist:[],dh:[],q:[],seq:[],cbs:[],lvs:[]});myF.clean();S.faceDirty=true;applyOpp();Object.assign(O,{cap:100,bur:0,burN:0,burT:0,fe:0,gasp:-9,poise:0,vx:0,vz:0,vs:0,jabN:0,eye:0,grog:0,lg:0,x:0,st:100,bz:-GAP,z:-GAP,bodyHits:0,state:'idle',t:0,stun:0,hitT:0,svx:0,svz:0,sway:0,sx:0,guard:0});opp.rotation.set(0,0,0);opp.position.set(0,0,-GAP);oPrev.copy(opp.position);startRound()}
+function startMatch(){if(needPack()){S.running=false;const m=$('msg');m.style.display='flex';m.innerHTML='<p id="wait">選手が入場しています…</p>';pack2(startMatch);return}REF.x=1.3;REF.z=-1.3;REF.A.init=false;REF.pv.set(1.3,0,-1.3);blG.clearRect(0,0,480,320);Object.assign(S,{cap:100,open:0,load:null,lowTill:0,dip:0,wv:0,mo:0,jabHit:-9,down:0,fall:0,kd:0,bk:0,lsT:-9,bkAt:-9,fd:0,nb:0,mb:0,cb:0,blo:0,php:100,ohp:100,st:100,round:1,time:60,combo:0,oppKD:0,px:0,pz:0,corner:0,ret:0,hist:[],dh:[],q:[],seq:[],cbs:[],lvs:[]});myF.clean();S.faceDirty=true;applyOpp();Object.assign(O,{cap:100,bur:0,burN:0,sq:null,sqN:0,fk:0,ls:0,burT:0,fe:0,gasp:-9,poise:0,vx:0,vz:0,vs:0,jabN:0,eye:0,grog:0,lg:0,x:0,st:100,bz:-GAP,z:-GAP,bodyHits:0,state:'idle',t:0,stun:0,hitT:0,svx:0,svz:0,sway:0,sx:0,guard:0});opp.rotation.set(0,0,0);opp.position.set(0,0,-GAP);oPrev.copy(opp.position);startRound()}
 function startRound(){if(S.round===1&&!S.introShown){S.introShown=true;endScreen('第'+S.level+'戦',(lapB()?`<span style="color:#ffc24a;font-weight:700">${lapOf(S.level)}周目・強化版</span><br>`:'')+`<b style="font-size:22px">${OP.name}</b><br>${OP.r.t}<br><span class="rec">自己記録 ${CAREER.txt()}まで到達${S.level>CAREER.at?'<br>先の相手との練習試合（記録には残りません）':''}</span>${statRow()}`,'ファイト！',startRound);{const m=$('msg');m.className='vs';const d=document.createElement('div'),go=n=>{S.level=n;S.introShown=false;startMatch()},N=Math.max(ROSTER.length,S.level,CAREER.at);d.className='pick';d.innerHTML='<button aria-label="前の相手">◀</button><span>相手を選ぶ '+S.level+' / '+N+'</span><button aria-label="次の相手">▶</button>';const b=d.querySelectorAll('button');b[0].onclick=()=>go(S.level>1?S.level-1:N);b[1].onclick=()=>go(S.level<N?S.level+1:1);m.appendChild(d);const t=document.createElement('button');t.className='sub';t.textContent='トレーニング';t.onclick=trainMenu;m.appendChild(t)}return}S.introShown=false;S.running=true;S.time=60;S.gumR=0;gumBack();Object.assign(O,{state:'idle',t:0,next:1.5,stun:0,st:Math.max(O.st,70)});$('msg').style.display='none';bell();excite=1;hud()}
 function wonTxt(){const n=S.level,rec=CAREER.win(n);return(seatOf(n)===ROSTER.length?`<b style="color:#ffc24a">全${ROSTER.length}人に勝利！ ${lapOf(n)+1}周目へ。</b><br>全員が前より速く、強くなって帰ってくる。`:'次はもっと強い相手が待っている…')+(rec?`<br><span class="rec">自己記録 ${CAREER.txt()}まで到達</span>`:'')}
 function nextBout(){S.level++;S.introShown=false;startMatch()}
@@ -944,32 +945,35 @@ const OREACH={jab:1.78,straight:1.92,hook:1.62,upper:1.62};
 const oReach=k=>OREACH[k]+(OP&&OP.r.reach||0);
 function range(dt){if((S.mo||0)>=PACE&&O.pg<2.1&&!(OP&&/bob|press/.test(OP.r.mv)))O.pg=2.35; // he respects the jab and stays off
  O.md=(O.md||0)-dt;if(O.md<=0||!O.pg){const a=clamp(((OP?OP.agg:1)-.9)*.35,0,.30),x=Math.random();const mv=OP&&OP.r.mv;O.pg=mv==='press'?(x<.34?1.30:x<.72?1.52:1.74):mv==='dart'?((O.pi=!O.pi)?1.30:1.84):mv==='tall'||mv==='flick'?(x<.08?1.40:x<.26?1.64:1.84):mv==='angle'?(x<.40?1.40:x<.80?1.58:1.78):mv==='ghost'?(x<.42?1.38:x<.80?1.56:1.76):mv==='shell'?(x<.18?1.36:x<.62?1.56:1.76):mv==='loose'?(x<.22?1.34:x<.44?1.58:1.82):mv==='bob'?(x<.38?1.30:x<.70?1.56:1.78):mv==='float'||mv==='dance'?(x<.10?1.34:x<.26?1.58:1.78+Math.random()*.08):x<.12+a?1.32:x<.40+a?1.54:1.74+Math.random()*.10;O.md=mv==='dart'?(O.pg<1.4?rnd(.7,1.3):rnd(1,2)):O.pg<1.4?rnd(1.4,2.6):rnd(2.4,5);if(O.pg<1.4)O.md*=mv==='press'?.95:.7;O.pg=1.58+(O.pg-1.30)*1.62}return O.pg}
-function oppAI(dt){range(dt);
+const lst=()=>({dance:.60,angle:.60,float:.45,ghost:.45,dart:.40,flick:.25}[OP&&OP.r.mv]||.10+.15*gr());
+function lStep(){O.ls=.17;O.svz=-3.4;O.svx=0;O.stepT=tt;const e=O.x-S.px;O.od=Math.abs(e)>.5?-Math.sign(e):Math.random()<.5?-1:1;O.ot=rnd(1.8,3.6)}
+function oppAI(dt){range(dt);if(O.ls>0){O.ls-=dt;if(O.ls<=0&&O.stun<=0&&O.state!=='down'){O.svz=0;O.svx=O.od*4.6;O.stepT=tt;nzStep(.35)}}
  const tired=.52+.48*O.st/100,diff=(1+(S.round-1)*.25)*tired*(OP?OP.spd:1)*(O.grog>0?.65:1)*(1-.06*(O.eye||0));O.grog=Math.max(0,(O.grog||0)-dt);
  if(tt-(S.moT||0)>2.5)S.mo=Math.max(0,(S.mo||0)-dt*5);O.diff=diff;O.t+=dt;O.hitT=Math.max(0,O.hitT-dt);O.stun=Math.max(0,O.stun-dt);if(O.stun>0)O.guard=0;O.st=Math.min(O.cap||100,O.st+dt*(OP&&OP.reg||4));
  if(O.state==='down'){if(!O.landed&&O.t>(FALLS[O.fallK]||FALLS.crumple).T*(O.fallK==='fold'?.55:.93)){O.landed=1;thud(O.fallK==='fold'||O.fp?.35:.75);shake=Math.max(shake,O.fallK==='timber'||O.fallK==='lift'?.22:.12)}const c=Math.floor((O.t-.8)/.8)+1;if(O.t>.8&&c!==S.cnt&&c<=9){S.cnt=c;pop(c+'');snd(500,.08,'square',.06)}if(O.t>4.2){S.corner=0;S.ret=1.3;if(S.oppKD>=3||Math.random()<(.12+S.oppKD*.2)/(1+.7*gr())){endScreen(S.oppKD>=3?'🏆 T.K.O. 勝利！':'🏆 K.O. 勝利！',`第${S.round}ラウンドで ${OP.name} をノックアウト！<br>${wonTxt()}`,'次の相手へ',nextBout)}else{S.ohp=RISE[S.oppKD-1];O.st=Math.min(O.cap||100,30);O.grog=6/(1+.6*gr());O.state='idle';O.t=0;O.next=2.6;gumBack();pop('ファイト！')}}return}
  // follow the player sideways
  if(O.state!=='punch'&&(Math.abs(O.svx||0)<.3||Math.abs(S.vx||0)>.5&&(S.px-O.x)*O.svx<0)&&Math.abs(S.px-O.x)>.42){const dx=S.px-O.x;O.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*1.1*tired*(OP?Math.sqrt(OP.spd):1))}
- if(O.stun>0){O.guard=0;O.sway=0;O.bur=O.burN=0;return}
+ if(O.stun>0){O.guard=0;O.sway=0;O.bur=O.burN=O.fk=O.sqN=0;O.sq=null;return}
  if(O.state==='idle'){
   O.next-=dt*diff*(1-.28*paceK());O.guard=Math.max(0,O.guard-dt);O.fe=Math.max(0,(O.fe||0)-dt);
   if(O.guard<=0&&!(OA.opn>.1)&&Math.random()<dt*(3+S.combo*1.2)*(1-.45*paceK())*(1-.15*(O.eye||0))*(OP?OP.grd:1)*(.5+.5*O.st/100)*(O.grog>0?.35:1)*(isFar()&&gapNow()<2.3&&tt-((S.hist&&S.hist.length?S.hist[S.hist.length-1].t:-9))>(onMove()?.25:.6)?.22:1)){O.guard=1+Math.random()*1.2;O.gLow=Math.random()<Math.min(.7,.15+O.bodyHits*.06)}
   if(O.sway===0&&Math.random()<dt*.25*diff*(isFar()?.6:1)){O.sway=Math.random()<.5?-1:1;O.swayT=.4}
   if(Math.abs(O.svz||0)<.15&&Math.random()<dt*2*Math.max(1,OP?OP.agg:1)){const gap=1.1+S.pz-O.bz,r=Math.random();O.svz=gap<1.62&&O.pg>1.8&&r<.55?-4:r<.12&&gap<2.1?-3.2:gap>O.pg+.40?2.2:r<.20?2.6:(gap>O.pg+.16?1:gap<O.pg-.14?-1:(Math.random()<.5?1:-1))*(1.3+Math.random()*1.1);O.stepT=tt}
   if(Math.abs(O.svx||0)<.2&&Math.random()<dt*(OP&&/float|dance/.test(OP.r.mv)?1.2:.7)*Math.max(1,OP?OP.agg:1)){O.svx=(Math.random()<.5?-1:1)*(1.6+Math.random()*.8)}
+  if(!(O.ls>0)&&gapNow()<1.75&&O.pg>1.8&&Math.random()<dt*2.2*lst())lStep();
   if((O.fe||0)<=0&&O.guard<=0&&O.next>.35&&isFar()&&Math.random()<dt*(.75+.5*(OP?OP.combo:.3)+(OP&&/dance|flick/.test(OP.r.mv)?.6:0))){O.fe=.34;O.svz=Math.max(O.svz||0,1.5);O.stepT=tt;nzStep(.35)}
   const dg=Math.hypot(S.px-O.x,1.1+S.pz-O.z);if(O.next<=0&&offAngle()<.34&&dg<2.80){const W=OP?OP.w:{jab:.34,straight:.26,hook:.22,upper:.18};let r=Math.random(),k='jab';for(const q in W){r-=W[q];if(r<0){k=q;break}}
    if(dg>2.15&&(k==='hook'||k==='upper')&&Math.random()<.75)k=Math.random()<.6?'jab':'straight'; // too far for short punches
    if(k!=='jab'&&dg>1.9&&Math.random()<.35)k='jab'; // at long range it is a duel of jabs
-   if(tt<(O.punish||0)){O.punish=0;k=dg<1.6?'hook':'straight'}O.kind=k;if(KINDS[k].jp&&!O.burN)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));if(O.burN){O.bk_=!O.bk_;O.arm=O.bk_?1:0;O.kind=k=O.bk_?(Math.random()<.5?'jab':'hook'):(Math.random()<.6?'straight':'hook')}O.low=(k==='straight'||k==='hook')&&Math.random()<(OP&&OP.r.low||.24)+(S.guard===2?.22:0);if(O.low)pop('ボディ！');O.state='windup';O.t=0;O.guard=0;{const nd=dg-oReach(k)+.27+Math.max(0,S.vz||0)*(KINDS[k].wind/diff+KINDS[k].at)*(.25+.55*Math.min(1,gr()));if(nd>0||Math.random()<.35){const T=KINDS[k].wind/diff+KINDS[k].at-.06;O.svz=clamp(nd*5/(1-Math.exp(-5*T)),1.2,8);O.stepT=tt}}}
- }else if(O.state==='windup'){if(O.t>KINDS[O.kind].wind*(O.burN?.55:1)/diff){O.state='punch';O.t=0;O.resolved=false}}
- else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0;if(OP&&OP.r.mv==='angle'&&Math.random()<.65){O.od=Math.abs(O.x-S.px)>.35?-Math.sign(O.x-S.px):Math.random()<.5?-1:1;O.svx=O.od*3.1;O.ot=rnd(.8,1.5);O.stepT=tt}else if(!(O.bur>0)&&O.pg>1.7&&Math.random()<.90-.35*(OP?OP.combo:.3)){O.svz=-clamp((O.pg-gapNow())*4.6,1.6,4.4);O.stepT=tt}}}
- else if(O.state==='recover'){if(O.t>(O.bur>0?.13:.5)/(OP?OP.spd:1)){O.state='idle';O.t=0;if(O.bur>0&&O.stun<=0&&gapNow()<2.2){O.bur--;O.next=0;O.guard=0;return}if(O.burN){O.burN=0;O.bur=0;O.svz=-4.6;O.stepT=tt;O.svx=(O.od||1)*2.6;O.next=rnd(1.2,2.2);return}O.next=Math.random()<(OP?OP.combo:.3)?.05:(.6+Math.random()*1.6)/(OP?OP.agg:1)}}
+   if(tt<(O.punish||0)){O.punish=0;k=dg<1.6?'hook':'straight'}O.kind=k;if(KINDS[k].jp&&!O.burN&&!O.sqN)pop(KINDS[k].jp);O.arm=k==='jab'?1:(k==='straight'?0:(Math.random()<.5?0:1));if(O.burN){O.bk_=!O.bk_;O.arm=O.bk_?1:0;O.kind=k=O.bk_?(Math.random()<.5?'jab':'hook'):(Math.random()<.6?'straight':'hook')}else if(O.fk){O.kind=k=O.fk;O.fk=0;O.arm=k==='hook'?1:0}else if(k==='jab'&&O.st>25){const c=OP?OP.combo:.3,x=Math.random();O.sq=x<.16+.34*c?(Math.random()<.25+.5*c?['straight','hook']:['straight']):null;O.sqN=0}else{O.sq=null;O.sqN=0}O.low=!O.sqN&&(k==='straight'||k==='hook')&&Math.random()<(OP&&OP.r.low||.24)+(S.guard===2?.22:0);if(O.low)pop('ボディ！');O.state='windup';O.t=0;O.guard=0;{const nd=dg-oReach(k)+.27+Math.max(0,S.vz||0)*(KINDS[k].wind/diff+KINDS[k].at)*(.25+.55*Math.min(1,gr()));if(nd>0||Math.random()<.35){const T=KINDS[k].wind/diff+KINDS[k].at-.06;O.svz=clamp(nd*5/(1-Math.exp(-5*T)),1.2,8);O.stepT=tt}}}
+ }else if(O.state==='windup'){if(O.t>KINDS[O.kind].wind*(O.burN?.55:O.sqN?.62:1)/diff){O.state='punch';O.t=0;O.resolved=false}}
+ else if(O.state==='punch'){const K=KINDS[O.kind];if(!O.resolved&&O.t>K.at){O.resolved=true;oppHit()}if(O.t>K.dur){O.state='recover';O.t=0;if(OP&&OP.r.mv==='angle'&&Math.random()<.65){O.od=Math.abs(O.x-S.px)>.35?-Math.sign(O.x-S.px):Math.random()<.5?-1:1;O.svx=O.od*3.1;O.ot=rnd(.8,1.5);O.stepT=tt}else if(!(O.bur>0)&&!(O.sq&&O.sq.length)&&O.pg>1.7&&Math.random()<.90-.35*(OP?OP.combo:.3)){O.svz=-clamp((O.pg-gapNow())*4.6,1.6,4.4);O.stepT=tt}}}
+ else if(O.state==='recover'){if(O.t>(O.bur>0?.13:O.sq&&O.sq.length?.10:.5)/(OP?OP.spd:1)){O.state='idle';O.t=0;if(!(O.bur>0)&&!O.burN&&O.sq&&O.sq.length&&O.stun<=0&&gapNow()<2.45){O.fk=O.sq.shift();O.sqN=(O.sqN||0)+1;O.next=0;O.guard=0;return}if(O.sqN){O.sqN=0;O.sq=null;O.guard=Math.max(O.guard,.55);O.gLow=false;O.next=rnd(.7,1.6)/(OP?OP.agg:1);if(Math.random()<lst())lStep();else{O.svz=-3.6;O.stepT=tt}return}if(O.bur>0&&O.stun<=0&&gapNow()<2.2){O.bur--;O.next=0;O.guard=0;return}if(O.burN){O.burN=0;O.bur=0;O.svz=-4.6;O.stepT=tt;O.svx=(O.od||1)*2.6;O.next=rnd(1.2,2.2);return}O.next=Math.random()<(OP?OP.combo:.3)?.05:(.6+Math.random()*1.6)/(OP?OP.agg:1)}}
  if(O.sway){O.swayT-=dt;if(O.swayT<=0)O.sway=0}
 }
 // how far the player has circled out of the opponent's line of fire
 function offAngle(){return Math.abs(Math.atan2(S.px-O.x,Math.max(.01,1.1+S.pz-O.z))-opp.rotation.y)}
-function oppHit(){if(S.train)return trainSwing();let k=KINDS[O.kind];k={...k,dmg:k.dmg*TOUGH*(.70+.30*O.st/100)*(O.burN?.50:1)};const ob=offBal();if(ob)k={...k,dmg:k.dmg*1.6};
+function oppHit(){if(S.train)return trainSwing();let k=KINDS[O.kind];k={...k,dmg:k.dmg*TOUGH*(.70+.30*O.st/100)*(O.burN?.50:O.sqN?.75:1)};const ob=offBal();if(ob)k={...k,dmg:k.dmg*1.6};
  if(!ob&&S.lowAmt>.55&&O.kind!=='upper'&&!O.low){pop('DUCK!');snd(700,.08,'sine',.08);excite+=.3;if(Math.random()<.5)stunO(.5,1);return}
  if(S.dodgeT>0&&S.dh&&S.dh.length>=3&&S.dh.slice(-3).every(v=>v===S.dodge)&&Math.random()<.55){pop('よける方向を読まれた！');S.dodgeT=0}
  if(S.dodgeT>0||offAngle()>.40||Math.hypot(S.px-O.x,1.1+S.pz-O.z)>oReach(O.kind)){pop(S.dodgeT>0?'NICE DODGE!':'MISS');snd(800,.1,'sine',.1);if(S.dodgeT>0){stunO(.7,1);pace(6)}excite+=.3;return}
@@ -1059,7 +1063,7 @@ $('cskip').addEventListener('pointerdown',e=>{e.stopPropagation();if(CN)CN.skip=
 const cineRate=dt=>{if(CN.skip)return dt;let q;if(CN.ph===0){let d=0;for(let i=CN.i;i<CN.hit;i++)d+=REC[i].dt;q=CN.i<CN.hit?mix(.17,.50,sst(.06,.30,d)):.20}else q=CN.done?.75:.34;CN.rt=CN.rt===undefined?q:CN.rt+(q-CN.rt)*lerpK(q<CN.rt?9:4,dt);return dt*CN.rt};
 // the player seen from outside
 function poseDbl(m,pos,rot,dt){dbl.position.copy(pos);dbl.rotation.y=rot;dbl.updateMatrixWorld();const p=cpPose(m),k=myF.scale;
- const want=[V(-.15*k,0,-.27*k),V(.10*k,0,.21*k)].map(v=>{v.y=myF.ankle;return dbl.localToWorld(v)});footPlant(DBA,want,0,dt,V());p.foot=DBA.feet.map(f=>dbl.worldToLocal(f.p.clone()));const pv=CN.att?CN.ps||0:0;p.footQ=[eq(.24+.50*pv,-.95+.88*pv,0),eq(.05,-.30,0)];p.foot[0].y+=Math.sin(.50*pv)*.085*k;p.knee=[V(-.5,0,.85),V(.28,0,1)];
+ const want=[V(-.20*k,0,-.26*k),V(.11*k,0,.21*k)].map(v=>{v.y=myF.ankle;return dbl.localToWorld(v)});footPlant(DBA,want,0,dt,V());p.foot=DBA.feet.map(f=>dbl.worldToLocal(f.p.clone()));const pv=CN.att?CN.ps||0:0;p.footQ=[eq(.24+.50*pv,-.95+.88*pv,0),eq(.05,-.30,0)];p.foot[0].y+=Math.sin(.50*pv)*.085*k;p.knee=[V(-.5,0,.85),V(.28,0,1)];
  if(p.eyeAt){const e=p.eyeAt;e.y=Math.min(e.y,1.60*k);p.fist.forEach((f,i)=>{if(CN.att&&i===CN.ai)return;const q=f.clone().sub(e),h=1-sst(.42,.66,q.length());f.lerp(e.clone().add(V((i?1:-1)*.075,-.135,.115)),h)})} // seen from outside the resting hands sit at the chin
  if(CN.ph===1&&!CN.mine){CN.hf=CN.hf||CN.q0.fist.map(v=>v.clone());p.fist.forEach((f,i)=>{CN.hf[i].lerp(f,lerpK(15,dt));f.copy(CN.hf[i])})}
  myF.pose(p);return p}
@@ -1116,8 +1120,8 @@ function loop(){requestAnimationFrame(loop);if(!(window.keyPose&&keyPose()))stic
   // side step: snappy burst on press, then circles around the opponent keeping distance
   if(S.down){S.vx=0;if(S.down===1&&!CN){O.x+=(S.oc-O.x)*lerpK(1.6,dt);O.bz+=(-2.0-O.bz)*lerpK(1.6,dt)}}else if(CN){S.vx=0}else if(S.corner||S.ret>0){const tx=S.corner?S.cx:0,tz=S.corner?S.cz:0;S.px+=(tx-S.px)*lerpK(2.2,dt);S.pz+=(tz-S.pz)*lerpK(2.2,dt);S.vx=0;if(S.ret>0){S.ret-=dt;O.x+=(0-O.x)*lerpK(3,dt);O.bz+=(-GAP-O.bz)*lerpK(3,dt)}}else{
   let ix=S.wx;ix=Math.max(-1,Math.min(1,ix));const sg=Math.abs(ix)>.3?Math.sign(ix):0;
-  S.vx=S.vx||0;if(sg&&sg!==S.lastSg){S.vx+=sg*1.3;S.stepT=tt;snd(300,.04,'sine',.04)}S.lastSg=sg;
-  S.vx+=(ix*2.4-S.vx)*lerpK(ix?10:9,dt);
+  S.vx=S.vx||0;if(S.wy>.55)S.bkAt=tt;if(sg&&sg!==S.lastSg&&tt-(S.bkAt||-9)<.40&&tt-(S.lsT||-9)>.9&&S.st>8&&!S.train){S.vx=sg*5.6;S.lsT=tt;S.st-=3;S.bk=0;O.next=Math.max(O.next,.35);nzStep(.55);pop('Lステップ！')}else if(sg&&sg!==S.lastSg){S.vx+=sg*1.3;S.stepT=tt;snd(300,.04,'sine',.04)}S.lastSg=sg;
+  S.vx+=(ix*2.4-S.vx)*lerpK(tt-(S.lsT||-9)<.24?3.2:ix?10:9,dt);
   if(Math.abs(S.vx)>.01){const rx0=S.px-O.x,rz0=1.1+S.pz-O.z,d=Math.hypot(rx0,rz0);
    S.px=Math.max(-2.4,Math.min(2.4,S.px+S.vx*dt));const rx=Math.max(-.85*d,Math.min(.85*d,S.px-O.x));S.px=O.x+rx;
    S.pz=O.z+Math.sqrt(Math.max(0,d*d-rx*rx))-1.1}
@@ -1163,7 +1167,7 @@ function loop(){requestAnimationFrame(loop);if(!(window.keyPose&&keyPose()))stic
  if(down&&O.fp){const q=lerpK(5.5,dt);O.x+=(O.fp.x-O.x)*q;O.bz+=(O.fp.z-O.bz)*q;let a=O.fp.r-opp.rotation.y;opp.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*lerpK(5,dt)}
  const tz=O.bz+(down?(O.fp?0:O.fallK==='fold'?-.10:O.fallK==='spin'?-.25:-.35):O.state==='windup'||O.state==='punch'?.12:O.state==='recover'?-.15:Math.sin(tt*.8)*.05);
  O.zk=(O.zk||0)*Math.exp(-dt*15);O.z+=(tz-O.z)*lerpK(O.fz=(O.fz||4)+((O.state==='punch'||O.state==='windup'?18:Math.abs(O.vz||0)>1.2?9:5)-(O.fz||4))*lerpK(16,dt),dt)+O.zk*dt;
- {const on=(O.state==='windup'||O.state==='punch')&&!S.down,near=O.kind==='hook'?.70:O.kind==='upper'?.58:O.kind==='straight'?1.16:1.02,D=Math.hypot(camera.position.x-O.x,camera.position.z-O.z)-.04;const want=on?clamp(D-near,0,O.kind==='hook'||O.kind==='upper'?.80:.98):0;const om=on?Math.min(24,17*Math.sqrt(Math.max(1,O.diff||1))):9;for(let q=0;q<2;q++){O.lv=(O.lv||0)+(om*om*(want-(O.lg||0))-2*om*(O.lv||0))*dt/2;O.lg=(O.lg||0)+O.lv*dt/2}} // he drives off the back foot: speeds up, arrives, settles
+ {const on=(O.state==='windup'||O.state==='punch')&&!S.down,near=O.kind==='hook'?.60:O.kind==='upper'?.58:O.kind==='straight'?1.16:1.02,D=Math.hypot(camera.position.x-O.x,camera.position.z-O.z)-.04;const want=on?clamp(D-near,0,O.kind==='hook'||O.kind==='upper'?.96:.98):0;const om=on?Math.min(24,17*Math.sqrt(Math.max(1,O.diff||1))):9;for(let q=0;q<2;q++){O.lv=(O.lv||0)+(om*om*(want-(O.lg||0))-2*om*(O.lv||0))*dt/2;O.lg=(O.lg||0)+O.lv*dt/2}} // he drives off the back foot: speeds up, arrives, settles
  const ow=O.state==='down'?0:1;opp.position.x=O.x+O.sx*.55+(Math.sin(tt*1.7)*.045+Math.sin(tt*.7)*.04)*ow;opp.position.z=O.z+Math.sin(tt*2.1+1)*.035*ow;opp.position.x+=Math.sin(opp.rotation.y)*O.lg;opp.position.z+=Math.cos(opp.rotation.y)*O.lg;
  if(!down)opp.rotation.y+=(Math.atan2(S.px-O.x,Math.max(.4,1.1+S.pz-O.z))-opp.rotation.y)*lerpK(2.2*Math.sqrt(OP?OP.spd:1),dt);
  poseOpp(dt);poseMe(dt);poseRef(dt);window.ringStep&&ringStep(dt);

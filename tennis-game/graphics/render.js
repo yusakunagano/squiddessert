@@ -82,6 +82,8 @@ function render3d(){
 // Match play keeps the original single render and native multisampling.
 let closeLens;
 function drawCourt(){
+  if(VIEWER)camera.updateMatrixWorld();
+  STAFF.frameCrowd(camera);
   if(!VIEWER || EDITOR || !renderer.capabilities.isWebGL2 || vw.dist>=7 || !rigs.length){
     renderer.render(scene,camera);
     return;

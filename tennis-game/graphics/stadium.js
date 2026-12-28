@@ -125,7 +125,10 @@ function applyProps(){
   const qy = new THREE.Quaternion(), one = new V3(1, 1, 1);
   bodies.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0]).lerp(new THREE.Color('#394861'),.42).multiplyScalar(.71)); });
   heads.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); headIM.setMatrixAt(i, mtx); headIM.setColorAt(i, col.set(skinCols[(Math.random() * skinCols.length) | 0]).multiplyScalar(.76)); });
-  scene.add(bodyIM, headIM); STAFF.crowd = [bodyIM, headIM]; STAFF.crowdBase = { bodies, heads, ph: bodies.map(() => Math.random() * 6.28), amp: bodies.map(() => 0.4 + Math.random() * 0.6) };
+  scene.add(bodyIM, headIM);
+  STAFF.crowd=[bodyIM,headIM,seats];
+  STAFF.crowdBase={bodies,heads,ph:bodies.map(()=>Math.random()*6.28),amp:bodies.map(()=>.4+Math.random()*.6)};
+  STAFF.frameCrowd=frameSpectators(STAFF.crowd,STAFF.crowdBase);
   // コートのまわりの人：線審（いすに座る）とボールパーソン（しゃがむ）
   { const skinC = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
     const person = (x, z, kind) => { const g = new THREE.Group(), sk = M(skinC[(Math.random() * 5) | 0]);
@@ -292,6 +295,52 @@ function applyProps(){
     scene.remove(oldSt); scene.add(gl.scene); }); } catch (e) {}
 }
 
+// InstancedMesh in r128 sends all four stands to the GPU even in portrait
+// view. Test short sections of each row and pack only those in shot, keeping
+// one draw each for bodies, heads and seats. Bounds include the cheer motion.
+function frameSpectators(meshes,base){
+  const {bodies}=base,groups=[],point=new V3();
+  base.visible=new Uint16Array(bodies.length);
+  for(let start=0;start<bodies.length;){
+    const box=new THREE.Box3();
+    let end=start;
+    while(end<bodies.length && end-start<12){
+      const [x,y,z]=bodies[end];
+      if(end>start && Math.abs(y-bodies[start][1])>.25)break;
+      box.expandByPoint(point.set(x,y,z));
+      end++;
+    }
+    groups.push({start,end,box:box.expandByScalar(.78)});
+    start=end;
+  }
+  const matrices=meshes.map(m=>m.instanceMatrix.array.slice());
+  const colors=meshes.map(m=>m.instanceColor.array.slice());
+  const frustum=new THREE.Frustum(),vp=new THREE.Matrix4();
+  return camera=>{
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    let changed=false;
+    for(const row of groups){
+      const shown=frustum.intersectsBox(row.box);
+      if(row.shown!==shown){row.shown=shown;changed=true;}
+    }
+    if(!changed)return;
+    let offset=0;
+    for(const {start,end,shown} of groups){
+      if(!shown)continue;
+      for(let j=0;j<meshes.length;j++){
+        meshes[j].instanceMatrix.array.set(matrices[j].subarray(start*16,end*16),offset*16);
+        meshes[j].instanceColor.array.set(colors[j].subarray(start*3,end*3),offset*3);
+      }
+      for(let i=start;i<end;i++)base.visible[offset++]=i;
+    }
+    for(const mesh of meshes){
+      mesh.count=offset;
+      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+    }
+    if(STAFF.cheerT!=null)crowdCheer();
+  };
+}
+
 // 点が入った時の観客：1.6秒ほど、ひとりひとり少しずつずれて体を上下・左右に揺らす
 const cheerTilt=new THREE.Quaternion(),cheerAxis=new V3(0,0,1);
 let _cm, _cq, _cv, _c1, _cy;
@@ -299,10 +348,13 @@ function crowdCheer(){
   if (!_cm) { _cm = new THREE.Matrix4(); _cq = new THREE.Quaternion(); _cv = new THREE.Vector3(); _c1 = new THREE.Vector3(1, 1, 1); _cy = new THREE.Vector3(0, 1, 0); }
   const C = STAFF.crowd, B = STAFF.crowdBase; if (!C || !B || STAFF.cheerT == null) return;
   const t = gtime - STAFF.cheerT, D = 1.6, done = t > D, f = done ? 0 : Math.sin(Math.PI * Math.min(1, t / D)) ;
-  B.bodies.forEach((b, i) => { const a = B.amp[i] * f, up = Math.max(0, Math.sin(t * 11 + B.ph[i])) * 0.13 * a, sw = Math.sin(t * 7 + B.ph[i]) * 0.12 * a;
+  for(let slot=0;slot<C[0].count;slot++){
+    const i=B.visible[slot],b=B.bodies[i];
+    const a = B.amp[i] * f, up = Math.max(0, Math.sin(t * 11 + B.ph[i])) * 0.13 * a, sw = Math.sin(t * 7 + B.ph[i]) * 0.12 * a;
     _cq.setFromAxisAngle(_cy,b[3]).multiply(cheerTilt.setFromAxisAngle(cheerAxis,sw));
-    C[0].setMatrixAt(i, _cm.compose(_cv.set(b[0], b[1] + up, b[2]), _cq, _c1));
-    const h = B.heads[i]; C[1].setMatrixAt(i, _cm.compose(_cv.set(h[0] + Math.cos(b[3]) * sw * 0.25, h[1] + up, h[2] - Math.sin(b[3]) * sw * 0.25), _cq, _c1)); });
+    C[0].setMatrixAt(slot, _cm.compose(_cv.set(b[0], b[1] + up, b[2]), _cq, _c1));
+    const h = B.heads[i]; C[1].setMatrixAt(slot, _cm.compose(_cv.set(h[0] + Math.cos(b[3]) * sw * 0.25, h[1] + up, h[2] - Math.sin(b[3]) * sw * 0.25), _cq, _c1));
+  }
   C[0].instanceMatrix.needsUpdate = C[1].instanceMatrix.needsUpdate = true;
   if (done) STAFF.cheerT = null; // 元の位置に戻したら止める
 }

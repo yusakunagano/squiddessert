@@ -34,4 +34,30 @@ const table = vm.runInContext('crTable(JP_N, true)', ctx);
 assert.equal(table.length, 100);
 assert.ok(table.every((row, i) => row.r === i+1 && row.name));
 assert.equal(table[99].me, true);
+
+// Sample the plant through approach, contact, braking and recovery, without
+// requiring a WebGL context or downloading Three.js in CI.
+const motion = vm.createContext({
+  THREE:{MathUtils:{clamp:(x,lo,hi)=>Math.min(hi,Math.max(lo,x))}}
+});
+vm.runInContext(read('graphics/motion.js'), motion);
+for (const fps of [30,60,120]) for (const side of [-1,1]) {
+  const r={p:{x:0,y:12}}, dt=1/fps;
+  let weight=0;
+  for(let i=-Math.ceil(.25*fps);i<=Math.ceil(.8*fps);i++){
+    const time=i*dt;
+    r.p.x=side*(time<0?time*2:Math.min(.13,time*1.2));
+    const point={x:side*1.38+Math.min(time,0)*2,y:.57};
+    const step=motion.outsidePlant(r,{time,point},true,1,1,dt);
+    const next=step?.weight||0;
+    assert.ok(Math.abs(next-weight)<=7*dt+1e-6, 'discontinuous transfer of weight');
+    if(i===0){
+      assert.equal(step.side,side);
+      assert.ok(next>.8,'late outside step');
+    }
+    if(time>0 && time<.15)assert.equal(Math.abs(step.x),0,'support moved after contact');
+    weight=next;
+  }
+  assert.equal(weight,0,'failed to recover');
+}
 console.log(entries.length, 'scripts and', roster.length, 'players checked');

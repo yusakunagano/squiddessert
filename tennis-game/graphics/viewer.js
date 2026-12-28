@@ -2,11 +2,11 @@
 const vw = { az: 0.6, el: 0.25, dist: 5.5, act: 'ready', t: 0, speed: 1, loop: true, ph: 0, drag: null };
 const VW_ACTS = [
   ['receive','リターン待ち'], ['ready', '構え（後ろ）'], ['net', '構え（ネット前）'], ['runR', '右へ走る'], ['runL', '左へ走る'], ['runF', '前へ走る'],
-  ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['footwork','切り返し'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォア・ミドル'], ['fvlow','フォア・ロー'], ['bv', 'バックボレー'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
+  ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['wide','走って拾う'], ['footwork','切り返し'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォア・ミドル'], ['fvlow','フォア・ロー'], ['bv', 'バックボレー'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
   ['sm', 'スマッシュ'], ['jk', 'エアK'], ['bjk', 'ジャンプバック'], ['serveF', 'フラットサーブ'], ['serveS', 'スライスサーブ'], ['serveK', 'キックサーブ'],
   ['reach', 'ギリギリで返す'], ['whiff', '届かない（空振り）'], ['fall', '転ぶ'],
 ];
-const VW_LEN = { rhythm:2.42, miss:2.1,rim:2.85, receive:3, footwork:4.8, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
+const VW_LEN = { rhythm:2.42, wide:2.52, miss:2.1,rim:2.85, receive:3, footwork:4.8, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
 function viewerSetup(){
   document.getElementById('menu').classList.add('hidden');
   hud.classList.add('hidden');
@@ -47,7 +47,7 @@ function viewerSetup(){
     const id=new URLSearchParams(location.search).get('player');
     applyChar(human,CHARS.find(c=>c.id===id)||myChar);
     vwStart('ready');vw.portrait=true;vw.az=Math.PI+.45;vw.el=.025;vw.dist=.86;
-  }else if (!EDITOR && ['medero','rhythm','miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','fvlow','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
+  }else if (!EDITOR && ['medero','rhythm','wide','miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','fvlow','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     const lawn=new URLSearchParams(location.search).get('court')==='grass';
@@ -72,7 +72,7 @@ function viewerSetup(){
     if(lawn){vw.az=.12;vw.el=.23;vw.ly=1.24;vw.dist=5.5;}
     if(demo==='rhythm'){vw.az=.16;vw.el=.15;vw.ly=1;vw.dist=innerHeight>innerWidth?6.6:4.65;}
     if(demo==='medero')mederoReview();
-    else if(demo==='footwork')footworkReview();
+    else if(demo==='footwork'||demo==='wide')footworkReview(demo);
     else if(demo==='hands'){
       vwStart('ready');vw.hands=true;vw.az=3.86;vw.el=.15;vw.dist=.93;
     }else if(demo==='body'){
@@ -83,7 +83,7 @@ function viewerSetup(){
   if (EDITOR) editorSetup();
   window.__vwReady = true;
 }
-function footworkReview(){
+function footworkReview(initial){
   applyChar(human, CHARS.find(c=>c.id==='mederer'));
   const box=document.getElementById('vwPanel');
   const link=box.querySelector('.vwHead a');
@@ -94,6 +94,7 @@ function footworkReview(){
   const drills=[
     ['serveF','サーブ',-.21,1.36,4.85],
     ['footwork','切り返し',3.32,.94,4.25],
+    ['wide','拾う',3.45,.94,5.6],
     ['runF','前進',1.9,.92,3.93],
     ['side','横移動',3.82,.92,4.0]
   ];
@@ -116,7 +117,7 @@ function footworkReview(){
     if(act)select(act);
   });
   box.after(bar);
-  bar.querySelector('[data-drill=footwork]').click();
+  bar.querySelector('[data-drill='+initial+']').click();
 }
 // On-court A/B study. Only the visible rig animates. Re-simulate to the same
 // timestamp on a swap so contact, camera and playback speed stay comparable.
@@ -210,7 +211,7 @@ function vwStart(act){
   // A new drill starts at a different court position.
   const r=rigs.find(r=>r.p===human);
   if(r){
-    r.gait=r.plants=r.sm=r.bendPlane=r.lastGrip=r.drivePlant=null;
+    r.driveWidth=r.outside=r.gait=r.plants=r.sm=r.bendPlane=r.lastGrip=r.drivePlant=null;
     r.settle=1;r.strideY=r.runBlend=r.armPhase=r.counter=0;
   }
 }
@@ -233,17 +234,22 @@ function viewerUpdate(dt){
   // 打つまで準備（テイクバック）→ スイング
   const stroke = (shot, prepType, hitAt) => {
     p.prepType = prepType;
+    // Repeated 1/30 and 1/120 steps can land a few ulps before impact.
+    const dt=Math.abs(t-hitAt)<1e-8?0:t-hitAt;
     if(shot!=='sm'){
-      const volley=shot[1]==='v',dx=shot==='bvc'?0:(shot[0]==='f'?1:-1)*(volley?.68:.84);
-      const q=p.previewContact=new V3(p.x+dx,a==='fvlow'?.42:volley?1.32:1.02,p.y-(a==='fvlow'?.96:volley?.77:.56));
-      const dt=t-hitAt;
-      ball.x=q.x-dt*1.3;ball.y=q.z-Math.abs(dt)*14;
+      const volley=shot[1]==='v',wide=a==='wide';
+      const dx=shot==='bvc'?0:(shot[0]==='f'?1:-1)*(p.lefty?-1:1)*(wide?1.38:volley?.68:.84);
+      const q=p.previewContact=p.hitPt||new V3(p.x+dx,wide?.57:a==='fvlow'?.42:volley?1.32:1.02,p.y-(a==='fvlow'?.96:volley?.77:.56));
+      ball.x=q.x-dt*(wide&&dt>0?4.7:1.3)*(p.lefty?-1:1);ball.y=q.z-Math.abs(dt)*14;
       ball.z=q.y-.055+dt*(dt<0?(volley?-1:1.6):3.1)-4.9*dt*dt;
       if(dt<-.26||dt>.35)ball.x=99;
-      if(dt>=0)p.hitPt=q;
+      if(dt>=0){
+        if(wide&&!p.hitPt){p.lungeT=dt;p.lungeDir=Math.sign(dx);}
+        p.hitPt=q;
+      }
     }
-    if (t < hitAt) p.prep = Math.min(1, t / (hitAt * 0.8));
-    else if (vwOnce('hit')) { p.shot = shot; p.fromPose = prepPose(p); p.prep = 0; p.st = t-hitAt; p.label = 1.1; p.tag = ''; }
+    if (dt < 0) p.prep = Math.min(1, t / (hitAt * 0.8));
+    else if (vwOnce('hit')) { p.shot = shot; p.fromPose = prepPose(p); p.prep = 0; p.st = dt; p.label = 1.1; p.tag = ''; }
   };
   switch (a) {
     case 'miss': case 'rim': {
@@ -261,10 +267,14 @@ function viewerUpdate(dt){
     }
     case 'receive': state='serve'; break;
     case 'runL': case 'runR': case 'runF': case 'side':
+    case 'wide':
     case 'rhythm':
     case 'footwork': {
       const x=p.x,z=p.y;
-      if(a==='rhythm'||a==='footwork'){
+      if(a==='wide'){
+        const target=t<.18||t>1.14?0:(p.lefty?-1:1)*1.94;
+        movePlayer(p,target,HL-2,dt,3.3);
+      }else if(a==='rhythm'||a==='footwork'){
         const target=a==='rhythm'?(t<.18?0:t<.96?1.48:0):t<.34?0:t<1.39?1.85:t<2.91?-1.85:t<3.62?-.82:0;
         movePlayer(p,target,HL-2,dt,3.3);
       }else{
@@ -277,17 +287,9 @@ function viewerUpdate(dt){
       const speed=Math.hypot(vx,vz);
       p.vxs=vx;p.vys=vz;p.walk+=speed*dt*3.8;
       p.mv+=((speed>.35?1:0)-p.mv)*(1-Math.exp(-18*dt));
-      if(a==='rhythm'){
-        stroke('fs','fs',.8);
-        // Keep the outbound path independent of the player's recovery.
-        if(t>=.8)ball.x=p.hitPt.x-(t-.8)*1.3;
-      }
+      if(a==='rhythm'||a==='wide')stroke('fs','fs',.8);
       break;
     }
-    case 'runR': run(3.3, 0, 3.3); break;
-    case 'runL': run(-3.3, 0, 3.3); break;
-    case 'runF': run(0, -3.3, 3.3); break;
-    case 'side': run(Math.sin(t * 2.2) > 0 ? 1.6 : -1.6, 0, 1.6); break;
     case 'fvlow': stroke('fv','fv',.8); break;
     case 'fs': case 'bs1': case 'bs': case 'fsl': case 'bsl': case 'fv': case 'bv': case 'bvc': case 'sm': stroke(a, a, 0.8); break;
     case 'jk': case 'bjk':
@@ -323,14 +325,14 @@ function viewerUpdate(dt){
       break;
     }
   }
-  if (!a.startsWith('run') && a !== 'side' && a !== 'footwork' && a !== 'rhythm') { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
+  if (!a.startsWith('run') && a !== 'side' && a !== 'footwork' && a !== 'rhythm' && a !== 'wide') { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
 }
 function viewerCamera(){
   if(vw.portrait && human){
     const model=rigs.find(r=>r.p===human);
     if(model){model.racket.visible=vw.act!=='ready';model.handle.visible=vw.act!=='ready';}
   }
-  const p = human || { x: 0, y: HL - 2 }, cx = vw.act==='rhythm'?1.08:(vw.act==='miss'||vw.act==='rim')?1.08:vw.act==='fall'?.72:p.x*(vw.act==='footwork'?.83:1), cz = p.y, cy = vw.ly ?? 1.0;
+  const p = human || { x: 0, y: HL - 2 }, cx = vw.act==='wide'?p.x*.74+(p.lefty?-1:1)*.81:vw.act==='rhythm'?1.08:(vw.act==='miss'||vw.act==='rim')?1.08:vw.act==='fall'?.72:p.x*(vw.act==='footwork'?.83:1), cz = p.y, cy = vw.ly ?? 1.0;
   camera.position.set(cx + Math.sin(vw.az) * Math.cos(vw.el) * vw.dist, cy + Math.sin(vw.el) * vw.dist, cz + Math.cos(vw.az) * Math.cos(vw.el) * vw.dist);
   if(vw.review&&vw.act==='fs'){
     camera.position.x+=.161;

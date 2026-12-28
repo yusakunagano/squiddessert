@@ -47,7 +47,7 @@ function viewerSetup(){
     const id=new URLSearchParams(location.search).get('player');
     applyChar(human,CHARS.find(c=>c.id===id)||myChar);
     vwStart('ready');vw.portrait=true;vw.az=Math.PI+.45;vw.el=.025;vw.dist=.86;
-  }else if (!EDITOR && ['medero','rhythm','wide','miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','fvlow','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
+  }else if (!EDITOR && ['net','medero','rhythm','wide','miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','fvlow','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     const lawn=new URLSearchParams(location.search).get('court')==='grass';
@@ -73,6 +73,17 @@ function viewerSetup(){
     if(demo==='rhythm'){vw.az=.16;vw.el=.15;vw.ly=1;vw.dist=innerHeight>innerWidth?6.6:4.65;}
     if(demo==='medero')mederoReview();
     else if(demo==='footwork'||demo==='wide')footworkReview(demo);
+    else if(demo==='net'){
+      vw.netReview=true;
+      footworkReview('sm',[
+        ['sm','スマッシュ',3.95,1.54,5.4],
+        ['fv','フォア',3.95,1.04,4.45],
+        ['fvlow','ロー',4.26,.91,4.68],
+        ['bv','バック',2.37,1.04,4.6],
+        ['bvc','正面',3.56,1.04,4.2]
+      ]);
+      document.querySelector('[data-sp="0.5"]').click();
+    }
     else if(demo==='hands'){
       vwStart('ready');vw.hands=true;vw.az=3.86;vw.el=.15;vw.dist=.93;
     }else if(demo==='body'){
@@ -83,7 +94,7 @@ function viewerSetup(){
   if (EDITOR) editorSetup();
   window.__vwReady = true;
 }
-function footworkReview(initial){
+function footworkReview(initial,customDrills){
   applyChar(human, CHARS.find(c=>c.id==='mederer'));
   const box=document.getElementById('vwPanel');
   const link=box.querySelector('.vwHead a');
@@ -91,7 +102,7 @@ function footworkReview(initial){
   link.textContent='試合へ →';
   const bar=document.createElement('div');
   bar.className='vwDrills';
-  const drills=[
+  const drills=customDrills||[
     ['serveF','サーブ',-.21,1.36,4.85],
     ['footwork','切り返し',3.32,.94,4.25],
     ['wide','拾う',3.45,.94,5.6],
@@ -199,7 +210,7 @@ function mederoReview(){
   refresh();
 }
 function vwReset(p){
-  p.mvx=p.mvy=0; p.previewContact=null;p.hitPt=null;p.compact=false;
+  p.mvx=p.mvy=0; p.previewContact=null;p.hitPt=null;p.netPrep=null;p.compact=false;
   Object.assign(p, { x: 0, y: HL - 2, mv: 0, walk: 0, vxs: 0, vys: 0, st: 9, prep: 0, prepType: null, shot: null, jumpT: 9, lungeT: 9, fallT: 9, label: 0, tag: '', serveSwing: false, fromPose: null });
   state = 'rally'; tossing = false; timer = 0; tossT = 0; ball.x = 99;
 }
@@ -207,11 +218,11 @@ function vwStart(act){
   server=act==='receive'?1:0;
   vw.act=act;vw.t=0;vw.fired={};
   vwReset(human);
-  if(['net','side','fvlow','fv','bv','bvc'].includes(act))human.y=3.2;
+  if(['net','side','fvlow','fv','bv','bvc','sm','fvs'].includes(act))human.y=3.2;
   // A new drill starts at a different court position.
   const r=rigs.find(r=>r.p===human);
   if(r){
-    r.driveWidth=r.outside=r.gait=r.plants=r.sm=r.bendPlane=r.lastGrip=r.drivePlant=null;
+    r.driveWidth=r.outside=r.gait=r.plants=r.sm=r.bendPlane=r.lastGrip=r.drivePlant=r.netStep=null;
     r.settle=1;r.strideY=r.runBlend=r.armPhase=r.counter=0;
   }
 }
@@ -236,19 +247,30 @@ function viewerUpdate(dt){
     p.prepType = prepType;
     // Repeated 1/30 and 1/120 steps can land a few ulps before impact.
     const dt=Math.abs(t-hitAt)<1e-8?0:t-hitAt;
-    if(shot!=='sm'){
-      const volley=shot[1]==='v',wide=a==='wide';
-      const dx=shot==='bvc'?0:(shot[0]==='f'?1:-1)*(p.lefty?-1:1)*(wide?1.38:volley?.68:.84);
+    if(shot==='sm'){
+      const hand=p.lefty?-1:1;
+      const q=p.previewContact=p.hitPt||new V3(p.x+.39*hand,3.035,p.y-.59);
+      ball.x=q.x-dt*hand*(dt<0?.9:4);
+      ball.y=q.z-Math.abs(dt)*(dt<0?7:26);
+      ball.z=q.y-.055-(dt<0?4.7:5.2)*dt-4.9*dt*dt;
+      if(dt>.37)ball.x=99;
+      if(dt>=0)p.hitPt=q;
+    }else{
+      const volley=shot[1]==='v',wide=a==='wide',stretch=a==='fvs';
+      const dx=shot==='bvc'?0:(shot[0]==='f'?1:-1)*(p.lefty?-1:1)*(wide?1.38:stretch?1.25:volley?.68:.84);
       const q=p.previewContact=p.hitPt||new V3(p.x+dx,wide?.57:a==='fvlow'?.42:volley?1.32:1.02,p.y-(a==='fvlow'?.96:volley?.77:.56));
       ball.x=q.x-dt*(wide&&dt>0?4.7:1.3)*(p.lefty?-1:1);ball.y=q.z-Math.abs(dt)*14;
       ball.z=q.y-.055+dt*(dt<0?(volley?-1:1.6):3.1)-4.9*dt*dt;
-      if(dt<-.26||dt>.35)ball.x=99;
+      if(dt<(volley?-.49:-.26)||dt>.35)ball.x=99;
       if(dt>=0){
-        if(wide&&!p.hitPt){p.lungeT=dt;p.lungeDir=Math.sign(dx);}
+        if((wide||stretch)&&!p.hitPt){p.lungeT=dt;p.lungeDir=Math.sign(dx);}
         p.hitPt=q;
       }
     }
-    if (dt < 0) p.prep = Math.min(1, t / (hitAt * 0.8));
+    if (dt < 0) {
+      const lead=shot==='sm'?.73:shot[1]==='v'?.48:0;
+      p.prep=lead?serveEase((dt+lead)/(lead*.8)):Math.min(1,t/(hitAt*.8));
+    }
     else if (vwOnce('hit')) { p.shot = shot; p.fromPose = prepPose(p); p.prep = 0; p.st = dt; p.label = 1.1; p.tag = ''; }
   };
   switch (a) {
@@ -298,7 +320,7 @@ function viewerUpdate(dt){
       if (t >= 0.5 && vwOnce('jump')) { p.jumpT = 0; p.jumpAmp = 0.6; }
       if (t >= 0.9 && vwOnce('hit')) { p.shot = a; p.fromPose = prepPose(p); p.prep = 0; p.st = 0; p.label = 1.1; p.tag = ''; }
       break;
-    case 'fvs': if (t < 0.5) { p.prepType = 'fv'; p.prep = Math.min(1, t / 0.4); } else if (vwOnce('hit')) { p.shot = 'fvs'; p.fromPose = prepPose(p); p.prep = 0; p.st = 0; p.lungeT = 0; p.lungeDir = 1; p.label = 1.1; p.tag = 'なんとか…！'; } break;
+    case 'fvs': stroke('fvs','fv',.8); break;
     case 'reach': if (t >= 0.3 && vwOnce('hit')) { p.shot = 'fs'; p.fromPose = POSES.fs.back2; p.st = 0; p.lungeT = 0; p.lungeDir = 1; p.label = 1.1; p.tag = 'ギリギリ…'; } break;
     case 'whiff': if (t >= 0.3 && vwOnce('hit')) { p.shot = 'fs'; p.fromPose = POSES.fs.back2; p.st = 0; p.lungeT = 0; p.lungeDir = 1; p.label = 1.1; p.tag = '届かない…'; } break;
     case 'fall': if(p.fallT>=FALL_T&&p.fallT<9)p.x=1.05*Math.sin(1.105); if (t >= 0.2 && vwOnce('hit')) { p.shot = 'fs'; p.fromPose = POSES.fs.back2; p.st = 0; p.lungeT = 0; p.lungeDir = 1; p.fallT = 0; p.label = 1.1; p.tag = 'コケた！'; } break;
@@ -334,6 +356,13 @@ function viewerCamera(){
   }
   const p = human || { x: 0, y: HL - 2 }, cx = vw.act==='wide'?p.x*.74+(p.lefty?-1:1)*.81:vw.act==='rhythm'?1.08:(vw.act==='miss'||vw.act==='rim')?1.08:vw.act==='fall'?.72:p.x*(vw.act==='footwork'?.83:1), cz = p.y, cy = vw.ly ?? 1.0;
   camera.position.set(cx + Math.sin(vw.az) * Math.cos(vw.el) * vw.dist, cy + Math.sin(vw.el) * vw.dist, cz + Math.cos(vw.az) * Math.cos(vw.el) * vw.dist);
+  if(vw.netReview && ['sm','fv','fvlow','bv'].includes(vw.act)){
+    const x=(vw.act==='bv'?-.2:.22)*(p.lefty?-1:1);
+    camera.position.x+=x;
+    camera.position.z-=.26;
+    camera.lookAt(cx+x,cy,cz-.26);
+    return;
+  }
   if(vw.review&&vw.act==='fs'){
     camera.position.x+=.161;
     camera.lookAt(cx+.161,cy,cz);

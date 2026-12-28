@@ -1,5 +1,6 @@
 // Stretch without committing to a swing. Keep the incoming ball live on a miss.
 function stretchForBall(p, target, time, limit=1.55){
+  p.netPrep=null;
   p.shot=sideOf(p,target.x)==='f'?'reachF':'reachB';
   const dx=target.x-p.x,dy=target.y-p.y;
   const k=Math.min(1,limit/Math.max(.01,Math.hypot(dx,dy)));
@@ -63,7 +64,7 @@ function newPoint(){
     // x from each player's perspective: right side = +x for team0, -x for team1
     if (p.role === 'back') { p.x = s * serveSide * 1.5 * (p.team === server ? 1 : 2.2); p.y = s * (HL + (p.team === server ? 0.4 : 0.6)); }
     else { p.x = -s * serveSide * 2.5; p.y = s * 3.5; }
-    p.tipTry = p.reachTry = -1; p.hx = p.x; p.hy = p.y; p.cool = 0; p.mvx = p.mvy = 0; p.netRush = false;
+    p.netPrep=null; p.tipTry = p.reachTry = -1; p.hx = p.x; p.hy = p.y; p.cool = 0; p.mvx = p.mvy = 0; p.netRush = false;
   }
   if (mode === 'singles') {
     const r = players.find(p => p.team !== server);
@@ -265,7 +266,8 @@ function hit(p, reach = 1.5){
   p.compact = isServe && !lob && !power && !drop && !slice && /^(f|b)s/.test(p.shot || ''); // サーブリターン（ボタンなし）はコンパクトに振る
   lastHitter = p; bounces = 0; isServe = false; rallyHits++; p.stam = Math.max(0.05, (p.stam ?? 1) - (0.006 + 0.0012 * Math.min(10, rallyHits)) * (1.36 - 0.09 * ((p.char && p.char.sta) || 3)) * (p.staMul || 1)); // 打つたびに少し疲れる（ラリーが長いほど）
   hitFrom = { x: ball.x, y: ball.y };
-  p.prepType = p.prepType && p.prepType === p.shot ? p.prepType : p.shot;
+  for(const mate of players)if(mate.team===p.team)mate.netPrep=null;
+  p.prepType=p.shot;
   p.fromPose = tennisView.swingStart(p);
   p.swing = 0.25; p.st = 0; p.prep = 0; p.serveSwing = false; p.hitPt = tennisView.impact(ball); // ラケットを打点へ寄せる
   if (!p.isHuman && mode === 'singles' && p.char && !lob && Math.random() < stK(p, 'net') * 0.08) p.netRush = true; // 前に出やすい選手は打ったあとネットへ
@@ -317,7 +319,7 @@ function serve(p){
 // ---- point resolution ----
 const TECH_NAME = { stroke: 'ストローク', power: '強打', slice: 'スライス', lob: 'ロブ', drop: 'ドロップ', volley: 'ボレー', smash: 'スマッシュ', airk: 'エアK', approach: 'アプローチ', reach: 'ギリギリ返球', stretchV: 'ギリギリボレー', flatServe: 'フラットサーブ', sliceServe: 'スライスサーブ', kickServe: 'キックサーブ', ace: 'サービスエース' };
 let replay = null, rpBuf = []; // スロー再生：直前の様子を記録しておき、いい点が入ったらアップでゆっくり見せる
-const RP_KEYS = ['x', 'y', 'vxs', 'vys', 'walk', 'mv', 'st', 'shot', 'prep', 'prepType', 'jumpT', 'jumpAmp', 'serveSwing', 'lungeT', 'lungeDir', 'fallT', 'fromPose', 'label', 'tag', 'hitPt'];
+const RP_KEYS = ['x', 'y', 'vxs', 'vys', 'walk', 'mv', 'st', 'shot', 'prep', 'prepType', 'jumpT', 'jumpAmp', 'serveSwing', 'lungeT', 'lungeDir', 'fallT', 'fromPose', 'label', 'tag', 'hitPt', 'netPrep'];
 function rpRecord(dt){
   if (online || !ball || !(state === 'rally' || state === 'serve' || state === 'dead')) return;
   rpBuf.push({ dt, b: [ball.x, ball.y, ball.z], ps: players.map(p => RP_KEYS.map(k => p[k])) }); if (rpBuf.length > 520) rpBuf.shift();
@@ -421,8 +423,42 @@ function inServiceBox(x, y, recvTeam){
 }
 
 // Time to the same reach circle used by the automatic return.
-function returnRadius(p){
+function returnRadius(p,height=ball.z){
   let r=p.isHuman?1.5:[1,1.25,1.45,1.55,1.62][level];
-  if(!bounces) r*=ball.z>2.9?.82:1.12;
+  if(!bounces) r*=height>2.9?.82:1.12;
   return r;
+}
+
+// Predict the first reachable contact, not the ball's closest approach.
+// This is an animation hint only. Collision and scoring still use the live ball.
+function predictNetContact(p){
+  if(!ball || ball.frameDrop || (!bounces && isServe) || p.akPlanned) return null;
+  const sign=sideSign(p.team), vx=ball.vx-(p.vxs||0), vy=ball.vy-(p.vys||0);
+  const dx=ball.x-p.x, dy=ball.y-p.y, speed2=vx*vx+vy*vy;
+  const toward=dx*vx+dy*vy;
+  if(speed2<.01 || toward>0 || (!bounces && ball.vy*sign<=0))return null;
+  const net=ball.y*sign<0 ? -ball.y/ball.vy : 0;
+  const height=t=>ball.z+(ball.vz-G*t*.5)*t;
+  if(net>0 && height(net)<NET_H)return null;
+  // A high lob can enter the reach circle before it falls below the racket.
+  const descending=h=>(ball.vz+Math.sqrt(Math.max(0,ball.vz**2+2*G*(ball.z-h))))/G;
+  const entry=r=>{
+    const disc=toward*toward-speed2*(dx*dx+dy*dy-r*r);
+    return disc<0 ? Infinity : Math.max(net,0,(-toward-Math.sqrt(disc))/speed2);
+  };
+  let best=null;
+  for(const high of [false,true]){
+    if(!high && (bounces || Math.abs(p.y)>=8))continue;
+    const radius=returnRadius(p,high?3:1)*(ball.smash?.95:1);
+    let t=entry(radius);
+    if(t>(high?.73:.48))continue;
+    const ceiling=high?3.55:2.9;
+    if(height(t)>ceiling)t=descending(ceiling);
+    const z=height(t), x=dx+vx*t+.5*(ball.curve||0)*t*t, y=dy+vy*t;
+    if(t>(high?.73:.48) || z<=0 || (high && z<=2.9) ||
+       Math.hypot(x,y)>radius+.04 || (best && t>=best.until))continue;
+    const key=high?'sm':Math.abs(x)<.35?'bvc':sideOf(p,p.x+x)+'v';
+    best={key,until:t,x,y,z};
+  }
+  return best;
 }

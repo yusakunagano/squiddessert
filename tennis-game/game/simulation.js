@@ -75,15 +75,23 @@ function update(dt){
     if (p.jumpT > 0.9) p.akPlanned = false;
     // 打つ前の準備動作（テイクバック）
     let target = 0;
+    const incoming=state==='rally' && lastHitter && lastHitter.team!==p.team;
+    const previous=p.netPrep;
+    p.netPrep=incoming && p.st>.16 && p.fallT>=FALL_T ? predictNetContact(p) : null;
     if (state === 'serve' && p === servingPlayer()) { target = tossing ? 1 : 0; p.prepType = 'sm'; }
-    else if (state === 'rally' && lastHitter && lastHitter.team !== p.team && !(isServe && bounces === 0 && false) && p.st > 0.5) {
+    else if(p.netPrep){
+      p.prepType=p.netPrep.key;
+      // A quick exchange may leave less time than a full preparation.
+      // Keep the turn already made if a moving player adjusts the contact.
+      p.netPrep.elapsed=previous ? previous.elapsed+dt : 0;
+      target=Math.min(1,1.45-p.netPrep.until/(p.prepType==='sm'?.52:.34));
+    }else if (incoming && p.st > 0.5) {
       const d = Math.hypot(ball.x - p.x, ball.y - p.y);
       const coming = (ball.y - p.y) * ball.vy < 0 || d < 1.6;
-      if (coming && d < 11) {
+      if (coming && d < 11 && (isServe || bounces || (Math.abs(p.y)>=8 && ball.z<=2.9))) {
         target = Math.max(0, Math.min(1, 1 - (d - 1.6) / 6)); // 早めにテイクバックし、引いたまま動く
         const sd = sideOf(p, ball.x);
-        p.prepType = ball.z > 2.8 && ball.vz < 3 && bounces === 0 ? 'sm' : (bounces === 0 && Math.abs(p.y) < 8 && Math.abs(ball.x - p.x) < 0.35) ? 'bvc' : sd + (bounces === 0 && Math.abs(p.y) < 8 ? 'v' : 's');
-        p.prepType = shotKey(p, p.prepType);
+        p.prepType = shotKey(p, sd+'s');
         if (p.isHuman && p.inp && p.inp.slice && p.prepType[1] === 's') p.prepType = sd === 'f' ? 'fsl' : 'bsl'; // スライスの構え
         // エアK：バウンド後に肩の高さへ弾んだフォア側の球が良い位置に来たら、跳び上がって打つ
         const lat = Math.abs(ball.x - p.x);

@@ -60,4 +60,52 @@ for (const fps of [30,60,120]) for (const side of [-1,1]) {
   }
   assert.equal(weight,0,'failed to recover');
 }
+// A crossing shot must be prepared on the side it will reach, not the
+// side where the ball happens to be when the opponent hits it.
+const court=vm.createContext({G:9.8,NET_H:.914,isServe:false,bounces:0,level:2});
+vm.runInContext(read('game/rules.js'),court);
+const receiver={isHuman:true,team:0,x:0,y:4};
+function incoming(x,z,eta,vx=0){
+  const radius=court.returnRadius(receiver,z);
+  const vz=z>2.9?-6:-3.6;
+  court.ball={x:x-vx*eta,y:4-Math.sqrt(radius*radius-x*x)-10*eta,
+    z:z-vz*eta-4.9*eta*eta,vx,vy:10,vz:vz+9.8*eta};
+  return court.predictNetContact(receiver);
+}
+for(const [x,z,t,vx,key] of [[-.75,1.2,.34,-4,'bv'],[.53,.44,.4,0,'fv'],
+  [0,1.1,.36,0,'bvc'],[.41,3.17,.69,0,'sm']]){
+  const plan=incoming(x,z,t,vx);
+  assert.equal(plan?.key,key);
+  assert.ok(Math.abs(plan.until-t)<.001 && Math.abs(plan.z-z)<.001);
+}
+receiver.lefty=true;
+assert.equal(incoming(.6,1,.4)?.key,'bv');
+assert.equal(incoming(.4,1,.55),null);
+court.isServe=true;
+assert.equal(incoming(.4,1,.35),null);
+court.isServe=false;court.bounces=1;
+assert.equal(incoming(.4,1,.35),null);
+
+// Test the live timeline, including short exchanges and the switch from
+// predicted contact to the recorded impact used for follow-through.
+Object.assign(motion,{state:'rally',VIEWER:false,isServe:false,lastHitter:{team:1},
+  V3:class {constructor(x,y,z){Object.assign(this,{x,y,z});}}});
+for(const key of ['sm','fv','bv','bvc'])for(const duration of [key==='sm'?.73:.48,.26]){
+  const p={...receiver,st:5,prep:1,prepType:key};
+  const prep={key,x:key==='bv'?-.54:key==='bvc'?0:.54,y:-1,z:key==='sm'?3.1:1.2};
+  const sample=fraction=>{
+    p.netPrep={...prep,elapsed:duration*fraction,until:duration*(1-fraction)};
+    return motion.rallyMotion(p,{});
+  };
+  const ready=sample(0),set=sample(.52),contact=sample(1);
+  assert.equal(ready.drive,0);
+  assert.ok(set.drive>0 && set.reach===0 && contact.reach>.99,key+' preparation');
+  if(key==='sm')assert.ok(set.pose.l[2]>ready.pose.l[2] && set.pose.h[2]>ready.pose.h[2]);
+  else assert.ok(Math.abs(set.pose.tw)>Math.abs(ready.pose.tw));
+  Object.assign(p,{netPrep:null,hitPt:contact.point,st:0,shot:key});
+  const hit=motion.rallyMotion(p,{});
+  assert.deepEqual(hit.pose.h,contact.pose.h);
+  p.st=.15;
+  assert.ok(motion.rallyMotion(p,{}).reach<contact.reach);
+}
 console.log(entries.length, 'scripts and', roster.length, 'players checked');

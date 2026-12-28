@@ -71,8 +71,41 @@ function medDrive(time,point,p,wide){
     pivot:window(-.075,.184,.309,.583),swing:window(-.47,-.22,.322,.704)
   }};
 }
+// All times are relative to the collision, including the negative wind-up.
+// The free arm locates the lob first. The racket drops outside the hitting
+// shoulder while the legs extend, then travels up through the ball.
+function overheadMotion(p,time,point){
+  const q=POSES.sm, ready=Math.abs(p.y)<7?READY_NET:READY;
+  const turn={...q.back1,yw:.27,sl:.1,sr:-.08,hp:.32};
+  const load={...q.back2,yw:.54,tw:.56,l:[-.19,.43,1.98],hp:.61,
+    bend:-.14,cr:.204,sl:.21,sr:-.21,el:.65};
+  const drop={...load,h:[.5,-.09,1.57],l:[-.23,.41,1.64],cr:.06,
+    tw:.46,yw:.34,el:.16,eu:.91};
+  const hit={...q.hit,tw:.06,yw:0,cr:-.025,sl:.21,hp:.42};
+  const carry={...q.mid,h:[.43,.67,1.54],tw:-.48,cr:0,wr:-.86,kr:.28};
+  const land={...q.mid,h:[-.29,.53,.93],sl:.39,cr:.17,kr:.19,bend:.44};
+  const t=time;
+  let pose;
+  if(t<-.47)pose=timedPose(ready,turn,(t+.73)/.26,'turn');
+  else if(t<-.265)pose=timedPose(turn,load,(t+.47)/.205,'turn');
+  else if(t<-.125)pose=timedPose(load,drop,(t+.265)/.14,'drop');
+  else if(t<0)pose=timedPose(drop,hit,(t+.125)/.125,'rise');
+  else if(t<.105)pose=timedPose(hit,carry,t/.105,'sweep');
+  else if(t<.29)pose=timedPose(carry,land,(t-.105)/.185,'land');
+  else pose=timedPose(land,ready,(t-.29)/.4,'reset');
+  const drive=serveEase((t+.55)/.42)*(1-serveEase((t-.17)/.52));
+  const reach=serveEase((t+.105)/.105)*(1-serveEase(t/.105));
+  const arc=t<-.125 ? -2.45*serveEase((t+.34)/.215)
+    : t<0 ? -2.45*(1-((t+.125)/.125)**1.65) : 2.62*(1-(1-Math.min(1,t/.19))**2.3);
+  const guide=serveEase((t+.62)/.31)*(1-serveEase((t-.135)/.245));
+  const scale=(p.char?.h||1.8)/1.8;
+  const lift=THREE.MathUtils.clamp(point.y-2.5*scale,.22,.66);
+  const jump=Math.max(0,lift-4.9*(t+.008)**2);
+  return {pose,drive,reach,time,point,overhead:true,arc,guide,jump};
+}
+
 function rallyMotion(p,R){
-  if(state==='serve'||p.serveSwing&&p.st<.89)return null;
+  if(state==='serve'||p.serveSwing&&p.st<.89&&!p.netPrep)return null;
   if((p.shot==='reachF'||p.shot==='reachB')&&p.st<.56){
     const fore=p.shot==='reachF',time=p.st;
     const drive=serveEase((time+.18)/.18)*(1-serveEase((time-.105)/.455));
@@ -82,18 +115,35 @@ function rallyMotion(p,R){
     return {pose,drive,point,reach:drive,volley:true,time,stretch:true};
   }
   const preview=VIEWER&&p===human&&p.previewContact;
-  const awaiting=preview?p.st>5:state==='rally'&&lastHitter&&p.team!==lastHitter.team&&p.st>.5&&p.prep>.05;
-  const key=awaiting?p.prepType:p.shot;
+  const plan=p.netPrep;
+  // Compress the preparation for late reads without moving the impact.
+  const prepWindow=plan?.key==='sm'?.73:.48;
+  const available=plan ? Math.min(prepWindow,plan.elapsed+plan.until) : 0;
+  const prepTime=available>0 ? -prepWindow*(plan.until/available) : 0;
+  const awaiting=preview ? p.st>5 : !!plan ||
+    (state==='rally' && lastHitter && p.team!==lastHitter.team && p.st>.5 && p.prep>.05);
+  const shot=awaiting?(plan?.key||p.prepType):p.shot;
+  // Wide volleys share the same preparation and impact. Reach and foot
+  // placement already adapt to the contact point, even for a late stretch.
+  const key=shot==='fvs'?'fv':shot==='bvs'?'bv':shot;
+  if(key==='sm' && (!p.serveSwing || plan) && !p.akPlanned){
+    const t=plan ? prepTime : awaiting && preview ? vw.t-.8 : p.st;
+    const point=plan ? new V3(p.x+plan.x,plan.z+.055,p.y+plan.y) : awaiting?preview:p.hitPt;
+    return point && t>=-.73 && t<.69 ? overheadMotion(p,t,point) : null;
+  }
   if(!/^(fs|bs|bs1|fsl|bsl|fv|bv|bvc|fvs|bvs)$/.test(key))return null;
   const volley=key[1]==='v',slice=key.endsWith('sl');
   const compact=volley||(!awaiting?p.compact:isServe&&!preview);
   const medero=p.char?.id==='mederer' && !p.classic && key==='fs' && !compact && !p.akPlanned &&
     (p.jumpT??9)>.84;
-  const wind=medero?.8:key==="fv"?.23:volley?.135:compact?.17:.235,finish=volley?.18:compact?.29:.39;
+  const wind=medero?.8:volley?.48:compact?.17:.235,finish=volley?.18:compact?.29:.39;
   const recovery=volley?.28:compact?.32:.41;
   let time=p.st,point=p.hitPt;
   if(awaiting){
-    if(preview){time=vw.t-.8;point=p.previewContact;}
+    if(plan){
+      time=prepTime;
+      point=new V3(p.x+plan.x,plan.z+.055,p.y+plan.y);
+    }else if(preview){time=vw.t-.8;point=p.previewContact;}
     else{
       if(!ball||isServe&&!bounces||p.akPlanned||ball.z>2.9)return null;
       const x=ball.x-p.x,y=ball.y-p.y,vx=ball.vx-(p.vxs||0),vy=ball.vy-(p.vys||0);
@@ -124,19 +174,26 @@ function rallyMotion(p,R){
     }
     return sequence;
   }
-  const backVolley=key==='bv'||key==='bvs';
+  const backVolley=key==='bv';
   const q=backVolley?POSES.bv:POSES[key],ready=volley&&Math.abs(p.y)<7?READY_NET:READY;
-  const start=awaiting?prepPose(p):q.back2;
+  const start=volley?q.back2:awaiting?prepPose(p):q.back2;
+  const punch=backVolley?.19:.23;
   const low=key==='fv'?0:Math.min(.18,Math.max(0,(1-point.y)*.31));
   // Blend by contact height relative to the player's stature.
   const depth=key==='fv'?serveEase((1.1-point.y*1.8/(p.char?.h||1.8))/.68):0;
   const hit={...q.hit,cr:(q.hit.cr||0)+low,bend:(q.hit.bend||0)+low*.75};
   const mid=compact&&!volley?lerpPose(hit,q.mid,.68):q.mid;
-  const end=backVolley?{...q.fol,h:key==='bvs'?[-.09,.67,.9]:q.fol.h}:compact?lerpPose(hit,q.fol,volley?.86:.54):q.fol;
+  const end=backVolley?{...q.fol,h:shot==='bvs'?[-.09,.67,.9]:q.fol.h}:compact?lerpPose(hit,q.fol,volley?.86:.54):q.fol;
+  const set=volley ? serveEase((time+wind)/(wind-punch)) : 0;
   const drive=serveEase((time+wind)/wind)*(1-serveEase((time-finish*.4)/(finish*.6+recovery)));
   let pose;
-  if(time<0){
-    const u=1+time/wind;
+  if(volley && time< -punch){
+    // From a centred, upright racket to a unit turn, before the short push.
+    const u=(time+wind)/(wind-punch);
+    pose=u<.48 ? timedPose(ready,q.back1,u/.48,'turn')
+      : timedPose(q.back1,start,(u-.48)/.52,'turn');
+  }else if(time<0){
+    const u=1+time/(volley?punch:wind);
     pose=timedPose(start,hit,u*u*(1.35-.35*u),volley?'punch':'drive',true);
     pose.tw=(start.tw||0)+((hit.tw||0)-(start.tw||0))*serveEase(u)+.035*Math.sin(Math.PI*u)**2*Math.sign((hit.tw||0)-(start.tw||0));
     if(backVolley){
@@ -157,7 +214,7 @@ function rallyMotion(p,R){
     }else pose=u<.58?timedPose(hit,mid,u/.58,volley?'carry':'sweep',true):timedPose(mid,end,(u-.58)/.42,volley?'carry':'wrap',true);
   }else pose=timedPose(end,ready,(time-finish)/recovery,'reset');
   if(key==='fv'){
-    const load=serveEase((time+wind)/wind)*(1-serveEase((time-.11)/.35));
+    const load=serveEase((time+.31)/.31)*(1-serveEase((time-.11)/.35));
     pose.cr+=load*(.27*depth);
     pose.bend+=load*(.32*depth);
     pose.h[2]-=.31*depth*load;
@@ -180,10 +237,10 @@ function rallyMotion(p,R){
   // Plant the opposite foot before contact and keep it loaded through the finish.
   const lead=key[0]==='f'?'sl':'sr';
   pose[lead]=Math.max(pose[lead]||0,(volley?.36:.235)*drive);
-  const reach=serveEase(1-Math.abs(time)/(time<0?wind*.72:key==='fv'?.15+.12*depth:volley?.15:.14));
+  const reach=serveEase(1-Math.abs(time)/(time<0?(volley?punch*.95:wind*.72):key==='fv'?.15+.12*depth:volley?.15:.14));
   // Stay behind the ball through the push, then ease out into recovery.
-  const push=key==='fv'?serveEase((time+wind)/.185)*(1-serveEase((time-.105)/.22)):0;
-  return {pose,drive,point,reach:key==='fv'?push:reach,volley,slice,time,depth,foreVolley:key==="fv",forehand:key==='fs',backVolley,oneHand:key==='bs1',twoHands:key==='bs'};
+  const push=key==='fv'?serveEase((time+punch)/.21)*(1-serveEase((time-.105)/.22)):0;
+  return {pose,drive,point,reach:key==='fv'?push:reach,volley,slice,time,depth,set,foreVolley:key==="fv",forehand:key==='fs',backVolley,oneHand:key==='bs1',twoHands:key==='bs'};
 }
 
 function airForehand(p){
@@ -235,13 +292,13 @@ function computePose(R,onCourt){
   const rally=rallyMotion(p,R);
   const tracked=p.hitPt && !p.serveSwing && /^(fs|bs|fv|bv)/.test(p.shot||'');
   if(rally){
-    if(recovery && !rally.stretch){
+    if(recovery && !rally.stretch && !rally.overhead){
       const run=serveEase((spd-.3)/2.2)*recovery;
       const ready=rally.volley?READY_NET:READY;
       rally.pose=lerpPose(rally.pose,ready,.62*run*serveEase((rally.time-.14)/.29),true);
       rally.drive*=1-.68*run;
     }
-    return {pose:rally.pose,yaw:yaw*(1-rally.drive),ph,mv,sprint,sideStep,shuffle,hustle,rally};
+    return {pose:rally.pose,yaw:rally.overhead?0:yaw*(1-rally.drive),ph,mv,sprint,sideStep,shuffle,hustle,rally};
   }
   const jumpBack=(p.akPlanned&&p.akSide==='b')||(VIEWER&&vw.act==='bjk');
   if(jumpBack&&st>.85&&p.jumpT>1){
@@ -538,6 +595,7 @@ function updateRig(R){
   const lock=serveEase(((cp.rally?.reach||0)-.04)/.89);
   const follow=cp.rally?1-serveEase((cp.rally.time-.11)/.4):0;
   const med=cp.rally?.med;
+  const smash=cp.rally?.overhead ? cp.rally : null;
   const kk=svFast?1:med?1-(1-lock)*Math.exp(-motionDt*56):1-(1-lock)*Math.exp(-motionDt*(14+12*(cp.rally?follow:inSwing?1:0))); // 毎フレーム少しずつ追いかけて、角をまるめる
   const tl = tgt.l === 'grip' ? null : tgt.l;
   // Spawn directly in the opening stance instead of unwinding from zero angles.
@@ -591,7 +649,7 @@ function updateRig(R){
   const finishStep=state==='dead' && R.gait?.active;
   const gait=courtSteps(R,!serviceFeet && !EDITOR && (onCourt||finishStep) && jt0>.71 &&
     (p.fallT??9)>=FALL_T,hsc,sg,hand,cp.shuffle||0,motionDt);
-  const outside=outsidePlant(R,cp.rally,!serviceFeet && !EDITOR && jt0>.85 &&
+  const outside=outsidePlant(R,cp.rally,!smash && !serviceFeet && !EDITOR && jt0>.85 &&
     (p.fallT??9)>=FALL_T,hsc,sg,motionDt);
   const brace=outside?.weight||0, lowBrace=brace*(outside?.low||0);
   // Drive the pelvis and shoulders from opposite phases of the actual swing foot.
@@ -620,7 +678,7 @@ function updateRig(R){
     - .059*brace-.104*lowBrace;
   const spineLength=p.char?.id==='mederer'&&!p.classic ? .046 : 0;
   // Keep the peak shoulder height matched to the toss as trunk length varies.
-  const jt = p.jumpT ?? 9, jumpH = svTime!==null ? Math.max(0,.184-spineLength*hsc-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
+  const jt = p.jumpT ?? 9, jumpH = smash ? smash.jump : svTime!==null ? Math.max(0,.184-spineLength*hsc-4.9*(svTime-.01)**2) : jt < 0.7 ? Math.sin(Math.PI * jt / 0.7) * (p.jumpAmp ?? 0.5) : 0; // エアKのジャンプ
   // 体勢を崩したとき：ボールの方へ上半身を大きく傾け、腰を落とす
   const lt = p.lungeT ?? 9;
   const lean=(outside?.side||0)*sg*hand*(.29*brace+.23*lowBrace);
@@ -630,9 +688,9 @@ function updateRig(R){
   const ft = p.fallT ?? 9, fallK = serveEase(ft/.47)*(1-serveEase((ft-.72)/.68)), fallDir = p.lungeDir || 1;
   // 前足への荷重と着地。両足が浮く前に腰から回り、肩が遅れて返る。
   const drive=svTime===null?(cp.rally?.drive||0):serveEase((svTime+.31)/.43)*(1-serveEase((svTime-.26)/.6));
-  const shoulderLift=svTime===null?0:serveEase(tossT/.45)*(-.085+.218*serveEase((svTime+.24)/.24)-.03*(1-serveEase((svTime+.38)/.2)))*(1-serveEase(svTime/.24));
+  const shoulderLift=smash?.reach ? .135*smash.reach : svTime===null?0:serveEase(tossT/.45)*(-.085+.218*serveEase((svTime+.24)/.24)-.03*(1-serveEase((svTime+.38)/.2)))*(1-serveEase(svTime/.24));
   // Transfer weight toward wide backhands without moving the planted shoes.
-  const widePoint=cp.rally?.stretch||cp.rally?.backVolley||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.point:null;
+  const widePoint=cp.rally?.stretch||cp.rally?.twoHands||cp.rally?.oneHand?cp.rally.point:null;
   let stepX=0,stepZ=0;
   if(widePoint){
     const dx=widePoint.x-p.x,dz=widePoint.z-p.y,d=Math.hypot(dx,dz);
@@ -653,7 +711,7 @@ function updateRig(R){
     stepZ+=fz*hsc*(.049*settle-.048*load);
   }
   // Keep the support shoe down as the opposite foot steps into the volley.
-  const blockStep=cp.rally?.foreVolley && !gait && !serviceFeet && ft>=FALL_T && jt0>.85;
+  const blockStep=cp.rally?.foreVolley && cp.rally.time>=-.21 && !gait && !serviceFeet && ft>=FALL_T && jt0>.85;
   if(!blockStep) R.volleyBase=null;
   else {
     const t=cp.rally.time;
@@ -663,6 +721,25 @@ function updateRig(R){
     stepZ+=fz*.127*cp.rally.depth*hsc*drive;
     stepX+=sg*hand*.085*hsc*drive;
   }
+  // Cover the last stride with the body rather than stretching the wrist.
+  // Keep the approach vector after contact as the ball flies away.
+  const netShot=smash || (cp.rally?.volley && !cp.rally.stretch ? cp.rally : null);
+  let netX=0,netZ=0;
+  if(netShot){
+    const t=netShot.time;
+    if(!R.netStep || t<0 || t<R.netStep.time){
+      const dx=netShot.point.x-p.x-sg*hand*(smash?.21:.06)*hsc;
+      const dz=netShot.point.z-p.y-fz*.16*hsc;
+      const d=Math.hypot(dx,dz);
+      const travel=Math.min(smash?.9:.54,Math.max(0,d-(smash?.34:1.01)*hsc));
+      R.netStep={x:dx*travel/Math.max(.01,d),z:dz*travel/Math.max(.01,d),time:t};
+    }
+    R.netStep.time=t;
+    const transfer=smash?serveEase((t+.39)/.4)*(1-serveEase((t-.13)/.53))
+      :serveEase((t+.265)/.26)*(1-serveEase((t-.065)/.38));
+    netX=R.netStep.x*transfer*(1-.66*brace);
+    netZ=R.netStep.z*transfer;
+  }else R.netStep=null;
   // Right-handed one-hander: step across to the left, then pivot over that shoe.
   const one=cp.rally?.oneHand;
   const across=p.prepType==='bs1'&&st0>.8?serveEase(((p.prep||0)-.18)/.68):0;
@@ -684,7 +761,7 @@ function updateRig(R){
   // skeleton. The contact constraints still use court coordinates.
   const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG+(.008*breathing+spineLength)*THREE.MathUtils.smoothstep(u,.78,1.18); a += sway * hand * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
     const weight=noBob?0:THREE.MathUtils.smoothstep(u,0,1.25);
-    return new V3(p.x+stepX*weight+rx*a2*hsc+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+stepZ*weight+fz*(f2+(med?0:.16*drive))*hsc+(shift?shift*gait.dz:0)); };
+    return new V3(p.x+netX+stepX*weight+rx*a2*hsc+(shift?shift*gait.dx:0),(u+(noBob?0:bob))*hsc+jumpH,p.y+netZ+stepZ*weight+fz*(f2+(med?0:.16*drive))*hsc+(shift?shift*gait.dz:0)); };
   // Match the position that simulation.js commits at the end of the fall.
   const getUp=ft>.72&&ft<FALL_T?Math.sin(1.105)-Math.sin(fallK*1.105):0;
   const W = !fallK && !getUp ? W0 : (a,f,u,noBob)=>{
@@ -697,7 +774,7 @@ function updateRig(R){
   const headY = hand * (pose.hy || 0), headP = pose.hp || 0; // 顔の向き（首から上だけ回す）
   const twist = hand * (pose.tw || 0), twc = Math.cos(twist), tws = Math.sin(pose.tw || 0); // tws は W() の中で左右反転されるので、利き手を掛けない値を使う
   // Initiate the forward turn with the pelvis while the shoulders stay wound.
-  const kinetic=cp.rally&&!cp.rally.volley&&!cp.rally.slice;
+  const kinetic=cp.rally&&!cp.rally.volley&&!cp.rally.slice&&!smash;
   const phaseT=kinetic?cp.rally.time:0;
   const releaseHip=kinetic?hand*(cp.rally.forehand?-1:1)*.21*
     serveEase((phaseT+.19)/.14)*(1-serveEase((phaseT+.05)/.24)):0;
@@ -805,7 +882,7 @@ function updateRig(R){
   const handsW = [];
   const fv=cp.rally?.foreVolley?cp.rally:null;
   const setting=!cp.rally && p.prepType==='fv' && !serviceFeet && ft>=FALL_T && p.prep>.03;
-  const hold=fv?1-serveEase((fv.time-.105)/.22):setting?serveEase(p.prep/.33):0;
+  const hold=fv?fv.set*(1-serveEase((fv.time-.105)/.22)):setting?serveEase(p.prep/.33):0;
   // Face the incoming line. Keep that line after impact, when ball velocity reverses.
   if(setting || fv?.time<0){
     R.volleyLine=VIEWER?.093:THREE.MathUtils.clamp(-(ball?.vx||0)/Math.max(1,Math.abs(ball?.vy||0)),-.45,.45);
@@ -862,7 +939,7 @@ function updateRig(R){
         axis.lerp(delta.normalize(),far);
       }else if(volley)axis.y+=.32;
       axis.normalize();
-      const grip=point.clone().addScaledVector(axis,kinetic?-Math.hypot(.48,.067*R.kW,.012*R.kW):-.48);
+      const grip=point.clone().addScaledVector(axis,kinetic||smash?-Math.hypot(.48,.067*R.kW,.012*R.kW):-.48);
       if(fv){
         const span=Math.hypot(.48,.067*R.kW,.012*R.kW);
         grip.sub(point).addScaledVector(normal,-.064*R.kW).setLength(span).add(point);
@@ -1030,6 +1107,17 @@ function updateRig(R){
       const face=new V3(0,.045,fz).projectOnPlane(yAx).normalize();
       const spin=cp.rally.reach*Math.atan2(face.dot(xAx),face.dot(zAx));
       for(const axis of [xAx,zAx])axis.applyAxisAngle(yAx,spin);
+    }else if(smash){
+      // Rotate the palm and strings together, with the head outside the
+      // shoulder on the drop and in front of the chest on the way down.
+      const a=smash.arc;
+      const shaft=new V3(sg*(.29+.34*Math.sin(a)**2),Math.cos(a),fz*Math.sin(a)).normalize();
+      const face=new V3(0,-Math.sin(a),fz*Math.cos(a));
+      const across=new V3().crossVectors(shaft,face);
+      const basis=(x,y,z)=>new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+      const turn=basis(across,shaft,face).multiply(basis(xAx,yAx,zAx).invert());
+      const align=new THREE.Quaternion().slerp(turn,smash.guide);
+      for(const v of [xAx,yAx,zAx,gy,gz])v.applyQuaternion(align);
     }else if(cp.rally?.reach && !fv){
       const {point,reach,volley,slice}=cp.rally;
       const time=cp.rally.stretch?0:cp.rally.time;
@@ -1128,7 +1216,12 @@ function updateRig(R){
       if(fv){point.z+=fz*carry;point.y+=fv.time*(-.13+.41*fv.depth);}
       if(point){
         const center=yAx.clone().multiplyScalar(.48).addScaledVector(gy,.067*R.kW).addScaledVector(gz,.012*R.kW);
-        const aim=Mx(point.clone().sub(Hp)).normalize();
+        const destination=point.clone();
+        if(smash){
+          destination.z+=fz*alignTime*16;
+          destination.y-=alignTime*alignTime*84;
+        }
+        const aim=Mx(destination.sub(Hp)).normalize();
         const align=new THREE.Quaternion().setFromUnitVectors(center.normalize(),aim);
         const turn=new THREE.Quaternion().slerp(align,fv?fv.reach**3:serveEase(1-Math.abs(alignTime)/.065));
         for(const axis of [yAx,gy,gz,xAx,zAx])axis.applyQuaternion(turn);
@@ -1137,11 +1230,17 @@ function updateRig(R){
     for (const v of [yAx, gy, gz, xAx, zAx]) Mx(v); // 左利きはここで鏡写しに戻す
     if (p.lefty) xAx.negate(); // 鏡写しで裏返った座標軸を、回転として使えるように直す（ラケットは左右対称）
     // Limit wrist roll during recovery, rotating the fingers and shaft together.
-    if(!serviceFeet && st0>.17 && /^(fs|bs|fv|bv)/.test(p.shot||'') && ft>=FALL_T && R.lastGrip && !p.akPlanned && !cp.rally?.stretch){
+    const returning=smash && (smash.time>.13 || smash.time<-.16);
+    const blocking=cp.rally?.volley && !cp.rally.stretch && Math.abs(cp.rally.time)>.06;
+    let rate=returning?18:blocking?14:Infinity;
+    // A previous shot must never slow down the next incoming swing.
+    if(!serviceFeet && st0>.17 && /^(fs|bs|fv|bv)/.test(p.shot||'') && ft>=FALL_T &&
+       !p.akPlanned && !cp.rally?.stretch && !(cp.rally?.time<=0)){
+      rate=Math.min(rate,med?18:5.6+16*(1-serveEase((st0-.17)/.21)));
+    }
+    if(R.lastGrip && Number.isFinite(rate)){
       const goal=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx,yAx,zAx));
       const angle=R.lastGrip.angleTo(goal);
-      // A previous shot must never slow down the next incoming swing.
-      const rate=med?18:cp.rally?.time<=0?Infinity:5.6+16*(1-serveEase((st0-.17)/.21));
       if(angle>rate*motionDt){
         const correction=R.lastGrip.clone().slerp(goal,rate*motionDt/angle).multiply(goal.invert());
         for(const axis of [xAx,yAx,zAx,gy,gz])axis.applyQuaternion(correction);
@@ -1215,7 +1314,7 @@ function updateRig(R){
     // Anchor the shoe sole to the playing surface and the ankle to the heel cup.
     const side=Math.sign(la)*hand;
     let toe=heading(0)-side*(.09+.22*idle+.085*(cp.shuffle||0));
-    if(gait)toe=placeStep(gait,i,foot,toe,hsc,side,p);
+    if(gait && !smash?.jump)toe=placeStep(gait,i,foot,toe,hsc,side,p);
     else if(R.gait)R.gait.feet[i]={point:foot.clone(),toe};
     foot.y+=hop*hsc;
     if(plant&&i===0)foot.lerp(new V3(p.x+sg*hand*.06*hsc,.05*hsc,p.y-fz*.24*hsc),plant);
@@ -1248,7 +1347,7 @@ function updateRig(R){
       const enter=serveEase((t-base.begin)/(.205-.035*depth)),exit=serveEase((t-(i===0?.14:.30))/(i===0?.27:.16));
       const lock=(1-exit)*(1-serveEase((Math.hypot(p.x-base.x,p.y-base.y)/hsc-.12)/.25));
       const start=base.feet?.[i]||foot;
-      const target=new V3(base.x+sg*hand*.035*hsc,.05*hsc,base.y+fz*(.38+.23*depth)*hsc);
+      const target=new V3(base.x+netX+sg*hand*.035*hsc,.05*hsc,base.y+netZ+fz*(.38+.23*depth)*hsc);
       const step=i===0?start.clone().lerp(target,enter):start.clone();
       if(i===0)step.y+=.066*hsc*Math.sin(Math.PI*enter);
       else {
@@ -1261,7 +1360,7 @@ function updateRig(R){
       const angle=(sg===1?0:Math.PI)-hand*(i===0?.27:.48);
       toe+=lock*(i===0?enter:0)*Math.atan2(Math.sin(angle-toe),Math.cos(angle-toe));
     }
-    if(!blockStep && !gait && !serviceFeet && !plant && jt0>.85 && ft>=FALL_T && lt>.8 &&
+    if(!blockStep && !smash && !gait && !serviceFeet && !plant && jt0>.85 && ft>=FALL_T && lt>.8 &&
        cp.rally && !cp.rally.stretch && planted && planted.distanceTo(foot)<1.15*hsc){
       const lead=i===(p.prepType?.startsWith('b')?1:0);
       const hold=lead && Math.abs(cp.rally.time)<.06;
@@ -1434,7 +1533,7 @@ function serveMotion(t){
 }
 function serveClock(p){
   if(state==='serve'&&p===servingPlayer())return tossing?Math.min(0,tossT-tossTc):null;
-  return p.serveSwing && p.shot==='sm' && p.st<.89?p.st:null;
+  return p.serveSwing && !p.netPrep && p.shot==='sm' && p.st<.89?p.st:null;
 }
 const READY = {"h":[0.29,0.4,0.85],"l":[0.175,0.35,1.065],"tw":0,"bend":0.28,"cr":0.12,"wr":0.03,"wl":0.64,"wf":-0.34}; // 基本の構え：右手は右腰の前で柄を握り、ラケットは左上へ斜めに立て、左手はスロートの下に添える
 const RECEIVE_READY={...READY,h:[.25,.345,.93],l:[.13,.312,1.11],bend:.36,cr:.155};
@@ -1515,8 +1614,8 @@ const POSES = {
         mid:   { tw: -0.1, h: [0.45, 0.4, 1.35], l: [-0.55, -0.4, 1.1], cr: 0.04, sr: 0.35 },
         fol:   {"h":[0.65,0.1,1.7],"l":[-0.65,-0.35,1.25],"yw":-0.05,"tw":0.1,"cr":0.02,"sl":0.4,"sr":0.25,"wr":0.9,"wf":0.38} },
   // 正面のバックボレー：体は正面のまま、ひじを横に張ってラケットを体の前（左寄り）に構え、前へ押し出す
-  bvc: { back1: { tw: -0.35, h: [-0.05, 0.25, 1.15], l: [-0.25, 0.45, 1.3], cr: 0.15, eu: 0.6 },
-        back2: { tw: -0.45, h: [-0.1, 0.2, 1.15], l: [-0.25, 0.45, 1.3], cr: 0.16, eu: 0.65 },
+  bvc: { back1: { tw:-.28,h:[.08,.41,1.08],l:[-.12,.45,1.25],cr:.15,eu:.21,setBV:.7 },
+        back2: { tw:-.38,h:[.08,.41,1.12],l:[-.14,.44,1.31],cr:.16,eu:.22,setBV:1 },
         hit:   { tw: -0.2, h: [0.0, 0.5, 1.12], l: [-0.35, 0.3, 1.25], cr: 0.16, eu: 0.5 },
         mid:   { tw: -0.15, h: [0.05, 0.55, 1.1], l: [-0.35, 0.28, 1.22], cr: 0.15, eu: 0.45 },
         fol:   { tw: -0.1, h: [0.08, 0.58, 1.08], l: [-0.35, 0.25, 1.2], cr: 0.14, eu: 0.4 } },

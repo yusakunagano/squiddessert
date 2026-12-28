@@ -259,7 +259,8 @@ const R3 = v => Math.round(v * 1000) / 1000;
 function hostSendState(now){
   if (net.role !== 'host' || !online || now - net.lastSend < 33) return;
   net.lastSend = now;
-  const P = players.map(p => [R3(p.x), R3(p.y), R3(p.vxs || 0), R3(p.walk || 0), R3(p.mv || 0), R3(Math.min(p.st ?? 9, 9)), p.shot || '', R3(p.prep || 0), p.prepType || '', R3(Math.max(-1, p.label || 0)), p.tag || '', R3(Math.min(p.jumpT ?? 9, 9)), p.serveSwing ? 1 : 0, p.isHuman ? 1 : 0, R3(Math.min(p.lungeT ?? 9, 9)), p.lungeDir || 1, p.jumpAmp ?? 0.5, R3(p.vys || 0), R3(Math.min(p.fallT ?? 9, 9)),p.shot?.startsWith('reach')&&p.hitPt?p.hitPt.toArray():null]);
+  const P = players.map(p => [R3(p.x), R3(p.y), R3(p.vxs || 0), R3(p.walk || 0), R3(p.mv || 0), R3(Math.min(p.st ?? 9, 9)), p.shot || '', R3(p.prep || 0), p.prepType || '', R3(Math.max(-1, p.label || 0)), p.tag || '', R3(Math.min(p.jumpT ?? 9, 9)), p.serveSwing ? 1 : 0, p.isHuman ? 1 : 0, R3(Math.min(p.lungeT ?? 9, 9)), p.lungeDir || 1, p.jumpAmp ?? 0.5, R3(p.vys || 0), R3(Math.min(p.fallT ?? 9, 9)),p.hitPt && (p.shot?.startsWith('reach') || (!p.serveSwing && p.st<.8 && /^(sm|fv|bv)/.test(p.shot))) ? p.hitPt.toArray() : null,
+    p.netPrep ? [R3(p.netPrep.until),R3(p.netPrep.x),R3(p.netPrep.y),R3(p.netPrep.z),R3(p.netPrep.elapsed)] : null]);
   broadcast('u', { t: 's', st: state, tm: R3(timer), to: tossing ? 1 : 0, tt: R3(tossT), tc: R3(tossTc), sv: server, ss: serveSide, f: faults, sc: [score.pts[0], score.pts[1], score.games[0], score.games[1], score.sets[0], score.sets[1]], b: ball ? [R3(ball.x), R3(ball.y), R3(ball.z)] : null, m: msgEl.textContent, P });
 }
 function applySnapshot(m){
@@ -275,7 +276,8 @@ function applySnapshot(m){
     if (a[5] < 0.1 && (p.st ?? 9) > 0.3 && (!a[6].startsWith('reach')||a[10]==='フレーム')) playHit(a[10]==='フレーム'?.25:1);
     p.vxs = a[2]; p.walk = a[3]; p.mv = a[4]; p.st = a[5]; p.shot = a[6]; p.prep = a[7]; p.prepType = a[8]; p.label = a[9]; p.tag = a[10]; p.jumpT = a[11]; p.serveSwing = !!a[12];
     if (p !== human) p.isHuman = !!a[13];
-    p.lungeT = a[14]; p.lungeDir = a[15]; p.jumpAmp = a[16]; p.vys = a[17]; p.fallT = a[18]; if(a[19])p.hitPt=tennisView.impact({x:a[19][0],y:a[19][2],z:a[19][1]-.075});
+    p.lungeT = a[14]; p.lungeDir = a[15]; p.jumpAmp = a[16]; p.vys = a[17]; p.fallT = a[18]; if(a[19])p.hitPt=tennisView.impact({x:a[19][0],y:a[19][2],z:a[19][1]-.055});
+    p.netPrep=a[20]?{key:p.prepType,until:a[20][0],x:a[20][1],y:a[20][2],z:a[20][3],elapsed:a[20][4]}:null;
   });
 }
 // ゲスト：毎フレーム、届いた位置へなめらかに寄せ、アニメーションの時間を進め、操作を送る
@@ -283,6 +285,10 @@ function guestFrame(dt, now){
   const k = 1 - Math.exp(-dt * 18);
   for (const p of players) {
     if (p.tx !== undefined) { p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; }
+    if(p.netPrep){
+      p.netPrep.until=Math.max(0,p.netPrep.until-dt);
+      p.netPrep.elapsed+=dt;
+    }
     p.st = (p.st ?? 9) + dt; p.jumpT = (p.jumpT ?? 9) + dt; p.lungeT = (p.lungeT ?? 9) + dt; p.fallT = (p.fallT ?? 9) + dt; p.label = (p.label || 0) - dt;
   }
   if (ball && ball.tx !== undefined) { const kb = 1 - Math.exp(-dt * 30); ball.x += (ball.tx - ball.x) * kb; ball.y += (ball.ty - ball.y) * kb; ball.z += (ball.tz - ball.z) * kb; }

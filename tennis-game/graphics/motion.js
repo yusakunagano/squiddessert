@@ -996,6 +996,18 @@ function updateRig(R){
           if(angle>maxAngle)axis.applyQuaternion(new THREE.Quaternion().slerp(
             new THREE.Quaternion().setFromUnitVectors(axis,towards),1-maxAngle/angle));
         }
+      }else if(cp.rally.oneHand){
+        // Find a grip which reaches the ball with a long hitting arm. A
+        // shaft pointing straight out of the shoulder folds the elbow back
+        // into the ribs when the player steps into the ball.
+        const length=Math.hypot(.48,.067*R.kW,.012*R.kW);
+        const arm=L1+L2-.012*hsc;
+        const d=Math.max(.001,axis.length());
+        const cosine=THREE.MathUtils.clamp((d*d+length*length-arm*arm)/(2*d*length),-.55,1);
+        const outward=new V3(-rx*(p.lefty?-1:1),.08-.58*cp.rally.pickup,-fz*.31);
+        axis.normalize();
+        outward.projectOnPlane(axis).normalize();
+        axis.multiplyScalar(cosine).addScaledVector(outward,Math.sqrt(1-cosine*cosine));
       }else if(cp.rally.foreVolley){
         // Set the grip below the head for a chest-high block, flatten for a low pickup.
         axis.copy(blockAxis);

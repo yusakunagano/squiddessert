@@ -89,7 +89,11 @@ assert.equal(incoming(.4,1,.35),null);
 // Test the live timeline, including short exchanges and the switch from
 // predicted contact to the recorded impact used for follow-through.
 Object.assign(motion,{state:'rally',VIEWER:false,isServe:false,lastHitter:{team:1},
-  V3:class {constructor(x,y,z){Object.assign(this,{x,y,z});}}});
+  sideSign:court.sideSign,
+  V3:class {
+    constructor(x,y,z){Object.assign(this,{x,y,z});}
+    clone(){return new this.constructor(this.x,this.y,this.z);}
+  }});
 for(const key of ['sm','fv','bv','bvc'])for(const duration of [key==='sm'?.73:.48,.26]){
   const p={...receiver,st:5,prep:1,prepType:key};
   const prep={key,x:key==='bv'?-.54:key==='bvc'?0:.54,y:-1,z:key==='sm'?3.1:1.2};
@@ -107,5 +111,66 @@ for(const key of ['sm','fv','bv','bvc'])for(const duration of [key==='sm'?.73:.4
   assert.deepEqual(hit.pose.h,contact.pose.h);
   p.st=.15;
   assert.ok(motion.rallyMotion(p,{}).reach<contact.reach);
+}
+// Cross-court pass and a short bounce. The look-ahead must never mutate the
+// live ball, and forecasts either side of the first bounce should agree.
+vm.runInContext(read('game/simulation.js'),court);
+court.SURF=vm.runInContext('SURF',ctx);
+const baseline={team:0,isHuman:true,x:0,y:10};
+court.ball={x:.56,y:4.8,z:.69,vx:-3.2,vy:10,vz:2};
+assert.ok(court.predictStrokeContact(baseline).x<-.6);
+assert.equal(court.predictStrokeContact({...baseline,akPlanned:true}),null);
+for(const z of [.29,.98]){
+  const p={...baseline,st:5,prep:.9,prepType:'bs1',char:{h:1.85}};
+  const swing=t=>{
+    p.strokePrep={until:-t,x:-.8,y:-1.24,z};
+    return motion.rallyMotion(p,{});
+  };
+  const set=swing(-.22),drop=swing(-.09),contact=swing(0);
+  assert.ok(set.pose.h[2]>drop.pose.h[2] && drop.path.y<contact.path.y);
+  assert.equal(contact.pickup>.9,z<.4);
+  assert.deepEqual(contact.path,contact.point);
+  Object.assign(p,{strokePrep:null,shot:'bs1',st:0,hitPt:contact.point});
+  const impact=motion.rallyMotion(p,{});
+  assert.deepEqual(impact.pose.h,contact.pose.h);
+  p.st=.05;
+  const follow=motion.rallyMotion(p,{});
+  assert.ok(follow.path.y>impact.path.y && follow.path.z<impact.path.z);
+}
+for(const surface of Object.keys(court.SURF))for(const spin of [null,'slice','kick']){
+  court.surf=surface;
+  court.bounces=0;
+  const t=.14;
+  court.ball={x:-.58,y:6.2,z:t*(4+4.9*t),vx:0,vy:10,vz:-4,spin};
+  const saved={...court.ball};
+  const early=court.predictStrokeContact(baseline);
+  assert.deepEqual(court.ball,saved);
+  Object.assign(court.ball,{y:6.2+10*t,z:0,vz:-4-9.8*t});
+  court.rebound(court.ball);
+  court.bounces=1;
+  const late=court.predictStrokeContact(baseline);
+  assert.ok(Math.abs(early.until-late.until-t)<1e-6);
+  assert.ok(Math.abs(early.z-late.z)<1e-6);
+}
+
+// Check the heel strike and release on both ends of the court and for both
+// dominant hands. Slight body motion must not drag the front shoe along.
+for(const fps of [30,60,120])for(const sg of [-1,1])for(const hand of [-1,1]){
+  const rig={p:{x:0,y:sg*10}},dt=1/fps;
+  let anchor;
+  for(let i=-Math.floor(.32*fps);i<.72*fps;i++){
+    const time=i*dt;
+    rig.p.x=.21*time;
+    const step=motion.groundStep(rig,{time,oneHand:true,forehand:false,depth:0,pickup:0},1,sg,hand,0,dt);
+    if(time<-.12 && time>-.19)assert.ok(step.roll<0);
+    if(time>=-.055 && time<.18){
+      anchor??=step.x;
+      assert.equal(step.side,-sg*hand);
+      assert.equal(step.weight,1);
+      assert.equal(step.x,anchor);
+      if(time>.08)assert.ok(step.heel>.95);
+    }
+  }
+  assert.equal(rig.ground,null);
 }
 console.log(entries.length, 'scripts and', roster.length, 'players checked');

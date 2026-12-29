@@ -1,12 +1,13 @@
 // ---- モーション確認モード（index.html?viewer）：1人だけをコートに立たせ、ボタンで各動作を再生し、ドラッグで360度回して見る ----
 const vw = { az: 0.6, el: 0.25, dist: 5.5, act: 'ready', t: 0, speed: 1, loop: true, ph: 0, drag: null };
 const VW_ACTS = [
+  ['pickup','前へ走って拾う'], ['recover','バックからの戻り'],
   ['receive','リターン待ち'], ['ready', '構え（後ろ）'], ['net', '構え（ネット前）'], ['runR', '右へ走る'], ['runL', '左へ走る'], ['runF', '前へ走る'],
   ['miss','届かないボレー'], ['rim','フレーム'], ['rhythm','打って戻る'], ['wide','走って拾う'], ['footwork','切り返し'], ['side', 'サイドステップ'], ['fs', 'フォアストローク'], ['bs', 'バックストローク'], ['bs1','片手バック'], ['fsl', 'フォアスライス'], ['bsl', 'バックスライス'], ['fv', 'フォア・ミドル'], ['fvlow','フォア・ロー'], ['bv', 'バックボレー'], ['bvc', 'バックボレー（正面）'], ['fvs', 'ギリギリのボレー'],
   ['sm', 'スマッシュ'], ['jk', 'エアK'], ['bjk', 'ジャンプバック'], ['serveF', 'フラットサーブ'], ['serveS', 'スライスサーブ'], ['serveK', 'キックサーブ'],
   ['reach', 'ギリギリで返す'], ['whiff', '届かない（空振り）'], ['fall', '転ぶ'],
 ];
-const VW_LEN = { rhythm:2.42, wide:2.52, miss:2.1,rim:2.85, receive:3, footwork:4.8, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
+const VW_LEN = { pickup:2.64, recover:2.48, rhythm:2.42, wide:2.52, miss:2.1,rim:2.85, receive:3, footwork:4.8, fvs: 1.8, ready: 2, net: 2, runR: 2, runL: 2, runF: 2, side: 2, fs: 1.8, bs: 1.8, bs1:2, fvlow: 1.6, fv: 1.6, bv: 1.6, bvc: 1.6, fsl: 1.8, bsl: 1.8, sm: 1.8, jk: 1.9, bjk: 1.9, serveF: 5.2, serveS: 5.2, serveK: 5.2, reach: 1.6, whiff: 1.6, fall: 2.2 };
 function viewerSetup(){
   document.getElementById('menu').classList.add('hidden');
   hud.classList.add('hidden');
@@ -47,7 +48,7 @@ function viewerSetup(){
     const id=new URLSearchParams(location.search).get('player');
     applyChar(human,CHARS.find(c=>c.id===id)||myChar);
     vwStart('ready');vw.portrait=true;vw.az=Math.PI+.45;vw.el=.025;vw.dist=.86;
-  }else if (!EDITOR && ['net','medero','rhythm','wide','miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','fvlow','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
+  }else if (!EDITOR && ['rally','net','medero','rhythm','wide','miss','rim','receive','footwork','hands','body','serve','fs','bs','fv','fvlow','bv','sm','jk','bjk','fall','bs1'].includes(demo)) {
     human.char={...myChar,shirt:human.color};
     ballMesh.scale.setScalar(.53);
     const lawn=new URLSearchParams(location.search).get('court')==='grass';
@@ -73,6 +74,15 @@ function viewerSetup(){
     if(demo==='rhythm'){vw.az=.16;vw.el=.15;vw.ly=1;vw.dist=innerHeight>innerWidth?6.6:4.65;}
     if(demo==='medero')mederoReview();
     else if(demo==='footwork'||demo==='wide')footworkReview(demo);
+    else if(demo==='rally'){
+      footworkReview('bs1',[
+        ['bs1','片手バック',3.29,1.03,4.48],
+        ['pickup','前で拾う',-1.92,.84,5.12],
+        ['recover','打って戻る',.28,.95,5.21],
+        ['rhythm','フォア',3.72,1.03,5.09]
+      ]);
+      document.querySelector('[data-sp="0.5"]').click();
+    }
     else if(demo==='net'){
       vw.netReview=true;
       footworkReview('sm',[
@@ -210,7 +220,7 @@ function mederoReview(){
   refresh();
 }
 function vwReset(p){
-  p.mvx=p.mvy=0; p.previewContact=null;p.hitPt=null;p.netPrep=null;p.compact=false;
+  p.mvx=p.mvy=0; p.previewContact=null;p.previewTime=null;p.hitPt=null;p.netPrep=p.strokePrep=null;p.compact=false;
   Object.assign(p, { x: 0, y: HL - 2, mv: 0, walk: 0, vxs: 0, vys: 0, st: 9, prep: 0, prepType: null, shot: null, jumpT: 9, lungeT: 9, fallT: 9, label: 0, tag: '', serveSwing: false, fromPose: null });
   state = 'rally'; tossing = false; timer = 0; tossT = 0; ball.x = 99;
 }
@@ -222,7 +232,7 @@ function vwStart(act){
   // A new drill starts at a different court position.
   const r=rigs.find(r=>r.p===human);
   if(r){
-    r.driveWidth=r.outside=r.gait=r.plants=r.sm=r.bendPlane=r.lastGrip=r.drivePlant=r.netStep=null;
+    r.driveWidth=r.outside=r.ground=r.gait=r.plants=r.sm=r.bendPlane=r.lastGrip=r.drivePlant=r.netStep=null;
     r.settle=1;r.strideY=r.runBlend=r.armPhase=r.counter=0;
   }
 }
@@ -243,10 +253,11 @@ function viewerUpdate(dt){
     p.stam = Math.max(0.05, Math.min(1, p.stam)); }
   const label = (txt) => { if (vwOnce('lb')) { p.label = 1.2; p.tag = ''; } };
   // 打つまで準備（テイクバック）→ スイング
-  const stroke = (shot, prepType, hitAt) => {
+  const stroke = (shot, prepType, hitAt, target) => {
     p.prepType = prepType;
     // Repeated 1/30 and 1/120 steps can land a few ulps before impact.
     const dt=Math.abs(t-hitAt)<1e-8?0:t-hitAt;
+    p.previewTime=dt;
     if(shot==='sm'){
       const hand=p.lefty?-1:1;
       const q=p.previewContact=p.hitPt||new V3(p.x+.39*hand,3.035,p.y-.59);
@@ -255,10 +266,24 @@ function viewerUpdate(dt){
       ball.z=q.y-.055-(dt<0?4.7:5.2)*dt-4.9*dt*dt;
       if(dt>.37)ball.x=99;
       if(dt>=0)p.hitPt=q;
+    }else if(target){
+      // Bounce towards a fixed spot on the court as the player closes in.
+      // Before impact the rig needs the offset at the end of the approach.
+      const {x,y,z,height,side}=target;
+      p.previewContact=new V3(p.x+side,height,p.y-z);
+      const bounce=a==='pickup'?.34:.31;
+      const rise=(height-.055)/bounce+4.9*bounce;
+      const u=dt+bounce;
+      ball.x=x+side+dt*(dt<0?-.78:3.2);
+      ball.y=y-z+dt*(dt<0?(a==='pickup'?5:12):-16);
+      ball.z=dt>=0?height-.055+dt*(4.4-4.9*dt)
+        :u>=0?u*(rise-4.9*u):u*(-rise*1.48-4.9*u);
+      if(u<-.33||dt>.45)ball.x=99;
+      if(dt>=0 && !p.hitPt)p.hitPt=new V3(x+side,height,y-z);
     }else{
       const volley=shot[1]==='v',wide=a==='wide',stretch=a==='fvs';
       const dx=shot==='bvc'?0:(shot[0]==='f'?1:-1)*(p.lefty?-1:1)*(wide?1.38:stretch?1.25:volley?.68:.84);
-      const q=p.previewContact=p.hitPt||new V3(p.x+dx,wide?.57:a==='fvlow'?.42:volley?1.32:1.02,p.y-(a==='fvlow'?.96:volley?.77:.56));
+      const q=p.previewContact=p.hitPt||new V3(p.x+dx,wide?.57:a==='fvlow'?.42:volley?1.32:1.02,p.y-(a==='fvlow'?.96:volley?.77:shot==='bs1'?1.22:.56));
       ball.x=q.x-dt*(wide&&dt>0?4.7:1.3)*(p.lefty?-1:1);ball.y=q.z-Math.abs(dt)*14;
       ball.z=q.y-.055+dt*(dt<0?(volley?-1:1.6):3.1)-4.9*dt*dt;
       if(dt<(volley?-.49:-.26)||dt>.35)ball.x=99;
@@ -269,7 +294,7 @@ function viewerUpdate(dt){
     }
     if (dt < 0) {
       const lead=shot==='sm'?.73:shot[1]==='v'?.48:0;
-      p.prep=lead?serveEase((dt+lead)/(lead*.8)):Math.min(1,t/(hitAt*.8));
+      p.prep=target?serveEase((dt+.5)/.39):lead?serveEase((dt+lead)/(lead*.8)):Math.min(1,t/(hitAt*.8));
     }
     else if (vwOnce('hit')) { p.shot = shot; p.fromPose = prepPose(p); p.prep = 0; p.st = dt; p.label = 1.1; p.tag = ''; }
   };
@@ -290,10 +315,21 @@ function viewerUpdate(dt){
     case 'receive': state='serve'; break;
     case 'runL': case 'runR': case 'runF': case 'side':
     case 'wide':
+    case 'pickup':
+    case 'recover':
     case 'rhythm':
     case 'footwork': {
       const x=p.x,z=p.y;
-      if(a==='wide'){
+      if(a==='pickup'||a==='recover'){
+        const short=a==='pickup',hand=p.lefty?-1:1;
+        const contact=short?1.2:1;
+        const target={x:hand*(short?-.99:-1.46),y:HL-2-(short?2.84:.14),
+          side:hand*(short?-.58:-.84),z:short?1.32:.92,height:short?.34:.99};
+        const start=t<.19,reset=t>contact+.17;
+        movePlayer(p,start||reset?0:target.x,start?HL-2:target.y,dt,short?3.52:3.23);
+        const key=short?'bs1':'bs';
+        stroke(key,key,contact,target);
+      }else if(a==='wide'){
         const target=t<.18||t>1.14?0:(p.lefty?-1:1)*1.94;
         movePlayer(p,target,HL-2,dt,3.3);
       }else if(a==='rhythm'||a==='footwork'){
@@ -347,7 +383,7 @@ function viewerUpdate(dt){
       break;
     }
   }
-  if (!a.startsWith('run') && a !== 'side' && a !== 'footwork' && a !== 'rhythm' && a !== 'wide') { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
+  if (!a.startsWith('run') && !['side','footwork','rhythm','wide','pickup','recover'].includes(a)) { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
 }
 function viewerCamera(){
   if(vw.portrait && human){
@@ -356,6 +392,12 @@ function viewerCamera(){
   }
   const p = human || { x: 0, y: HL - 2 }, cx = vw.act==='wide'?p.x*.74+(p.lefty?-1:1)*.81:vw.act==='rhythm'?1.08:(vw.act==='miss'||vw.act==='rim')?1.08:vw.act==='fall'?.72:p.x*(vw.act==='footwork'?.83:1), cz = p.y, cy = vw.ly ?? 1.0;
   camera.position.set(cx + Math.sin(vw.az) * Math.cos(vw.el) * vw.dist, cy + Math.sin(vw.el) * vw.dist, cz + Math.cos(vw.az) * Math.cos(vw.el) * vw.dist);
+  if(vw.act==='pickup'||vw.act==='bs1'){
+    const lead=vw.act==='pickup'?.68:.42;
+    camera.position.z-=lead;
+    camera.lookAt(cx,cy,cz-lead);
+    return;
+  }
   if(vw.netReview && ['sm','fv','fvlow','bv'].includes(vw.act)){
     const x=(vw.act==='bv'?-.2:.22)*(p.lefty?-1:1);
     camera.position.x+=x;

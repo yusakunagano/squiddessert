@@ -10,6 +10,50 @@ function bouncePoint(){
   const t = (-b - Math.sqrt(b * b - 4 * a * c)) / (2 * a);
   return { x: ball.x + ball.vx * t, y: ball.y + ball.vy * t, t };
 }
+// The preview uses a private copy of the ball, so the same court and spin
+// response can be used to prepare the feet before a short ball bounces.
+function rebound(b){
+  const S=SURF[surf], kick=b.spin==='kick', slice=b.spin==='slice';
+  if(kick){
+    const apex=1.82*S.kick;
+    b.vz=Math.min(-b.vz*.77*Math.sqrt(S.kick),Math.sqrt(2*G*apex));
+  }else b.vz*=-(slice?.42:.62)*S.bz;
+  const keep=Math.min(.95,(slice?.58*S.slice:kick?.79:b.volley?.55:.68)*S.keep);
+  b.vx*=keep; b.vy*=keep; b.spin=null;
+}
+
+// Find the first reachable ball rather than changing sides as a diagonal
+// shot crosses the player. Only the animation consumes these coordinates.
+function predictStrokeContact(p){
+  if(p.akPlanned || ball.frameDrop || ball.vy*sideSign(p.team)<=0)return null;
+  const px=p.vxs||0,py=p.vys||0,limit=.46;
+  let x=ball.x-p.x,y=ball.y-p.y,z=ball.z;
+  let vx=ball.vx,vy=ball.vy,vz=ball.vz,lead=0;
+  if(!bounces){
+    const bounce=(vz+Math.sqrt(Math.max(0,vz*vz+2*G*z)))/G;
+    const before=!isServe && Math.abs(p.y)>=8 &&
+      Math.hypot(x+(vx-px)*bounce,y+(vy-py)*bounce)<returnRadius(p,1)*(ball.smash?.95:1);
+    if(bounce<=limit && !before){
+      lead=bounce;
+      const curve=(ball.curve||0)*lead;
+      x+=(vx-px+curve*.5)*lead;
+      y+=(vy-py)*lead;
+      const after={vx:vx+curve,vy,vz:vz-G*lead,spin:ball.spin,volley:ball.volley};
+      rebound(after);
+      vx=after.vx;vy=after.vy;vz=after.vz;z=0;
+    }else if(isServe||Math.abs(p.y)<8)return null;
+  }
+  vx-=px;vy-=py;
+  const speed2=vx*vx+vy*vy, toward=x*vx+y*vy;
+  const radius=returnRadius(p,z,bounces||lead>0)*(ball.smash?.95:1);
+  const gap=x*x+y*y-radius*radius;
+  const disc=toward*toward-speed2*gap;
+  if(speed2<.01||disc<0||toward>=0)return null;
+  const t=Math.max(0,(-toward-Math.sqrt(disc))/speed2);
+  const height=z+(vz-.5*G*t)*t;
+  if(lead+t>limit || height<=0 || height>2.9)return null;
+  return {until:lead+t,x:x+vx*t,y:y+vy*t,z:height};
+}
 // 加速度つきの移動：走り出しはゆっくり加速し、止まるときは素早く減速する
 const ACC = 20, DEC = 26;
 function accelerate(p, dvx, dvy, dt){
@@ -78,6 +122,7 @@ function update(dt){
     const incoming=state==='rally' && lastHitter && lastHitter.team!==p.team;
     const previous=p.netPrep;
     p.netPrep=incoming && p.st>.16 && p.fallT>=FALL_T ? predictNetContact(p) : null;
+    p.strokePrep=null;
     if (state === 'serve' && p === servingPlayer()) { target = tossing ? 1 : 0; p.prepType = 'sm'; }
     else if(p.netPrep){
       p.prepType=p.netPrep.key;
@@ -88,9 +133,10 @@ function update(dt){
     }else if (incoming && p.st > 0.5) {
       const d = Math.hypot(ball.x - p.x, ball.y - p.y);
       const coming = (ball.y - p.y) * ball.vy < 0 || d < 1.6;
-      if (coming && d < 11 && (isServe || bounces || (Math.abs(p.y)>=8 && ball.z<=2.9))) {
+      if(coming && d<11 && p.fallT>=FALL_T)p.strokePrep=predictStrokeContact(p);
+      if (coming && d < 11 && (p.strokePrep || isServe || bounces || (Math.abs(p.y)>=8 && ball.z<=2.9))) {
         target = Math.max(0, Math.min(1, 1 - (d - 1.6) / 6)); // 早めにテイクバックし、引いたまま動く
-        const sd = sideOf(p, ball.x);
+        const sd = sideOf(p, p.strokePrep?p.x+p.strokePrep.x:ball.x);
         p.prepType = shotKey(p, sd+'s');
         if (p.isHuman && p.inp && p.inp.slice && p.prepType[1] === 's') p.prepType = sd === 'f' ? 'fsl' : 'bsl'; // スライスの構え
         // エアK：バウンド後に肩の高さへ弾んだフォア側の球が良い位置に来たら、跳び上がって打つ
@@ -213,14 +259,7 @@ function stepBall(dt, dead){
   }
   if (ball.z <= 0) {
     ball.z = 0; ball.curve = 0;
-    const S = SURF[surf], kick = ball.spin === 'kick', slice = ball.spin === 'slice';
-    if (kick) {
-      // Use one surface response for topspin. Limit the apex while preserving pace.
-      const apex = 1.82 * S.kick;
-      ball.vz = Math.min(-ball.vz * .77 * Math.sqrt(S.kick), Math.sqrt(2 * G * apex));
-    } else ball.vz *= -(slice ? .42 : .62) * S.bz;
-    const keep = Math.min(.95, (slice ? .58 * S.slice : kick ? .79 : ball.volley ? .55 : .68) * S.keep);
-    ball.vx *= keep; ball.vy *= keep; ball.spin = null;
+    rebound(ball);
     bounces++; playBounce();
     const opp = 1 - lastHitter.team;
     if (bounces === 1) {

@@ -935,6 +935,16 @@ function updateRig(R){
     stepX+=cut.side*hsc*(.064*braking-.138*cut.push);
     stepZ+=fz*hsc*.128*braking*cut.forward;
   }
+  // Carry the loaded hip into the first part of the jump. Dropping the
+  // forehand shift in one frame makes the head snap sideways on takeoff.
+  if(!jumping){
+    R.takeoffX=med?stepX:0;
+    R.takeoffZ=med?stepZ:0;
+  }else if(jt<.13){
+    const carry=1-serveEase(jt/.13);
+    stepX+=carry*(R.takeoffX||0);
+    stepZ+=carry*(R.takeoffZ||0);
+  }
   // Slightly lengthen the rib cage between hip and clavicle in Medero's
   // skeleton. The contact constraints still use court coordinates.
   const W0 = (a, f, u, noBob) => { a *= hand; if (!noBob) { u += LEG+(.008*breathing+spineLength)*THREE.MathUtils.smoothstep(u,.78,1.18); a += sway * hand * Math.min(1, u / 1.2); } if (!noBob && bendV) { const hgt = Math.max(0, u - 0.66 - LEG); f += bendV * 0.55 * hgt; u -= Math.abs(bendV) * 0.25 * hgt * Math.abs(bendV); } if (!noBob && lean) { a += lean * 0.32 * Math.max(0, u - 0.3); u -= Math.abs(lean) * 0.14 * Math.min(1, u); } const a2 = a * yc + f * ys, f2 = -a * ys + f * yc; const shift=gait&&!noBob?Math.min(1.35,Math.max(0,u-.2))*(1-(cp.rally?.reach||0)):0;
@@ -1435,7 +1445,11 @@ function updateRig(R){
     const blocking=cp.rally?.volley && !cp.rally.stretch && Math.abs(cp.rally.time)>.06;
     const backhand=cp.rally?.oneHand || (!cp.rally && p.prepType==='bs1' && p.prep>.03);
     let rate=returning?18:blocking?14:backhand?14:Infinity;
-    if(jumping && (!cp.rally?.air || cp.rally.time<-.105 || cp.rally.time>.055))rate=19;
+    if(jumping){
+      // Let the forearm turn faster as the strings approach the ball.
+      const until=cp.rally?.air?Math.abs(cp.rally.time):1;
+      if(until>.027)rate=19+14*serveEase((.13-until)/.06);
+    }
     if(med && cp.rally.time>.018)rate=21-5*cp.rally.pickup;
     if(cp.rally?.oneHand){
       // Settle into the takeback and let the wrist turn freely into contact.

@@ -173,4 +173,51 @@ for(const fps of [30,60,120])for(const sg of [-1,1])for(const hand of [-1,1]){
   }
   assert.equal(rig.ground,null);
 }
+// The outside foot should hold until the first recovery step. A pass
+// beyond reach should release the anchor even if the forecast disappears.
+for(const fps of [30,60,120])for(const sg of [-1,1])for(const hand of [-1,1]){
+  const side=sg*hand,dt=1/fps;
+  const r={p:{x:0,y:10*sg}};
+  let anchor;
+  for(let i=-Math.floor(.26*fps);i<=Math.ceil(.4*fps);i++){
+    const t=i*dt;
+    r.p.x=side*2.1*Math.min(t,0);
+    const m={time:t,forehand:true,point:{x:r.p.x+side*1.26,z:r.p.y-sg*.65}};
+    const g={vx:side*(t<0?2.1:0),vz:0,load:0};
+    r.brakeStep=motion.lateralStep(r,t<.13?m:null,g,1,sg,hand,dt);
+    if(t>=-.03 && t<=.1){
+      const step=r.brakeStep;
+      anchor??=step.x;
+      assert.equal(step.x,anchor);
+      assert.equal(step.load,1);
+      assert.equal(step.side,side);
+    }
+  }
+  assert.equal(r.brakeStep,null);
+}
+
+// Three exchanges with no reset. Both ends must agree on the exact
+// position of the ball as it changes direction.
+vm.runInContext(read('graphics/viewer.js'),motion);
+Object.assign(motion,{EDITOR:false,VIEWER:true,HL:11.885,rigs:[],ball:{},CHARS:roster,
+  mkPlayer:team=>({team}),applyChar:ctx.applyChar,movePlayer:court.movePlayer});
+for(const fps of [30,60,120])for(const lefty of [false,true]){
+  motion.human={team:0,lefty};
+  motion.vwStart('flow');
+  let count=0;
+  for(let i=1;i<=6*fps;i++){
+    motion.viewerUpdate(1/fps);
+    const b=motion.ball;
+    assert.ok(b.z>=-1e-6 && Number.isFinite(b.x+b.y+b.z));
+    if(i%fps!==Math.round(.4*fps))continue;
+    const hitter=motion.players[1-count%2];
+    const q=hitter.hitPt;
+    assert.ok(Math.hypot(q.x-b.x,q.y-.055-b.z,q.z-b.y)<1e-6);
+    assert.equal(hitter.shot,count===3?'bs1':'fs');
+    count++;
+  }
+  assert.equal(count,6);
+  motion.vwStart('wide');
+  assert.equal(motion.players.length,1);
+}
 console.log(entries.length, 'scripts and', roster.length, 'players checked');

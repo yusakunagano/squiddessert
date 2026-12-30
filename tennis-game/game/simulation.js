@@ -23,9 +23,9 @@ function rebound(b){
 }
 
 // Find the first reachable ball rather than changing sides as a diagonal
-// shot crosses the player. Only the animation consumes these coordinates.
+// shot crosses the player. Keep tracking the contact after takeoff too.
 function predictStrokeContact(p){
-  if(p.akPlanned || ball.frameDrop || ball.vy*sideSign(p.team)<=0)return null;
+  if(ball.frameDrop || ball.vy*sideSign(p.team)<=0)return null;
   const px=p.vxs||0,py=p.vys||0,limit=.46;
   let x=ball.x-p.x,y=ball.y-p.y,z=ball.z;
   let vx=ball.vx,vy=ball.vy,vz=ball.vz,lead=0;
@@ -53,6 +53,15 @@ function predictStrokeContact(p){
   const height=z+(vz-.5*G*t)*t;
   if(lead+t>limit || height<=0 || height>2.9)return null;
   return {until:lead+t,x:x+vx*t,y:y+vy*t,z:height};
+}
+// A ball above the shoulder now may already be waist-high on arrival.
+// Avoid launching late, or when a diagonal pass will jam the hitting arm.
+function jumpHeight(p,longRun,approach){
+  const shot=p.strokePrep;
+  if(!shot || shot.until<.15 || shot.until>.32 || Math.abs(shot.x)<.32 || Math.abs(shot.x)>1.5)return 0;
+  const scale=(p.char?.h||1.8)/1.8;
+  if(shot.z<(longRun?1.1:approach?1.18:1.26)*scale)return 0;
+  return Math.min(.5,Math.max(.2,shot.z-1.36*scale));
 }
 // 加速度つきの移動：走り出しはゆっくり加速し、止まるときは素早く減速する
 const ACC = 20, DEC = 26;
@@ -139,17 +148,15 @@ function update(dt){
         const sd = sideOf(p, p.strokePrep?p.x+p.strokePrep.x:ball.x);
         p.prepType = shotKey(p, sd+'s');
         if (p.isHuman && p.inp && p.inp.slice && p.prepType[1] === 's') p.prepType = sd === 'f' ? 'fsl' : 'bsl'; // スライスの構え
-        // エアK：バウンド後に肩の高さへ弾んだフォア側の球が良い位置に来たら、跳び上がって打つ
-        const lat = Math.abs(ball.x - p.x);
-        // 跳んでから少し遅れて（頂点を過ぎたあたりで）打てるよう、ボールが届く約0.4秒前に跳ぶ
-        const vc = -((ball.x - p.x) * ball.vx + (ball.y - p.y) * ball.vy) / Math.max(0.1, d), tti = (d - 1.2) / Math.max(0.5, vc);
+        // 打点に合わせて踏み切り、低い球は地上で処理する。
         const longRun = (p.fwdRun || 0) > 3; // 前へ長く走ってきた
         const approach = longRun || Math.abs(p.y) < HL - 2.5 || -(p.vys || 0) * sideSign(p.team) > 1.0; // 前に出て打つ（アプローチ）
-        if (bounces === 1 && ball.z > (longRun ? 0.6 : approach ? 0.8 : 1.0) && d < 4 && tti < 0.42 && lat > 0.3 && lat < 1.5 && (p.jumpT ?? 9) > 1.2 && p.akDecided !== rallyHits) {
+        const lift=bounces===1 && d<4 && p.jumpT>1.2 && p.akDecided!==rallyHits && jumpHeight(p,longRun,approach);
+        if (lift) {
           p.akDecided = rallyHits;
           const akMul = (p.char && p.char.airK) || 1;
           const chance = akMul * (longRun ? (p.isHuman ? 1 : 0.85) : p.isHuman ? (approach ? 0.95 : 0.8) : [0.2, 0.35, 0.5, 0.6, 0.7][level] * (approach ? 1.8 : 1));
-          if (Math.random() < chance) { p.jumpT = 0; p.jumpAmp = 0.6; p.akPlanned = true; p.akSide = sd; }
+          if (Math.random() < chance) { p.jumpT = 0; p.jumpAmp = lift; p.akPlanned = true; p.akSide = sd; }
         }
       }
     }

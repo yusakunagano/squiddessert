@@ -119,7 +119,29 @@ court.SURF=vm.runInContext('SURF',ctx);
 const baseline={team:0,isHuman:true,x:0,y:10};
 court.ball={x:.56,y:4.8,z:.69,vx:-3.2,vy:10,vz:2};
 assert.ok(court.predictStrokeContact(baseline).x<-.6);
-assert.equal(court.predictStrokeContact({...baseline,akPlanned:true}),null);
+assert.deepEqual(court.predictStrokeContact({...baseline,akPlanned:true}),court.predictStrokeContact(baseline));
+for(const side of [-1,1]){
+  const p={...baseline,st:5,char:{h:1.85}};
+  court.ball={x:side*.84,y:10-Math.sqrt(1.5**2-.84**2)-2,z:1.53,vx:0,vy:10,vz:-1.6};
+  p.strokePrep=court.predictStrokeContact(p);
+  assert.equal(court.jumpHeight(p,false,false),0,'falling to waist height');
+  court.ball.z+=.6;
+  p.strokePrep=court.predictStrokeContact(p);
+  assert.ok(court.jumpHeight(p,false,false)>0);
+  p.strokePrep.until=.075;
+  assert.equal(court.jumpHeight(p,true,true),0,'not enough time to take off');
+  Object.assign(p,{akSide:side>0?'f':'b',akPlanned:true});
+  const ready=vm.runInContext('READY',motion);
+  const early=motion.jumpContact(p,ready);
+  p.strokePrep.until=0;
+  const prepared=motion.jumpContact(p,ready);
+  assert.ok(early.reach>0 && early.reach<prepared.reach);
+  Object.assign(p,{akPlanned:false,strokePrep:null,shot:side>0?'jk':'bjk',st:0,hitPt:prepared.point});
+  const hit=motion.jumpContact(p,prepared.pose);
+  assert.equal(hit.reach,1);
+  assert.equal(hit.twoHands,side<0);
+  assert.deepEqual(hit.point,prepared.point);
+}
 for(const z of [.29,.98]){
   const p={...baseline,st:5,prep:.9,prepType:'bs1',char:{h:1.85}};
   const swing=t=>{
@@ -219,5 +241,14 @@ for(const fps of [30,60,120])for(const lefty of [false,true]){
   assert.equal(count,6);
   motion.vwStart('wide');
   assert.equal(motion.players.length,1);
+  for(const key of ['jk','bjk']){
+    motion.vwStart(key);
+    for(let i=1;i<=.9*fps;i++)motion.viewerUpdate(1/fps);
+    const p=motion.human,b=motion.ball,q=p.hitPt;
+    assert.equal(p.shot,key);
+    assert.ok(Math.abs(p.jumpT-.27)<1e-6);
+    assert.equal(Math.sign(q.x),(lefty?-1:1)*(key==='jk'?1:-1));
+    assert.ok(Math.hypot(q.x-b.x,q.y-.055-b.z,q.z-b.y)<1e-6);
+  }
 }
 console.log(entries.length, 'scripts and', roster.length, 'players checked');

@@ -127,7 +127,7 @@ function updateMatchUI(){
     const mt = myTeam(), ot = 1 - mt, cn = t => players.filter(p => p.team === t && p.char).map(p => p.char.name).join('・'), nm = t => online ? (t === 0 ? '青' : '赤') + (t === mt ? '(あなた)' : '') : (cn(t) || (t === 0 ? 'あなた' : 'CPU'));
     const sets = score.sets || [0, 0];
     const stamina=document.getElementById('stamBox'),op=players.find(q=>q.team!==mt);
-    const bars=!!(human && op && !online);
+    const bars=!!(human && op && !online && !VIEWER);
     stamina.classList.toggle('hidden',!bars);
     if(bars){
       if(!stamina.children.length)stamina.innerHTML=['体力','相手'].map(label=>`<div class="sb">${label}<div class="bar"><i></i></div></div>`).join('');

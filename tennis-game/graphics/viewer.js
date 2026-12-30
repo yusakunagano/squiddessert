@@ -1,5 +1,6 @@
 // ---- モーション確認モード（index.html?viewer）：1人だけをコートに立たせ、ボタンで各動作を再生し、ドラッグで360度回して見る ----
 const vw = { az: 0.6, el: 0.25, dist: 5.5, act: 'ready', t: 0, speed: 1, loop: true, ph: 0, drag: null };
+const rallyHitsAt=[1.4,3.4,5.4];
 const VW_ACTS = [
   ['flow','連続ラリー'],
   ['pickup','前へ走って拾う'], ['recover','バックからの戻り'],
@@ -64,8 +65,7 @@ function viewerSetup(){
     if(demo!=='serve'){vw.ly=1.07;vw.az=2.87;vw.dist=innerHeight>innerWidth?4.3:3.5}
     if(demo==='bs'){vw.az=3.25;vw.ly=1.04;vw.dist=innerHeight>innerWidth?4.15:3.6}
     if(demo==='fall'||demo==='bs1'){vw.az=demo==='bs1'?2.53:3.48;vw.ly=.93;vw.dist=innerHeight>innerWidth?(demo==='fall'?5.1:4.4):4.8}
-    if(demo==='bjk'){vw.az=3.92;vw.ly=1.22;vw.dist=innerHeight>innerWidth?4.7:5}
-    if(demo==='jk'){vw.az=4.12;vw.ly=1.19;vw.dist=innerHeight>innerWidth?4.65:4.9}
+    if(demo==='bjk'||demo==='jk')jumpCamera(demo);
     if(demo==='sm'){vw.az=3.55;vw.ly=1.25;vw.dist=innerHeight>innerWidth?4.65:5.05}
     if(demo==='miss'||demo==='rim'){vw.az=3.48;vw.ly=.9;vw.dist=innerHeight>innerWidth?6.9:4.1;}
     if(demo==='fv'||demo==='fvlow'){vw.az=1.48;vw.el=.085;vw.ly=.9;vw.dist=innerHeight>innerWidth?5.95:3.7}
@@ -130,17 +130,52 @@ function footworkReview(initial,customDrills){
   ];
   const select=act=>{
     const drill=drills.find(d=>d[0]===act);
-    if(drill){
+    if(act==='jk'||act==='bjk')jumpCamera(act);
+    else if(drill){
       vw.az=drill[2]; vw.ly=drill[3]; vw.el=act==='flow'?.157:.085;
       vw.dist=drill[4]*Math.max(1,.45*innerHeight/innerWidth);
     }
-    for(const b of bar.children)b.setAttribute('aria-pressed',String(b.dataset.drill===act));
+    for(const b of bar.querySelectorAll('[data-drill]'))b.setAttribute('aria-pressed',String(b.dataset.drill===act));
   };
   for(const [act,name] of drills){
     const b=document.createElement('button');
     b.type='button';b.textContent=name;b.dataset.drill=act;
     b.onclick=()=>box.querySelector('[data-act='+act+']').click();
     bar.appendChild(b);
+  }
+  if(initial==='flow'){
+    const speed=document.createElement('button'),pause=document.createElement('button');
+    speed.type=pause.type='button';
+    speed.id='vwRate';pause.id='vwContact';
+    bar.classList.add('vwPlayback');
+    bar.append(speed,pause);
+    vw.refreshPlayback=()=>{
+      const available=drills.some(([act])=>act===vw.act)||vw.act==='jk'||vw.act==='bjk';
+      speed.hidden=pause.hidden=!available;
+      bar.classList.toggle('vwPlayback',available);
+      speed.textContent=vw.speed===1?'1×':vw.speed===.5?'½×':'¼×';
+      speed.setAttribute('aria-label','再生速度 '+vw.speed+'倍。タップで変更');
+      pause.textContent=vw.frozen?'再生':vw.stopAt?'取消':'打点で停止';
+      pause.setAttribute('aria-pressed',String(!!(vw.frozen||vw.stopAt)));
+    };
+    speed.onclick=()=>{
+      const next=vw.speed===1?.5:vw.speed===.5?.25:1;
+      box.querySelector('[data-sp="'+next+'"]').click();
+    };
+    box.addEventListener('click',e=>{
+      if(e.target.closest('[data-sp]'))vw.refreshPlayback();
+    });
+    pause.onclick=()=>{
+      if(vw.frozen || vw.stopAt){
+        vw.frozen=false;vw.stopAt=null;
+      }else{
+        const hits=vw.act==='flow'?rallyHitsAt:vw.act==='jk'||vw.act==='bjk'?[.9]:[.8];
+        const next=hits.find(t=>t>vw.t+1e-8);
+        if(!next)vwStart(vw.act);
+        vw.stopAt=next||hits[0];
+      }
+      vw.refreshPlayback();
+    };
   }
   box.addEventListener('click',event=>{
     const act=event.target.closest('[data-act]')?.dataset.act;
@@ -230,6 +265,7 @@ function mederoReview(){
 }
 function vwReset(p){
   p.previewSplit=.12;
+  p.akPlanned=false;p.akSide=null;
   p.stam=1;p.lastVx=0;
   p.mvx=p.mvy=0; p.previewContact=null;p.previewTime=null;p.hitPt=null;p.netPrep=p.strokePrep=null;p.compact=false;
   Object.assign(p, { x: 0, y: HL - 2, mv: 0, walk: 0, vxs: 0, vys: 0, st: 9, prep: 0, prepType: null, shot: null, jumpT: 9, lungeT: 9, fallT: 9, label: 0, tag: '', serveSwing: false, fromPose: null });
@@ -238,6 +274,9 @@ function vwReset(p){
 function vwStart(act){
   server=act==='receive'?1:0;
   vw.act=act;vw.t=0;vw.fired={};
+  if(vw.refreshPlayback){
+    vw.stopAt=null;vw.frozen=false;vw.refreshPlayback();
+  }
   vwReset(human);
   if(act==='flow'){
     const partner=vw.partner??=applyChar(mkPlayer(1,'back',false),CHARS.find(c=>c.id==='cinnamon'));
@@ -281,7 +320,17 @@ function vwExchange(target,dt,hitAt){
 function vwOnce(key){ if (vw.fired[key]) return false; vw.fired[key] = true; return true; }
 function viewerUpdate(dt){
   if (EDITOR || vw.frozen) return; // ポーズ編集中は止めたまま
-  const p = human, a = vw.act; dt *= vw.speed; vw.t += dt; const t = vw.t;
+  // Draw the contact frame once before freezing both rigs. The viewer
+  // camera stays live, so the stance can be inspected from any angle.
+  if(vw.stopAt && vw.t>=vw.stopAt-1e-8){
+    vw.stopAt=null;vw.frozen=true;vw.refreshPlayback();
+    return;
+  }
+  const p = human, a = vw.act;
+  dt*=vw.speed;
+  if(vw.stopAt)dt=Math.min(dt,vw.stopAt-vw.t);
+  vw.t+=dt;
+  const t=vw.t;
   if (t > VW_LEN[a]) { if (vw.loop) vwStart(a); return; }
   p.st += dt; p.jumpT += dt; p.lungeT += dt; p.fallT += dt; p.label -= dt;
   { // 体力：走るほど減り、ポイントの合間に少し戻る
@@ -315,7 +364,7 @@ function viewerUpdate(dt){
       p.previewContact=new V3(p.x+side,height,p.y-z);
       if(a==='flow')vwExchange(target,dt,hitAt);
       else{
-        const bounce=a==='pickup'?.34:.31;
+        const bounce=shot==='jk'||shot==='bjk'?.56:a==='pickup'?.34:.31;
         const rise=(height-.055)/bounce+4.9*bounce;
         const u=dt+bounce;
         ball.x=x+side+dt*Math.sign(side)*(dt<0?.78:-3.2);
@@ -369,7 +418,7 @@ function viewerUpdate(dt){
       if(a==='flow'){
         // One running sequence: no reset of the gait, feet or upper body
         // between balls. Each feed has a fixed impact point on the court.
-        const index=Math.min(2,Math.max(0,Math.floor((t-.4+1e-8)/2))),hitAt=1.4+2*index;
+        const index=Math.min(2,Math.max(0,Math.floor((t-.4+1e-8)/2))),hitAt=rallyHitsAt[index];
         const back=index===1,wide=index===2,key=back?'bs1':'fs';
         const side=(back?-1:1)*(p.lefty?-1:1);
         if(vwOnce('feed'+index)){
@@ -413,12 +462,16 @@ function viewerUpdate(dt){
     }
     case 'fvlow': stroke('fv','fv',.8); break;
     case 'fs': case 'bs1': case 'bs': case 'fsl': case 'bsl': case 'fv': case 'bv': case 'bvc': case 'sm': stroke(a, a, 0.8); break;
-    case 'jk': case 'bjk':
-      p.prepType = a === 'jk' ? 'fs' : 'bs';
-      if (t < 0.5) p.prep = Math.min(1, t / 0.4);
-      if (t >= 0.5 && vwOnce('jump')) { p.jumpT = 0; p.jumpAmp = 0.6; }
-      if (t >= 0.9 && vwOnce('hit')) { p.shot = a; p.fromPose = prepPose(p); p.prep = 0; p.st = 0; p.label = 1.1; p.tag = ''; }
+    case 'jk': case 'bjk': {
+      const side=(a==='jk'?.84:-.84)*(p.lefty?-1:1);
+      stroke(a,a==='jk'?'fs':'bs',.9,{x:p.x,y:p.y,side,z:1.24,height:1.875});
+      const time=p.previewTime;
+      p.akPlanned=time>=-.27 && time<0;
+      p.akSide=a==='jk'?'f':'b';
+      p.strokePrep=p.akPlanned?{until:-time,x:side,y:-1.24,z:1.82}:null;
+      if(time>=-.27){p.jumpT=time+.27;p.jumpAmp=.42;}
       break;
+    }
     case 'fvs': stroke('fvs','fv',.8); break;
     case 'reach': if (t >= 0.3 && vwOnce('hit')) { p.shot = 'fs'; p.fromPose = POSES.fs.back2; p.st = 0; p.lungeT = 0; p.lungeDir = 1; p.label = 1.1; p.tag = 'ギリギリ…'; } break;
     case 'whiff': if (t >= 0.3 && vwOnce('hit')) { p.shot = 'fs'; p.fromPose = POSES.fs.back2; p.st = 0; p.lungeT = 0; p.lungeDir = 1; p.label = 1.1; p.tag = '届かない…'; } break;
@@ -448,6 +501,10 @@ function viewerUpdate(dt){
   }
   if (!a.startsWith('run') && !['side','footwork','rhythm','wide','pickup','recover','flow'].includes(a)) { p.mv = Math.max(0, (p.mv || 0) - dt * 6); p.vxs *= 0.9; p.vys *= 0.9; }
 }
+function jumpCamera(act){
+  vw.az=Math.PI+(act==='jk'?.46:-.46)*(human.lefty?-1:1);
+  vw.ly=1.2;vw.el=.11;vw.dist=5.25*Math.max(1,.45*innerHeight/innerWidth);
+}
 function viewerCamera(){
   if(vw.portrait && human){
     const model=rigs.find(r=>r.p===human);
@@ -455,6 +512,13 @@ function viewerCamera(){
   }
   const p = human || { x: 0, y: HL - 2 }, cx = vw.act==='flow'?p.x*1.115:vw.act==='wide'?p.x*.74+(p.lefty?-1:1)*.81:vw.act==='rhythm'?1.08:(vw.act==='miss'||vw.act==='rim')?1.08:vw.act==='fall'?.72:p.x*(vw.act==='footwork'?.83:1), cz = p.y, cy = vw.ly ?? 1.0;
   camera.position.set(cx + Math.sin(vw.az) * Math.cos(vw.el) * vw.dist, cy + Math.sin(vw.el) * vw.dist, cz + Math.cos(vw.az) * Math.cos(vw.el) * vw.dist);
+  if(vw.act==='jk'||vw.act==='bjk'){
+    const x=(vw.act==='jk'?.23:-.23)*(p.lefty?-1:1);
+    camera.position.x+=x;
+    camera.position.z-=.31;
+    camera.lookAt(cx+x,cy,cz-.31);
+    return;
+  }
   if(vw.act==='pickup'||vw.act==='bs1'){
     const lead=vw.act==='pickup'?.68:.42;
     camera.position.z-=lead;

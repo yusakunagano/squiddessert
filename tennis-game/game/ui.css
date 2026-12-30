@@ -139,6 +139,10 @@ html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-
   .vwDrills{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:3px;padding:5px;border:1px solid #ffffff40;border-radius:16px;background:#071a24eb;box-shadow:0 5px 16px #08192e33}
   .vwDrills button{background:transparent;color:white;font:700 14px system-ui;min-height:44px;white-space:nowrap;padding:0 clamp(7px,2.7vw,15px);border:0;border-radius:11px;touch-action:manipulation}
   .vwDrills button[aria-pressed=true]{background:#f2d43d;color:#142216}
+  .vwDrills.vwPlayback{box-sizing:border-box;width:min(418px,calc(100% - 10px));display:grid;grid-template-columns:.94fr repeat(3,1fr) .95fr 1.65fr;gap:2px}
+  .vwDrills.vwPlayback button{min-width:0;padding:0;font-size:clamp(12px,3.7vw,14px)}
+  #vwRate,#vwContact[aria-pressed=false]{background:#ffffff19}
+  #vwRate{font-size:16px;font-variant-numeric:tabular-nums}
   @media(max-width:600px),(max-height:580px){#vwPanel:not(.folded)+.vwDrills{display:none}}
   #edPanel{position:absolute;right:0;top:0;bottom:0;width:380px;box-sizing:border-box;background:#10241a;border-left:1px solid #2c5a43;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:13px;overflow-y:auto}
   @media (orientation:portrait){ #edPanel{left:0;right:0;top:auto;bottom:0;width:auto;height:46%;border-left:none;border-top:1px solid #2c5a43} }

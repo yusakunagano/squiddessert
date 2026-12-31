@@ -123,7 +123,7 @@ function pose(x,dt,skip){const p=x.p,m=W.m,b=m.ball,sp=hy(p.vx,p.vz);x.pos.set(p
     else{x.crouch=Math.max(x.crouch,D.y<.9?w:0);x.over=q=>{const y=cl((D.y-1.35)*1.4,-1.1,1.6);q.arm(0,V(.12,y,.8),w,.1);q.arm(1,V(-.12,y,.8),w,.1)}}}
   else if(b.held===p){x.over=p.gk?q=>{q.arm(0,V(.25,-.75,.5),1,.9);q.arm(1,V(-.25,-.75,.5),1,.9)}:q=>{q.arm(0,V(.1,1,.05),1,-.1);q.arm(1,V(-.1,1,.05),1,-.1)}}
   if(m.state==='goal'&&m.st>.3){const g=m.goals.at(-1);if(p.t===g.t&&!x.o.self){const s=(p===g.p?1:.0);x.over=s?q=>{q.arm(0,V(1,.25,.1),1,.1);q.arm(1,V(-1,.25,.1),1,.1)}:q=>{const j=.6+.4*Math.sin(m.st*7+p.i);q.arm(0,V(.4,j,.3),1,.2);q.arm(1,V(-.4,j,.3),1,.2)};if(sp<1&&!x.act&&Math.random()<.02)x.play('jump',{from:.4})}}
-  if(W.intro){x.look_=.10*Math.sin(T0*.5+p.i*2.1);x.lookP=-.12}
+  if(W.intro){x.look_=.10*Math.sin(T0*.5+p.i*2.1);x.lookP=-.42}
   if(W.intro&&p.t===0)x.over=q=>{q.arm(0,V(1,-.16,-.24),p.i<10?1:0,0);q.arm(1,V(-1,-.16,-.24),p.i>0?1:0,0)};
   if(p.wall&&m.state==='dead')x.over=q=>{q.arm(0,V(-.25,-1,.42),1,0);q.arm(1,V(.25,-1,.42),1,0)};
   if(!skip)x.animate(dt,p.dive||p.down||p.slide||p.acro&&/bike|side|dive/.test(p.acro.n)?0:sp,mv)}

@@ -1,6 +1,7 @@
 // Footballers: one skinned mesh per man (three levels of detail), dressed by a shader, moved by motion capture + procedural layers.
 import * as T from '../lib/three.module.min.js';
 import {NOISE} from './glsl.js';
+import {tailor,HEM} from './cloth.js';
 
 const unpack=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer};
 const PM=window.PEOPLE.meta,PB=unpack(window.PEOPLE.bin);window.PEOPLE.bin=null;
@@ -24,38 +25,45 @@ const TX={headC:loader(PEOPLE.tex.headC),headN:loader(PEOPLE.tex.headN),maskA:lo
 
 // ---------- geometry
 const attr=(a,n,norm)=>new T.BufferAttribute(a,n,norm);
-const shared={ref:attr(arr('ref'),3,true),uv:attr(arr('uv'),2,true),si:attr(arr('si'),4),sw:attr(arr('sw'),4,true),pt:attr(arr('pt'),2)};
-const idx=['I0','I1','I2'].map(n=>attr(arr(n),1));
+const RQ=arr('ref'),RF_=Float32Array.from(RQ,v=>v*PM.scale/32767),TL=tailor(RF_,arr('pt'),['I0','I1','I2'].map(arr),arr('si'),arr('sw'),BI);
+const more=(a,k,T)=>{const o=new T(TL.N*k);o.set(a);return o},refAll=(()=>{const o=more(RQ,3,Int16Array),f=TL.fit(RF_).p;for(let i=RQ.length;i<o.length;i++)o[i]=Math.round(f[i]*32767/PM.scale);TL.cols.forEach(([v,t],j)=>{const i=(RQ.length/3+j)*3;o[i]=Math.round(RQ[v*3]*(1+.22*t))});return o})();
+const shared={ref:attr(refAll,3,true),uv:attr(more(arr('uv'),2,Uint16Array),2,true),si:attr(TL.si,4),sw:attr(TL.sw,4,true),pt:attr(TL.pt,2)};
+const idx=TL.I.map(a=>attr(a,1));
 const geoCache={};
 function geos(k){if(geoCache[k])return geoCache[k];
   const f=a=>{const o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=a[i]*PM.scale/32767;return o};
-  const P=attr(f(arr('P'+k)),3),N=attr(arr('N'+k),3,true);
+  const F=TL.fit(f(arr('P'+k)),PM.J[k][BI['upperleg01.L']][1]/PM.ref.hip,arr('N'+k)),P=attr(F.p,3),N=attr(F.n,3,true);
   const g=idx.map(ix=>{const g=new T.BufferGeometry();g.setAttribute('position',P);g.setAttribute('normal',N);g.setAttribute('aRef',shared.ref);g.setAttribute('uv',shared.uv);g.setAttribute('skinIndex',shared.si);g.setAttribute('skinWeight',shared.sw);g.setAttribute('aPt',shared.pt);g.setIndex(ix);g.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),1e4);return g});
   const e=new T.BufferGeometry(),ep=f(arr('E'+k)),n=ep.length/3,si=new Uint8Array(n*4),sw=new Float32Array(n*4);for(let i=0;i<n;i++){si[i*4]=ep[i*3]>0?BI['eye.L']:BI['eye.R'];sw[i*4]=1}
   e.setAttribute('position',attr(ep,3));e.setAttribute('normal',attr(arr('EN'+k),3,true));e.setAttribute('uv',attr(arr('eyeUV'),2,true));e.setAttribute('skinIndex',attr(si,4));e.setAttribute('skinWeight',attr(sw,4));e.setIndex(attr(arr('eyeT'),1));e.boundingSphere=new T.Sphere(new T.Vector3(),1e4);
   return geoCache[k]={g,e}}
 const shellCache={};
 // hair near the camera: shells over the scalp
-function shells(k){if(shellCache[k])return shellCache[k];const G=geos(k).g[0],I=arr('I0'),pt=arr('pt'),N=12,P=G.attributes.position.array,No=arr('N'+k),uv=arr('uv'),si=arr('si'),sw=arr('sw'),tri=[];
+function shells(k){if(shellCache[k])return shellCache[k];const G=geos(k).g[0],I=arr('I0'),pt=arr('pt'),N=16,P=G.attributes.position.array,No=arr('N'+k),uv=arr('uv'),si=arr('si'),sw=arr('sw'),tri=[];
   for(let i=0;i<I.length;i+=3)if([0,1,2].every(j=>pt[I[i+j]*2]===1&&pt[I[i+j]*2+1]>2))tri.push(I[i],I[i+1],I[i+2]);
-  const m=new Map(),vs=[];tri.forEach(v=>{if(!m.has(v)){m.set(v,vs.length);vs.push(v)}});const n=vs.length,g=new T.BufferGeometry(),p=new Float32Array(n*N*3),q=new Float32Array(n*N*3),u=new Float32Array(n*N*2),l=new Float32Array(n*N*2),s=new Uint8Array(n*N*4),w=new Float32Array(n*N*4),ix=new Uint32Array(tri.length*N);
-  for(let L=0;L<N;L++){vs.forEach((v,i)=>{const o=L*n+i;for(let j=0;j<3;j++){p[o*3+j]=P[v*3+j];q[o*3+j]=No[v*3+j]/127}u[o*2]=uv[v*2]/65535;u[o*2+1]=uv[v*2+1]/65535;l[o*2]=(L+.5)/N;l[o*2+1]=pt[v*2+1]/255;for(let j=0;j<4;j++){s[o*4+j]=si[v*4+j];w[o*4+j]=sw[v*4+j]/255}});for(let i=0;i<tri.length;i++)ix[L*tri.length+i]=L*n+m.get(tri[i])}
-  g.setAttribute('position',attr(p,3));g.setAttribute('normal',attr(q,3));g.setAttribute('uv',attr(u,2));g.setAttribute('aL',attr(l,2));g.setAttribute('skinIndex',attr(s,4));g.setAttribute('skinWeight',attr(w,4));g.setIndex(attr(ix,1));g.boundingSphere=new T.Sphere(new T.Vector3(),1e4);return shellCache[k]=g}
+  const m=new Map(),vs=[];tri.forEach(v=>{if(!m.has(v)){m.set(v,vs.length);vs.push(v)}});const n=vs.length,g=new T.BufferGeometry(),p=new Float32Array(n*N*3),q=new Float32Array(n*N*3),u=new Float32Array(n*N*2),l=new Float32Array(n*N*3),s=new Uint8Array(n*N*4),w=new Float32Array(n*N*4),ix=new Uint32Array(tri.length*N);
+  for(let L=0;L<N;L++){vs.forEach((v,i)=>{const o=L*n+i;for(let j=0;j<3;j++){p[o*3+j]=P[v*3+j];q[o*3+j]=No[v*3+j]/127}u[o*2]=uv[v*2]/65535;u[o*2+1]=uv[v*2+1]/65535;l[o*3]=(L+.5)/N;l[o*3+1]=pt[v*2+1]/255;l[o*3+2]=RF_[v*3+1];for(let j=0;j<4;j++){s[o*4+j]=si[v*4+j];w[o*4+j]=sw[v*4+j]/255}});for(let i=0;i<tri.length;i++)ix[L*tri.length+i]=L*n+m.get(tri[i])}
+  g.setAttribute('position',attr(p,3));g.setAttribute('normal',attr(q,3));g.setAttribute('uv',attr(u,2));g.setAttribute('aL',attr(l,3));g.setAttribute('skinIndex',attr(s,4));g.setAttribute('skinWeight',attr(w,4));g.setIndex(attr(ix,1));g.boundingSphere=new T.Sphere(new T.Vector3(),1e4);return shellCache[k]=g}
 
 // ---------- the one material
+const HTOP=(()=>{let t=0;const pt=arr('pt');for(let i=0;i<pt.length/2;i++)if(pt[i*2]===1)t=Math.max(t,RF_[i*3+1]);return t})(),TOPF=y=>`mix(.26,1.,smoothstep(${(HTOP-.115).toFixed(3)},${(HTOP-.045).toFixed(3)},${y}))`; // short at the sides, longer on top
 const v3=a=>'vec3('+a.map(x=>x.toFixed(4)).join(',')+')',RF=PM.ref;
+const KY=HEM-.02,KS=.865; // the shirt's texture: from the hem to the neck
 export const WET={value:0};
 function material(u){const m=new T.MeshStandardMaterial({roughness:.6,envMapIntensity:.8});m.userData.u=u;
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);
     s.vertexShader=`attribute vec3 aRef;attribute vec2 aPt;varying vec3 vR;varying vec2 vPt;varying vec2 vUv2;varying float vPart;varying vec3 vRN;uniform vec4 uHair;uniform vec3 uFl;
 `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 vR=aRef*2.2;vPart=aPt.x;vPt=vec2(aPt.y/255.,0.);vUv2=uv;vRN=normal;
-if(aPt.x>.5&&aPt.x<1.5)transformed+=normal*uHair.w*vPt.x*(.75+.25*sin(aRef.x*70.)*sin(aRef.z*60.+aRef.y*50.));
+if(aPt.x>.5&&aPt.x<1.5)transformed+=normal*uHair.w*vPt.x*${TOPF('vR.y')}*(.62+.25*sin(aRef.x*70.)*sin(aRef.z*60.+aRef.y*50.));
 if(aPt.x<.5)transformed-=normal*.016*smoothstep(.045,.075,abs(vR.x))*step(abs(vR.x),.2)*smoothstep(${(RF.neck[1]+.03).toFixed(3)},${(RF.neck[1]-.01).toFixed(3)},vR.y)*step(${(RF.neck[1]-.14).toFixed(3)},vR.y);
 if(aPt.x>1.5&&aPt.x<2.5){ // cloth lies on the shoulder and falls from it
  vec3 q_=vec3(abs(vR.x),vR.yz)-${v3(RF.sh)};float g_=exp(-dot(q_,q_)*85.);transformed-=normal*g_*.004;}
-if(aPt.x>1.5&&aPt.x<3.5){float lo=aPt.x<2.5?smoothstep(${(RF.neck[1]-.12).toFixed(3)},${(RF.hip-.02).toFixed(3)},vR.y):smoothstep(1.0,.68,vR.y);
+if(aPt.x>1.5&&aPt.x<3.5){float lo=aPt.x<2.5?smoothstep(${(RF.neck[1]-.12).toFixed(3)},${(RF.hip-.02).toFixed(3)},vR.y):max(smoothstep(1.0,.68,vR.y),smoothstep(.79,.87,vR.y));
  float a=sin(vR.y*21.+vR.x*9.+uFl.x*11.)*.6+sin(vR.y*13.-vR.z*17.+uFl.x*17.)*.4;transformed+=normal*(a*lo*.013*uFl.y);transformed.z-=lo*lo*.018*uFl.y;}`);
+    // what the shirt covers of the shorts is drawn a little further off, so that a raised thigh never pushes them through the cloth
+    s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+if(aPt.x>2.5&&aPt.x<3.5){vec4 b_=projectionMatrix*vec4(mvPosition.xyz-vec3(0.,0.,.09*smoothstep(${(HEM-.035).toFixed(3)},${(HEM+.01).toFixed(3)},vR.y)),1.);gl_Position.z=b_.z/b_.w*gl_Position.w;}`);
     s.fragmentShader=`varying vec3 vR;varying vec2 vPt;varying vec2 vUv2;varying float vPart;varying vec3 vRN;
 uniform vec3 uSkin,uHairC,uShort,uShort2,uSock,uSock2,uBoot,uBoot2,uGlove;uniform vec4 uHair;uniform vec3 uFace;uniform float uWet;uniform sampler2D tKit,tHC,tHN,tMA,tMB,tBC;uniform float uSelf;uniform vec3 uFl;
 ${NOISE}
@@ -64,7 +72,7 @@ float part_;float sk_;float cl_;
  part_=floor(vPart+.5);sk_=0.;cl_=0.;float rough_=.6,bmp_=0.;float fw=length(fwidth(vR));float near_=smoothstep(.004,.0008,fw);
  vec3 c=vec3(.5);
  if(part_<.5){ // skin of the body, with socks painted below the knee
-  vec3 b=texture2D(tBC,vUv2).rgb;c=uSkin*vec3(dot(b,vec3(.333)))*1.3*(.93+.14*n3(vR*40.));sk_=1.;c*=mix(vec3(1.09,.94,.91),vec3(.95,1.,1.02),n3(vR*26.));c*=mix(.55,1.,vPt.x);
+  vec3 b=texture2D(tBC,vUv2).rgb;c=uSkin*vec3(dot(b,vec3(.333)))*1.3*(.95+.10*n3(vR*40.));sk_=1.;c*=mix(vec3(1.06,.965,.93),vec3(.98,1.,.99),n3(vR*26.));c*=mix(.55,1.,vPt.x);
   bool leg=abs(vR.x)<.40&&vR.y<${(RF.knee+.25).toFixed(3)};
   vec3 q=vec3(abs(vR.x),vR.yz);
   float d=vR.y-${(RF.knee-.085).toFixed(3)};
@@ -73,7 +81,7 @@ float part_;float sk_;float cl_;
  }else if(part_<1.5){
   vec3 b=texture2D(tHC,vUv2).rgb,A=texture2D(tMA,vUv2).rgb,B=texture2D(tMB,vUv2).rgb;sk_=1.;
   if(vUv2.x>.975&&(vUv2.y>.975||vUv2.y<.025))c=vec3(.03,.004,.004);else{
-  c=uSkin*mix(vec3(dot(b,vec3(.333))),b,1.05)*1.22;float mo_=n3(vR*42.)*.6+n3(vR*95.)*.4;c*=mix(vec3(1.),mix(vec3(1.10,.93,.90),vec3(.94,1.,1.02),mo_),.9);c*=1.-.16*smoothstep(.62,.80,n3(vR*380.))*near_;
+  c=uSkin*mix(vec3(dot(b,vec3(.333))),b,.62)*1.24;float mo_=n3(vR*42.)*.6+n3(vR*95.)*.4;c*=mix(vec3(1.),mix(vec3(1.10,.93,.90),vec3(.94,1.,1.02),mo_),.9);c*=1.-.05*smoothstep(.62,.80,n3(vR*380.))*near_;
   c*=vec3(1.)+vec3(.10,-.03,-.04)*(n3(vR*18.)-.5);
   float st=n3(vec3(vUv2*vec2(260.,420.),1.))*.6+n3(vec3(vUv2*vec2(620.,900.),4.))*.4;
   float brow=smoothstep(.25,.7,A.g)*(.55+.45*st)*uFace.x;
@@ -85,10 +93,10 @@ float part_;float sk_;float cl_;
  }else if(part_<2.5){ // shirt
   vec3 q=vec3(abs(vR.x),vR.yz),ax=${v3(RF.el)}-${v3(RF.sh)};float al=dot(q-${v3(RF.sh)},ax)/dot(ax,ax);bool sl=q.x>${(RF.sh[0]-.03).toFixed(3)}&&length(q-${v3(RF.sh)}-ax*clamp(al,0.,1.))<.125;
   vec2 nk=vec2(vR.x/.078,(vR.z-${(RF.neck[2]+.005).toFixed(3)})/.080);float col=length(nk)-1.;float cy=vR.y-(${(RF.neck[1]-.012).toFixed(3)}-.055*smoothstep(.0,.09,vR.z-${RF.neck[2].toFixed(3)}));
-  if(cy>0.&&col<.75)discard;if(sl&&al>.80)discard;if(!sl&&vR.y<${(RF.hip-.120).toFixed(3)})discard;
-  bool back=vRN.z<0.;float uKY=${(RF.hip-.125).toFixed(4)};vec2 k=vec2(vR.x/.84+.5,(vR.y-uKY)/.74);if(back)k.x=1.-k.x;k.x=clamp(k.x,.004,.996)*.5+(back?.5:0.);
+  if(cy>0.&&col<.75)discard;if(sl&&al>.80)discard;
+  bool back=vRN.z<0.;float uKY=${KY.toFixed(4)};vec2 k=vec2(vR.x/.84+.5,(vR.y-uKY)/${KS.toFixed(3)});if(back)k.x=1.-k.x;k.x=clamp(k.x,.004,.996)*.5+(back?.5:0.);
   c=texture2D(tKit,k).rgb;float edge=sl?al-.755:-1.;c=mix(c,uSock2,step(0.,edge));c=mix(c,uSock2,smoothstep(-.017,-.015,cy)*step(abs(vR.x),.13));
-  float hem=sl?.80-al:(vR.y-${(RF.hip-.120).toFixed(3)})*3.;c*=.72+.28*smoothstep(0.,.012,hem);
+  float hem=sl?.80-al:(vR.y-${(HEM-.004).toFixed(3)})*1.4;c*=.72+.28*smoothstep(0.,.012,hem);
   // folds
   float lo=smoothstep(${(RF.neck[1]-.10).toFixed(3)},${(RF.hip+.06).toFixed(3)},vR.y);
   vec3 wq=vR+.05*vec3(n3(vR*9.),n3(vR*9.+4.),n3(vR*9.+8.))+vec3(0.,uFl.x*.004,0.);float side_=abs(vR.x);
@@ -98,7 +106,7 @@ float part_;float sk_;float cl_;
   c*=.82+.10*w1+.16*f1*(.4+lo*.6)+.05*f2;
   vec2 h=vR.xy*2400.;c*=1.-.16*smoothstep(.0012,.0003,fw)*step(.0,sin(h.x)*sin(h.y));cl_=1.;rough_=.78;c=mix(c,c*.62,uWet*.7);
  }else if(part_<3.5){ // shorts
-  if(vR.y<.712||vR.y>.975)discard;c=uShort;float side=smoothstep(.030,.026,abs(vR.z-.02))*step(.11,abs(vR.x));c=mix(c,uShort2,side);c*=.72+.28*smoothstep(.712,.719,vR.y);c=mix(c,uShort2,smoothstep(.708,.707,vR.y)*.0);
+  if(vR.y<.682||vR.y>.925)discard;c=uShort;float side=smoothstep(.030,.026,abs(vR.z-.02))*step(.11,abs(vR.x));c=mix(c,uShort2,side);c*=.72+.28*smoothstep(.682,.689,vR.y);c=mix(c,uShort2,smoothstep(.708,.707,vR.y)*.0);
   float w1=n3(vec3(vR.x*13.,vR.y*7.,vR.z*13.)),w2=n3(vR*vec3(24.,18.,24.));bmp_=abs(w1-.5)*.026+abs(w2-.5)*.010;c*=.88+.22*smoothstep(0.,.3,abs(w1-.5)+.2*abs(w2-.5));c*=1.-.35*smoothstep(.05,.0,abs(vR.x))*smoothstep(.95,.70,vR.y);cl_=1.;rough_=.75;c=mix(c,c*.62,uWet*.7);
  }else if(part_<4.5){
   if(uGlove.r>=0.){c=uGlove*(.85+.2*n3(vR*90.));float palm=step(vR.y,-.006);c=mix(c,vec3(.75),palm*.6);if(vR.z<-.01)c=vec3(.03);rough_=.7;}
@@ -122,18 +130,22 @@ float part_;float sk_;float cl_;
  if(cl_>.5){float nv=saturate(dot(normal,normalize(vViewPosition)));reflectedLight.indirectDiffuse+=diffuseColor.rgb*.35*pow(1.-nv,3.);}`);
   };m.customProgramCacheKey=()=>'man1';return m}
 const eyeMat=new T.MeshPhysicalMaterial({map:TX.eye,roughness:.1,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1.2});
-function hairMat(u){const m=new T.MeshStandardMaterial({roughness:.6,side:T.DoubleSide,envMapIntensity:.5});m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);
-  s.vertexShader='attribute vec2 aL;varying vec2 vL;varying vec2 vU;uniform vec4 uHair;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvL=aL;vU=uv;transformed+=normal*(uHair.w*(.35+.95*aL.x)+.0015*aL.x)*aL.y;');
-  s.fragmentShader='varying vec2 vL;varying vec2 vU;uniform vec4 uHair;uniform vec3 uHairC;uniform sampler2D tMB;'+NOISE+s.fragmentShader.replace('#include <color_fragment>',`
-   float d=smoothstep(.2,.8,texture2D(tMB,vU,1.).g)*smoothstep(.05,.4,vL.y)*uHair.x;float cl=n3(vec3(vU*70.,2.));vec2 g=vU*(uHair.y>.5?330.:560.)+vL.x*(uHair.y>.5?vec2(sin(vU.y*300.+cl*9.),cos(vU.x*280.+cl*9.))*1.3:vec2(cl-.5,.8)*1.6);
-   vec2 c=floor(g),f=fract(g)-.5;float r=fract(sin(dot(c,vec2(127.1,311.7)))*43758.5);if(r>d*1.05||vL.x>(.35+.65*r)*(.6+.5*cl)||length(f)>.56-.36*vL.x)discard;
-   diffuseColor.rgb=uHairC*(.25+1.05*vL.x)*(.6+.8*r);`)};m.customProgramCacheKey=()=>'hair1';return m}
+function hairMat(u){const m=new T.MeshStandardMaterial({roughness:.66,side:T.DoubleSide,envMapIntensity:.45,alphaToCoverage:true});m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);
+  s.vertexShader='attribute vec3 aL;varying vec3 vL;varying vec2 vU;uniform vec4 uHair;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvL=aL;vU=uv;float tp='+TOPF('aL.z')+';transformed+=normal*(uHair.w*(.25+1.05*aL.x)+.0015*aL.x)*aL.y*tp;transformed.z+=uHair.w*.55*aL.x*aL.x*aL.y*tp;');
+  s.fragmentShader='varying vec3 vL;varying vec2 vU;uniform vec4 uHair;uniform vec3 uHairC;uniform sampler2D tMB;'+NOISE+s.fragmentShader.replace('#include <color_fragment>',`
+   float d=smoothstep(.15,.75,texture2D(tMB,vU,1.5).g)*smoothstep(.03,.45,vL.y)*uHair.x;float cl=n3(vec3(vU*46.,2.)),c2_=n3(vec3(vU*110.,5.));bool cu=uHair.y>.5;
+   // strands: thin cells, combed further over with every shell, so that from the side they read as hairs and not as dots
+   vec2 comb=cu?vec2(sin(vU.y*300.+cl*9.),cos(vU.x*280.+cl*9.))*1.5:(vec2(cl-.5,.55+.5*c2_)*3.4);vec2 g=vU*(cu?vec2(420.):vec2(760.,520.))+vL.x*comb;
+   vec2 c=floor(g),f=(fract(g)-.5)*vec2(1.,cu?1.:.72);float r=fract(sin(dot(c,vec2(127.1,311.7)))*43758.5),px=length(fwidth(g));
+   float live=step(vL.x,(.45+.55*r)*(.62+.5*cl))*step(r,d*1.05);float strand=smoothstep(.10,-.10,length(f)-(.62-.34*vL.x));
+   float a=live*mix(strand,.80-.42*vL.x,smoothstep(.55,1.3,px));if(px>1.1)a=step(vL.x,.72*(.62+.5*cl))*d*(.86-.40*vL.x);
+   if(a<.12)discard;diffuseColor.a=a;
+   float sheen=.75+.5*c2_;diffuseColor.rgb=uHairC*(.22+.95*vL.x)*(.7+.55*r*(1.-smoothstep(.6,1.4,px))+.27*smoothstep(.6,1.4,px))*sheen;`)};m.customProgramCacheKey=()=>'hair2';return m}
 
 // ---------- kit: the shirt drawn on a canvas, front half and back half
 const css=c=>'#'+new T.Color(c).getHexString();
-const KY=RF.hip-.125;
 export function kitTexture(k,num,name,size=512){const c=document.createElement('canvas');c.width=size*2;c.height=size;const g=c.getContext('2d'),S=size/512;g.scale(S,S);
-  const X=x=>(x/.84+.5)*512,Y=y=>512-(y-KY)/.74*512;
+  const X=x=>(x/.84+.5)*512,Y=y=>512-(y-KY)/KS*512;
   for(const back of[0,1]){g.save();g.translate(back*512,0);g.beginPath();g.rect(0,0,512,512);g.clip();g.fillStyle=css(k.a);g.fillRect(0,0,512,512);
     const B=css(k.b);g.fillStyle=B;const x0=X(-.19),x1=X(.19);
     if(k.p==='stripes')for(let i=-3;i<=3;i++)g.fillRect(256+i*62-16,0,32,512);

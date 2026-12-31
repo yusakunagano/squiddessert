@@ -3,13 +3,13 @@ import {Man,makeLook,CLIPS,WET} from './people.js';
 import * as S from './stadium.js';
 import {makePost} from './post.js';
 import {Match,PX,PZ,GW,GH,adiff} from './match.js';
-import {TEAMS} from './teams.js';
+import {TEAMS,LEAGUES} from './teams.js';
 import {sfx,start as audioStart} from './audio.js';
 const $=i=>document.getElementById(i),cl=(x,a,b)=>x<a?a:x>b?b:x,hy=Math.hypot,V=(x,y,z)=>new T.Vector3(x,y,z),mix=(a,b,t)=>a+(b-a)*t;
 const Q=new URLSearchParams(location.search),touch=matchMedia('(pointer:coarse)').matches||Q.has('touch');if(touch)document.body.classList.add('t');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('pitch.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('pitch.'+k,JSON.stringify(v))}catch{}}};
 const set=Object.assign({a:0,b:1,mode:'match',role:9,len:120,sky:'night',level:1,q:touch?'low':'high',off:1,sens:1,vol:.8,assist:touch},store.get('set',{}));
-const QUAL={high:{grass:52000,grassR:6,crowd:1,shadow:2048,shadow2:true,shadowR:26,msaa:4,pr:2},mid:{grass:26000,grassR:5,crowd:.8,shadow:2048,shadow2:false,shadowR:24,msaa:4,pr:1.5},low:{grass:9000,grassR:3.6,crowd:.55,shadow:1024,shadow2:false,shadowR:18,msaa:2,pr:1.25,low:true}};
+const QUAL={high:{ao:1,grass:52000,grassR:6,crowd:1,shadow:2048,shadow2:true,shadowR:26,msaa:4,pr:2},mid:{grass:26000,grassR:5,crowd:.8,shadow:2048,shadow2:false,shadowR:24,msaa:4,pr:1.5},low:{grass:9000,grassR:3.6,crowd:.55,shadow:1024,shadow2:false,shadowR:18,msaa:2,pr:1.25,low:true}};
 
 // ---------- renderer
 const r=new T.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:Q.has('shot')});r.toneMapping=T.NoToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
@@ -23,10 +23,10 @@ async function build(){$('load').hidden=false;bar(8);await tick();if(W){W.scene.
   const q=QUAL[set.q];if(!post||post.q!==set.q){post=makePost(r,q);post.q=set.q}
   if(document.fonts){try{await Promise.race([Promise.all([document.fonts.load('800 40px "Saira Condensed"','AB12'),document.fonts.ready]),new Promise(f=>setTimeout(f,1500))])}catch{}}
   const scene=new T.Scene(),sky=S.buildSky(scene,r,set.sky,q);WET.value=sky.S.rain?1:0;bar(20);await tick();
-  const pitch=S.buildPitch(scene,q,WET),goals=S.buildGoals(scene);bar(34);await tick();
+  const pitch=S.buildPitch(scene,q,WET,sky.S),goals=S.buildGoals(scene);bar(34);await tick();
   const H=TEAMS[set.a],A=TEAMS[set.b];let ak=A.kit;const dist=(a,b)=>{const x=new T.Color(a),y=new T.Color(b);return hy(x.r-y.r,x.g-y.g,x.b-y.b)};
   if(dist(H.kit.a,ak.a)<.55){const c=dist(H.kit.a,0xf4f4f4)>.8?0xf4f4f4:0x15181e;ak={...ak,a:c,s:c,k:c,p:'plain',b:A.kit.b,n:c===0xf4f4f4?0x15181e:0xf4f4f4,no:c}}
-  const st=S.buildStands(scene,r,{...H},{...A,kit:ak},q,sky.env);st.crowd.uL.value=sky.S.crowd;if(!sky.S.lamps){st.strip.color.setRGB(.5,.52,.55);st.glow.forEach(g=>g.visible=false)}bar(62);await tick();
+  const st=S.buildStands(scene,r,{...H},{...A,kit:ak},q,sky.env);st.crowd.uL.value=sky.S.crowd;{const s=V(...sky.S.sun).normalize(),f=scene.fog.color;st.crowd.uSun.value.set(s.x,s.y,s.z,sky.S.lamps?0:1);st.crowd.uF.value.set(f.r,f.g,f.b,sky.S.fog);st.uB.value=sky.S.lamps?1.35:1.1}if(!sky.S.lamps){st.strip.color.setRGB(.5,.52,.55);st.glow.forEach(g=>g.visible=false)}bar(62);await tick();
   const m=new Match({home:H,away:A,my:0,role:set.role,halfLen:set.len,level:set.level,offside:!!set.off,mode:set.mode,wet:sky.S.rain?1:0,first:0});
   let sd=97;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;const men=[];const gk=(t,k)=>({...k,a:t.gk,b:t.gk,s:t.gk,k:t.gk,s2:0xffffff,k2:0xffffff,p:'plain',n:0xffffff,no:0x101010});
   for(const p of m.P){const t=m.T[p.t],k=p.t?ak:H.kit,L=makeLook(rnd,p.d.tone);if(p.gk)L.size=1.04;const u=p===m.user;const man=new Man(scene,L,{big:u});man.dress(p.gk?gk(t,k):k,String(p.d.num),p.d.l,p.gk);man.p=p;man.aid=0;men.push(man);if(p.i===5){bar(70+p.t*14);await tick()}}
@@ -135,6 +135,8 @@ function camera(dt){const m=W.m,p=me(),man=W.men.find(x=>x.p===p),sp=hy(p.vx,p.v
   cam.position.copy(eye);dirV.set(Math.sin(yw)*Math.cos(pt),Math.sin(pt),Math.cos(yw)*Math.cos(pt));cam.up.set(0,1,0);cam.lookAt(eye.x+dirV.x,eye.y+dirV.y,eye.z+dirV.z);cam.rotateZ(-roll);
   const base=innerWidth<innerHeight?78:66;const f=base+cl(sp-5.2,0,3.2)*2.6-(inp.charge&&inp.charge.a==='shoot'?5*cl(inp.charge.t/.85,0,1):0);fov+=(f-fov)*Math.min(1,dt*6);if(Math.abs(cam.fov-fov)>.02){cam.fov=fov;cam.updateProjectionMatrix()}
   post.U.blur.value+=((sp>6.4?cl((sp-6.4)*.42,0,.8):0)-post.U.blur.value)*Math.min(1,dt*5);
+  // a quick turn of the head smears the picture, as on film
+  {const y=cl(adiff(yw,W.py??yw),-.09,.09),q=cl(pt-(W.pp??pt),-.09,.09),h=Math.tan(cam.fov*Math.PI/360);W.py=yw;W.pp=pt;const k=.42*Math.min(1,.0167/Math.max(dt,.004));post.U.mv.value.set(y*k/(2*h*cam.aspect),-q*k/(2*h))}
   const st=Math.floor(man.ph*2);if(st!==stepN){stepN=st;if(sp>1)sfx.step(sp);if(sp>6&&Math.random()<.4)sfx.breath(cl(1.4-p.st,.2,1))}
   // he himself: the body hangs a little behind and below the eyes, whatever the clip does with its head
   if(!p.dive&&!p.down&&!p.slide){const b_=.13+.07*cl(-pt,0,1.2);man.shift(cam.position.x-Math.sin(yw)*b_-man.head.x,Math.min(0,cam.position.y-.085-man.head.y)*.6,cam.position.z-Math.cos(yw)*b_-man.head.z)}}
@@ -146,7 +148,7 @@ function skipRep(){const R=W.rep;if(!R||R.t<.3)return;W.rep=null;W.repSelf.setSe
 function repStep(dt){const R=W.rep;R.t+=dt;const s=R.cut?.45:.9;R.f+=dt*RF*s;if(R.f>=Math.min(R.end,W.rec.length-2)){if(R.cut===0){R.cut=1;R.f=Math.max(0,Math.min(R.end,W.rec.length)-RF*2.6);fade()}else{skipRep();return}}
   const i=R.f|0,k=R.f-i,a=W.rec[i],c=W.rec[Math.min(i+1,W.rec.length-1)];W.men.forEach((x,n)=>{const o=x.skel.boneMatrices,p=a.m[n],q=c.m[n],jump=hy(p[12]-q[12],p[14]-q[14])>1.2;for(let j=0;j<496;j++)o[j]=jump?p[j]:p[j]+(q[j]-p[j])*k;x.skel.boneTexture.needsUpdate=true;const hx=o[12],hz=o[14];if(x.hid||x.L!==1){x.setLod(1);x.hid=false}x.d=9;x.f=1});
   const B=W.ball.position.set(mix(a.b[0],c.b[0],k),mix(a.b[1],c.b[1],k),mix(a.b[2],c.b[2],k));W.ball.quaternion.fromArray(a.b,3);
-  const sg=Math.sign(R.g);if(!R.look)R.look=B.clone();R.look.lerp(B,Math.min(1,dt*5));let to;if(R.cut===0){to=V(cl(B.x-sg*5,-46,46),9,PZ-4-Math.max(0,-0));cam.fov=34}else{to=V(R.g+sg*3.6,2.1,GW+2.2);cam.fov=52}if(R.last!==R.cut){R.last=R.cut;cam.position.copy(to);R.look.copy(B)}cam.position.lerp(to,Math.min(1,dt*1.6));cam.up.set(0,1,0);cam.lookAt(R.look);cam.updateProjectionMatrix();fov=cam.fov;post.U.blur.value=0}
+  const sg=Math.sign(R.g);if(!R.look)R.look=B.clone();R.look.lerp(B,Math.min(1,dt*5));let to;if(R.cut===0){to=V(cl(B.x-sg*5,-46,46),9,PZ-4-Math.max(0,-0));cam.fov=34}else{to=V(R.g+sg*3.6,2.1,GW+2.2);cam.fov=52}if(R.last!==R.cut){R.last=R.cut;cam.position.copy(to);R.look.copy(B)}cam.position.lerp(to,Math.min(1,dt*1.6));cam.up.set(0,1,0);cam.lookAt(R.look);cam.updateProjectionMatrix();fov=cam.fov;post.U.blur.value=0;post.U.mv.value.set(0,0)}
 
 // ---------- what lies over the picture
 const rc=$('radar').getContext('2d'),pv=V(0,0,0);
@@ -187,7 +189,7 @@ function step(dt,draw=true){T0+=dt;const m=W.m,st=W.st;
 // ---------- menus
 const crest=t=>{const a=hex(t.kit.c1),b=hex(t.kit.c2);return`<svg viewBox="0 0 30 34" aria-hidden="true"><path d="M2 2h26v15c0 8-7 12-13 15C9 29 2 25 2 17z" fill="${a}" stroke="${b}" stroke-width="2.500"/><text x="15" y="19.500" font-size="12.500" font-weight="900" text-anchor="middle" fill="${b}" font-family="Saira Condensed,Arial">${t.kit.mono}</text></svg>`};
 const OPT=[['mode','遊びかた',[['match','試合'],['pk','PK戦']]],['role','ポジション',[[9,'FW'],[8,'左ウイング'],[10,'右ウイング'],[7,'MF'],[3,'DF']]],['len','時間',[[60,'1分×2'],[120,'2分×2'],[240,'4分×2']]],['sky','天気',[['night','ナイター'],['day','昼'],['rain','雨']]],['level','強さ',[[0,'やさしい'],[1,'ふつう'],[2,'むずかしい']]],['off','オフサイド',[[1,'あり'],[0,'なし']]],['q','画質',[['low','軽い'],['mid','ふつう'],['high','きれい']]]];
-let dirty=null;function menu(){for(const[id,k]of[['pa','a'],['pb','b']]){$(id).innerHTML=TEAMS.map((t,i)=>`<button data-i="${i}" aria-pressed="${set[k]===i}">${crest(t)}<span>${t.n.replace('・','・<wbr>')}</span><em>${t.power}</em></button>`).join('');$(id).onclick=e=>{const x=e.target.closest('button');if(!x)return;const i=+x.dataset.i;set[k]=i;const o=k==='a'?'b':'a';if(set[o]===i)set[o]=(i+1)%TEAMS.length;saveMenu(true)}}
+const keep={};if(!TEAMS[set.a]||!TEAMS[set.b])set.a=0,set.b=1;let dirty=null;function menu(){for(const[id,k]of[['pa','a'],['pb','b']]){const lg=TEAMS[set[k]].lg;$(id).innerHTML=`<div class="tabs">${LEAGUES.map(([v,n])=>`<button data-l="${v}" aria-pressed="${v===lg}">${n}</button>`).join('')}</div><div class="list">${TEAMS.map((t,i)=>t.lg!==lg?'':`<button data-i="${i}" aria-pressed="${set[k]===i}">${crest(t)}<span>${t.n.replace('・','・<wbr>')}</span><em>${t.power}</em></button>`).join('')}</div>`;{const L=$(id).lastElementChild,x=L.querySelector('[aria-pressed=true]');L.scrollTop=keep[k]??Math.max(0,x.offsetTop-L.offsetTop-94)}$(id).onclick=e=>{const x=e.target.closest('button');if(!x)return;let i;if(x.dataset.l){if(x.dataset.l===TEAMS[set[k]].lg)return;i=TEAMS.findIndex((t,n)=>t.lg===x.dataset.l&&n!==set[k==='a'?'b':'a']);keep[k]=0}else{i=+x.dataset.i;keep[k]=$(id).lastElementChild.scrollTop}set[k]=i;const o=k==='a'?'b':'a';if(set[o]===i){const L=TEAMS.map((t,n)=>n).filter(n=>TEAMS[n].lg===TEAMS[i].lg);set[o]=L[(L.indexOf(i)+1)%L.length];keep[o]=undefined}saveMenu(true)}}
   $('opts').innerHTML=OPT.map(([k,l,o])=>k==='role'&&set.mode==='pk'||(k==='len'||k==='off')&&set.mode==='pk'?'':`<div class="row"><span>${l}</span><div class="seg" data-k="${k}">${o.map(([v,n],i)=>`<button data-i="${i}" aria-pressed="${set[k]===v}">${n}</button>`).join('')}</div></div>`).join('');$('opts').onclick=e=>{const x=e.target.closest('button');if(!x)return;const k=x.parentNode.dataset.k;set[k]=OPT.find(o=>o[0]===k)[2][+x.dataset.i][0];saveMenu(k==='sky'||k==='q')}}
 function saveMenu(re){store.set('set',set);sfx.ui();const s=$('menu').scrollTop;menu();$('menu').scrollTop=s;if(re){dirty=true}}
 const KEYS=touch?[['左のスティック','走る（大きく前へ倒すとダッシュ）'],['右側をなぞる','見まわす'],['シュート 長押し','力をためて、離して打つ'],['パス・浮き球','見ているほうの味方へ'],['奪う','タックル。ボールを持っているときはかわす'],['呼ぶ','パスを要求'],['交代','ボールに近い味方へ乗り移る']]:[['W A S D ＋ マウス','走る・見まわす'],['Shift','ダッシュ'],['左クリック 長押し','力をためて、離してシュート'],['右クリック / E','見ているほうの味方へパス（長押しでスルーパス）'],['Q','浮き球'],['Space','タックル。ボールを持っているときはかわす'],['R','パスを要求'],['Tab','ボールに近い味方へ乗り移る'],['F','押している間ボールを見る'],['Esc','一時停止']];

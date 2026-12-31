@@ -89,7 +89,7 @@ export class Match{
     if(this.state==='dead')this.deadStep(dt);
     if(this.state==='play'&&!b.owner&&!b.held)this.predict();else this.path=null;
     this.think(dt);for(const p of this.P)this.move(p,dt);this.collide();
-    for(const p of this.P){p.x=cl(p.x,-PX-4,PX+4);p.z=cl(p.z,-PZ-3.4,PZ+3.4)} // nobody runs through the boards
+    for(const p of this.P){p.x=cl(p.x,-PX-4,PX+4);p.z=cl(p.z,-PZ-3.4,PZ+3.4);const X=Math.abs(p.x)-PX+6,Z=Math.abs(p.z)-PZ+6,d=hy(X,Z);if(X>0&&Z>0&&d>11.5){p.x-=Math.sign(p.x)*X*(1-11.5/d);p.z-=Math.sign(p.z)*Z*(1-11.5/d)}} // nobody runs through the boards
     const n=Math.max(1,Math.ceil(dt/.0085));for(let i=0;i<n;i++)this.phys(dt/n);
     if(this.state==='play'){this.touch(dt);this.rules();if(b.owner)this.poss[b.owner.t]+=dt}}
   shotLive(){return this.shot&&this.t-this.shot.t<1.6}

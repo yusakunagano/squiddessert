@@ -4,5 +4,5 @@ float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fr
 float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 `;
 // fragment shaders only
-export const NOISE=NOISE2+`vec3 bumpN(vec3 n,vec3 q,float h){vec3 a=dFdx(q),b=dFdy(q),r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*n-g);}
+export const NOISE=NOISE2+`vec3 bumpN(vec3 n,vec3 q,float h){vec3 a=dFdx(q),b=dFdy(q),r1=cross(b,n),r2=cross(n,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);float gn_=length(g),mx_=1.1*abs(d);if(gn_>mx_)g*=mx_/gn_;return normalize(abs(d)*n-g);}
 `;

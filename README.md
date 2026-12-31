@@ -175,7 +175,7 @@ GEMINI_API_KEY=... node scripts/crawl-campaigns.mjs
 
 選手の目線で戦う、11人制の3Dサッカーゲームです。試合とPK戦があり、クラブ・選手・スポンサーはすべて架空です。ビルドなしの静的ファイルで動きます。
 
-- `soccer-game/index.html` … ゲーム本体。`js/main.js`（操作・カメラ・画面表示・リプレイ）、`js/match.js`（試合の計算と AI。描画には触れません）、`js/people.js`（選手）、`js/stadium.js`（芝・ゴール・スタンド・空）、`js/post.js`（光のにじみ・色）、`js/audio.js`（歓声などの合成音）、`js/teams.js`（クラブと選手の名前）
+- `soccer-game/index.html` … ゲーム本体。`js/main.js`（操作・カメラ・画面表示・リプレイ）、`js/match.js`（試合の計算と AI。描画には触れません）、`js/people.js`（選手）、`js/stadium.js`（芝・ゴール・スタンド・空）、`js/post.js`（光のにじみ・色）、`js/audio.js`（歓声などの合成音）、`js/teams.js`・`js/teams2.js`（クラブと選手の名前。欧州16、Jリーグ風20）
 - `soccer-game/people.js`・`motion.js` … 体の形と動きのデータ。`soccer-game` の中で次のように作り直せます。
   - `python3 tools/build_people.py ../boxing people.js`（numpy・scipy・fast-simplification などが必要）
   - `python3 tools/build_motion.py <cmu-mocap の data フォルダ> motion.js`

@@ -33,11 +33,11 @@ BODY_V=np.unique(np.concatenate([arr('body'),arr('head')]))
 def trim(P,J0):
     J=np.array(J0);P=P.copy();hip=J[bi('upperleg01.L')][1];shx=J[bi('upperarm01.L')][0]
     for s_,l in((1,'.L'),(-1,'.R')):
-        for a,b,k,lo,hi in(('upperleg01','lowerleg01',.90,.10,1.02),('lowerleg01','foot',.94,-.02,1.1),('upperarm01','lowerarm01',.86,.10,1.05),('lowerarm01','wrist',.92,-.05,1.1)):
+        for a,b,k,lo,hi in(('upperleg01','lowerleg01',.90,.10,1.02),('lowerleg01','foot',.94,-.02,1.1),('upperarm01','lowerarm01',.84,-.12,1.05),('lowerarm01','wrist',.92,-.05,1.1)):
             A,B=J[bi(a+l)],J[bi(b+l)];ax=B-A;q=P-A;t=q@ax/(ax@ax);r=q-t[:,None]*ax;w=((t>lo)&(t<=hi)&(np.linalg.norm(r,axis=1)<.16)&(P[:,0]*s_>.008))*sst(lo,lo+.25,t);P-=r*((1-k)*w)[:,None]
     def warp(X):
         X=X.copy();up=sst(hip-.02,hip+.20,X[:,1]);x=X[:,0];head=sst(J[bi('neck01')][1]-.02,J[bi('neck01')][1]+.03,X[:,1])*(abs(x)<.12)
-        X[:,0]=x-np.sign(x)*np.minimum(abs(x),shx)*.115*up*(1-head);X[:,2]=X[:,2]*(1-.05*up*(1-head));lg=np.minimum(X[:,1]-hip,0);X[:,1]=X[:,1]+lg*.075+.075*(hip-J[bi('foot.L')][1]);return X
+        X[:,0]=x-np.sign(x)*np.minimum(abs(x),shx)*.135*up*(1-head);X[:,2]=X[:,2]*(1-.05*up*(1-head));lg=np.minimum(X[:,1]-hip,0);X[:,1]=X[:,1]+lg*.075+.075*(hip-J[bi('foot.L')][1]);return X
     return warp(P),warp(J),warp
 JJ={};PP={};WP={}
 def pos(n):
@@ -54,7 +54,7 @@ q=PR*[1,1,1];q=np.stack([abs(PR[:,0]),PR[:,1],PR[:,2]],1);ax=elA-shA;L=np.linalg
 armw=(SW*np.isin(SI,[i for i,b in enumerate(BN) if re.match('upperarm|lowerarm|wrist',b)])).sum(1)/255;arm=(armw>.5)&(al>-.05)
 bT=np.concatenate([arr('body'),arr('pelv')]).reshape(-1,3);hT=arr('head').reshape(-1,3)
 # ---- skin that the kit hides is thrown away
-hid=np.where(arm,al<.50,((PR[:,1]<nk[1]-.075)|((abs(PR[:,0])>.075)&(PR[:,1]<nk[1]+.02)))&(PR[:,1]>hipY-.17));skT=bT[~hid[bT].all(1)]
+hid=np.where(arm,al<.70,((PR[:,1]<nk[1]-.075)|((abs(PR[:,0])>.068)&(PR[:,1]<nk[1]-.028)|(PR[:,2]<nk[2]-.055)&(PR[:,1]<nk[1]-.01)))&(PR[:,1]>hipY-.17));skT=bT[~hid[bT].all(1)]
 # ---- shirt: the torso and upper arms, welded, inflated and ironed
 key=np.unique(PR.round(5),axis=0,return_inverse=True)[1].ravel();first=np.zeros(key.max()+1,int);first[key[::-1]]=np.arange(len(key))[::-1]
 inS=np.where(arm,al<.95,(PR[:,1]>hipY-.135)&(PR[:,1]<nk[1]+.055));sT=bT[inS[bT].all(1)];sT=first[key[sT]];sT=sT[(sT[:,0]!=sT[:,1])&(sT[:,1]!=sT[:,2])&(sT[:,0]!=sT[:,2])]
@@ -65,10 +65,13 @@ def subdiv(T,n):
 def shirt(k):
     P=pos(f'P{k}')[sv].copy();J=Jof(k);r=PR[sv];a=al[sv];ar=arm[sv];n0=normals(P,sT)
     drop=sst(shA[1]-.10,hipY-.02,r[:,1])*(~ar)          # cloth falls from the chest, so it stands off further down
-    off=np.where(ar,.005+.017*sst(.15,.75,a),.007+.024*drop+.026*sst(hipY+.14,hipY-.03,r[:,1]))*(1-.75*sst(nk[1]-.05,nk[1]+.02,r[:,1]))
+    off=np.where(ar,.006+.026*sst(.05,.75,a),.007+.030*drop+.052*sst(hipY+.10,hipY-.06,r[:,1]))*(1-.75*sst(nk[1]-.05,nk[1]+.02,r[:,1]))
     base=P.copy()
-    for _ in range(14):P=P+.55*((Lm@P)-P)*(.35+.65*(1-sst(nk[1]-.03,nk[1]+.02,r[:,1])))[:,None]
+    for _ in range(34):P=P+.55*((Lm@P)-P)*(.35+.65*(1-sst(nk[1]-.03,nk[1]+.02,r[:,1])))[:,None]
     n=normals(P,sT);P=P+n*off[:,None]
+    # below the chest the cloth hangs as a tube instead of following the waist
+    yc=shA[1]-.13;b=(~ar)&(abs(r[:,1]-yc)<.03);zc=(P[b,2].max()+P[b,2].min())/2;A=abs(P[b,0]).max();B=(P[b,2].max()-P[b,2].min())/2
+    ph=np.arctan2(P[:,0]/A,(P[:,2]-zc)/B);w=sst(yc+.02,yc-.14,r[:,1])*(~ar)*.88;rad=np.hypot(P[:,0]/A,(P[:,2]-zc)/B);t=np.maximum(rad,.965+.022*np.cos(ph*7+1));k_=1+(t/np.maximum(rad,.2)-1)*w;P[:,0]*=k_;P[:,2]=zc+(P[:,2]-zc)*k_
     d=((base-P)*n).sum(1);P=P+n*np.maximum(d+.004,0)[:,None]   # never inside the body
     for _ in range(2):P=P+.4*((Lm@P)-P)
     return P
@@ -76,7 +79,7 @@ def shirt(k):
 tP,tT=pos('trunkP'),arr('trunkT').reshape(-1,3).astype(int);tP2,tT2,(tI,tW)=decim(tP,tT,4200,[arr('trunkI').reshape(-1,4),arr('trunkW').reshape(-1,4)])
 def shorts(k):
     f=M['fit'][k];p=tP2*[f[0],1,1];p[:,1]=(p[:,1]-f[4])*f[1]+f[3];p[:,2]=(p[:,2]-f[6])*f[2]+f[5]
-    dy=Jof(k)[bi('upperleg01.L')][1]-M['J'][k][bi('upperleg01.L')][1];top=sst(f[3]-.03,f[3]+.06,p[:,1]);p[:,0]*=.93-.07*top;p[:,2]=(p[:,2]-.02)*(.96-.13*top)+.02;p[:,1]+=dy
+    dy=Jof(k)[bi('upperleg01.L')][1]-M['J'][k][bi('upperleg01.L')][1];top=sst(f[3]-.03,f[3]+.06,p[:,1]);p[:,0]*=.93-.11*top;p[:,2]=(p[:,2]-.02)*(.96-.17*top)+.02;p[:,1]+=dy
     return p
 # ---- hands and boots: rigid
 hP,hT2,_=decim(pos('handP'),arr('handT').reshape(-1,3).astype(int),1500,[]);oP,oT,_=decim(pos('bootP'),arr('bootT').reshape(-1,3).astype(int),2000,[])

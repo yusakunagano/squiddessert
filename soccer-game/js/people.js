@@ -51,17 +51,20 @@ function material(u){const m=new T.MeshStandardMaterial({roughness:.6,envMapInte
 `+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 vR=aRef*2.2;vPart=aPt.x;vPt=vec2(aPt.y/255.,0.);vUv2=uv;vRN=normal;
 if(aPt.x>.5&&aPt.x<1.5)transformed+=normal*uHair.w*vPt.x*(.75+.25*sin(aRef.x*70.)*sin(aRef.z*60.+aRef.y*50.));
+if(aPt.x<.5)transformed-=normal*.016*smoothstep(.045,.075,abs(vR.x))*step(abs(vR.x),.2)*smoothstep(${(RF.neck[1]+.03).toFixed(3)},${(RF.neck[1]-.01).toFixed(3)},vR.y)*step(${(RF.neck[1]-.14).toFixed(3)},vR.y);
+if(aPt.x>1.5&&aPt.x<2.5){ // cloth lies on the shoulder and falls from it
+ vec3 q_=vec3(abs(vR.x),vR.yz)-${v3(RF.sh)};float g_=exp(-dot(q_,q_)*85.);transformed-=normal*g_*.004;}
 if(aPt.x>1.5&&aPt.x<3.5){float lo=aPt.x<2.5?smoothstep(${(RF.neck[1]-.12).toFixed(3)},${(RF.hip-.02).toFixed(3)},vR.y):smoothstep(1.0,.68,vR.y);
  float a=sin(vR.y*21.+vR.x*9.+uFl.x*11.)*.6+sin(vR.y*13.-vR.z*17.+uFl.x*17.)*.4;transformed+=normal*(a*lo*.013*uFl.y);transformed.z-=lo*lo*.018*uFl.y;}`);
     s.fragmentShader=`varying vec3 vR;varying vec2 vPt;varying vec2 vUv2;varying float vPart;varying vec3 vRN;
-uniform vec3 uSkin,uHairC,uShort,uShort2,uSock,uSock2,uBoot,uBoot2,uGlove;uniform vec4 uHair;uniform vec3 uFace;uniform float uWet;uniform sampler2D tKit,tHC,tHN,tMA,tMB,tBC;uniform float uSelf;
+uniform vec3 uSkin,uHairC,uShort,uShort2,uSock,uSock2,uBoot,uBoot2,uGlove;uniform vec4 uHair;uniform vec3 uFace;uniform float uWet;uniform sampler2D tKit,tHC,tHN,tMA,tMB,tBC;uniform float uSelf;uniform vec3 uFl;
 ${NOISE}
 float part_;float sk_;float cl_;
 `+s.fragmentShader.replace('#include <color_fragment>',`
  part_=floor(vPart+.5);sk_=0.;cl_=0.;float rough_=.6,bmp_=0.;float fw=length(fwidth(vR));float near_=smoothstep(.004,.0008,fw);
  vec3 c=vec3(.5);
  if(part_<.5){ // skin of the body, with socks painted below the knee
-  vec3 b=texture2D(tBC,vUv2).rgb;c=uSkin*vec3(dot(b,vec3(.333)))*1.3*(.93+.14*n3(vR*40.));sk_=1.;c*=mix(.55,1.,vPt.x);
+  vec3 b=texture2D(tBC,vUv2).rgb;c=uSkin*vec3(dot(b,vec3(.333)))*1.3*(.93+.14*n3(vR*40.));sk_=1.;c*=mix(vec3(1.09,.94,.91),vec3(.95,1.,1.02),n3(vR*26.));c*=mix(.55,1.,vPt.x);
   bool leg=abs(vR.x)<.40&&vR.y<${(RF.knee+.25).toFixed(3)};
   vec3 q=vec3(abs(vR.x),vR.yz);
   float d=vR.y-${(RF.knee-.085).toFixed(3)};
@@ -70,7 +73,7 @@ float part_;float sk_;float cl_;
  }else if(part_<1.5){
   vec3 b=texture2D(tHC,vUv2).rgb,A=texture2D(tMA,vUv2).rgb,B=texture2D(tMB,vUv2).rgb;sk_=1.;
   if(vUv2.x>.975&&(vUv2.y>.975||vUv2.y<.025))c=vec3(.03,.004,.004);else{
-  c=uSkin*mix(vec3(dot(b,vec3(.333))),b,.8)*1.3;
+  c=uSkin*mix(vec3(dot(b,vec3(.333))),b,1.05)*1.22;float mo_=n3(vR*42.)*.6+n3(vR*95.)*.4;c*=mix(vec3(1.),mix(vec3(1.10,.93,.90),vec3(.94,1.,1.02),mo_),.9);c*=1.-.16*smoothstep(.62,.80,n3(vR*380.))*near_;
   c*=vec3(1.)+vec3(.10,-.03,-.04)*(n3(vR*18.)-.5);
   float st=n3(vec3(vUv2*vec2(260.,420.),1.))*.6+n3(vec3(vUv2*vec2(620.,900.),4.))*.4;
   float brow=smoothstep(.25,.7,A.g)*(.55+.45*st)*uFace.x;
@@ -82,17 +85,20 @@ float part_;float sk_;float cl_;
  }else if(part_<2.5){ // shirt
   vec3 q=vec3(abs(vR.x),vR.yz),ax=${v3(RF.el)}-${v3(RF.sh)};float al=dot(q-${v3(RF.sh)},ax)/dot(ax,ax);bool sl=q.x>${(RF.sh[0]-.03).toFixed(3)}&&length(q-${v3(RF.sh)}-ax*clamp(al,0.,1.))<.125;
   vec2 nk=vec2(vR.x/.078,(vR.z-${(RF.neck[2]+.005).toFixed(3)})/.080);float col=length(nk)-1.;float cy=vR.y-(${(RF.neck[1]-.012).toFixed(3)}-.055*smoothstep(.0,.09,vR.z-${RF.neck[2].toFixed(3)}));
-  if(cy>0.&&col<.75)discard;if(sl&&al>.80)discard;if(!sl&&vR.y<${(RF.hip-.085).toFixed(3)})discard;
+  if(cy>0.&&col<.75)discard;if(sl&&al>.80)discard;if(!sl&&vR.y<${(RF.hip-.120).toFixed(3)})discard;
   bool back=vRN.z<0.;float uKY=${(RF.hip-.125).toFixed(4)};vec2 k=vec2(vR.x/.84+.5,(vR.y-uKY)/.74);if(back)k.x=1.-k.x;k.x=clamp(k.x,.004,.996)*.5+(back?.5:0.);
   c=texture2D(tKit,k).rgb;float edge=sl?al-.755:-1.;c=mix(c,uSock2,step(0.,edge));c=mix(c,uSock2,smoothstep(-.017,-.015,cy)*step(abs(vR.x),.13));
-  float hem=sl?.80-al:(vR.y-${(RF.hip-.085).toFixed(3)})*3.;c*=.72+.28*smoothstep(0.,.012,hem);
+  float hem=sl?.80-al:(vR.y-${(RF.hip-.120).toFixed(3)})*3.;c*=.72+.28*smoothstep(0.,.012,hem);
   // folds
-  float w1=n3(vec3(vR.x*7.,vR.y*16.+vR.x*9.,vR.z*7.+3.)),w2=n3(vec3(vR.x*15.+vR.y*10.,vR.y*22.,vR.z*13.));float w3=n3(vec3(vR.x*26.,vR.y*5.,vR.z*26.));
-  float lo=smoothstep(${(RF.neck[1]-.10).toFixed(3)},${(RF.hip+.06).toFixed(3)},vR.y);bmp_=(abs(w1-.5)*.020+abs(w2-.5)*.007)*(.25+lo)+w3*.012*lo;
-  c*=.90+.18*smoothstep(.0,.35,abs(w1-.5)+.25*abs(w2-.5));
+  float lo=smoothstep(${(RF.neck[1]-.10).toFixed(3)},${(RF.hip+.06).toFixed(3)},vR.y);
+  vec3 wq=vR+.05*vec3(n3(vR*9.),n3(vR*9.+4.),n3(vR*9.+8.))+vec3(0.,uFl.x*.004,0.);float side_=abs(vR.x);
+  float w1=n3(vec3(wq.x*8.+side_*7.,wq.y*13.-side_*16.,wq.z*8.+3.)),w2=n3(vec3(wq.x*24.,wq.y*9.+side_*10.,wq.z*22.)),w3=n3(vec3(wq.x*30.,wq.y*5.,wq.z*30.));
+  float f1=1.-abs(w1*2.-1.),f2=1.-abs(w2*2.-1.);f1*=f1;f2*=f2;float arm_=sl?1.:0.;
+  bmp_=(f1*.0070*(.30+.9*lo)+f2*.0024*(.35+lo))*smoothstep(.012,.003,fw)+w3*.004*lo;
+  c*=.82+.10*w1+.16*f1*(.4+lo*.6)+.05*f2;
   vec2 h=vR.xy*2400.;c*=1.-.16*smoothstep(.0012,.0003,fw)*step(.0,sin(h.x)*sin(h.y));cl_=1.;rough_=.78;c=mix(c,c*.62,uWet*.7);
  }else if(part_<3.5){ // shorts
-  if(vR.y<.712||vR.y>.925)discard;c=uShort;float side=smoothstep(.030,.026,abs(vR.z-.02))*step(.11,abs(vR.x));c=mix(c,uShort2,side);c*=.72+.28*smoothstep(.712,.719,vR.y);c=mix(c,uShort2,smoothstep(.708,.707,vR.y)*.0);
+  if(vR.y<.712||vR.y>.975)discard;c=uShort;float side=smoothstep(.030,.026,abs(vR.z-.02))*step(.11,abs(vR.x));c=mix(c,uShort2,side);c*=.72+.28*smoothstep(.712,.719,vR.y);c=mix(c,uShort2,smoothstep(.708,.707,vR.y)*.0);
   float w1=n3(vec3(vR.x*13.,vR.y*7.,vR.z*13.)),w2=n3(vR*vec3(24.,18.,24.));bmp_=abs(w1-.5)*.026+abs(w2-.5)*.010;c*=.88+.22*smoothstep(0.,.3,abs(w1-.5)+.2*abs(w2-.5));c*=1.-.35*smoothstep(.05,.0,abs(vR.x))*smoothstep(.95,.70,vR.y);cl_=1.;rough_=.75;c=mix(c,c*.62,uWet*.7);
  }else if(part_<4.5){
   if(uGlove.r>=0.){c=uGlove*(.85+.2*n3(vR*90.));float palm=step(vR.y,-.006);c=mix(c,vec3(.75),palm*.6);if(vR.z<-.01)c=vec3(.03);rough_=.7;}
@@ -107,12 +113,12 @@ float part_;float sk_;float cl_;
  if(uSelf>.5&&(part_>.5&&part_<1.5||part_<.5&&vR.y>${(RF.neck[1]-.10).toFixed(3)}&&abs(vR.x)<.16||part_<3.5&&length(vViewPosition)<.55))discard;
  if(!gl_FrontFacing)c*=.35;
  diffuseColor.rgb=c;`)
-    .replace('#include <roughnessmap_fragment>',`float roughnessFactor=rough_;if(sk_>.5){float sw=n3(vR*55.)*.6+n3(vR*170.)*.4;roughnessFactor=mix(.60,.34,smoothstep(.45,.75,sw)*(.45+.55*uWet));}`)
+    .replace('#include <roughnessmap_fragment>',`float roughnessFactor=rough_;if(sk_>.5){float sw=n3(vR*55.)*.6+n3(vR*170.)*.4;roughnessFactor=mix(.56,.27,smoothstep(.42,.72,sw)*(.62+.38*uWet));}`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- if(sk_>.5&&part_<1.5)bmp_+=(n3(vR*520.)*.0004+n3(vR*230.)*.0004)*near_;
+ if(sk_>.5&&part_<1.5)bmp_+=(n3(vR*520.)*.0006+n3(vR*230.)*.0006)*near_;
  normal=bumpN(normal,-vViewPosition,bmp_);`)
     .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
- if(sk_>.3){float lum=dot(reflectedLight.directDiffuse,vec3(.333))/(dot(diffuseColor.rgb,vec3(.333))+.02);float t=smoothstep(.0,.12,lum)*(1.-smoothstep(.12,.5,lum));reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.13,.03,.015)*t*sk_;}
+ if(sk_>.3){float lum=dot(reflectedLight.directDiffuse,vec3(.333))/(dot(diffuseColor.rgb,vec3(.333))+.02);float t=smoothstep(.0,.12,lum)*(1.-smoothstep(.12,.5,lum));reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(.08,.02,.01)*t*sk_;}
  if(cl_>.5){float nv=saturate(dot(normal,normalize(vViewPosition)));reflectedLight.indirectDiffuse+=diffuseColor.rgb*.35*pow(1.-nv,3.);}`);
   };m.customProgramCacheKey=()=>'man1';return m}
 const eyeMat=new T.MeshPhysicalMaterial({map:TX.eye,roughness:.1,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1.2});
@@ -221,6 +227,8 @@ export class Man{
     this.arm(0,new T.Vector3(.75,-.5,-.55),c,.1);this.arm(1,new T.Vector3(-.8,.25,.1),c,.25)}
   solve(){const J=this.J,Q=this.Q,P=this.P,BQ=this.BQ,sz=this.size,leg=PM.ht[this.k]/1.79;
     for(let i=0;i<NB;i++)BQ[i].fromArray(Q,DRIVE[i]*4);
+    // hanging arms let the shoulders sink; without this the deltoids stand up like pads
+    for(const i of[0,1]){const e=i?'.R':'.L',sg=i?1:-1;_v.set(this.J[BI['lowerarm01'+e]][0]-this.J[BI['upperarm01'+e]][0],this.J[BI['lowerarm01'+e]][1]-this.J[BI['upperarm01'+e]][1],this.J[BI['lowerarm01'+e]][2]-this.J[BI['upperarm01'+e]][2]).normalize().applyQuaternion(BQ[BI['upperarm01'+e]]);_v.applyQuaternion(_q.copy(BQ[BI.spine01]).invert());const k=sst(.35,.95,-_v.y)*.22;if(k>0){_q2.setFromAxisAngle(_v2.set(0,0,1),sg*k);for(const n of['clavicle','shoulder01']){const b=BI[n+e];if(b!==undefined)BQ[b].multiply(_q2)}}}
     const FKd=()=>{P[0]=0;P[1]=this.H*leg*1.0;P[2]=0;for(let i=1;i<NB;i++){const p=PAR[i];_v.set(J[i][0]-J[p][0],J[i][1]-J[p][1],J[i][2]-J[p][2]).applyQuaternion(BQ[p]);P[i*3]=P[p*3]+_v.x;P[i*3+1]=P[p*3+1]+_v.y;P[i*3+2]=P[p*3+2]+_v.z}};FKd();
     // stand on the soles
     let lo=9;const F=[BI['foot.L'],BI['foot.R']];for(const f of F)for(const z of[-.07,.19]){_v.set(0,-.088*leg,z*leg).applyQuaternion(BQ[f]);lo=Math.min(lo,P[f*3+1]+_v.y)}
@@ -246,7 +254,7 @@ export class Man{
 function mirror(a){const sw=(i,j)=>{for(let k=0;k<4;k++){const t=a[i*4+k];a[i*4+k]=a[j*4+k];a[j*4+k]=t}};MO.src.forEach((n,i)=>{if(n.startsWith('Left'))sw(i,SI['Right'+n.slice(4)])});for(let i=0;i<NS;i++){a[i*4+1]*=-1;a[i*4+2]*=-1}}
 
 // ---------- looks: skin, hair, build
-export const SKINS=[0xe2b196,0xd29c7c,0xbd8460,0x96613f,0x6b4229,0x4a2c1b];
-export function makeLook(rnd,tone){const t=tone??[0,0,1,1,2,3,4,5][rnd()*8|0],light=[0,1,2,3,4],dark=[5,6,7,8],b=t>=3?dark[rnd()*4|0]:light[rnd()*5|0];
-  const hc=t<2?[0x17100b,0x2a1a10,0x4b3018,0x7a5528,0xa8854a][rnd()*5|0]:0x0b0806;
-  return{body:b,skin:SKINS[t],size:.985+rnd()*.05,hair:[1,1,2,2,2,3][rnd()*6|0],curly:t>=3||rnd()<.2,hairC:hc,beard:rnd()<.35?.75:rnd()*.35,brow:.8+rnd()*.2,boot:[0x111111,0xf4f4f0,0xe8481c,0xd6f01c,0x18b4e8,0xe81c6a][rnd()*6|0],boot2:[0xffffff,0x111111][rnd()*2|0]}}
+export const SKINS=[0xe2b196,0xd29c7c,0xbd8460,0x96613f,0x6b4229,0x4a2c1b,0xdcab88];
+export function makeLook(rnd,tone){const t=tone??[0,0,1,1,2,3,4,5][rnd()*8|0],light=[0,1,2,3,4],dark=[5,6,7,8],jp=t===6,b=jp?[9,9,0,1,3][rnd()*5|0]:t>=3?dark[rnd()*4|0]:light[rnd()*5|0];
+  const hc=jp?[0x0c0a09,0x0c0a09,0x14100d,0x2a1c14,0x4a3220][rnd()*5|0]:t<2?[0x17100b,0x2a1a10,0x4b3018,0x7a5528,0xa8854a][rnd()*5|0]:0x0b0806;
+  return{body:b,skin:SKINS[t],size:.985+rnd()*.05,hair:[1,1,2,2,2,3][rnd()*6|0],curly:jp?rnd()<.08:t>=3||rnd()<.2,hairC:hc,beard:rnd()<(jp?.12:.35)?.75:rnd()*(jp?.18:.35),brow:.8+rnd()*.2,boot:[0x111111,0xf4f4f0,0xe8481c,0xd6f01c,0x18b4e8,0xe81c6a][rnd()*6|0],boot2:[0xffffff,0x111111][rnd()*2|0]}}

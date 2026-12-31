@@ -110,7 +110,7 @@ float part_;float sk_;float cl_;
    float la=smoothstep(.016,.013,abs(vR.x))*step(.03,vR.z)*step(vR.z,.115)*step(-.045,vR.y);c=mix(c,mix(uBoot*.6,uBoot2,step(.0,sin(vR.z*420.))),la);if(vR.y<-.068)c=mix(uBoot2,vec3(.08),.5);if(vR.y<-.082)c=vec3(.03);c*=.55+.45*smoothstep(-.004,-.012,col);rough_=.34;bmp_=.0012*n3(vR*260.)*near_;}
   c=mix(c,vec3(.05,.09,.02),.45*smoothstep(-.055,-.088,vR.y)*n3(vR*60.));
  }
- if(uSelf>.5&&(part_>.5&&part_<1.5||part_<.5&&vR.y>${(RF.neck[1]-.10).toFixed(3)}&&abs(vR.x)<.16||part_<3.5&&length(vViewPosition)<.55))discard;
+ if(uSelf>.5&&(part_>.5&&part_<1.5||part_<.5&&vR.y>${(RF.neck[1]-.10).toFixed(3)}&&abs(vR.x)<.16||part_<3.5&&length(vViewPosition)<(uSelf>1.5?(part_<.5?.18:.46):.55)))discard;
  if(!gl_FrontFacing)c*=.35;
  diffuseColor.rgb=c;`)
     .replace('#include <roughnessmap_fragment>',`float roughnessFactor=rough_;if(sk_>.5){float sw=n3(vR*55.)*.6+n3(vR*170.)*.4;roughnessFactor=mix(.56,.27,smoothstep(.42,.72,sw)*(.62+.38*uWet));}`)
@@ -210,7 +210,7 @@ export class Man{
     if(this.lean||this.bank){mulA(UP,_q2.copy(quat(this.lean*.7,0,this.bank*.6)));mulA(['LowerBack'],quat(this.lean*.4,0,this.bank*.4));mulA(['Hips'],quat(this.lean*.2,0,this.bank*.3))}
     // eyes on the ball
     if(this.look_||this.lookP){const y=clamp(this.look_,-1.25,1.25),p=clamp(this.lookP,-.5,.75);mulA(['Neck1'],quat(p*.4,y*.45,0));mulA(['Head'],quat(p*.8,y*.85,0));mulA(['Spine1'],quat(0,y*.12,0))}
-    if(this.over)this.over(this);this.H=H;this.solve()}
+    if(this.trick)this.trick(this);if(this.over)this.over(this);this.H=H;this.solve()}
   bend(c){ // ready to spring: knees and hips folded, weight forward
     const st=(n,q)=>{const o=SI[n]*4;_q.fromArray(this.Q,o).slerp(q,c).toArray(this.Q,o)};
     st('Hips',quat(.35,0,0));st('LowerBack',quat(.5,0,0));st('Spine',quat(.55,0,0));st('Spine1',quat(.5,0,0));st('Neck1',quat(.15,0,0));st('Head',quat(-.05,0,0));
@@ -221,6 +221,9 @@ export class Man{
     _q2.setFromUnitVectors(rs,D);const o=SI[s+'Arm']*4;_q.fromArray(this.Q,o).slerp(_q2,w).toArray(this.Q,o);
     const D2=D.clone().add(new T.Vector3(0,fold*.6,fold)).normalize();rs.set(R.wr[0]-R.el[0],R.wr[1]-R.el[1],R.wr[2]-R.el[2]).multiply(_v3.fromArray(sh)).normalize();_q2.setFromUnitVectors(rs,D2);
     for(const n of['ForeArm','Hand']){const o=SI[s+n]*4;_q.fromArray(this.Q,o).slerp(_q2,w).toArray(this.Q,o)}}
+  /** one joint turned to (x,y,z) in his own space, with weight w */
+  set(n,x,y,z,w){const o=SI[n]*4;_q.fromArray(this.Q,o).slerp(quat(x,y,z),w).toArray(this.Q,o)}
+  leg(s,x,z,shin,w){const n=s>0?'Right':'Left';this.set(n+'UpLeg',x,0,z,w);this.set(n+'Leg',shin,0,z,w);this.set(n+'Foot',shin+.5,0,z,w)}
   slidePose(c){const st=(n,q)=>{const o=SI[n]*4;_q.fromArray(this.Q,o).slerp(q,c).toArray(this.Q,o)};
     st('Hips',quat(-.95,0,.25));st('LowerBack',quat(-.75,0,.2));st('Spine',quat(-.55,0,.12));st('Spine1',quat(-.4,0,.08));st('Neck1',quat(-.1,0,0));st('Head',quat(.05,0,0));
     st('RightUpLeg',quat(-1.42,-.05,0));st('RightLeg',quat(-1.38,-.05,0));st('RightFoot',quat(-.7,-.1,0));st('LeftUpLeg',quat(-1.25,.75,0));st('LeftLeg',quat(.55,1.15,.5));st('LeftFoot',quat(.6,1.1,.5));

@@ -9603,7 +9603,7 @@ function startDescent(z){
  const duration=(entryPush+Math.sqrt(entryPush**2+2*entryG*y))/entryG;
  const b=z.moveSet={state:'arrival',k:'drop',x,z:a,tx:z.x,tz:z.z,y,u:0,duration,side:x<z.x?-1:1,cycle:0};
  // Do not turn the player around, and relinquish tracking at the first manual look.
- if(!gentleMotion.matches&&along<-3.7&&Math.abs(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))<2.5){
+ if(!p.manual&&!gentleMotion.matches&&along<-3.7&&Math.abs(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))<2.5){
   b.watch={yaw:p.yaw,pitch:p.pitch,start:p.pitch};
  }
  z.x=x;z.z=a;z.y=y;z.m.position.set(x,y,a);
@@ -9720,7 +9720,7 @@ function descend(z,b,dt,T){
  }
  if(b.watch){
   const w=b.watch;
-  if(p.pitch!==w.pitch||p.yaw!==w.yaw||p.dn||p.turn>0 )b.watch=null;
+  if(p.manual||p.pitch!==w.pitch||p.yaw!==w.yaw||p.dn||p.turn>0 )b.watch=null;
   else{
    const h=z.y+.81-.57*ss(left,-.046,.167)+1.16*ss(left,.09,entryRise);
    const v=Math.atan2(h,Math.max(2.7,Math.hypot(z.x-p.x,z.z-p.z)));
@@ -9970,7 +9970,7 @@ function bossMove(z,T,d,dt){
  z.dive=z.fly&&(b.state==='attack'||b.state==='warn'&&b.u>.64);
  if(b.watch){
   const w=b.watch,p=S.p;
-  if(p.pitch!==w.pitch||p.yaw!==w.yaw||p.dn||p.turn>0||gentleMotion.matches||b.cycle||z.legless)b.watch=null;
+  if(p.manual||p.pitch!==w.pitch||p.yaw!==w.yaw||p.dn||p.turn>0||gentleMotion.matches||b.cycle||z.legless)b.watch=null;
   else{
    const target=Math.atan2(1.65-(b.k==='cross'&&b.state==='attack'?.96*b.u:0),Math.max(2.7,d));
    w.pitch=p.pitch=lerp(p.pitch,target,1-Math.exp(-dt*6));
@@ -12072,7 +12072,7 @@ function end(why){ui("radio").hidden=ui("report").hidden=true;closeWMenu();turnB
  if(S.kills>best){best=S.kills;try{localStorage.setItem('zbest',best)}catch(e){}document.getElementById('best').textContent=best}}
 try{best=+localStorage.getItem('zbest')||0}catch(e){best=0}document.getElementById('best').textContent=best;
 function hitObst(o,r){for(const b of S.obst){const dx=o.x-b.x,dz=o.z-b.z;if(Math.abs(dx)<b.w+r&&Math.abs(dz)<b.l+r){const ox=b.w+r-Math.abs(dx),oz=b.l+r-Math.abs(dz);if(ox<oz)o.x+=Math.sign(dx||1)*ox;else o.z+=Math.sign(dz||1)*oz}}}
-function upd(dt){const p=S.p;S.t+=dt;
+function upd(dt,moveDt=dt){const p=S.p;S.t+=dt;
  if(S.story){
   if(S.closed&&S.t>=S.showAt){showFile();return}
   if(S.radioUntil<=S.t||S.entered||S.closed)ui('radio').hidden=true;
@@ -12090,13 +12090,19 @@ function upd(dt){const p=S.p;S.t+=dt;
  let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),sx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
  if(move){const dx=move.x-move.sx,dy=move.y-move.sy,m=Math.hypot(dx,dy);if(m>8){sx=dx/Math.max(m,50);f=-dy/Math.max(m,50)}}
  if(stM.x||stM.y){sx=stM.x;f=-stM.y}
+ // A held stick also overrides tracking when the boss spawns later in this tick.
+ p.manual=!!(sx||f||stL.x||stL.y||mouseDown||pendingShot||p.turn>0||look);
  if(stL.x||stL.y){p.yaw-=stL.x*Math.abs(stL.x)*.9*dt;p.pitch=Math.max(-1.2,Math.min(1.2,p.pitch-stL.y*Math.abs(stL.y)*.55*dt))}
  if(p.dn){f=sx=0}
  const ml=Math.hypot(f,sx);if(ml>1){f/=ml;sx/=ml}
  const sp=(keys.shift?7:4.5),fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
- p.x+=(fx*f+Math.cos(p.yaw)*sx)*sp*dt;p.z+=(fz*f-Math.sin(p.yaw)*sx)*sp*dt;
+ // Keep walking responsive on heavy boss frames without skipping through obstacles.
+ const steps=Math.max(1,Math.ceil(moveDt/.05)),stepTime=moveDt/steps;
+ for(let i=0;i<steps;i++){
+ p.x+=(fx*f+Math.cos(p.yaw)*sx)*sp*stepTime;p.z+=(fz*f-Math.sin(p.yaw)*sx)*sp*stepTime;
  hitObst(p,.35);p.x=Math.max(-HW+.4,Math.min(HW-.4,p.x));p.z=Math.max(-S.len+1,Math.min(9,p.z));
- if(ml>.1)p.bob+=dt*sp*1.8;
+ }
+ if(ml>.1)p.bob+=moveDt*sp*1.8;
  p.cd=Math.max(0,p.cd-dt);if(p.reload>0){p.reload-=dt;if(p.reload<=0){p.ammo[p.wp]=WP[p.wp].mag}}
  if((mouseDown||pendingShot)&&!p.dn&&!S.closed)shoot();pendingShot=false;
  p.kick=Math.max(0,p.kick-dt*8);if(p.turn>0){const st=Math.min(dt,p.turn);p.yaw+=Math.PI*st/.22;p.turn-=st}p.slash=Math.max(0,(p.slash||0)-dt);p.hurt=Math.max(0,p.hurt-dt);if(DIFF.regen&&!p.dn&&p.hp<PLAYER_HP)p.hp=Math.min(PLAYER_HP,p.hp+DIFF.regen*dt);
@@ -12320,7 +12326,7 @@ cam.rotation.order='YXZ';cam.rotation.y=p.yaw+(p.hurt?Math.sin(S.t*60)*.02:0);ca
  }
 
  exchangeMagazine(p);
- if(S.boss?.moveSet?.state==='arrival'){
+ if(S.boss?.moveSet?.state==='arrival'&&!p.manual){
   const b=S.boss.moveSet,lower=1-THREE.MathUtils.smoothstep(b.u,entryLoad-.08+b.duration,entryLoad+entryRise+b.duration);
   gun.position.y-=.041*lower;
   gun.rotation.x-=.071*lower;
@@ -12355,8 +12361,9 @@ function loop(now){
    frameSamples=slowFrames=0;
   }
  }
- const dt=Math.min(.05,(now-last)/1000);last=now;
- if(run){try{upd(dt)}catch(e){console.error(e)}}if(S){camUpd(dt);flareFrame(dt);for(const s of S.lights){const f=Math.sin(S.t*7+s.userData.flick)>-.92?1:.3;if(s.userData.glow){
+ const elapsed=Math.max(0,(now-last)/1000),dt=Math.min(.05,elapsed);last=now;
+ const moveDt=run&&S?.boss&&elapsed<.25?Math.min(.1,elapsed):dt;
+ if(run){try{upd(dt,moveDt)}catch(e){console.error(e)}}if(S){camUpd(dt);flareFrame(dt);for(const s of S.lights){const f=Math.sin(S.t*7+s.userData.flick)>-.92?1:.3;if(s.userData.glow){
  const t=S.t+s.userData.flick;s.material.uniforms.seconds.value=t;
  s.userData.glow.intensity=3.28+.47*Math.sin(t*16)+.32*Math.cos(27*t);
  s.visible=Math.abs(s.parent.position.z-cam.position.z)<55;

@@ -46,7 +46,7 @@ export const skills={
     if(!lob){const base=o.ret||o.thru?16:o.fast?15:11,va=o.fast?7:o.thru||o.ret?4.2:5.6;for(t=.25;t<4;t+=.05){tx=cl(m.x+R[0]*t+s*off,-PX+1.2,PX-1.2);tz=cl(m.z+R[1]*t,-PZ+1.2,PZ-1.2);d=hy(tx-b.x,tz-b.z);V=Math.min(27,Math.max(rollSpeed(d,va,mu),base-(d<9?(9-d)*.6:0)));if(rollTime(V,d,mu)<=t)break}} // the first place where ball and runner can meet
     else for(let i=0;i<6;i++){tx=cl(m.x+R[0]*t+s*off,-PX+1.2,PX-1.2);tz=cl(m.z+R[1]*t,-PZ+1.2,PZ-1.2);d=hy(tx-b.x,tz-b.z);const f=flyTo(b,tx,y,tz,{ang,back});V=f.V;t=f.t}
     ex=this.err(p,k*d*.085);ez=this.err(p,k*d*.085);const a=Math.atan2(tx+ex-b.x,tz+ez-b.z);if(lob)V=flyTo(b,tx+ex,y,tz+ez,{ang,back}).V;else V=[Math.sin(a)*V,0,Math.cos(a)*V];
-    this.strike(p,V,{to:m,back,recv:t+1.3});this.goal_={x:tx,z:tz,t:this.t+t,m}},
+    this.strike(p,V,{to:m,back,recv:t+1.3,lng:o.lng});this.goal_={x:tx,z:tz,t:this.t+t,m}},
   // ---------------------------------------------- one-two
   oneTwo(u,m,o={}){if(!m)return false;m.ret={to:u,till:this.t+4};this.passTo(u,m,{fast:true,err:.4,dly:.07,...o});this.emit('onetwo',{p:u,m});return true},
   /** the wall: he plays it back first time, into the run */
@@ -75,6 +75,6 @@ export const skills={
   /** the computer decides about a ball in the air */
   air(p){if((p.airT||0)>this.t||p.cool>0||p.kick||this.ball.held)return;p.airT=this.t+.09+this.rnd()*.05;const c=this.contact(p,.45);if(!c)return;if(p.ret&&p.ret.to){if(c.n!=='first'&&c.n!=='bike'){const u=p.ret.to;p.ret=null;this.aerial(p,c,{m:u,ret:true,err:.8});this.emit('return',{p,to:u})}return} // he was asked to play it back
     const s=this.dir[p.t],gx=this.goalX(p.t),dg=hy(gx-c.x,c.z),att=p.x*s>0,ang=Math.abs(Math.atan2(GW-c.z,Math.abs(gx-c.x))+Math.atan2(GW+c.z,Math.abs(gx-c.x)));
-    const lt=this.ball.lastT;if(att&&dg<(c.n==='head'||c.n==='dive'?14:20)&&ang>.24){let q={first:.55,head:.9,volley:.65,side:.45,bike:.40,dive:.7}[c.n];if(c.n==='bike'||c.n==='side')q*=cl((p.a.tec-68)/18,0,1);if(this.rnd()>q)return;const k=this.team(1-p.t)[0],w=k.z>0?-1:1;this.aerial(p,c,{to:[gx,.3+this.rnd()*1.7,w*(1.2+this.rnd()*2.0)],pow:.45+this.rnd()*.4,err:1.1});return}
+    const lt=this.ball.lastT;if(att&&dg<(c.n==='head'||c.n==='dive'?14:20)&&ang>.24){let q={first:.55,head:.9,volley:.65,side:.45,bike:.40,dive:.7}[c.n];if(c.n==='bike'||c.n==='side')q*=cl((p.a.tec-68)/18,0,1);if(this.rnd()>q*(this.weak(p)?.25:1))return;const k=this.team(1-p.t)[0],w=k.z>0?-1:1;this.aerial(p,c,{to:[gx,.3+this.rnd()*1.7,w*(1.2+this.rnd()*2.0)],pow:.45+this.rnd()*.4,err:1.1});return}
     if(c.n!=='head'&&c.n!=='dive')return;if(this.rnd()<.25){p.airT=this.t+.3;return}
     if(p.x*s<-18)this.aerial(p,c,{to:[c.x+s*20,2.2,cl(c.z+Math.sign(c.z||1)*9,-PZ+2,PZ-2)],pow:.7,clear:true});else{const m=this.bestMate(p,17,true);if(m)this.aerial(p,c,{m,err:1})}}};

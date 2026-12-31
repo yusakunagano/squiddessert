@@ -18,6 +18,9 @@ const DRIVE=PM.bones.map(b=>{const m=/^(.+)\.([LR])$/.exec(b);if(!m)return SI[{r
   return SI[s+{clavicle:'Shoulder',shoulder01:'Shoulder',upperarm01:'Arm',upperarm02:'Arm',lowerarm01:'ForeArm',lowerarm02:'ForeArm',wrist:'Hand',upperleg01:'UpLeg',upperleg02:'UpLeg',lowerleg01:'Leg',foot:'Foot'}[m[1]]]});
 const CLIPS={};for(const k in MO.clips){const c=MO.clips[k];CLIPS[k]={...c,q:new Int16Array(MB,c.o,c.n*NS*4),h:new Int16Array(MB,c.o+c.n*NS*8,c.n)}}
 CLIPS.jump.peak=(()=>{let b=0;CLIPS.jump.h.forEach((v,i)=>{if(v>CLIPS.jump.h[b])b=i});return b/(CLIPS.jump.n-1)*CLIPS.jump.T})();
+// every gait counts its phase from the same moment of the stride (left foot foremost), or two blended gaits cancel each other out
+{const ahead=(c,i,s)=>{let z=0;for(const n of['UpLeg','Leg']){const o=(i*MO.src.length+MO.src.indexOf(s+n))*4,x=c.q[o]/32767,y=c.q[o+1]/32767,w=c.q[o+3]/32767,zz=c.q[o+2]/32767;z-=2*(y*zz+w*x)}return z};
+  for(const k of['walk','jog','run','fast','sprint']){const c=CLIPS[k];let a=0,b=0;for(let i=0;i<c.n;i++){const d=ahead(c,i,'Left')-ahead(c,i,'Right'),t=i/c.n*2*Math.PI;a+=d*Math.cos(t);b+=d*Math.sin(t)}c.p0=((Math.atan2(b,a)/2/Math.PI)+1)%1}}
 export {CLIPS};
 
 // ---------- textures shared by everybody
@@ -219,7 +222,7 @@ export class Man{
     const mk=(g,m)=>{const s=new T.SkinnedMesh(g,m);s.bindMode='detached';s.bind(this.skel,new T.Matrix4());s.frustumCulled=false;s.matrixAutoUpdate=false;s.castShadow=true;s.receiveShadow=true;scene.add(s);return s};
     this.lod=G.g.map(g=>mk(g,this.mat));this.eyes=mk(G.e,eyeMat);this.eyes.castShadow=false;this.hair=null;if((look.hair??2)>0&&!o.self){this.hair=mk(shells(this.k),hairMat(this.u));this.hair.castShadow=false}
     this.acc=new Float32Array(NS*4);this.Q=new Float32Array(NS*4);this.P=new Float32Array(NB*3);this.BQ=PM.bones.map(()=>new T.Quaternion());
-    this.pos=new T.Vector3();this.yaw=0;this.ph=Math.random();this.sp=0;this.act=null;this.actW=0;this.t=Math.random()*10;
+    this.pos=new T.Vector3();this.yaw=0;this.ph=Math.random();this.sp=0;this.ss=0;this.act=null;this.actW=0;this.t=Math.random()*10;
     this.crouch=0;this.stance=0;this.arms=0;this.hipYaw=0;this.lean=0;this.bank=0;this.look_=0;this.lookP=0;this.roll=quat(0,0,0);this.lift=0;this.reach=null;this.reachW=0;this.slide=0;this.hold=0;
     this.head=new T.Vector3();this.foot=[new T.Vector3(),new T.Vector3()];this.handP=[new T.Vector3(),new T.Vector3()];this.setLod(0)}
   dress(k,num,name,gk){const u=this.u;if(u.tKit.value)u.tKit.value.dispose();u.tKit.value=kitTexture(k,num,name,this.o.big?1024:this.o.small?256:512);u.uShort.value.set(k.s);u.uShort2.value.set(k.s2??k.b);u.uSock.value.set(k.k);u.uSock2.value.set(k.k2??k.b);if(gk)u.uGlove.value.set(k.glove??0xf2f2f2);else u.uGlove.value.setRGB(-1,-1,-1)}
@@ -240,14 +243,15 @@ export class Man{
   play(n,o={}){this.act={c:CLIPS[n],n,t:o.from||0,rate:o.rate||1,end:o.end||CLIPS[n].T,mir:o.mir,w:o.w??1,fade:o.fade||.14,upper:o.upper}}
   /** dt seconds; sp ground speed; mv angle of the movement relative to the facing */
   animate(dt,sp,mv=0){this.t+=dt;this.sp=sp;const acc=this.acc;acc.fill(0);
-    const C=CLIPS,s=sp/this.size;let wI=0,wW=0,wJ=0,wR=0;
-    if(s<1.3){wW=sst(.05,1.1,s);wI=1-wW}else if(s<3.1){wJ=(s-1.3)/1.8;wW=1-wJ}else{wR=clamp((s-3.1)/2.2,0,1);wJ=1-wR}
-    const back=Math.cos(mv)<-.35?-1:1;const T_=wI*1.1+wW*C.walk.T+wJ*C.jog.T+wR*C.run.T,vN=Math.max(.6,wW*C.walk.v+wJ*C.jog.v+wR*C.run.v);
+    this.ss+=(sp-this.ss)*Math.min(1,dt*(Math.abs(sp-this.ss)>4?30:11));const C=CLIPS,s=this.ss/this.size;let wI=0,wW=0,wJ=0,wR=0,wF=0,wS=0; // recorded gaits from standing to a flat-out sprint, each blended into the next
+    if(s<1.3){wW=sst(.05,1.1,s);wI=1-wW}else if(s<3.1){wJ=(s-1.3)/1.8;wW=1-wJ}else if(s<4){wR=sst(3.1,4,s);wJ=1-wR}else if(s<5){wF=sst(4,5,s);wR=1-wF}else{wS=sst(5,7,s);wF=1-wS}
+    const back=Math.cos(mv)<-.35?-1:1;const T_=wI*1.1+wW*C.walk.T+wJ*C.jog.T+wR*C.run.T+wF*C.fast.T+wS*C.sprint.T,vN=Math.max(.6,wW*C.walk.v+wJ*C.jog.v+wR*C.run.v+wF*C.fast.v+wS*C.sprint.v);
     const rate=s<.05?0:clamp(s/vN,.6,1.58)/T_;this.ph=(this.ph+dt*rate*back+1)%1;
-    let H=0;if(wI>.001)H=sample(C.idle,this.t,wI,acc,H);if(wW>.001)H=sample(C.walk,this.ph*C.walk.T,wW,acc,H);if(wJ>.001)H=sample(C.jog,this.ph*C.jog.T,wJ,acc,H);if(wR>.001)H=sample(C.run,this.ph*C.run.T,wR,acc,H);
+    let H=0;if(wI>.001)H=sample(C.idle,this.t,wI,acc,H);if(wW>.001)H=sample(C.walk,(this.ph+C.walk.p0)*C.walk.T,wW,acc,H);if(wJ>.001)H=sample(C.jog,(this.ph+C.jog.p0)*C.jog.T,wJ,acc,H);if(wR>.001)H=sample(C.run,(this.ph+C.run.p0)*C.run.T,wR,acc,H);if(wF>.001)H=sample(C.fast,(this.ph+C.fast.p0)*C.fast.T,wF,acc,H);if(wS>.001)H=sample(C.sprint,(this.ph+C.sprint.p0)*C.sprint.T,wS,acc,H);
     const Q=this.Q;const norm=a=>{for(let i=0;i<NS*4;i+=4){const l=1/Math.hypot(a[i],a[i+1],a[i+2],a[i+3]);a[i]*=l;a[i+1]*=l;a[i+2]*=l;a[i+3]*=l}};norm(acc);Q.set(acc);
-    // faster than the recorded run: the whole leg swings further, by just as much as the standing foot needs to stay where it is
-    const boost=s<3.4?0:clamp(s/(vN*clamp(s/vN,.6,1.58))-1,0,.62);if(boost>0)for(const n of['LeftUpLeg','RightUpLeg','LeftArm','RightArm']){const o=SI[n]*4,leg=n.includes('Leg');_q.fromArray(Q,o);_e.setFromQuaternion(_q,'YXZ');_q3.setFromAxisAngle(_v.set(1,0,0),clamp(_e.x+(leg?.06:0),-1.2,1.2)*boost*(leg?1:.7));for(const b of leg?[n,n.replace('Up',''),n.replace('UpLeg','Foot')]:[n,n.replace('Arm','ForeArm'),n.replace('Arm','Hand')]){const c=SI[b]*4;_q.fromArray(Q,c).premultiply(_q3).toArray(Q,c)}}
+    // a footballer sprints with more knee and more elbow than the man in the recording
+    const big=.10*wF+.26*wS;if(big>.01)for(const n of['LeftUpLeg','RightUpLeg','LeftArm','RightArm']){const leg=n.includes('Leg');_e.setFromQuaternion(_q.fromArray(Q,SI[n]*4),'YXZ');const a=clamp(_e.x+(leg?.10:0),-1.2,1.2)*big*(leg?1:1.6);
+      for(const[b,g]of leg?[[n,1],[n.replace('Up',''),a<0?.35:1.15],[n.replace('UpLeg','Foot'),a<0?.35:1.15]]:[[n,1],[n.replace('Arm','ForeArm'),1.1],[n.replace('Arm','Hand'),1.1]]){const c=SI[b]*4;_q.fromArray(Q,c).premultiply(_q3.setFromAxisAngle(_v.set(1,0,0),a*g)).toArray(Q,c)}}
     const mulA=(names,q)=>{for(const n of names){const o=SI[n]*4;_q.fromArray(Q,o).premultiply(q).toArray(Q,o)}};
     const LOW=['Hips','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'],UP=['Spine','Spine1','Neck1','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand'];
     // legs turn towards the way he goes, the chest stays with the ball
@@ -264,13 +268,17 @@ export class Man{
     // eyes on the ball
     if(this.look_||this.lookP){const y=clamp(this.look_,-1.25,1.25),p=clamp(this.lookP,-.5,.75);mulA(['Neck1'],quat(p*.4,y*.45,0));mulA(['Head'],quat(p*.8,y*.85,0));mulA(['Spine1'],quat(0,y*.12,0))}
     {const f=this.fist??=.62+Math.random()*.5,w=this.palm??(sp>5.4?f+1.25:sp>1.4?f+.55:f),h=this.u.uHand.value,k=Math.min(1,dt*7);h.x+=(w*.94-h.x)*k;h.y+=(w*1.06-h.y)*k}
-    if(this.trick)this.trick(this);if(this.over)this.over(this);this.H=H;this.solve()}
+    if(this.trick)this.trick(this);if(this.over)this.over(this);
+    // chest, arms and head never snap from one pose to the next: they follow with a little weight
+    {const L=this.lastQ??=Float32Array.from(Q),k=dt>.25?1:1-Math.exp(-dt*20);for(const n of UP){const o=SI[n]*4;_q.fromArray(L,o).slerp(_q2.fromArray(Q,o),k).toArray(Q,o)}L.set(Q)}
+    this.H=H;this.solve()}
   bend(c){ // ready to spring: knees and hips folded, weight forward. stance 1: side-on with the left foot ahead, -1: the right one, 0: square (keepers)
     const t=this.stance,a=Math.abs(t),st=(n,q,w=c)=>{const o=SI[n]*4;_q.fromArray(this.Q,o).slerp(q,w).toArray(this.Q,o)};
     st('Hips',quat(.35-.10*a,-.52*t,0));st('LowerBack',quat(.5-.10*a,-.34*t,0));st('Spine',quat(.55-.12*a,-.20*t,0));st('Spine1',quat(.5-.10*a,-.10*t,0));st('Neck1',quat(.15,0,0));st('Head',quat(-.05,0,0));
     // thigh, shin, foot, turned out, apart: ahead, square, behind
-    const w=c*(1-.8*a*sst(.7,2.4,this.sp));for(const[n,s]of[['Left',1],['Right',-1]]){const f=t*s,q=f>0?STANCE[0]:STANCE[2],m=STANCE[1],g=Math.abs(f),v=m.map((x,i)=>x+(q[i]-x)*g);st(n+'UpLeg',quat(v[0],s*v[3]*.75,s*v[4]),w);st(n+'Leg',quat(v[1],s*v[3]*.7,-s*v[4]),w);st(n+'Foot',quat(v[2],s*v[3],0),w)}}
-  spread(c){const t=this.stance;for(const i of[0,1]){const s=i?-1:1,f=t*s;this.arm(i,_v.set(s*(.80-.12*f),-.42-.14*f,.34+.30*f),c,.42)}}
+    const w=c*(1-.8*Math.max(a,.9)*sst(.6,2.4,this.sp));for(const[n,s]of[['Left',1],['Right',-1]]){const f=t*s,q=f>0?STANCE[0]:STANCE[2],m=STANCE[1],g=Math.abs(f),v=m.map((x,i)=>x+(q[i]-x)*g);st(n+'UpLeg',quat(v[0],s*v[3]*.75,s*v[4]),w);st(n+'Leg',quat(v[1],s*v[3]*.7,-s*v[4]),w);st(n+'Foot',quat(v[2],s*v[3],0),w)}}
+  spread(c){const t=this.stance;c*=1-.85*sst(.8,3.2,this.sp); // on the move the arms swing freely
+    for(const i of[0,1]){const s=i?-1:1,f=t*s;this.arm(i,_v.set(s*(.80-.12*f),-.42-.14*f,.34+.30*f),c,.42)}}
   /** point an arm (0 left, 1 right) in direction d (own space); fold bends the elbow forward/up */
   arm(i,d,w,fold=0){const s=i?'Right':'Left',R=PM.ref,sh=i?[-1,1,1]:[1,1,1],rs=_v2.set(R.el[0]-R.sh[0],R.el[1]-R.sh[1],R.el[2]-R.sh[2]).multiply(_v3.fromArray(sh)).normalize();const D=d.clone().normalize();
     _q2.setFromUnitVectors(rs,D);const o=SI[s+'Arm']*4;_q.fromArray(this.Q,o).slerp(_q2,w).toArray(this.Q,o);

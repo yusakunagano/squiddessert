@@ -12,7 +12,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 #pkbar{position:absolute;left:20px;top:64px;background:#0a0f0ce8;padding:8px 12px;font-weight:800;font-size:18px;display:grid;gap:4px}
 #pkbar div{display:flex;gap:6px;align-items:center}#pkbar b{width:48px}#pkbar u{width:15px;height:15px;border-radius:50%;border:2px solid #7a857c}#pkbar u.o{background:#58d468;border-color:#58d468}#pkbar u.x{background:#e8443a;border-color:#e8443a}
 #cross{position:absolute;left:50%;top:50%;width:80px;height:80px;margin:-40px}
-#cross circle{fill:#fff;filter:drop-shadow(0 0 1px #000)}#cross #pw{fill:none;stroke:var(--lime);stroke-width:5;stroke-dasharray:0 100;transform:rotate(-90deg);transform-origin:center}
+#cross{transition:opacity .15s}#cross path{fill:none;stroke:var(--lime);stroke-width:2.5;filter:drop-shadow(0 0 1px #000)}#cross #pw{fill:none;stroke:var(--lime);stroke-width:5;stroke-dasharray:0 100;transform:rotate(-90deg);transform-origin:center}
 #mate{position:absolute;left:0;top:0;text-align:center;font-weight:800;font-size:17px;text-shadow:0 1px 3px #000,0 0 6px #000;opacity:0;white-space:nowrap;will-change:transform}
 #mate i{display:block;margin:0 auto;width:0;border:9px solid transparent;border-top-color:var(--lime);border-bottom:0}
 #ballm{position:absolute;left:0;top:0;width:0;height:0;border:11px solid transparent;border-left:18px solid #fff;opacity:0;filter:drop-shadow(0 0 3px #000)}
@@ -27,7 +27,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 #touch{position:fixed;inset:0;pointer-events:none}
 #stick{position:absolute;left:max(26px,env(safe-area-inset-left));bottom:34px;width:136px;height:136px;border-radius:50%;background:#0a0f0c3d;border:2px solid #ffffff48}#stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#ffffff8c}
 #touch button{position:absolute;pointer-events:auto;touch-action:none;width:66px;height:66px;border-radius:50%;background:#0a0f0c52;border:2px solid #ffffff5c;text-shadow:0 1px 3px #000b;font:700 13px/1.2 var(--j)}#touch button.on{background:var(--lime);color:#0a0f0c}
-#touch .b1{right:24px;bottom:34px;width:88px;height:88px;font-size:16px;background:#b8201ea8}#touch .b2{right:124px;bottom:26px}#touch .b3{right:108px;bottom:104px}#touch .b4{right:24px;bottom:134px}#touch .b5{right:196px;bottom:26px;width:54px;height:54px}#touch .b6{right:104px;bottom:182px;width:54px;height:54px}#touch .b7{right:184px;bottom:92px;width:62px;height:62px;font-size:12px;padding:0;white-space:nowrap}
+#touch .b1{right:24px;bottom:34px;width:88px;height:88px;font-size:16px;background:#b8201ea8}#touch .b2{right:126px;bottom:26px;width:74px;height:74px;font-size:15px}#touch .b4{right:24px;bottom:136px;width:74px;height:74px;font-size:15px}
+/* the rest waits out of the way at the top right, two at a time: with the ball, or without it */
+#touch :is(.b3,.b5,.b6,.b7){display:none;top:98px;width:78px;height:42px;border-radius:21px;font-size:14px;padding:0;white-space:nowrap;background:#0a0f0cb8}#touch :is(.b3,.b6){right:12px}#touch :is(.b5,.b7){right:98px}#touch.own :is(.b3,.b7),#touch:not(.own,.pk) :is(.b5,.b6){display:block}#touch.pk :is(.b2,.b4){display:none}
 body.t #radar{right:calc(64px + env(safe-area-inset-right));top:12px;bottom:auto;width:118px;height:78px}body.t #me{left:12px;top:46px;bottom:auto;width:132px;font-size:14px}body.t #me #tt,body.t #me #mood{display:none}body.t #stm{gap:1px;margin-top:1px}body.t #stm div{grid-template-columns:44px minmax(0,1fr) 18px;gap:4px;font-size:9.5px}body.t #stm i{height:4px;background:#0a0f0c80}body.t #stm b{font-size:12px}body.t #mup{font-size:11px}body.t #cap{top:14px;bottom:auto;font-size:14px;max-width:38vw;padding:5px 12px}body.t #bug{left:12px;top:12px;height:30px;line-height:30px;font-size:17px}body.t #bug b,body.t #bug span,body.t #bug time{padding:0 8px}body.t #pauseB{right:12px;top:12px}body.t #pkbar{left:12px;top:48px;font-size:15px}
 #menu{position:fixed;inset:0;overflow:auto;padding:clamp(18px,3.4vh,44px) max(18px,5vw) 24px;background:linear-gradient(90deg,#07120bf2 0,#07120bd8 46%,#07120b70 74%,#07120b30);touch-action:pan-y}
 #menu>*{max-width:760px}
@@ -56,4 +58,5 @@ details{flex:1 1 260px}summary{min-height:44px;line-height:44px;cursor:pointer;f
 @media(max-width:640px){.pick .fl{width:26px;height:18px}}
 body.t #pkbar:not([hidden])~#me{top:112px}
 body.t #pkbar:not([hidden])~#radar{display:none}
-@media(orientation:portrait){body.t #radar{right:12px;top:64px}body.t #cap{top:156px;bottom:auto;max-width:90vw}}
+@media(orientation:portrait){body.t #radar{right:12px;top:64px}body.t #cap{top:206px;bottom:auto;max-width:90vw}#touch :is(.b3,.b5,.b6,.b7){top:152px}}
+body.t #tip{top:29%;bottom:auto}

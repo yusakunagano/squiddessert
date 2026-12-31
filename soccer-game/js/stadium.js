@@ -2,6 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import {NOISE,NOISE2} from './glsl.js';
 import {Man,makeLook} from './people.js';
+import {paintFlag} from './nations.js';
 export const PX=52.5,PZ=34,GW=3.66,GH=2.44,GD=2.1;
 const cvs=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c};
 let sd=11;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
@@ -124,8 +125,12 @@ void main(){float ex=aB.w>.5?uEx.y:uEx.x;float on=smoothstep(aB.y-.12,aB.y+.12,e
     vS=tint*(.45+.75*aB.y*aB.y)*lit*mix(.35,1.,smoothstep(.02,.55,uv.y));vF=1.-exp(-pow(length(cameraPosition-aA.xyz)*uF.w,2.));gl_Position=projectionMatrix*viewMatrix*vec4(p+aA.xyz,1.);}`,
    fragmentShader:`uniform sampler2D tA;uniform float uL;uniform vec4 uF;varying vec2 vU;varying vec3 vS;varying float vF;void main(){vec4 c=texture2D(tA,vU);if(c.a<.4)discard;gl_FragColor=vec4(mix(c.rgb/max(c.a,.01)*vS*uL,uF.rgb,vF),1.);}`});
   const cr=new T.Mesh(cg,cm);cr.frustumCulled=false;scene.add(cr);out.count=pos.length;
+  // flags of the nation: many on poles, one great sheet drawn over the end behind the goal
+  if(home.flag){const ft=new T.CanvasTexture(paintFlag(home.flag));ft.colorSpace=T.SRGBColorSpace;ft.anisotropy=8;const fm=new T.MeshStandardMaterial({map:ft,side:T.DoubleSide,roughness:.9,emissive:0xffffff,emissiveMap:ft,emissiveIntensity:.10}),pm=new T.MeshStandardMaterial({color:0xd8d8d8});
+    const own=pos.filter(p=>!p[5]&&p[1]<13);for(let i=0;i<34;i++){const p=own[(i*own.length/34+7)|0],s=i%4===0?1.8:1.05;const f=new T.Mesh(new T.PlaneGeometry(1.5*s,s,8,1),fm);f.position.set(p[0],p[1]+1.55+s*.6,p[2]);f.rotation.y=p[4]+(rnd()-.5)*.5;f.userData.p=f.geometry.attributes.position.array.slice();f.userData.w=1.5*s;f.userData.o=rnd()*9;scene.add(f);out.flags.push(f);const q=new T.Mesh(new T.CylinderGeometry(.016,.016,1.4+s*1.1,6),pm);q.position.set(p[0]-Math.cos(f.rotation.y)*.75*s,p[1]+1.0+s*.55,p[2]+Math.sin(f.rotation.y)*.75*s);scene.add(q)}
+    const gw=21,gh=14,big=new T.Mesh(new T.PlaneGeometry(gw,gh,20,8),fm),sl=Math.atan2(.46,.80);big.rotation.order='YXZ';big.rotation.y=-Math.PI/2;big.rotation.x=-(Math.PI/2-sl);big.position.set(PX+8.2+gh/2*Math.cos(sl)+1.6,1.5+(gh/2*Math.cos(sl)+1.6)*.575+1.35,0);scene.add(big);const bp=big.geometry.attributes.position,b0=bp.array.slice();out.sheet=t=>{for(let i=0;i<bp.count;i++)bp.array[i*3+2]=.16*Math.sin(b0[i*3]*.8+t*2.1)+.12*Math.sin(b0[i*3+1]*1.3-t*1.7);bp.needsUpdate=true}}
   // phones flashing in the dark
-  out.update=(t,dt,ex,exA)=>{cu.uT.value=t;cu.uEx.value.x+=(ex-cu.uEx.value.x)*Math.min(1,dt*3);cu.uEx.value.y+=(exA-cu.uEx.value.y)*Math.min(1,dt*3);out.leds[0].value=t*.012;out.leds[1].value=Math.floor(t/9)*.25+Math.min(1,(t%9)*1.4)*.25;for(const f of out.flags){const a=f.geometry.attributes.position,p=f.userData.p;for(let i=0;i<a.count;i++){const x=p[i*3]+.21;a.array[i*3]=x*.96;a.array[i*3+2]=Math.sin(t*7-x*11)*.05*x/.42}a.needsUpdate=true}};
+  out.update=(t,dt,ex,exA)=>{cu.uT.value=t;cu.uEx.value.x+=(ex-cu.uEx.value.x)*Math.min(1,dt*3);cu.uEx.value.y+=(exA-cu.uEx.value.y)*Math.min(1,dt*3);out.leds[0].value=t*.012;out.leds[1].value=Math.floor(t/9)*.25+Math.min(1,(t%9)*1.4)*.25;if(out.sheet)out.sheet(t);for(const f of out.flags){const a=f.geometry.attributes.position,p=f.userData.p;if(f.userData.w){const w=f.userData.w,o=t+f.userData.o;f.rotation.z=.16*Math.sin(o*2.6);for(let i=0;i<a.count;i++){const x=p[i*3]+w/2;a.array[i*3+2]=Math.sin(o*7-x*5)*.10*x/w}a.needsUpdate=true;continue}for(let i=0;i<a.count;i++){const x=p[i*3]+.21;a.array[i*3]=x*.96;a.array[i*3+2]=Math.sin(t*7-x*11)*.05*x/.42}a.needsUpdate=true}};
   return out}
 
 export const SKIES={night:{sun:[-55,62,-42],sunC:0xf4f7ff,sunI:3.3,sun2:[58,60,44],sun2I:1.5,fill:.42,hemi:[0x9fb4d8,0x24361c,.55],top:0x03050c,hor:0x182130,expo:1.34,lamps:1,crowd:.42,env:.5,fog:.0026},

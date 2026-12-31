@@ -2,7 +2,7 @@
 // players: "name/PRINT/number/skin tone", in the order GK LB CB CB RB DM CM CM LW ST RW; a * marks the star men
 const BASE=[[-34,-60,-12,1],[2,-24,-6,-3],[-6,-38,-9,3],[-6,-40,-10,3],[2,-24,-6,-3],[-8,-13,0,0],[-4,-8,1,-8],[-2,-5,2,-16],[6,-2,-3,-42],[1,3,-8,-46],[6,-3,-3,-42]];
 let sd=71;const rnd=()=>(sd=sd*16807%2147483647)/2147483647,j=n=>Math.round((rnd()-.5)*2*n);
-const team=(lg,id,n,s,power,kit,gk,players)=>({lg,id,n,s,power,gk,kit:{p:'plain',glove:0xf2f2f2,s2:kit.b,k2:kit.b,no:kit.a,...kit},
+export const team=(lg,id,n,s,power,kit,gk,players)=>({lg,id,n,s,power,gk,kit:{p:'plain',glove:0xf2f2f2,s2:kit.b,k2:kit.b,no:kit.a,...kit},
   P:players.trim().split(/\s*,\s*/).map((x,i)=>{const[nm,l,num,tone]=x.split('/'),star=nm.startsWith('*')?5:0,q=(k,v)=>Math.max(24,Math.min(97,power-3+BASE[i][k]+star+j(v)));return{n:nm.replace('*',''),l,num:+num,pace:q(0,5),shot:q(1,4),pass:q(2,4),def:q(3,3),tone:+(tone??6)}})});
 const W=0xf4f4f4,K=0x101010;
 export const MORE=[

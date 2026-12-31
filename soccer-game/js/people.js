@@ -144,14 +144,17 @@ export function kitTexture(k,num,name,size=512){const c=document.createElement('
     else if(k.p==='center')g.fillRect(256-44,0,88,512);
     else if(k.p==='pin')for(let i=-9;i<=9;i++)g.fillRect(256+i*20-1.5,0,3,512);
     else if(k.p==='fade'){const q=g.createLinearGradient(0,140,0,512);q.addColorStop(0,css(k.a));q.addColorStop(1,B);g.fillStyle=q;g.fillRect(0,0,512,512)}
+    else if(k.p==='seigaiha'){ // the old wave pattern, stronger towards the hem
+      const r=30;for(let y=560,n=0;y>-20;y-=r*.5,n++)for(let x=(n%2)*r-r;x<560;x+=r*2){g.globalAlpha=clamp((y-60)/470,.06,1)*.62;g.fillStyle=css(k.a);g.beginPath();g.arc(x,y,r,Math.PI,0);g.fill();g.strokeStyle=B;g.lineWidth=2.6;for(const q of[r-2,r*.68,r*.38]){g.beginPath();g.arc(x,y,q,Math.PI,0);g.stroke()}}g.globalAlpha=1}
+    if(k.trim){g.fillStyle=css(k.trim);const h=Y(RF.neck[1]-.27);g.fillRect(x0-1,0,4,h);g.fillRect(x1-3,0,4,h)}
     // jacquard: a faint pattern woven into the cloth
     g.globalAlpha=.05;g.fillStyle='#000';for(let y=0;y<512;y+=16)for(let x=(y/16%2)*8;x<512;x+=16){g.beginPath();g.moveTo(x,y);g.lineTo(x+8,y+4);g.lineTo(x,y+8);g.fill()}g.globalAlpha=1;
     const ink=css(k.n),out=css(k.no??k.a);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
     const num_=(t,x,y,s,w)=>{g.font=`800 ${s}px "Saira Condensed","Arial Narrow",Arial,sans-serif`;g.lineWidth=w;g.strokeStyle=out;g.strokeText(t,x,y);g.fillStyle=ink;g.fillText(t,x,y)};
     if(back){num_(name,256,Y(RF.neck[1]-.137),name.length>9?25:31,6);num_(num,256,Y(RF.neck[1]-.325),172,14)}
-    else{num_(k.sp,256,Y(RF.neck[1]-.305),k.sp.length>8?25:31,6);num_(num,X(-.075),Y(RF.neck[1]-.215),30,5);
+    else{if(k.sp){num_(k.sp,256,Y(RF.neck[1]-.305),k.sp.length>8?25:31,6);num_(num,X(-.075),Y(RF.neck[1]-.215),30,5)}else num_(num,256,Y(RF.neck[1]-.325),76,8);
       // badge
-      const bx=X(.082),by=Y(RF.neck[1]-.21);g.fillStyle=css(k.c1);g.strokeStyle=css(k.c2);g.lineWidth=3;g.beginPath();g.moveTo(bx-15,by-17);g.lineTo(bx+15,by-17);g.quadraticCurveTo(bx+17,by+8,bx,by+21);g.quadraticCurveTo(bx-17,by+8,bx-15,by-17);g.fill();g.stroke();g.fillStyle=css(k.c2);g.font='800 17px Arial';g.fillText(k.mono,bx,by)}
+      const bx=X(.082),by=Y(RF.neck[1]-.21);g.fillStyle=css(k.c1);g.strokeStyle=css(k.c2);g.lineWidth=3;g.beginPath();g.moveTo(bx-15,by-17);g.lineTo(bx+15,by-17);g.quadraticCurveTo(bx+17,by+8,bx,by+21);g.quadraticCurveTo(bx-17,by+8,bx-15,by-17);g.fill();g.stroke();g.fillStyle=css(k.c2);if(k.disc){g.fillStyle=css(k.disc);g.beginPath();g.arc(bx,by-5,8,0,7);g.fill();g.fillStyle=css(k.c2);g.font='800 9px Arial';g.fillText(k.mono,bx,by+9)}else{g.font='800 17px Arial';g.fillText(k.mono,bx,by)}}
     g.restore()}
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
 
@@ -165,6 +168,8 @@ function sample(c,t,w,acc,H){let f=t/c.T*(c.loop?c.n:c.n-1);let i,j;if(c.loop){f
   return H+(c.h[i]*a+c.h[j]*b)*32767/8000}
 const LEG=.89*1.03;
 
+/** a man of flesh for a card: his own hair, beard, boots and height */
+export function lookOf(d,L){if(d.look)Object.assign(L,d.look);if(d.h)L.size=d.h/100/PM.ht[L.body];return L}
 export class Man{
   constructor(scene,look,o={}){this.o=o;this.scene=scene;this.k=look.body;this.J=PM.J[this.k];this.look=look;const G=geos(this.k);
     this.size=look.size||1;const col=(c)=>({value:new T.Color(c)});

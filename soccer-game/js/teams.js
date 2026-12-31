@@ -3,7 +3,8 @@ const P=(s,rows)=>rows.map(([n,l,num,pace,shot,pass,def,tone])=>({n,l,num,pace,s
 // order: GK LB CB CB RB DM CM CM LW ST RW ; numbers are 0-99
 export const ROLES=['GK','LB','CB','CB','RB','DM','CM','CM','LW','ST','RW'];
 import {MORE} from './teams2.js';
-export const LEAGUES=[['cl','欧州チャンピオンズ'],['j','Jリーグ']];
+import {NATIONS} from './nations.js';
+export const LEAGUES=[['nt','代表'],['cl','欧州CL'],['j','Jリーグ']];
 export const TEAMS=[
  {id:'mad',n:'レアル・マドリッコ',s:'MDR',power:91,kit:{a:0xf4f4f2,b:0xcfa64a,n:0x1b2150,no:0xf4f4f2,s:0xf4f4f2,s2:0xcfa64a,k:0xf4f4f2,k2:0xcfa64a,p:'plain',sp:'SORANO AIR',c1:0x1b2150,c2:0xe4c060,mono:'RM',glove:0xf08020},gk:0x1f8a5a,
   P:P(0,[['クルトワール','COURTOIR',1,52,30,72,90,0],['メンディオ','MENDIO',23,86,60,76,82,5],['リュディガン','RUDIGAN',22,82,50,70,88,4],['ミリタンゴ','MILITANGO',3,84,48,70,87,2],['カルバハレ','CARVAJALE',2,80,58,80,82,1],['チュアメロ','TCHOUAMELO',14,76,70,82,86,5],['バルベルデオ','VALVERDEO',8,88,84,86,80,1],['ベリンガモ','BELLINGAMO',5,82,87,86,78,3],['ヴィニシアン','VINICIAN',7,96,86,82,38,4],['エムバッピョ','MBAPPYO',9,97,93,80,36,4],['ロドリーゴン','RODRYGON',11,90,84,82,42,3]])},
@@ -20,5 +21,5 @@ export const TEAMS=[
  {id:'juv',n:'ユヴェントゥヌ',s:'JVN',power:85,kit:{a:0xf4f4f4,b:0x101010,n:0xe8b820,no:0x101010,s:0x101010,s2:0xf4f4f4,k:0x101010,k2:0xf4f4f4,p:'stripes',sp:'ALPINA',c1:0x101010,c2:0xf4f4f4,mono:'J',glove:0x40c0f0},gk:0xe87aa0,
   P:P(0,[['ディグレゴリ','DI GREGOLI',16,50,26,72,85,1],['カンビアーゾ','CAMBIAZO',27,82,66,80,78,0],['ブレーメルン','BREMERN',3,82,44,66,88,4],['ケリーニ','KELLINI',6,78,42,72,82,0],['カルールー','KALULULU',15,85,46,74,81,4],['ロカテリ','LOCATELI',5,68,72,86,80,0],['チュラムス','THURAMS',19,82,72,80,80,5],['マッケニール','McKENNEAL',22,82,76,77,76,3],['ユルディーズ','YILDIZZ',10,86,84,83,46,0],['ヴラホヴィッツ','VLAHOVITZ',9,82,88,70,36,0],['コンセイソン','CONCEICAON',7,90,79,79,42,2]])},
  {id:'dor',n:'ドルトムンチョ',s:'DTM',power:85,kit:{a:0xf4d80c,b:0x101010,n:0x101010,no:0xf4d80c,s:0x101010,s2:0xf4d80c,k:0xf4d80c,k2:0x101010,p:'hoops',sp:'ORBIT',c1:0x101010,c2:0xf4d80c,mono:'DM',glove:0xf2f2f2,seat:0x5a5008},gk:0x30a0e0,
-  P:P(0,[['コーベルン','KOBELN',1,50,28,74,88,0],['ベンセバイーノ','BENSEBAINO',5,80,68,76,79,2],['シュロッターン','SCHLOTTERN',4,79,56,82,86,0],['アントーン','ANTOHN',3,78,46,74,83,0],['リュエルソーン','RYERSOHN',26,84,62,75,78,0],['ザビッツァン','SABITZEN',20,76,79,83,75,0],['ンメチャーラ','NMECHALA',8,79,74,80,79,4],['ブラントン','BRANDTON',10,76,80,86,56,0],['アデイェミン','ADEYEMIN',27,96,80,74,38,4],['ギラッシー','GUIRASSI',9,80,90,72,38,5],['ベイヤーン','BEIERN',14,87,81,76,40,0]])},...MORE];
+  P:P(0,[['コーベルン','KOBELN',1,50,28,74,88,0],['ベンセバイーノ','BENSEBAINO',5,80,68,76,79,2],['シュロッターン','SCHLOTTERN',4,79,56,82,86,0],['アントーン','ANTOHN',3,78,46,74,83,0],['リュエルソーン','RYERSOHN',26,84,62,75,78,0],['ザビッツァン','SABITZEN',20,76,79,83,75,0],['ンメチャーラ','NMECHALA',8,79,74,80,79,4],['ブラントン','BRANDTON',10,76,80,86,56,0],['アデイェミン','ADEYEMIN',27,96,80,74,38,4],['ギラッシー','GUIRASSI',9,80,90,72,38,5],['ベイヤーン','BEIERN',14,87,81,76,40,0]])},...MORE,...NATIONS];
 for(const t of TEAMS)t.lg??='cl';

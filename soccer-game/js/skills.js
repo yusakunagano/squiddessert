@@ -18,7 +18,7 @@ export const skills={
     p.fx={k,F,s,t:0,yaw:p.yaw,v:Math.max(2.4,hy(p.vx,p.vz))};p.fxCool=this.t+F.T+.22;p.burst=0;p.safe=F.T*.85;p.st=Math.max(0,p.st-F.cost);p.fxN=(p.fxT||-9)>this.t-3.5?(p.fxN||0)+1:0;p.fxT=this.t;if(k==='fake')p.act={n:'shoot',dly:.30,id:(p.aid=(p.aid||0)+1),cut:.2};this.emit('feint',{p,k,s});
     const ex=p.yaw+F.out*s,fx=Math.sin(p.yaw),fz=Math.cos(p.yaw);for(const q of this.team(1-p.t)){if(q.user||q.down||q.gk&&k!=='fake')continue;const dx=q.x-p.x,dz=q.z-p.z,d=hy(dx,dz);if(d>3.6||(dx*fx+dz*fz)/d<.05)continue;
       const close=-((q.vx-p.vx)*dx+(q.vz-p.vz)*dz)/d; // a man who rushes in is the easiest to beat; so is one at the right distance
-      const c=.30+F.fool+(p.a.dri-q.d.def)*.009+(d>1.1&&d<2.7?.16:-.08)+(close>2?.14:0)-p.fxN*.20+(p.user?.10-.07*this.level:0)-(1-p.en)*.15;
+      const c=.30+F.fool+(p.a.dri-q.d.def)*.009+(d>1.1&&d<2.7?.16:-.08)+(close>2?.14:0)-p.fxN*.20+(p.user?.10-.07*this.level:0)-(1-p.en)*.15+.30*(this.mood(p)-this.mood(q));
       if(this.rnd()<cl(c,.05,.90)){q.wrong=F.T*.6+.32+this.rnd()*.28;const a=ex-s*1.75;q.wx=Math.sin(a);q.wz=Math.cos(a);q.cool=Math.max(q.cool,q.wrong);this.emit('beat',{p,q,k})}}
     return true},
   feintStep(p,dt){const X=p.fx,F=X.F;X.t+=dt;const k=cl(X.t/F.T,0,1);if(this.ball.owner!==p||p.down){p.fx=null;return}if(k>=1){const a=X.yaw+F.out*X.s;p.fx=null;p.burst=F.burst;p.bx=Math.sin(a);p.bz=Math.cos(a);if(X.k==='push')p.long=.5}},
@@ -36,7 +36,7 @@ export const skills={
   wall_(p,dt){const r=p.ret;if(!r)return false;const u=r.to;if(this.t>r.till||u.down){p.ret=null;return false}const s=this.dir[p.t];if(this.offside){const O=this.team(1-p.t).map(q=>q.x*s).sort((a,b)=>b-a);if(u.x*s>Math.max(O[1],this.ball.x*s,0)+.25){r.wait=(r.wait||0)+dt;if(r.wait>.7)p.ret=null;return!!p.ret}}
     p.ret=null;const ln=this.lane(p,u.x+u.vx*.8,u.z+u.vz*.8,p.t),d=hy(u.x-p.x,u.z-p.z);this.passTo(p,u,{ret:true,lob:ln<.22&&d>7,ang:.62,err:.55,dly:.07});this.emit('return',{p,to:u});return true},
   // ---------------------------------------------- strikes at a ball that is still moving
-  reachY(p){return 1.74+.26+p.a.jmp*.0046*(.85+.15*p.en)},
+  reachY(p){return 1.74+.26+p.a.tall+p.a.jmp*.0046*(.85+.15*p.en)},
   /** first moment within tmax at which he can meet the ball, and how */
   contact(p,tmax,gz=0){const L=this.path;if(!L||p.kick||p.down||p.slide||p.acro)return null;const gx=this.goalX(p.t),top=this.reachY(p),va=hy(p.vx,p.vz);
     for(let i=1;i*PD<=tmax;i++){const t=i*PD,[x,y,z]=L[i];if(y>top)continue;const px=p.x+p.vx*t,pz=p.z+p.vz*t,dx=x-px,dz=z-pz,d=hy(dx,dz);if(d>1.0+Math.min(1.4,t*2.6))continue;

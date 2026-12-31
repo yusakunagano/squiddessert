@@ -2,7 +2,7 @@
 const tennisView = Object.freeze({
   toCourt,
   applySurface,
-  cheer(time) { STAFF.cheerT = time; },
+  cheer(time, call = '', power = .4) { crowdReact(power, time); if (call) flashBoards(call); },
   impact(ball) { return new V3(ball.x, Math.max(0, ball.z) + 0.055, ball.y); },
   serveImpact(ball) { return new V3(ball.x, ball.z + .055, ball.y); },
   servePose() { return SERVE_DROP; },

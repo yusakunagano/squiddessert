@@ -32,7 +32,7 @@ function replayFrame(dt){
   const next=r.frames[i+1];
   if(next){
     const mix=Math.min(1,Math.max(0,(r.t-acc)/Math.max(.0001,f.dt)));
-    const clocks=['st','jumpT','lungeT','fallT'];
+    const clocks=['st','jumpT','lungeT','fallT','braceT'];
     players.forEach((p,j)=>{
       const a=f.ps[j],b=next.ps[j];
       if(!a||!b)return;
@@ -49,9 +49,9 @@ function replayFrame(dt){
   if (r.t >= r.len || r.skip) { apply(r.live); camera.fov = r.live.fov; camera.updateProjectionMatrix(); replay = null; el.classList.add('hidden'); document.getElementById('rpSkip').classList.add('hidden'); msgEl.style.visibility = ''; timer = 0.4; }
 }
 function loop(now){
-  let dt = Math.min(0.05, (now - last) / 1000); last = now; frameDt = dt;
+  let dt = Math.min(0.05, (now - last) / 1000); last = now; dt = impactTime(dt); frameDt = dt;
   const steps = 4;
-  crowdCheer();
+  crowdCheer(); soundArena();
   if (VIEWER) viewerUpdate(dt);
   else if (net.role === 'guest' && online) guestFrame(dt, now);
   else if (replay && replay.wait <= 0) replayFrame(dt);

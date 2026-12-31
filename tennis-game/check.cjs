@@ -6,8 +6,9 @@ const assert = require('node:assert/strict');
 const read = file => fs.readFileSync(path.join(__dirname, file), 'utf8');
 const html = read('index.html');
 const entries = [...html.matchAll(/<script defer src="([^"]+)"/g)].map(m => m[1]);
-assert.ok(html.includes('src="models/mederer.js"'), 'The Medero model must load before the player rig');
-assert.ok(html.indexOf('src="models/mederer.js"') < html.indexOf('src="graphics/player.js"'));
+assert.ok(html.includes('src="models/human.js"'), 'The bodies must load before the player rig');
+assert.ok(html.indexOf('src="models/human.js"') < html.indexOf('src="graphics/body.js"'));
+assert.ok(entries.indexOf('graphics/body.js') < entries.indexOf('graphics/player.js'));
 assert.equal(entries.at(-1), 'main.js');
 assert.equal(new Set(entries).size, entries.length);
 for (const dir of ['game', 'graphics']) {

@@ -91,7 +91,7 @@ function gameCard(big, line, score, mine){
   el.className = mine ? 'mine' : 'opp';
   el.innerHTML = `<i class="gb1"></i><i class="gb2"></i><div class="gIn"><div class="gBig" data-t="${big}">${big}</div><div class="gLine">${line}</div><div class="gSc">${score}</div></div>`;
   void el.offsetWidth; el.classList.add('show'); msgEl.textContent = '';
-  if (mine) playCrowd(true);
+  if (mine) playCrowd(true, .8);
   clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2500);
   return true;
 }
@@ -169,7 +169,7 @@ function matchOver(won){
     el.innerHTML = won ? page('champ', 'VICTORY', `${myChar.name} の勝利！`, '🏆', toM) : page('lose', 'DEFEAT', `${teamName(1)} に敗れました`, '😤', toM);
   }
   el.className = win === true ? 'rwin' : win === 'round' ? 'rwin' : 'rlose';
-  if (win) { setTimeout(confetti, 600); playCrowd(true); setTimeout(() => playCrowd(true), 700); }
+  if (win) { setTimeout(confetti, 600); playCrowd(true, 1); setTimeout(() => playCrowd(true, 1), 1600); }
   el.classList.remove('hidden');
   countUp(document.getElementById('rsNum'), ms.score, 1.5 + ms.rows.length * 0.12);
   rankAfterMatch({ score: ms.score, won: !!won, char: myChar.id, level, gps: gamesPerSet });

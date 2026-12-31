@@ -1,7 +1,8 @@
 // Everything heard is synthesised: the crowd, the ball, the whistle.
 let C=null,out,cr={},vol=.8;export const audio={on:false};
 const noise=(s)=>{const b=C.createBuffer(1,C.sampleRate*s,C.sampleRate),d=b.getChannelData(0);let p=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;p=p*.97+w*.03;d[i]=w*.5+p*3}return b};
-export function start(){if(C){C.resume();return}try{C=new(window.AudioContext||window.webkitAudioContext)()}catch{return}audio.on=true;const cmp=C.createDynamicsCompressor();cmp.threshold.value=-16;out=C.createGain();out.gain.value=vol;out.connect(cmp).connect(C.destination);const N=audio.N=noise(4);
+export function start(){try{begin()}catch(e){console.warn(e)}}
+function begin(){if(C){C.resume();return}try{C=new(window.AudioContext||window.webkitAudioContext)()}catch{return}audio.on=true;const cmp=C.createDynamicsCompressor();cmp.threshold.value=-16;out=C.createGain();out.gain.value=vol;out.connect(cmp).connect(C.destination);const N=audio.N=noise(4);
   const layer=(f,q,g,rate=1)=>{const s=C.createBufferSource();s.buffer=N;s.loop=true;s.playbackRate.value=rate;const b=C.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=q;const a=C.createGain();a.gain.value=g;s.connect(b).connect(a).connect(out);s.start(0,Math.random()*3);return a.gain};
   cr.low=layer(320,.7,.10,.6);cr.mid=layer(700,.9,.07,.8);cr.high=layer(1500,1.1,.012);cr.roar=layer(950,.6,0,.9);cr.ooh=layer(480,2.2,0,.7);cr.wind=layer(420,.5,0,.5);
   // chanting: detuned voices on a vowel, with drums
@@ -36,3 +37,6 @@ export const sfx={
   post(d){if(!C)return;const t=C.currentTime;[410,1130,1890,2760].forEach((f,i)=>{const o=C.createOscillator(),a=C.createGain();o.frequency.value=f;a.gain.setValueAtTime(.24*near(d*.5)/(i+1),t);a.gain.exponentialRampToValueAtTime(.0001,t+.9/(i*.5+1));o.connect(a).connect(out);o.start(t);o.stop(t+1)})},
   whistle(k='short'){if(!C)return;const seq=k==='short'?[[0,.28]]:k==='half'?[[0,.35],[.5,.9]]:k==='full'?[[0,.35],[.5,.35],[1,1.2]]:[[0,.55]];for(const[t0,l]of seq){const t=C.currentTime+t0,a=C.createGain(),tr=C.createOscillator(),tg=C.createGain();a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(.10,t+.02);a.gain.setValueAtTime(.10,t+l-.04);a.gain.linearRampToValueAtTime(0,t+l);tr.frequency.value=34;tg.gain.value=110;tr.connect(tg);for(const f of[2750,2930]){const o=C.createOscillator();o.frequency.value=f;tg.connect(o.frequency);o.connect(a);o.start(t);o.stop(t+l)}a.connect(out);tr.start(t);tr.stop(t+l)}},
   step(sp){burst(900,.6,.035+sp*.006,.05);burst(180,1,.05+sp*.008,.06)},breath(k){burst(1300,.7,.035*k,.28)},slide(d){burst(1100,.5,.4*near(d),.6)},thud(d){burst(140,1,.7*near(d),.16);burst(700,.6,.2*near(d),.08)},ui(){burst(2200,3,.1,.03)}};
+
+// a sound that fails must never stop the picture
+for(const k in sfx){const f=sfx[k];sfx[k]=function(...a){try{return f.apply(sfx,a)}catch{return null}}}

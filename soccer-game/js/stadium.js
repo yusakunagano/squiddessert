@@ -90,7 +90,7 @@ export function buildSky(scene,renderer,k,q){const S=SKIES[k];const m=new T.Shad
   const sky=new T.Mesh(new T.SphereGeometry(400,32,20),m);scene.add(sky);
   // surroundings for reflections
   const es=new T.Scene();es.add(new T.Mesh(new T.SphereGeometry(50,24,16),new T.MeshBasicMaterial({color:new T.Color(S.hor).multiplyScalar(S.lamps?1.1:1),side:T.BackSide})));const fl=new T.Mesh(new T.CircleGeometry(48,24),new T.MeshBasicMaterial({color:S.lamps?0x1e3a14:0x4a7a30}));fl.rotation.x=-Math.PI/2;fl.position.y=-2;es.add(fl);const bm=new T.MeshBasicMaterial({color:new T.Color(1,1,1).multiplyScalar(S.lamps?16:3)});for(let i=0;i<10;i++){const p=new T.Mesh(new T.BoxGeometry(9,1.6,.4),bm),an=i/10*6.28;p.position.set(Math.cos(an)*38,19,Math.sin(an)*38);p.lookAt(0,0,0);es.add(p)}
-  const pm=new T.PMREMGenerator(renderer),env=pm.fromScene(es,.03).texture;scene.environment=env;scene.environmentIntensity=S.env;scene.fog=new T.FogExp2(S.hor,S.fog);
+  const pm=new T.PMREMGenerator(renderer),er=pm.fromScene(es,.03),env=er.texture;pm.dispose();(scene.userData.free??=[]).push(er);scene.environment=env;scene.environmentIntensity=S.env;scene.fog=new T.FogExp2(S.hor,S.fog);
   scene.add(new T.HemisphereLight(...S.hemi));const L=[];const mk=(p,i,shadow)=>{const l=new T.DirectionalLight(S.sunC,i);l.userData.o=new T.Vector3(...p);if(shadow){l.castShadow=true;l.shadow.mapSize.set(q.shadow,q.shadow);const c=l.shadow.camera,r=q.shadowR;c.left=-r;c.right=r;c.top=r;c.bottom=-r;c.near=20;c.far=190;l.shadow.normalBias=.035;l.shadow.bias=-.0005;l.shadow.radius=S.lamps?2.2:1.4}scene.add(l);scene.add(l.target);L.push(l);return l};
   mk(S.sun,S.sunI,true);(S.more||[]).forEach(([x,y,z,i],n)=>mk([x,y,z],i,n+1<q.shadows));
   // rain

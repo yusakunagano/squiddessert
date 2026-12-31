@@ -188,7 +188,9 @@ export function kitTexture(k,num,name,size=512){const c=document.createElement('
       // badge
       const bx=X(.082),by=Y(RF.neck[1]-.21);g.fillStyle=css(k.c1);g.strokeStyle=css(k.c2);g.lineWidth=3;g.beginPath();g.moveTo(bx-15,by-17);g.lineTo(bx+15,by-17);g.quadraticCurveTo(bx+17,by+8,bx,by+21);g.quadraticCurveTo(bx-17,by+8,bx-15,by-17);g.fill();g.stroke();g.fillStyle=css(k.c2);if(k.disc){g.fillStyle=css(k.disc);g.beginPath();g.arc(bx,by-5,8,0,7);g.fill();g.fillStyle=css(k.c2);g.font='800 9px Arial';g.fillText(k.mono,bx,by+9)}else{g.font='800 17px Arial';g.fillText(k.mono,bx,by)}}
     g.restore()}
-  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
+  // phones allow only so much canvas memory in all: as soon as the picture is on the graphics card the drawing is thrown away
+  t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=0};return t}
 
 // ---------- quaternion helpers on flat arrays
 const _v=new T.Vector3(),_v2=new T.Vector3(),_v3=new T.Vector3(),_q=new T.Quaternion(),_q2=new T.Quaternion(),_q3=new T.Quaternion(),_e=new T.Euler();
@@ -218,7 +220,7 @@ export class Man{
     this.pos=new T.Vector3();this.yaw=0;this.ph=Math.random();this.sp=0;this.act=null;this.actW=0;this.t=Math.random()*10;
     this.crouch=0;this.stance=0;this.arms=0;this.hipYaw=0;this.lean=0;this.bank=0;this.look_=0;this.lookP=0;this.roll=quat(0,0,0);this.lift=0;this.reach=null;this.reachW=0;this.slide=0;this.hold=0;
     this.head=new T.Vector3();this.foot=[new T.Vector3(),new T.Vector3()];this.handP=[new T.Vector3(),new T.Vector3()];this.setLod(0)}
-  dress(k,num,name,gk){const u=this.u;if(u.tKit.value)u.tKit.value.dispose();u.tKit.value=kitTexture(k,num,name,this.o.big?1024:512);u.uShort.value.set(k.s);u.uShort2.value.set(k.s2??k.b);u.uSock.value.set(k.k);u.uSock2.value.set(k.k2??k.b);if(gk)u.uGlove.value.set(k.glove??0xf2f2f2);else u.uGlove.value.setRGB(-1,-1,-1)}
+  dress(k,num,name,gk){const u=this.u;if(u.tKit.value)u.tKit.value.dispose();u.tKit.value=kitTexture(k,num,name,this.o.big?1024:this.o.small?256:512);u.uShort.value.set(k.s);u.uShort2.value.set(k.s2??k.b);u.uSock.value.set(k.k);u.uSock2.value.set(k.k2??k.b);if(gk)u.uGlove.value.set(k.glove??0xf2f2f2);else u.uGlove.value.setRGB(-1,-1,-1)}
   /** long sleeves of this colour (or null); trousers for everybody who does not play */
   gear(sleeve,trousers){if(sleeve!==null&&sleeve!==undefined){const c=new T.Color(sleeve);this.u.uArm.value.set(c.r,c.g,c.b,1)}else this.u.uArm.value.w=0;this.u.uGear.value.x=trousers?1:0}
   /** the body frozen in its present pose, as plain geometry for instances */

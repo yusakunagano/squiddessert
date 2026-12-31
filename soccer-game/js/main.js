@@ -13,7 +13,9 @@ const $=i=>document.getElementById(i),cl=(x,a,b)=>x<a?a:x>b?b:x,hy=Math.hypot,V=
 const Q=new URLSearchParams(location.search),touch=matchMedia('(pointer:coarse)').matches||Q.has('touch');if(touch)document.body.classList.add('t');
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('pitch.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('pitch.'+k,JSON.stringify(v))}catch{}}};
 const set=Object.assign({a:0,b:1,mode:'match',role:9,len:120,sky:'night',level:1,form:'auto',style:'auto',press:'auto',q:touch?'mid':'high',off:1,sens:1,vol:.8,assist:touch},store.get('set',{}));
+const crashed=touch&&store.get('boot',0);
 if(set.qv!==2){set.qv=2;set.q=touch?'mid':'high'} // a picture quality saved by an older version meant something else
+if(crashed)set.q='low'; // the last start never got as far as a moving picture
 const QUAL={high:{ao:1,grass:34000,grassR:6,crowd:1,shadow:2048,shadows:4,shadowR:26,msaa:4,pr:2},mid:{grass:20000,grassR:5,crowd:1,shadow:2048,shadows:2,shadowR:22,msaa:4,pr:2},low:{grass:8000,grassR:3.8,crowd:1,shadow:1024,shadows:1,shadowR:16,msaa:4,pr:1.5,low:true}};
 
 // ---------- renderer
@@ -24,8 +26,11 @@ addEventListener('resize',resize);
 const tick=()=>new Promise(f=>setTimeout(f,20)),bar=x=>{$('load').querySelector('u').style.width=x+'%'};
 
 // ---------- a world: stadium, two teams, officials, a match
-let queue=Promise.resolve();const build=()=>queue=queue.catch(()=>{}).then(build_); // one after the other, also when somebody kicks off while the first one is still loading
-async function build_(){$('load').hidden=false;bar(8);await tick();if(W){W.scene.traverse(o=>{if(o.geometry&&!o.isSkinnedMesh)o.geometry.dispose()});W.men.forEach(m=>m.dispose());W=null;r.renderLists.dispose()}
+let queue=Promise.resolve();const build=()=>{alive=0;if(touch)store.set('boot',1);const p=queue=queue.catch(()=>{}).then(build_);p.catch(trouble);return p};
+// says what is wrong instead of standing still; a tap starts again, on a phone with the lightest picture
+function trouble(e){const l=$('load');l.hidden=false;l.querySelector('b').textContent='読み込みに失敗しました。画面をタップすると、軽い画質でやり直します';let s=l.querySelector('small');if(!s){s=document.createElement('small');s.style.cssText='opacity:.7;max-width:300px;word-break:break-all';l.append(s)}s.textContent=String(e&&e.message||e).slice(0,140);l.onclick=()=>location.reload()}
+$('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();trouble('グラフィックの処理が中断されました')}); // one after the other, also when somebody kicks off while the first one is still loading
+async function build_(){$('load').hidden=false;bar(8);await tick();if(W){W.scene.traverse(o=>{if(o.geometry&&!o.isSkinnedMesh)o.geometry.dispose();if(o.isLight&&o.shadow)o.shadow.dispose();for(const m of[o.material].flat())for(const k of['map','emissiveMap']){const t=m&&m[k];if(t&&t.isCanvasTexture){t.dispose();if(t.image)t.image.width=t.image.height=0}}});for(const x of W.scene.userData.free||[])x.dispose();W.men.forEach(m=>m.dispose());W=null;r.renderLists.dispose()}
   const q=QUAL[set.q];if(!post||post.q!==set.q){post=makePost(r,q);post.q=set.q}
   if(document.fonts){try{await Promise.race([Promise.all([document.fonts.load('800 40px "Saira Condensed"','AB12'),document.fonts.ready]),new Promise(f=>setTimeout(f,1500))])}catch{}}
   const scene=new T.Scene(),sky=S.buildSky(scene,r,set.sky,q);WET.value=sky.S.rain?1:0;SKIN.value=sky.S.lamps?1:.80;bar(20);await tick();
@@ -36,7 +41,7 @@ async function build_(){$('load').hidden=false;bar(8);await tick();if(W){W.scene
   const st=S.buildStands(scene,r,{...H},{...A,kit:ak},q,sky.env);st.crowd.uL.value=sky.S.crowd;{const s=V(...sky.S.sun).normalize(),f=scene.fog.color;st.crowd.uSun.value.set(s.x,s.y,s.z,sky.S.lamps?0:1);st.crowd.uF.value.set(f.r,f.g,f.b,sky.S.fog);st.uB.value=sky.S.lamps?1.35:1.1}if(!sky.S.lamps){st.strip.color.setRGB(.5,.52,.55);st.glow.forEach(g=>g.visible=false)}bar(62);await tick();
   const m=new Match({home:H,away:A,my:0,role:set.role,halfLen:set.len,level:set.level,offside:!!set.off,mode:set.mode,wet:sky.S.rain?1:0,first:0,plans:[myPlan(),{}]});
   let sd=97;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;const men=[];const gk=(t,k)=>({...k,a:t.gk,b:t.gk,s:t.gk,k:t.gk,s2:0xffffff,k2:0xffffff,p:'plain',n:0xffffff,no:0x101010});
-  const mk=(p,rn=rnd)=>{const t=m.T[p.t],k=p.t?ak:H.kit,L=makeLook(rn,p.d.tone);if(p.gk)L.size=1.04;lookOf(p.d,L);L.cap=t.P.some(x=>x.cap)?p.d.cap:p.i===5;if(!p.gk)L.tape=p.d.num%7===3?1:p.d.num%11===8?2:0;const man=new Man(scene,L,{big:p===m.user||!!H.nat&&!p.t});man.dress(p.gk?gk(t,k):k,String(p.d.num),p.d.l,p.gk);man.p=p;man.aid=0;return man};
+  const mk=(p,rn=rnd)=>{const t=m.T[p.t],k=p.t?ak:H.kit,L=makeLook(rn,p.d.tone);if(p.gk)L.size=1.04;lookOf(p.d,L);L.cap=t.P.some(x=>x.cap)?p.d.cap:p.i===5;if(!p.gk)L.tape=p.d.num%7===3?1:p.d.num%11===8?2:0;const man=new Man(scene,L,{big:p===m.user||!!H.nat&&!p.t});man.dress(p.gk?gk(t,k):k,String(p.d.num),p.d.l,p.gk);r.initTexture(man.u.tKit.value);man.p=p;man.aid=0;return man};
   for(const p of m.P){men.push(mk(p));if(p.i===5){bar(70+p.t*14);await tick()}}
   const ref={a:0x18e0b0,b:0x101010,n:0x101010,no:0x18e0b0,s:0x101010,k:0x101010,p:'plain',sp:'',c1:0x101010,c2:0xffffff,mono:'R'};for(let i=0;i<3;i++){const x=new Man(scene,makeLook(rnd));x.dress(ref,'','');x.official=i;x.pos.set(i?(i-1.5)*50:-8,0,i?(i===1?-1:1)*(PZ+1.2):8);x.vx=x.vz=0;men.push(x)}
   const ball=S.makeBall(scene);W={mk,scene,sky,pitch,goals,st,m,men,ball,H,A,ak,ex:.2,exA:.15,rep:null,rec:[],rt:0};men.find(x=>x.p===m.user).setSelf(true);post.U.e.value=sky.S.expo;resize();
@@ -246,7 +251,13 @@ let lastT=0,lean=0; // lean: how much work is spared when the machine cannot kee
 function readMove(){const I=W.m.inp;let f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),s=(K.KeyD?1:0)-(K.KeyA?1:0);if(touch){f=inp.fz;s=inp.fx}const a=inp.yaw;I.mx=Math.sin(a)*f-Math.cos(a)*s;I.mz=Math.cos(a)*f+Math.sin(a)*s;I.sprint=!!(K.ShiftLeft||K.ShiftRight||inp.tsp)}
 function control(dt){const m=W.m,I=m.inp;if(K.ArrowLeft)look(-900*dt,0),inp.last=T0;if(K.ArrowRight)look(900*dt,0);readMove();I.yaw=W.aimY??inp.yaw;I.pitch=W.aimP??inp.pitch;if(inp.charge)inp.charge.t+=dt;tryBuf(dt);
   if(m.mode==='pk'&&!m.pk.me)I.mx=I.mz=0}
-function frame(ts){requestAnimationFrame(frame);const now=ts/1000;let dt=Math.min(.05,now-lastT);lastT=now;if(!W||!$('load').hidden)return;if(paused)return;step(dt);
+let alive=0,slips=0;
+/** a number that went wrong must not spread and stop the match: whoever has one goes back to where he last stood */
+function heal(){const m=W.m,ok=Number.isFinite;for(const p of m.P){if(ok(p.x+p.z+p.vx+p.vz+p.yaw)){p.okx=p.x;p.okz=p.z;p.oky=p.yaw;if(!ok(p.st))p.st=1;continue}m.place(p,p.okx??0,p.okz??0,p.oky??0);p.st=1}
+  const b=m.ball;if(!ok(b.x+b.y+b.z+b.vx+b.vy+b.vz)){const u=m.user;m.still(cl(u.x,-50,50),cl(u.z,-32,32));b.owner=null}
+  if(!ok(inp.yaw+inp.pitch)){inp.yaw=m.user.yaw;inp.pitch=-.06}if(!ok(eye.x+eye.y+eye.z+fov+roll+bob+(W.tilt||0)+(W.ba||0)+(W.acP||0))){eye.set(m.user.x,1.68,m.user.z);fov=66;roll=bob=0;W.tilt=W.acP=0;W.ba=undefined;W.aimY=inp.yaw;W.aimP=inp.pitch;cam.fov=0}}
+function frame(ts){requestAnimationFrame(frame);const now=ts/1000;let dt=Math.min(.05,now-lastT);lastT=now;if(!W||!$('load').hidden)return;if(paused)return;if(!(dt>0))return; // some clocks stand still or step back for a moment
+  try{step(dt)}catch(e){W.m.ev.length=0;if(!slips++)console.error(e)}heal();if(touch&&++alive===30)store.set('boot',0);
   // keep it fluid: trade resolution for frame rate
   if(!Q.has('shot'))govern(dt)}
 const gv={n:0,t:0,ok:0,hold:0,prev:0,from:1,wait:4,up:0};
@@ -286,4 +297,4 @@ async function toMenu(){if(W.intro)endIntro();W.introDone=undefined;playing=fals
 $('play').onclick=play;$('again').onclick=play;$('menuB').onclick=toMenu;$('quit').onclick=toMenu;$('resume').onclick=()=>pause(false);$('pauseB').onclick=()=>pause(true);$('skip').onclick=skipRep;
 for(const k of['sens','vol']){$(k).value=set[k];$(k).oninput=e=>{set[k]=+e.target.value;store.set('set',set);if(k==='vol')sfx.volume(set.vol)}}$('assist').checked=set.assist;$('assist').onchange=e=>{set.assist=e.target.checked;store.set('set',set)};document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)pause(true)});
 menu();if(Q.has('shot'))window.G={r,get post(){return post},get W(){return W},set,step,play,cam,inp,K,press,release,result,toMenu,replay,build,me};
-const mo=set.mode;set.mode='match';build().then(()=>{set.mode=mo;W.men.forEach(x=>x.p&&x.setSelf(false));W.m.user.user=false;if(!Q.has('shot'))requestAnimationFrame(frame);window.READY=1}).catch(e=>{console.error(e);$('load').querySelector('b').textContent='この端末では3D画面を表示できませんでした'});
+const mo=set.mode;set.mode='match';build().then(()=>{set.mode=mo;W.men.forEach(x=>x.p&&x.setSelf(false));W.m.user.user=false;if(!Q.has('shot'))requestAnimationFrame(frame);window.READY=1}).catch(e=>console.error(e));

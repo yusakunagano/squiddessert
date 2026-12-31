@@ -89,7 +89,7 @@ export class Match{
   eta(p){const L=this.path;if(!L)return{t:9,x:this.ball.x,z:this.ball.z};const v=this.vmax(p)*.93;for(let i=0;i<L.length;i++){const[x,y,z]=L[i];if(y>1.9)continue;const t=i*PD;if(hy(x-p.x-p.vx*Math.min(t,.25)*.5,z-p.z-p.vz*Math.min(t,.25)*.5)-.6<v*Math.max(0,t-.08))return{t,x,z}}const e=L[L.length-1];return{t:3.4+hy(e[0]-p.x,e[2]-p.z)/v,x:e[0],z:e[2]}}
   vmax(p){return(6.55+(p.d.pace-55)*.066)*(.84+.16*sst(0,.35,p.st))*(.88+.12*p.en)}
   // ------------------------------------------------ one step
-  step(dt){this.t+=dt;this.st+=dt;const b=this.ball;
+  step(dt){if(!(dt>0))return;this.t+=dt;this.st+=dt;const b=this.ball;
     if(this.mode==='pk')this.pkStep(dt);
     else if(this.state==='play'||this.state==='dead'&&this.st<8){this.clock+=dt;if(this.clock>=this.halfLen&&this.state==='play'){const danger=b.owner&&Math.abs(b.x)>33&&b.x*this.dir[b.lastT]>0;if(!danger&&!this.shotLive()||this.clock>this.halfLen+14)return this.whistleEnd()}}
     if(this.state==='kickoff'&&this.mode!=='pk'&&this.st>2.1&&!this.hold){const k=this.team(this.ko)[9],m=this.team(this.ko)[7];if(!k.kick&&!this.koD){this.koD=1;this.passTo(k,m,{dly:.3,err:.2});this.emit('whistle',{k:'start'})}}else if(this.state!=='kickoff')this.koD=0;
@@ -181,7 +181,7 @@ export class Match{
     if(b.owner===p)sp*=p.burst>0?1.05:.86+p.a.dri*.0012;if(p.wrong>0)sp=Math.min(sp,2.4);if(p.kick)sp*=.72;if(p.burst>0){p.burst-=dt;sp=vm*1.04;wx=p.bx;wz=p.bz;if(p.user){const I=this.inp,l=hy(I.mx,I.mz);if(l>.3&&p.burst<.25){wx=I.mx/l;wz=I.mz/l}}}
     if(p.fx){this.feintStep(p,dt);const X=p.fx;if(X){const[f,c]=X.F.go(X.t/X.F.T,X.s),y=X.yaw,q=f*X.v;wx=Math.sin(y)*q+Math.cos(y)*c;wz=Math.cos(y)*q-Math.sin(y)*c;sp=hy(wx,wz);wx/=sp||1;wz/=sp||1}}
     if(p.runup>0){p.runup-=dt;const dx=b.x-p.x,dz=b.z-p.z,d=hy(dx,dz);if(d>.55){wx=dx/d;wz=dz/d;sp=Math.max(0,(d-.45)/Math.max(.12,p.runup+.05));p.vx=wx*sp;p.vz=wz*sp}else sp=0}
-    const ax=wx*sp-p.vx,az=wz*sp-p.vz,al=hy(ax,az),v0=hy(p.vx,p.vz),q0=.80+p.d.pace*.0026,A=(p.fx?30:sp>v0?(p.user?11.5:10.5)*q0*(1.12-.72*Math.min(1,v0/vm))+(p.burst>0?6:0):p.user?17:14)*(this.wet?.88:1)*(.88+.12*p.en)*dt;if(al<=A){p.vx=wx*sp;p.vz=wz*sp}else{p.vx+=ax/al*A;p.vz+=az/al*A}
+    const ax=wx*sp-p.vx,az=wz*sp-p.vz,al=hy(ax,az),v0=hy(p.vx,p.vz),q0=.80+p.d.pace*.0026,A=(p.fx?30:sp>v0?(p.user?11.5:10.5)*q0*(1.12-.72*Math.min(1,v0/vm))+(p.burst>0?6:0):p.user?17:14)*(this.wet?.88:1)*(.88+.12*p.en)*dt;if(al<=A||al<1e-6){p.vx=wx*sp;p.vz=wz*sp}else{p.vx+=ax/al*A;p.vz+=az/al*A}
     p.x=cl(p.x+p.vx*dt,-PX-4,PX+4);p.z=cl(p.z+p.vz*dt,-PZ-3.3,PZ+3.3)}
   collide(){const P=this.P;for(let i=0;i<22;i++){const a=P[i];for(let j=i+1;j<22;j++){const c=P[j],dx=c.x-a.x,dz=c.z-a.z;if(Math.abs(dx)>.62||Math.abs(dz)>.62)continue;const d=hy(dx,dz)||.01,m=a.t===c.t?.55:.62;if(d<m&&!a.down&&!c.down){const k=(m-d)/d*.5;a.x-=dx*k;a.z-=dz*k;c.x+=dx*k;c.z+=dz*k}}}}
   /** ball at the feet, or free flight */

@@ -52,33 +52,35 @@ export class Match{
   passPick(yaw,wide=.62){const u=this.user;let best=null;for(const m of this.team(u.t)){if(m===u||m.down)continue;const dx=m.x-u.x,dz=m.z-u.z,d=hy(dx,dz);if(d<3||d>48)continue;const a=Math.abs(adiff(Math.atan2(dx,dz),yaw));if(a>wide)continue;const s=a*3.2+Math.abs(d-15)*.012+(1-this.lane(u,m.x,m.z,u.t))*.35+(m.gk?.6:0);if(!best||s<best.s)best={m,s}}return best&&best.m}
   canKick(){const u=this.user,b=this.ball;return b.owner===u||(this.state!=='play'?this.dead&&this.dead.k===u&&this.dead.set:!b.held&&hy(b.x-u.x,b.z-u.z)<1.5&&b.y<.6&&u.cool<=0&&!b.owner)}
   /** o: curl -1..1 (bend), chip, two (one-two) */
+  /** whom a pass finds: a tap the man close by, a long press one further away the longer it is held */
+  passFor(kind,pow){const yaw=this.aimYaw(),w=this.inp.back&&this.state==='play'?.95:.62;if(kind!=='pass')return{m:this.passPick(yaw,w),long:false};
+    const u=this.user,long=pow>.30,want=mix(20,46,cl((pow-.30)/.6,0,1));let best=null,bs=1e9;for(const m of this.team(u.t)){if(m===u||m.down)continue;const dx=m.x-u.x,dz=m.z-u.z,d=hy(dx,dz);if(d<(long?14:2.5)||d>62)continue;const a=Math.abs(adiff(Math.atan2(dx,dz),yaw));
+      if(long&&a>1.5)continue;let free=9;if(long)for(const q of this.team(1-u.t))free=Math.min(free,hy(q.x-m.x,q.z-m.z));const s=long?a*1.8+(a>w?2:0)-Math.min(free,7)*.2+Math.abs(d-want)*.075+(m.gk?1.5:0):a*1.1+(a>1.2?2.5:0)+d*.11+(1-this.lane(u,m.x,m.z,u.t))*.5+(m.gk?1:0);if(s<bs){bs=s;best=m}}
+    return{m:best,long}}
   /** where a pass goes. Seen from behind it is the way he pushes, else the way he faces; through his own eyes it is where he looks */
   aimYaw(){const u=this.user,I=this.inp;if(!I.back||this.state!=='play')return I.yaw;return hy(I.mx,I.mz)>.35?Math.atan2(I.mx,I.mz):this.ball.owner===u?u.yaw:I.yaw}
   /** the camera turned by itself, so nobody aimed: near the goal he goes for it, to the side he pushes or the open one */
   shotSpot(pow){const u=this.user,I=this.inp,gx=this.goalX(u.t);if(!I.back||!I.auto||this.state!=='play'||this.ball.owner!==u||hy(gx-u.x,u.z)>30||Math.abs(adiff(Math.atan2(gx-u.x,-u.z),I.yaw))>1.2)return null;
     const K=this.team(1-u.t)[0],s=Math.abs(I.mz)>.45?Math.sign(I.mz):K.z>u.z*.12?-1:1;return[gx,.45+pow*1.35,s*2.75]}
-  userKick(kind,pow,o={}){const u=this.user,b=this.ball,I=this.inp;if(u.kick||u.down||u.slide||u.acro)return false;const ya=kind==='shoot'?I.yaw:this.aimYaw(),sy=Math.sin(ya),cy=Math.cos(ya),dead=this.state==='dead',wide=I.back&&!dead?.95:.62,turn=a=>{if(I.back){u.ky=a;u.kyT=.42}};
+  userKick(kind,pow,o={}){const u=this.user,b=this.ball,I=this.inp;if(u.kick||u.down||u.slide||u.acro)return false;const ya=kind==='shoot'?I.yaw:this.aimYaw(),sy=Math.sin(ya),cy=Math.cos(ya),dead=this.state==='dead',turn=a=>{if(I.back){u.ky=a;u.kyT=.42}};
     const gx=this.goalX(u.t),E=I.eye||{x:u.x,y:1.68,z:u.z},dx=gx-E.x,tt=dx/(sy||1e-6),ty=E.y+Math.tan(I.pitch)*Math.abs(tt),tz=E.z+cy*tt,ongoal=tt>0&&tt<60&&Math.abs(tz)<7.5&&(ty>-2.5||tt<38)&&ty<6,gy=ty<.3?.25+pow*1.1:Math.min(ty,5),curl=(o.curl||0)*30;
     if(this.state==='play'&&!b.owner&&!b.held&&u.cool<=0){ // the ball is on its way: meet it first time
       const c=this.contact(u,.75,ongoal?tz:0),K=this.team(1-u.t)[0],near=!ongoal&&Math.abs(gx-u.x)<24&&Math.abs(u.z)<20,ps=o.curl?-o.curl*Math.sign(gx):K.z>0?-1:1,zs=ps*2.35;if(c){ // eyes on the ball, not on the goal: then he goes for the open side
         if(kind==='shoot')this.aerial(u,c,{to:near?[gx,.5+pow*1.3,zs]:ongoal?[gx,gy,tz]:[u.x+sy*26,c.n==='head'?.6:1.6,u.z+cy*26],pow,err:.55,curl,clear:!ongoal&&!near});
-        else{const m=this.passPick(ya,wide);if(!m)return false;if(o.two)m.ret={to:u,till:this.t+4};this.aerial(u,c,{m,err:.5,lob:kind==='lob',thru:kind==='pass'&&pow>.35,fast:o.two})}return true}}
+        else{const{m,long}=this.passFor(kind,pow);if(!m)return false;if(o.two)m.ret={to:u,till:this.t+4};this.aerial(u,c,{m,err:.5,lob:kind==='lob'||long,fast:o.two})}return true}}
     if(!this.canKick())return false;if(dead&&this.dead.type!=='pen'&&this.dead.type!=='free')return false;const dly=dead?.42:.07;if(dead)u.runup=.42;
     if(kind==='shoot'){ // the crosshair picks the spot in the goal; otherwise the kick just follows the eyes
       turn(ongoal?Math.atan2(gx-u.x,tz-u.z):ya);
       const Q=this.shotSpot(pow);if(Q){turn(Math.atan2(gx-u.x,Q[2]-u.z));this.shootAt(u,gx,o.chip?cl(Q[1],1.2,2.1):Q[1],Q[2],pow,{dly,err:.46,curl,chip:o.chip})}
       else if(ongoal)this.shootAt(u,gx,o.chip?cl(gy,1.2,2.1):gy,tz,pow,{dly,err:dead?.42:.5,curl,chip:o.chip});
       else this.swing(u,pow>.4?'shoot':'drive',dly,()=>{const v=mix(12,31,pow),e=cl(I.pitch*.8+.10+pow*.16,.02,.95);this.strike(u,[sy*Math.cos(e)*v,Math.sin(e)*v,cy*Math.cos(e)*v],{back:3,curl})})}
-    else{const m=this.passPick(ya,wide);turn(m?Math.atan2(m.x-u.x,m.z-u.z):ya);
+    else{const{m,long}=this.passFor(kind,pow);turn(m?Math.atan2(m.x-u.x,m.z-u.z):ya);
       if(m&&o.two&&!dead)return this.oneTwo(u,m);
-      if(m)this.passTo(u,m,{lob:kind==='lob',ang:kind==='lob'?mix(.46,.92,pow):undefined,thru:kind==='lob'?0:pow>.35,err:.4,dly});
-      else this.swing(u,'pass',dly,()=>{const v=kind==='lob'?mix(12,21,pow):mix(9,19,pow),e=kind==='lob'?mix(.5,.85,pow):.0;this.strike(u,[sy*Math.cos(e)*v,Math.sin(e)*v,cy*Math.cos(e)*v],{back:kind==='lob'?5:0})})}
+      if(m)this.passTo(u,m,{lob:kind==='lob'||long,ang:long?.68:kind==='lob'?mix(.46,.92,pow):undefined,thru:0,err:.4,dly}); // the long one is flat and quick
+      else this.swing(u,'pass',dly,()=>{const v=kind==='lob'?mix(12,21,pow):long?mix(17,25,pow):10,e=kind==='lob'?mix(.5,.85,pow):long?.50:0;this.strike(u,[sy*Math.cos(e)*v,Math.sin(e)*v,cy*Math.cos(e)*v],{back:kind==='lob'?5:0})})}
     return true}
   userTackle(){const u=this.user,b=this.ball;if(u.down||u.slide||u.cool>0&&!b.owner)return;const sp=hy(u.vx,u.vz);
-    if(b.owner===u){ // which feint depends on where he pushes: see KEYS in main.js
-      const I=this.inp,l=hy(I.mx,I.mz);if(I.back&&u.yl!==undefined&&l>.2)u.yaw=u.yl;const a=l>.2?adiff(Math.atan2(I.mx,I.mz),u.yaw):0,s=a>0?1:-1,twice=this.t-(u.tap||-9)<.34,free=A=>{let b=null,m=6;for(const q of this.team(1-u.t)){const d=hy(q.x-u.x,q.z-u.z);if(d<m){m=d;b=q}}return b?(adiff(Math.atan2(b.x-u.x,b.z-u.z),u.yaw)>0?-1:1):s};u.tap=this.t;
-      if(twice&&u.fx&&u.fx.t<.3){u.fx=null;u.fxCool=0;u.fxT=-9;return this.feint(u,'spin',s)}
-      const A=Math.abs(a);return this.feint(u,l<.2?'step':A<.45?'push':A>2.2?'drag':I.sprint?'elastic':'double',A<.45||A>2.7?free():s)}
+    if(b.owner===u){const I=this.inp,l=hy(I.mx,I.mz);if(I.back&&u.yl!==undefined&&l>.2)u.yaw=u.yl;const c=this.readMan(u,l>.2?adiff(Math.atan2(I.mx,I.mz),u.yaw):null);return this.feint(u,c.k,c.s)}
     if(u.acro||u.kick)return;
     if(sp>4.6||hy(b.x-u.x,b.z-u.z)>2){const a=sp>1?Math.atan2(u.vx,u.vz):u.yaw;this.slideGo(u,a)}else this.poke(u,.78)}
   slideGo(p,a){p.slide=.85;p.sx=Math.sin(a)*7.6;p.sz=Math.cos(a)*7.6;p.yaw=a;p.hit=0;this.emit('slide',{p})}

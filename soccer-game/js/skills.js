@@ -9,11 +9,28 @@ export const FEINTS={
  spin:{n:'ルーレット',T:.56,fool:.22,cost:.09,at:(k,s)=>[.62+.35*Math.cos(k*6.28)+.5*sst(.7,1,k),s*.75*Math.sin(k*3.14)],go:(k,s)=>[.72,s*3.0*Math.sin(k*3.14)],out:.18,burst:.45},
  drag:{n:'引き技',T:.36,fool:.20,cost:.04,at:k=>[mix(.95,.40,sst(0,.6,k)),0],go:k=>[k<.6?-.15:-.35,0],out:1.5,burst:.36},
  fake:{n:'キックフェイント',T:.34,fool:.24,cost:.04,at:()=>[.80,0],go:()=>[.55,0],out:.95,burst:.45},
+ pace:{n:'緩急',T:.44,fool:.20,cost:.04,at:k=>[k<.6?.50:.50+1.5*(k-.6),0],go:k=>[k<.6?mix(.8,.22,sst(0,.35,k)):1.25,0],out:.12,burst:.75},
  push:{n:'蹴り出し',T:.22,fool:.06,cost:.05,at:(k,s)=>[1.0+1.4*sst(0,1,k),s*1.1*sst(0,1,k)],go:(k,s)=>[1.05,s*2.4*k],out:.42,burst:.85}};
 export const ACRO={first:'ダイレクト',head:'ヘディング',volley:'ボレー',side:'ジャンピングボレー',bike:'オーバーヘッド',dive:'ダイビングヘッド'};
 const HARD={first:.9,head:1.0,volley:1.1,side:1.3,bike:1.5,dive:1.15},PACE={first:[17,33],head:[10,19],volley:[18,34],side:[17,31],bike:[15,28],dive:[12,22]};
 export const skills={
   // ---------------------------------------------- feints
+  /** reads the men around him and picks the move and the side; a: where he pushes, seen from his chest (null: nowhere) */
+  readMan(u,a){const fx=Math.sin(u.yaw),fz=Math.cos(u.yaw),sp=hy(u.vx,u.vz),L=[];
+    for(const q of this.team(1-u.t)){if(q.down||q.wrong>0)continue;const dx=q.x-u.x,dz=q.z-u.z,d=hy(dx,dz);if(d>5)continue;L.push({q,d,f:(dx*fx+dz*fz)/(d||1),lat:dx*fz-dz*fx,close:-((q.vx-u.vx)*dx+(q.vz-u.vz)*dz)/(d||1),own:-(q.vx*dx+q.vz*dz)/(d||1)})}
+    L.sort((x,y)=>x.d-y.d);const F=L.filter(x=>x.f>.05),n=F[0],gx=this.goalX(u.t),gd=hy(gx-u.x,u.z),toGoal=Math.abs(ad(Math.atan2(gx-u.x,-u.z),u.yaw));
+    // the side: where he pushes, else away from the men and from the touchline (lat > 0 is the left of the pitch as he sees it)
+    let s;if(a!==null&&Math.abs(a)>.45&&Math.abs(a)<2.7)s=a>0?1:-1;else{let w=0;for(const x of F)w-=Math.sign(x.lat||.01)*(x===n?1.2:.8)/(x.d+.5);w+=(u.z>PZ-5?-1:u.z<-PZ+5?1:0)*-fx*1.5;s=w>=0?1:-1}
+    let k,alt;
+    if(a!==null&&Math.abs(a)>2.2)k='drag',alt='spin'; // he pulls away from them
+    else if(!n)k=L.length||sp<4?'pace':'push',alt=k==='pace'?'push':'pace'; // nobody in the way: shake off the man beside him, or knock it on and run
+    else if(F.length>1&&F[1].d<3||n.d<1.05)k='spin',alt='double'; // crowded
+    else if(gd<25&&toGoal<.8&&n.own<2.2&&n.f>.55)k='fake',alt='elastic'; // near the goal everybody fears the shot
+    else if(n.own>2.2)k='double',alt='elastic'; // he comes flying in: past him with two touches
+    else if(sp>5.2)k=n.d>2.6?'pace':'elastic',alt='double';
+    else if(n.d>3)k='pace',alt='step';
+    else k=sp<2.6?'step':'elastic',alt='double';
+    if(u.fxK===k&&(u.fxT||-9)>this.t-4)k=alt;u.fxK=k;return{k,s}}, // twice the same fools nobody
   feint(p,k,s=1){const b=this.ball,F=FEINTS[k];if(b.owner!==p||p.kick||p.fx||p.down||this.state!=='play'||(p.fxCool||0)>this.t)return false;
     p.fx={k,F,s,t:0,yaw:p.yaw,v:Math.max(2.4,hy(p.vx,p.vz))};p.fxCool=this.t+F.T+.22;p.burst=0;p.safe=F.T*.85;p.st=Math.max(0,p.st-F.cost);p.fxN=(p.fxT||-9)>this.t-3.5?(p.fxN||0)+1:0;p.fxT=this.t;if(k==='fake')p.act={n:'shoot',dly:.30,id:(p.aid=(p.aid||0)+1),cut:.2};this.emit('feint',{p,k,s});
     const ex=p.yaw+F.out*s,fx=Math.sin(p.yaw),fz=Math.cos(p.yaw);for(const q of this.team(1-p.t)){if(q.user||q.down||q.gk&&k!=='fake')continue;const dx=q.x-p.x,dz=q.z-p.z,d=hy(dx,dz);if(d>3.6||(dx*fx+dz*fz)/d<.05)continue;

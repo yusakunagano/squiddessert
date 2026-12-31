@@ -170,3 +170,14 @@ GEMINI_API_KEY=... node scripts/crawl-campaigns.mjs
 - `nagano/index.html` … チャット画面
 - `api/nagano.js` … 回答 API。質問の言葉から話題（永野／d払い／d払いFAQ／dカード／DFG／ドコモ）を判定し、その話題の公式ページだけを Gemini の URL コンテキスト機能で読ませて答えます（読ませる URL は固定）。
 - エージェントは分けず、1 つの AI ＋話題ごとの参照先切り替えにしています。
+
+## ピッチ目線（一人称サッカー）
+
+選手の目線で戦う、11人制の3Dサッカーゲームです。試合とPK戦があり、クラブ・選手・スポンサーはすべて架空です。ビルドなしの静的ファイルで動きます。
+
+- `soccer-game/index.html` … ゲーム本体。`js/main.js`（操作・カメラ・画面表示・リプレイ）、`js/match.js`（試合の計算と AI。描画には触れません）、`js/people.js`（選手）、`js/stadium.js`（芝・ゴール・スタンド・空）、`js/post.js`（光のにじみ・色）、`js/audio.js`（歓声などの合成音）、`js/teams.js`（クラブと選手の名前）
+- `soccer-game/people.js`・`motion.js` … 体の形と動きのデータ。`soccer-game` の中で次のように作り直せます。
+  - `python3 tools/build_people.py ../boxing people.js`（numpy・scipy・fast-simplification などが必要）
+  - `python3 tools/build_motion.py <cmu-mocap の data フォルダ> motion.js`
+- `soccer-game/tools/check.mjs` … 画面なしで試合を最後まで進める検査。`node tools/check.mjs <試合数> <乱数の種>`
+- 素材：動きは CMU Graphics Lab Motion Capture Database（mocap.cs.cmu.edu）、体の形は MakeHuman（CC0）、描画は three.js（MIT）

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ピッチ目線 — 一人称サッカー</title>
+<meta name="claude:search" content="一人称視点の3Dサッカーゲーム。架空の欧州クラブ8チームから選び、選手の目線でドリブル、パス、シュート、タックルをする11人制の試合とPK戦。満員のスタジアム、ナイター・昼・雨、ゴールのリプレイ付き。キーボードとマウス、スマートフォンのタッチ操作に対応。first person football soccer game.">
+<meta name="description" content="選手の目線でプレーするリアルな3Dサッカー。11人制の試合とPK戦。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07120b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="試合の画面"></canvas>
+<div id="fade"></div>
+<div id="hud" hidden>
+  <div id="bug"><i id="ca"></i><b id="na"></b><span id="sc">0 - 0</span><b id="nb"></b><i id="cb"></i><time id="ck">0:00</time></div>
+  <div id="pkbar" hidden></div>
+  <div id="cross"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="2.2"/><circle id="pw" cx="40" cy="40" r="26" pathLength="100"/></svg></div>
+  <div id="mate"><b></b><i></i></div>
+  <div id="ballm"></div>
+  <div id="cap" role="status"></div>
+  <div id="big"></div>
+  <div id="tip"></div>
+  <div id="me"><b id="mn"></b><div id="stm"><i></i></div></div>
+  <canvas id="radar" width="260" height="172"></canvas>
+  <button id="pauseB" aria-label="一時停止">Ⅱ</button>
+  <button id="skip" hidden>リプレイをとばす</button>
+</div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button data-a="shoot" class="b1">シュート</button><button data-a="pass" class="b2">パス</button><button data-a="lob" class="b3">浮き球</button><button data-a="act" class="b4">奪う</button><button data-a="call" class="b5">呼ぶ</button><button data-a="sw" class="b6">交代</button>
+</div>
+<main id="menu">
+  <header><h1>ピッチ目線</h1><p>選手の目で戦う、11人制サッカー。</p></header>
+  <section id="vs">
+    <div class="side"><h2>自分のチーム</h2><div class="pick" id="pa"></div></div>
+    <div class="side"><h2>相手</h2><div class="pick" id="pb"></div></div>
+  </section>
+  <div id="rightc"><section id="opts"></section>
+  <div id="go"><button id="play">キックオフ</button><details id="how"><summary>操作方法</summary><div id="keys"></div></details></div></div>
+  <p id="note">クラブ・選手・スポンサーはすべて架空です。</p>
+</main>
+<div id="pause" hidden><div class="box"><h2>一時停止</h2><button id="resume">試合に戻る</button><label>視点の速さ<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label><label>音量<input id="vol" type="range" min="0" max="1" step="0.05"></label><label class="ck"><input id="assist" type="checkbox">ボールのほうへ視点を助ける</label><div id="keys2"></div><button id="quit" class="sub">メニューへ</button></div></div>
+<div id="result" hidden><div class="box"><h2 id="rt"></h2><div id="rs"></div><div id="rd"></div><button id="again">もう一度</button><button id="menuB" class="sub">メニューへ</button></div></div>
+<div id="load"><b>スタジアムを準備しています</b><i><u></u></i></div>
+<script src="people.js"></script>
+<script src="motion.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

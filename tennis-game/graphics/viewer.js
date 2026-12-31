@@ -281,34 +281,44 @@ function vwStart(act){
   if(act==='flow'){
     const partner=vw.partner??=applyChar(mkPlayer(1,'back',false),CHARS.find(c=>c.id==='cinnamon'));
     vwReset(partner);
-    partner.x=.86;partner.y=-HL+.2;
+    partner.x=-.74;partner.y=-HL+.2;
     players=[human,partner];
   }else if(vw.partner)players=[human];
   if(['net','side','fvlow','fv','bv','bvc','sm','fvs'].includes(act))human.y=3.2;
   // A new drill starts at a different court position.
   for(const r of rigs){
     r.driveWidth=r.outside=r.brakeStep=r.ground=r.gait=r.plants=r.sm=r.bendPlane=r.lastGrip=r.drivePlant=r.netStep=null;
-    r.settle=1;r.strideY=r.runBlend=r.armPhase=r.counter=0;
+    r.settle=1;r.strideY=r.runBlend=r.armPhase=r.counter=r.readStep=r.splitWidth=0;
   }
 }
 // Show the far player's return on the same clock as the split step. The
 // ball follows two parabolas joined at the bounce, slowing on the court.
-function vwExchange(target,dt,hitAt){
-  const other=vw.partner,far=new V3(0,1.01,other.y+1.16);
+function vwExchange(target,dt,hitAt,frame){
+  const other=vw.partner;
   const near=new V3(target.x+target.side,target.height,target.y-target.z);
   const elapsed=Math.abs(dt+1)<1e-8?0:dt+1;
-  other.previewContact=far;
-  other.previewTime=elapsed;
-  other.previewSplit=dt<0?hitAt-2:hitAt;
-  other.prepType='fs';
-  other.prep=elapsed<0?serveEase((elapsed+.48)/.38):0;
-  other.st=elapsed<0?9:elapsed;
-  other.shot=elapsed<0?null:'fs';
-  other.hitPt=elapsed<0?null:far;
+  // The feeder recovers after every shot, then changes sides on the
+  // opponent's reply. Use the same destination on either side of impact.
+  const index=rallyHitsAt.indexOf(hitAt)+(dt>=0?1:0);
+  const passing=index===rallyHitsAt.length;
+  const back=index===1;
+  const x=passing?-Math.sign(target.side)*3.6:back?1.96:index===0?-1.6:-2.14;
+  const far=new V3(x,1.01,other.y+1.12);
+  const time=dt>=0?elapsed-2:elapsed;
+  const recover=time>.19;
+  const start=other.x;
+  movePlayer(other,recover?0:passing?Math.sign(x)*2.54:x+(back?-.86:.86),other.y,frame,3.72);
+  trackMovement(other,frame,other.x-start,0);
+  other.previewContact=passing?null:far;
+  other.previewTime=time;
+  other.previewSplit=dt<-.48?hitAt-2:hitAt;
+  other.prepType=back?'bs':'fs';
+  other.prep=!passing&&time<0?serveEase((time+.52)/.39):0;
+  other.st=passing||time<0?9:time;
+  other.shot=passing||time<0?null:other.prepType;
+  other.hitPt=other.shot?far:null;
   const incoming=elapsed>=0 && dt<0;
-  const from=incoming?far:near,to=incoming?near:far.clone();
-  // The last wide reply passes the feeder on the open side.
-  if(dt>=0 && target.height<.8)to.x=-Math.sign(target.side)*3.6;
+  const from=incoming?far:near,to=incoming?near:far;
   const t=incoming?elapsed:dt<0?elapsed+1:dt;
   const bounce=.69,u=t-bounce;
   const travel=(t-.32*Math.max(0,u))/(bounce+.68*(1-bounce));
@@ -330,7 +340,7 @@ function viewerUpdate(dt){
   dt*=vw.speed;
   if(vw.stopAt)dt=Math.min(dt,vw.stopAt-vw.t);
   vw.t+=dt;
-  const t=vw.t;
+  const t=vw.t,frame=dt;
   if (t > VW_LEN[a]) { if (vw.loop) vwStart(a); return; }
   p.st += dt; p.jumpT += dt; p.lungeT += dt; p.fallT += dt; p.label -= dt;
   { // 体力：走るほど減り、ポイントの合間に少し戻る
@@ -362,7 +372,7 @@ function viewerUpdate(dt){
       // Before impact the rig needs the offset at the end of the approach.
       const {x,y,z,height,side}=target;
       p.previewContact=new V3(p.x+side,height,p.y-z);
-      if(a==='flow')vwExchange(target,dt,hitAt);
+      if(a==='flow')vwExchange(target,dt,hitAt,frame);
       else{
         const bounce=shot==='jk'||shot==='bjk'?.56:a==='pickup'?.34:.31;
         const rise=(height-.055)/bounce+4.9*bounce;
@@ -424,12 +434,14 @@ function viewerUpdate(dt){
         if(vwOnce('feed'+index)){
           delete vw.fired.hit;
           p.hitPt=null;
-          p.previewSplit=hitAt-1;
         }
-        const target={x:side*(wide?2.37:1.71),y:HL-2,side:side*(wide?1.27:.86),
-          z:wide?.53:1.16,height:wide?.63:1.01};
-        const chase=t>hitAt-.78 && t<hitAt+(wide?.25:.16);
-        movePlayer(p,chase?target.x:0,target.y,dt,3.62);
+        p.previewSplit=t<hitAt+.48?hitAt-1:wide?null:hitAt+1;
+        // Step forward to take the shorter second ball.
+        // Start the last, wider chase a little earlier.
+        const target={x:side*(wide?2.37:1.71),y:HL-2-(back?.68:wide?.39:0),
+          side:side*(wide?1.27:.86),z:wide?.53:1.16,height:wide?.63:back?.91:1.01};
+        const chase=t>hitAt-(wide?.84:.78) && t<hitAt+(wide?.25:.16);
+        movePlayer(p,chase?target.x:0,chase?target.y:HL-2,dt,3.62);
         stroke(key,key,hitAt,target);
       }else if(a==='pickup'||a==='recover'){
         const short=a==='pickup',hand=p.lefty?-1:1;
@@ -453,10 +465,7 @@ function viewerUpdate(dt){
         const sign=a==='runL'||(a==='side'&&t>.81)?-1:1;
         accelerate(p,a==='runF'?0:sign*v,a==='runF'?-v:0,dt);
       }
-      const vx=(p.x-x)/Math.max(.001,dt),vz=(p.y-z)/Math.max(.001,dt);
-      const speed=Math.hypot(vx,vz);
-      p.vxs=vx;p.vys=vz;p.walk+=speed*dt*3.8;
-      p.mv+=((speed>.35?1:0)-p.mv)*(1-Math.exp(-18*dt));
+      trackMovement(p,dt,p.x-x,p.y-z);
       if(a==='rhythm'||a==='wide')stroke('fs','fs',.8);
       break;
     }

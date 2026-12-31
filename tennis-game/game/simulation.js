@@ -82,6 +82,18 @@ function movePlayer(p, tx, ty, dt, spd){
   const v = Math.min(spd, Math.sqrt(2 * DEC * 0.8 * d));
   accelerate(p, dx / d * v, dy / d * v, dt);
 }
+// Use elapsed seconds for the shoulder turn and running blend. One time
+// constant for the viewer and live play, including all four physics steps.
+function trackMovement(p,dt,dx,dy){
+  const d=Math.hypot(dx,dy);
+  if(dt<=0 || d>=.5)return;
+  const velocity=1-Math.pow(.92,240*dt);
+  const blend=1-Math.pow(.9,240*dt);
+  p.vxs=(p.vxs||0)*(1-velocity)+dx/dt*velocity;
+  p.vys=(p.vys||0)*(1-velocity)+dy/dt*velocity;
+  p.walk=(p.walk||0)+d*3.8;
+  p.mv=(p.mv||0)*(1-blend)+(d/dt>.5?blend:0);
+}
 function clampSide(p){
   const s = sideSign(p.team);
   if (s * p.y < 0.6) p.y = s * 0.6;
@@ -116,10 +128,8 @@ function update(dt){
   }
 
   for (const p of players) {
-    const d = Math.hypot(p.x - (p.px ?? p.x), p.y - (p.py ?? p.y));
-    if (d < 0.5 && dt > 0) { p.vxs = (p.vxs || 0) * 0.92 + ((p.x - (p.px ?? p.x)) / dt) * 0.08; p.vys = (p.vys || 0) * 0.92 + ((p.y - (p.py ?? p.y)) / dt) * 0.08; }
+    trackMovement(p,dt,p.x-(p.px??p.x),p.y-(p.py??p.y));
     p.px = p.x; p.py = p.y;
-    if (d < 0.5) { p.walk = (p.walk || 0) + d * 3.8; p.mv = (p.mv || 0) * 0.9 + (d / dt > 0.5 ? 1 : 0) * 0.1; }
   }
   for (const p of players) {
     if ((p.fallT ?? 9) < FALL_T && (p.fallT ?? 9) + dt >= FALL_T) p.x += sideSign(p.team) * (p.lungeDir || 1) * 1.05 * Math.sin(0.85 * 1.3); // 立ち上がった場所へ

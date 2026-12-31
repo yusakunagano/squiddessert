@@ -115,6 +115,16 @@ for(const key of ['sm','fv','bv','bvc'])for(const duration of [key==='sm'?.73:.4
 // Cross-court pass and a short bounce. The look-ahead must never mutate the
 // live ball, and forecasts either side of the first bounce should agree.
 vm.runInContext(read('game/simulation.js'),court);
+// The same 100 ms run and 100 ms stop at different refresh rates. Check
+// both the single viewer step and the four substeps used by a match.
+for(const hz of [30,60,120,240,480]){
+  const p={};
+  for(let i=0;i<hz/10;i++)court.trackMovement(p,1/hz,3/hz,-2/hz);
+  assert.ok(Math.abs(p.vxs-3*(1-.92**24))<1e-8);
+  assert.ok(Math.abs(p.vys+2*(1-.92**24))<1e-8);
+  for(let i=0;i<hz/10;i++)court.trackMovement(p,1/hz,0,0);
+  assert.ok(Math.abs(p.mv-(1-.9**24)*.9**24)<1e-8);
+}
 court.SURF=vm.runInContext('SURF',ctx);
 const baseline={team:0,isHuman:true,x:0,y:10};
 court.ball={x:.56,y:4.8,z:.69,vx:-3.2,vy:10,vz:2};
@@ -218,11 +228,34 @@ for(const fps of [30,60,120])for(const sg of [-1,1])for(const hand of [-1,1]){
   assert.equal(r.brakeStep,null);
 }
 
+// Split before the opponent hits, absorb after impact. A sprint, a
+// committed swing and an opponent reaching in vain must not add a hop.
+const returner={team:1},server={team:0,st:9};
+Object.assign(motion,{state:'serve',server:0,tossT:1.2,tossTc:1.28,tossing:true});
+assert.ok(Math.abs(motion.opponentStrike(returner)+.08)<1e-6);
+assert.equal(motion.opponentStrike(server),9);
+motion.state='rally';
+motion.players=[returner,server,{team:0,netPrep:{until:.23}},{team:1,strokePrep:{until:.01}}];
+server.strokePrep={until:.12};
+assert.equal(motion.opponentStrike(returner),-.12);
+delete server.strokePrep;
+assert.equal(motion.opponentStrike(returner),-.23);
+motion.players=[returner,server];
+Object.assign(server,{st:.04,shot:'fs'});
+assert.equal(motion.opponentStrike(returner),.04);
+server.shot='reachB';
+assert.equal(motion.opponentStrike(returner),9);
+assert.ok(motion.splitStep(-.14,0,0).flex>.04);
+assert.ok(motion.splitStep(-.03,0,0).hop>.02);
+assert.ok(motion.splitStep(.13,0,0).flex>.07);
+for(const step of [motion.splitStep(.13,0,0),motion.splitStep(0,4,0),motion.splitStep(0,0,1)])
+  assert.equal(step.hop,0);
+
 // Three exchanges with no reset. Both ends must agree on the exact
 // position of the ball as it changes direction.
 vm.runInContext(read('graphics/viewer.js'),motion);
 Object.assign(motion,{EDITOR:false,VIEWER:true,HL:11.885,rigs:[],ball:{},CHARS:roster,
-  mkPlayer:team=>({team}),applyChar:ctx.applyChar,movePlayer:court.movePlayer});
+  mkPlayer:team=>({team}),applyChar:ctx.applyChar,movePlayer:court.movePlayer,trackMovement:court.trackMovement});
 for(const fps of [30,60,120])for(const lefty of [false,true]){
   motion.human={team:0,lefty};
   motion.vwStart('flow');
@@ -231,11 +264,16 @@ for(const fps of [30,60,120])for(const lefty of [false,true]){
     motion.viewerUpdate(1/fps);
     const b=motion.ball;
     assert.ok(b.z>=-1e-6 && Number.isFinite(b.x+b.y+b.z));
-    if(i%fps!==Math.round(.4*fps))continue;
     const hitter=motion.players[1-count%2];
+    if(i%fps===Math.round(.2*fps)){
+      assert.ok(hitter.prep>.5 && hitter.previewTime<0,'early preparation on both ends');
+      assert.ok(Math.abs(motion.opponentStrike(motion.players[count%2])+.2)<1e-6);
+    }
+    if(i%fps!==Math.round(.4*fps))continue;
     const q=hitter.hitPt;
     assert.ok(Math.hypot(q.x-b.x,q.y-.055-b.z,q.z-b.y)<1e-6);
-    assert.equal(hitter.shot,count===3?'bs1':'fs');
+    assert.equal(hitter.shot,['fs','fs','bs','bs1','fs','fs'][count]);
+    if(hitter.team===1)assert.ok(Math.abs(Math.abs(q.x-hitter.x)-.86)<.09);
     count++;
   }
   assert.equal(count,6);

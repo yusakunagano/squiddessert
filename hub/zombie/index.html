@@ -3952,6 +3952,12 @@ function guestZ(dt){for(const z of S.zs){
   if(z.tx==null){z.tx=z.x;z.tz=z.z}const ox=z.x,oz=z.z,k=Math.min(1,dt*10);z.x+=(z.tx-z.x)*k;z.z+=(z.tz-z.z)*k;if(z.tyy!=null)z.y=(z.y||0)+(z.tyy-(z.y||0))*k;
   // Continue along the signalled arc between 15 Hz host updates.
   const b=z.moveSet;
+  if(b?.state==='arrival'){
+   const since=Math.min(.1,Math.max(0,S.t-b.received));
+   b.u+=since;b.received=S.t;
+   const air=THREE.MathUtils.clamp(b.u-entryLoad,0,b.duration);
+   z.y=air>=b.duration?0:b.y+entryPush*air-.5*entryG*air*air;
+  }
   if(b?.state==='setup'&&b.lane){
    b.u=Math.min(1,b.u+Math.min(.09,Math.max(0,S.t-b.received))/b.lane.duration);
    b.received=S.t;advanceSide(z,b);
@@ -6093,6 +6099,17 @@ function storyTick(dt){
  }else if(!S.zs.some(z=>!z.dead)){
   if(!S.pause){S.pause=1.65;msg('異常反応を検知',1.5,1)}
   else if((S.pause-=dt)<=0)summonBoss();
+  else if(S.stage===1&&!gorillaTrial){
+   const z=S.preparedGiant;
+   if(!z)spawnZ('boss',{x:0,z:0},true);
+   else if(!z.dressed){infectedHost(z);z.dressed=true}
+   else if(!z.finished){finishBeast(z);z.finished=true}
+   else if(!z.warm){vascularMap();z.warm=true}
+   else if(!S.strike){
+    S.strike=strikeKit();S.strike.time=-10;
+    S.strike.cloud.visible=S.strike.chips.visible=false;
+   }
+  }
  }
 }
 function stageIntro(skip){
@@ -7907,7 +7924,7 @@ function canAddEnemy(){
 function countEnemy(){S.left--;S.st=rnd(2.8,4.3)}
 function nextWave(){S.wave++;S.left=Math.max(3,Math.round(Math.min(10,4+S.wave)*DIFF.cnt));S.st=4;S.pause=0;msg('WAVE '+S.wave,2,1);document.getElementById('wv').textContent=S.wave}
 let msgT=0;function msg(t,d,fwd){if(fwd&&net.role==='host')net.send({t:'msg',s:t,d},1);document.getElementById('alert').textContent=t;msgT=d}
-function spawnZ(force,at){if(force&&force!=='boss'&&BNAME[force])return spawnBoss(force,at);const p=S.p;
+function spawnZ(force,at,prepare=false){if(force&&force!=='boss'&&BNAME[force])return spawnBoss(force,at);const p=S.p;
  const ty=force||pickType();
  if(!at&&ty==='boss')at={...bossSpot(ty,bossRange[0]),id:++S.zid};
  const point=at||approachSpot(rnd(6.1,10.8),rnd(-2.14,2.14),.55);
@@ -7915,15 +7932,19 @@ function spawnZ(force,at){if(force&&force!=='boss'&&BNAME[force])return spawnBos
  if(ty==='dog')return spawnDog(at||{...point,id:++S.zid},z);
  const D={worker:{hp:3,sp:1.54,sc:1.03,c:0xc45820},filter:{hp:3,sp:1.55,sc:.99,c:0x485440},spine:{hp:5,sp:1.04,sc:1.17,c:0x662f2b},walk:{hp:3,sp:rnd(1.1,1.6),sc:1,c:0x4a4a3a},run:{hp:2,sp:rnd(3,3.6),sc:.95,c:0x5a3030},big:{hp:9,sp:1,sc:1.32,c:0x2e3a2a},boss:{hp:70,sp:1.35,sc:2.7,c:0x3a1414},
   fat:{hp:7,sp:.9,sc:1.12,c:0x6a5a3a},armor:{hp:8,sp:1.2,sc:1.05,c:0x1a2233},leap:{hp:3,sp:2,sc:.95,c:0x3a2a3a}}[ty];
- const m=add(mkPerson(new THREE.Color(ty==="walk"?[0x286462,0x978044,0x78342a,0x4b535e][Math.random()*4|0]:D.c).offsetHSL(0,0,rnd(-.05,.05)),0x1a1a14,D.sc,g=>{
+ const ready=ty==="boss"&&S.preparedGiant;
+ const m=ready?ready.m:add(mkPerson(new THREE.Color(ty==="walk"?[0x286462,0x978044,0x78342a,0x4b535e][Math.random()*4|0]:D.c).offsetHSL(0,0,rnd(-.05,.05)),0x1a1a14,D.sc,g=>{
    const shade=new THREE.Mesh(geo('contact',()=>new THREE.PlaneGeometry(1.41,1.16)),
     MC.contact||(MC.contact=new THREE.MeshBasicMaterial({map:decayMap('shadow'),transparent:true,depthWrite:false})));
    shade.rotation.x=-Math.PI/2;shade.position.y=.018;g.add(shade);g.userData.shade=shade;
    if(ZEXTRA[ty])ZEXTRA[ty](g)},
   {skin:[0xa08b74,0xb9a386,0x8a7967][Math.random()*3|0],short:true,mood:'z',worker:ty==='worker',mutant:ty==='boss'||ty==='big'}));
  let x=point.x,em=null;if(!at&&!force&&Math.random()<.3)em=wreckSpot(p);if(em){x=em.x;z=em.z}if(at){x=at.x;z=at.z}m.position.set(x,0,z);
- const zo={m,x,z,hp:D.hp,max:D.hp,sp:D.sp,ty,sc:D.sc,r:.4*D.sc,hy:D.sc,dmg:ty==='boss'?35:ty==='big'||ty==='armor'?22:ty==='fat'?16:12,atk:0,dead:0,ph:Math.random()*9,lurch:Math.random(),legHits:0,leapCD:2};zo.id=at?at.id:++S.zid;S.zs.push(zo);
- infectedMouth(m,m.userData.face,ty==='filter');
+ const zo=Object.assign(ready||{},{m,x,z,hp:D.hp,max:D.hp,sp:D.sp,ty,sc:D.sc,r:.4*D.sc,hy:D.sc,dmg:ty==='boss'?35:ty==='big'||ty==='armor'?22:ty==='fat'?16:12,atk:0,dead:0,ph:Math.random()*9,lurch:Math.random(),legHits:0,leapCD:2});
+ if(!ready)infectedMouth(m,m.userData.face,ty==='filter');
+ if(prepare){m.visible=false;S.preparedGiant=zo;return}
+ if(ready){m.visible=true;S.preparedGiant=null}
+ zo.id=at?at.id:++S.zid;S.zs.push(zo);
  if(em){zo.emerge=1.3;zo.edx=em.dx;zo.y=-.9}if(at&&at.emerge){zo.emerge=1.3;zo.edx=at.dx||0;zo.edz=at.dz||0;zo.y=-.9}
  if(ty==='boss'){
   bossUI(zo);
@@ -9556,6 +9577,8 @@ function moveStrike(){
 
 // A fixed landing spot is chosen by the ordinary cover-aware spawn search.
 // The launch either uses a real service bridge or the nearest warehouse roof.
+// One clock for the host, the spectator pose, camera and weapon.
+const entryLoad=.43,entryG=14.8,entryRise=.66,entryPush=1.86;
 function startDescent(z){
  const p=S.p;
  const dx=z.x-p.x,dz=z.z-p.z;
@@ -9577,7 +9600,7 @@ function startDescent(z){
   launch=[side*7.25,height+.14,sz];
  }
  const [x,y,a]=launch;
- const duration=(2.35+Math.sqrt(2.35**2+2*10.4*y))/10.4;
+ const duration=(entryPush+Math.sqrt(entryPush**2+2*entryG*y))/entryG;
  const b=z.moveSet={state:'arrival',k:'drop',x,z:a,tx:z.x,tz:z.z,y,u:0,duration,side:x<z.x?-1:1,cycle:0};
  // Do not turn the player around, and relinquish tracking at the first manual look.
  if(!gentleMotion.matches&&along<-3.7&&Math.abs(dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))<2.5){
@@ -9621,10 +9644,10 @@ const supportFrame=(()=>{
 })();
 
 function descentPose(z,b){
- const rig=z.m.userData,t=b.u,air=THREE.MathUtils.clamp((t-.94)/b.duration,0,1);
+ const rig=z.m.userData,t=b.u,air=THREE.MathUtils.clamp((t-entryLoad)/b.duration,0,1);
  const ss=THREE.MathUtils.smoothstep,lerp=THREE.MathUtils.lerp;
- const landed=t-.94-b.duration;
- const load=ss(t,.21,.76)*(1-ss(t,.76,1.03));
+ const landed=(t-entryLoad-b.duration)*1.37/entryRise;
+ const load=ss(t,0,.31)*(1-ss(t,.31,entryLoad+.06));
  const reach=ss(air,0,.48)*(1-ss(air,.73,1));
  const thrust=ss(air,.34,.84)*(1-ss(landed,-.09,.145));
  const bend=ss(landed,-.05,.125)*(1-ss(landed,.205,.96));
@@ -9678,25 +9701,35 @@ function descentPose(z,b){
  }
 }
 function descend(z,b,dt,T){
- const p=S.p,t=b.u+=dt,air=THREE.MathUtils.clamp((t-.94)/b.duration,0,1);
+ const p=S.p,t=b.u+=dt,air=THREE.MathUtils.clamp((t-entryLoad)/b.duration,0,1);
  const ss=THREE.MathUtils.smoothstep,lerp=THREE.MathUtils.lerp;
  z.x=lerp(b.x,b.tx,air);z.z=lerp(b.z,b.tz,air)+Math.sign(b.tz-b.z)*.52*Math.sin(Math.PI*air);
  const u=air*b.duration;
- z.y=air===1?0:b.y+2.35*u-5.2*u*u;
+ z.y=air===1?0:b.y+entryPush*u-.5*entryG*u*u;
  if(z.brokenOnImpact&&air===1){z.brokenOnImpact=false;groundStrike(z.x,z.z,1.26,z.facing);setLegless(z);return}
- const left=t-.94-b.duration;
+ const left=t-entryLoad-b.duration;
+ // Carry some forward momentum out of the landing as the knees extend.
+ const drive=ss(left,.21,entryRise);
+ if(drive>0){
+  const dx=T.x-b.tx,dz=T.z-b.tz,d=Math.hypot(dx,dz);
+  if(d>3.7){
+   const advance=Math.min(.42,d-3.7)*drive/d;
+   z.x+=dx*advance;z.z+=dz*advance;
+   hitObst(z,z.r);
+  }
+ }
  if(b.watch){
   const w=b.watch;
   if(p.pitch!==w.pitch||p.yaw!==w.yaw||p.dn||p.turn>0 )b.watch=null;
   else{
-   const h=z.y+.81-.57*ss(left,-.046,.167)+1.16*ss(left,.18,1.21);
+   const h=z.y+.81-.57*ss(left,-.046,.167)+1.16*ss(left,.09,entryRise);
    const v=Math.atan2(h,Math.max(2.7,Math.hypot(z.x-p.x,z.z-p.z)));
-   w.pitch=p.pitch=lerp(w.start,v,ss(t,.04,.68));
+   w.pitch=p.pitch=lerp(w.start,v,ss(t,0,entryLoad+.05));
   }
  }
  poseZ(z,0,T.x,T.z);
- if(left>=1.37){
-  z.moveSet={state:'hunt',left:2.87,side:b.side,u:0,cycle:0,watch:b.watch};
+ if(left>=entryRise){
+  z.moveSet={state:'hunt',left:1.64,side:b.side,u:0,cycle:0,watch:b.watch};
   z.stridePhase=z.step=.01;
  }
 }
@@ -9964,7 +9997,8 @@ function readMove(z,data){
  if(state==='setup'&&lane)z.moveSet.received=S.t;
  if(state==='arrival'){
   z.moveSet.duration=radius;
-  if(u>=.94+radius)z.y=0;
+  z.moveSet.received=S.t;z.moveSet.y=.5*entryG*radius*radius-entryPush*radius;
+  if(u>=entryLoad+radius)z.y=0;
  }
  z.dive=z.fly&&(state==='attack'||state==='warn'&&u>.64);
  showAttack(z);
@@ -10329,7 +10363,7 @@ function infectedHost(zo){
   }else if(ty==='titan'||z.legless)rig.bite?.(.27+.13*breath+.58*z.pose.prep+.63*z.pose.thrust+.37*z.pose.pulse+.11*strain);
  });
 }
-function bossUI(zo){hideAttack(S.boss);S.boss=zo;infectedHost(zo);finishBeast(zo);
+function bossUI(zo){hideAttack(S.boss);S.boss=zo;if(!zo.dressed)infectedHost(zo);if(!zo.finished)finishBeast(zo);
  if(!zo.m.userData.shade){
   const mat=MC.heavyContact||(MC.heavyContact=new THREE.MeshBasicMaterial({map:decayMap('shadow'),transparent:true,depthWrite:false,opacity:.79}));
   const q=zo.floorShade=add(new THREE.Mesh(geo('heavyContact',()=>new THREE.PlaneGeometry(1,1)),mat));
@@ -12287,7 +12321,7 @@ cam.rotation.order='YXZ';cam.rotation.y=p.yaw+(p.hurt?Math.sin(S.t*60)*.02:0);ca
 
  exchangeMagazine(p);
  if(S.boss?.moveSet?.state==='arrival'){
-  const b=S.boss.moveSet,lower=1-THREE.MathUtils.smoothstep(b.u,.83+b.duration,1.64+b.duration);
+  const b=S.boss.moveSet,lower=1-THREE.MathUtils.smoothstep(b.u,entryLoad-.08+b.duration,entryLoad+entryRise+b.duration);
   gun.position.y-=.041*lower;
   gun.rotation.x-=.071*lower;
  }
@@ -12337,7 +12371,13 @@ function loop(now){
   if(nearestLight)nearestLight.visible=true;
   const local=world.filter(o=>o.isPointLight);
   local.sort((a,b)=>Math.abs(a.position.z-cam.position.z)-Math.abs(b.position.z-cam.position.z));
-  local.forEach((l,i)=>l.visible=i<6);
+  let attached=0;
+  for(const z of S.zs)if(z.custom||z.ty==='boss'||z.ty==='titan'){
+   if(z.lightCount==null){z.lightCount=0;z.m.traverse(o=>{if(o.isPointLight)z.lightCount++})}
+   attached+=z.lightCount;
+  }
+  const slots=Math.max(0,Math.min(6,local.length)-attached);
+  local.forEach((l,i)=>l.visible=i<slots);
  }
  if(comp)comp.render();else R.render(scene,cam);requestAnimationFrame(loop)}
 let prelude;

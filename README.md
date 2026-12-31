@@ -176,6 +176,8 @@ GEMINI_API_KEY=... node scripts/crawl-campaigns.mjs
 選手の目線で戦う、11人制の3Dサッカーゲームです。試合とPK戦があり、クラブ・選手・スポンサーはすべて架空です（代表は国名だけ実在）。ビルドなしの静的ファイルで動きます。
 
 - `soccer-game/index.html` … ゲーム本体。`js/main.js`（操作・カメラ・画面表示・リプレイ）、`js/match.js`（試合の計算と AI。描画には触れません）、`js/cloth.js`（ユニフォームの仕立て。裾を布として垂らし、体の凹凸をならす）、`js/flight.js`（球の飛びかたと狙いの計算）、`js/skills.js`（フェイント・ワンツー・空中のシュート）、`js/tactics.js`（並びと作戦）、`js/people.js`（選手）、`js/stadium.js`（芝・ゴール・スタンド・空）、`js/post.js`（光のにじみ・色）、`js/audio.js`（歓声などの合成音）、`js/teams.js`・`js/teams2.js`（クラブと選手の名前。欧州16、Jリーグ風20）、`js/nations.js`（日本代表26人と7か国の代表、国旗）、`js/mental.js`（選手のメンタル。得点・失点・競り合いで動き、精度や反応に効く）
+- `soccer-game/js/pitch.js` … 芝・白線・カメラのまわりの立体の草・足元の影。`js/crowd.js` … 観客、横断幕、ベンチ、警備員、カメラマン
+- `soccer-game/turf.js` … 1本ずつ計算で生やした芝の模様。`python3 tools/build_turf.py turf.js` で作り直せます（数秒）
 - `soccer-game/people.js`・`motion.js` … 体の形と動きのデータ。`soccer-game` の中で次のように作り直せます。
   - `python3 tools/build_people.py ../boxing people.js`（numpy・scipy・fast-simplification などが必要）
   - `python3 tools/build_motion.py <cmu-mocap の data フォルダ> motion.js`

@@ -6,6 +6,7 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
+const SKIES = {}; let skyKind = 'day';
 { // 空（グラデーションと雲）：高解像度で、雲は小さな玉を重ねて輪郭を出す
   const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -26,8 +27,35 @@ const scene = new THREE.Scene();
     g.restore();
   }
   const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.anisotropy = 4;
-  scene.background = tex;
-  new THREE.TextureLoader().load('img/sky.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = renderer.outputEncoding; scene.background = t; }); // 本物の空の写真（360度パノラマ）
+  SKIES.fallback = tex;
+  new THREE.TextureLoader().load('img/sky.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = renderer.outputEncoding; SKIES.day = t; delete SKIES.night; delete SKIES.dusk; setSky(skyKind); }); // 本物の空の写真（360度パノラマ）
+}
+// 夕方と夜の空は、同じ空の写真に色を重ねて作る。写真が読めるまではグラデーションだけ。
+function setSky(kind){
+  skyKind=kind;
+  if(kind==='day'){scene.background=SKIES.day||SKIES.fallback;return;}
+  if(!SKIES[kind]){
+    const c=document.createElement('canvas');c.width=1536;c.height=768;
+    const g=c.getContext('2d'),fill=(stops,mode='source-over')=>{
+      const ramp=g.createLinearGradient(0,0,0,c.height*.56);
+      stops.forEach((color,i)=>ramp.addColorStop(i/(stops.length-1),color));
+      g.globalCompositeOperation=mode;g.fillStyle=ramp;g.fillRect(0,0,c.width,c.height);
+    };
+    const night=kind==='night',stops=night?['#03060f','#0a1428','#24304a']:['#7484ad','#b3aec6','#f3cdb0'];
+    fill(stops);
+    if(SKIES.day)try{
+      g.globalCompositeOperation='source-over';
+      g.drawImage(SKIES.day.image,0,0,c.width,c.height);
+      fill(['#808080','#808080'],'saturation');
+      fill(night?['#0b1428','#131f38','#33405c']:['#8da2d2','#c8cbe4','#ffe3cd'],'multiply');
+      if(!night)fill(['rgba(150,170,215,.42)','rgba(205,205,228,.45)','rgba(255,214,184,.62)']);
+      c.getContext('2d').getImageData(0,0,1,1);
+    }catch(e){fill(stops);}
+    const map=new THREE.CanvasTexture(c);map.mapping=THREE.EquirectangularReflectionMapping;
+    map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;
+    SKIES[kind]=map;
+  }
+  scene.background=SKIES[kind];
 }
 scene.fog = new THREE.Fog('#cfe3f2', 70, 140);
 const camera = new THREE.PerspectiveCamera(45, 1, EDITOR ? 0.05 : 0.5, 300);
@@ -65,7 +93,7 @@ function resize(){
   if (EDITOR) { if (w >= h) w = Math.max(200, w - ED_PANEL_W); else h = Math.round(h * (1 - ED_PANEL_H)); }
   renderer.setSize(w, h, false); cv.style.width = w + 'px'; cv.style.height = h + 'px';
   camera.aspect = w / h;
-  camBase = w >= h ? { fov: 52, y: 3.8, z: HL + 5.8, ly: 0.7, lz: -6 } : { fov: 65, y: 4.6, z: HL + 7.25, ly: 0.6, lz: -3.5 };
+  camBase = w >= h ? { fov: 48, y: 5.3, z: HL + 7.9, ly: 0.5, lz: -3.2 } : { fov: 65, y: 4.6, z: HL + 7.25, ly: 0.6, lz: -3.5 };
   camera.fov = camBase.fov; placeCamera(0);
   camera.updateProjectionMatrix();
 }

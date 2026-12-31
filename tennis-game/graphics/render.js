@@ -40,13 +40,14 @@ function render3d(){
   // 選手リグの同期
   for (let i = rigs.length - 1; i >= 0; i--) if (!players.includes(rigs[i].p)) { scene.remove(rigs[i].g); rigs[i].label && rigs[i].label.remove(); rigs.splice(i, 1); }
   for (const p of players) if (!rigs.find(r => r.p === p)) rigs.push(buildRig(p));
-  if(!VIEWER){placeCamera(human ? human.x * .45 * viewSign() : 0); replayCamera();camera.updateMatrixWorld();}
+  if(!VIEWER){placeCamera(human ? human.x * .45 * viewSign() : 0); replayCamera();cameraLife(frameDt);camera.updateMatrixWorld();}
   const viewWidth=cv.clientWidth,viewHeight=cv.clientHeight;
   for (const R of rigs) {
     if (state === 'over' && R.p.throwT !== undefined) { R.p.throwT += frameDt; R.p.st += frameDt; } // 試合後の投げつけは、試合の計算が止まっても動かす
     if(!VIEWER||!vw.frozen)updateRig(R);
+    playerEffects(R,Math.max(.001,frameDt));
     if (!replay && (R.p.mv || 0) > .35 && R.gait?.active && R.gait.feet.some(f=>f.landed))
-      playStep((R.p === human ? 1 : .45) * Math.min(1, R.p.mv));
+      playStep(Math.min(1, R.p.mv), R.p);
     if(VIEWER)continue;
     const p = R.p, el = labelFor(R);
     tmpV.copy(R.head.position);tmpV.y+=.36;tmpV.project(camera);
@@ -54,7 +55,7 @@ function render3d(){
     let html = '';
     if (p.label > 0) {
       const col = p.tag === '詰まった！' ? '#ff6b6b' : p.tag === '正面…' ? '#c9c9c9' : p.tag ? '#ff9f1c' : (p.shot === 'jk' || p.shot === 'bjk') ? '#ff3b3b' : p.shot === 'sm' ? '#ff5fd2' : p.shot && p.shot[0] === 'b' ? '#5fd0ff' : '#ffd23f';
-      html += `<div style="color:${col};opacity:${Math.min(1, p.label * 2)};transform:translateY(${-(0.9 - p.label) * 20}px)">${p.serveSwing && (p.st ?? 9) < 1.2 ? p.tag : (SHOT_NAME[p.shot] || '') + (p.tag ? ' ' + p.tag : '')}</div>`;
+      html += `<div style="color:${col};opacity:${Math.min(1, p.label * 2)};transform:translate(${Math.round(Math.max(Math.min(105,viewWidth/2),Math.min(viewWidth-Math.min(105,viewWidth/2),sx))-sx)}px,${-(0.9 - p.label) * 20}px)">${p.serveSwing && (p.st ?? 9) < 1.2 ? p.tag : (SHOT_NAME[p.shot] || '').replace('ボレー', (p.volleyAt || '') + 'ボレー') + (p.tag ? ' ' + p.tag : '')}</div>`;
     }
     if (p === human) html += '<svg class="chev pMark" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
     else if (online && p.isHuman) html += `<div style="color:#fff;font-size:12px;opacity:.85">P${p.seat + 1}</div>`;
@@ -69,10 +70,14 @@ function render3d(){
     ballBlob.material.opacity = .68/(1+ball.z*1.3); ballBlob.scale.setScalar(1+ball.z*.42);
   }
 
+  ballFx.tick(Math.min(.05,frameDt));
   if(VIEWER)placeCamera(0);
   for(const rig of rigs)playerDetail(rig,camera);
   claySpray.tick(Math.min(.05,frameDt));
   STAFF.updateBoard?.();
+  guardFrameRate();
+  updateBroadcast();
+  aimSecondShadow(human||players[0]);
   drawCourt();
   updateMatchUI();
 }

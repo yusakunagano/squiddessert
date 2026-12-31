@@ -35,7 +35,7 @@
   <button data-a="shoot" class="b1">シュート</button><button data-a="pass" class="b2">パス</button><button data-a="lob" class="b3">浮き球</button><button data-a="act" class="b4" id="b4">奪う</button><button data-a="call" class="b5">呼ぶ</button><button data-a="sw" class="b6">交代</button><button data-a="two" class="b7">ワンツー</button>
 </div>
 <main id="menu">
-  <header><h1>ピッチ目線</h1><p>選手の目で戦う、11人制サッカー。</p></header>
+  <header><h1>ピッチ目線</h1><p>選手になって戦う、11人制サッカー。</p></header>
   <section id="vs">
     <div class="side"><h2>自分のチーム</h2><div class="pick" id="pa"></div></div>
     <div class="side"><h2>相手</h2><div class="pick" id="pb"></div></div>
@@ -44,7 +44,7 @@
   <div id="go"><button id="play">キックオフ</button><details id="how"><summary>操作方法</summary><div id="keys"></div></details></div></div>
   <p id="note">選手・クラブ・スポンサーはすべて架空です。</p>
 </main>
-<div id="pause" hidden><div class="box"><h2>一時停止</h2><button id="resume">試合に戻る</button><label>視点の速さ<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label><label>音量<input id="vol" type="range" min="0" max="1" step="0.05"></label><label class="ck"><input id="assist" type="checkbox">ボールのほうへ視点を助ける</label><div id="tac"></div><details id="subs"><summary>選手交代</summary><div id="subsB"></div></details><div id="keys2"></div><button id="quit" class="sub">メニューへ</button></div></div>
+<div id="pause" hidden><div class="box"><h2>一時停止</h2><button id="resume">試合に戻る</button><div class="row"><span>視点</span><div class="seg" id="view"><button data-v="back">体が見える</button><button data-v="eye">選手の目</button></div></div><label>視点の速さ<input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label><label>音量<input id="vol" type="range" min="0" max="1" step="0.05"></label><label class="ck"><input id="assist" type="checkbox">ボールのほうへ視点を助ける</label><div id="tac"></div><details id="subs"><summary>選手交代</summary><div id="subsB"></div></details><div id="keys2"></div><button id="quit" class="sub">メニューへ</button></div></div>
 <div id="result" hidden><div class="box"><h2 id="rt"></h2><div id="rs"></div><div id="rd"></div><button id="again">もう一度</button><button id="menuB" class="sub">メニューへ</button></div></div>
 <div id="load"><b>スタジアムを準備しています</b><i><u></u></i></div>
 <script src="people.js"></script>

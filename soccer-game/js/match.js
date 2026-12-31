@@ -53,7 +53,7 @@ export class Match{
   canKick(){const u=this.user,b=this.ball;return b.owner===u||(this.state!=='play'?this.dead&&this.dead.k===u&&this.dead.set:!b.held&&hy(b.x-u.x,b.z-u.z)<1.5&&b.y<.6&&u.cool<=0&&!b.owner)}
   /** o: curl -1..1 (bend), chip, two (one-two) */
   userKick(kind,pow,o={}){const u=this.user,b=this.ball,I=this.inp;if(u.kick||u.down||u.slide||u.acro)return false;const sy=Math.sin(I.yaw),cy=Math.cos(I.yaw),dead=this.state==='dead';
-    const gx=this.goalX(u.t),dx=gx-u.x,tt=dx/(sy||1e-6),ty=1.68+Math.tan(I.pitch)*Math.abs(tt),tz=u.z+cy*tt,ongoal=tt>0&&tt<60&&Math.abs(tz)<7.5&&(ty>-2.5||tt<38)&&ty<6,gy=ty<.3?.25+pow*1.1:Math.min(ty,5),curl=(o.curl||0)*30;
+    const gx=this.goalX(u.t),E=I.eye||{x:u.x,y:1.68,z:u.z},dx=gx-E.x,tt=dx/(sy||1e-6),ty=E.y+Math.tan(I.pitch)*Math.abs(tt),tz=E.z+cy*tt,ongoal=tt>0&&tt<60&&Math.abs(tz)<7.5&&(ty>-2.5||tt<38)&&ty<6,gy=ty<.3?.25+pow*1.1:Math.min(ty,5),curl=(o.curl||0)*30;
     if(this.state==='play'&&!b.owner&&!b.held&&u.cool<=0){ // the ball is on its way: meet it first time
       const c=this.contact(u,.75,ongoal?tz:0),K=this.team(1-u.t)[0],near=!ongoal&&Math.abs(gx-u.x)<24&&Math.abs(u.z)<20,ps=o.curl?-o.curl*Math.sign(gx):K.z>0?-1:1,zs=ps*2.35;if(c){ // eyes on the ball, not on the goal: then he goes for the open side
         if(kind==='shoot')this.aerial(u,c,{to:near?[gx,.5+pow*1.3,zs]:ongoal?[gx,gy,tz]:[u.x+sy*26,c.n==='head'?.6:1.6,u.z+cy*26],pow,err:.55,curl,clear:!ongoal&&!near});

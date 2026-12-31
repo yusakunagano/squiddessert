@@ -8,6 +8,7 @@ const PM=window.PEOPLE.meta,PB=unpack(window.PEOPLE.bin);window.PEOPLE.bin=null;
 const TA={int16:Int16Array,int8:Int8Array,uint8:Uint8Array,uint16:Uint16Array};
 const arr=n=>{const[o,l,t]=PM.idx[n];return new TA[t](PB,o,l)};
 const MO=window.MOTION,MB=unpack(MO.bin);MO.bin=null;
+export const VIEW={eye:false}; // whether the player looks out of the eyes of his man or over his shoulder
 export const NBODY=PM.J.length;
 const BI={};PM.bones.forEach((b,i)=>BI[b]=i);const NB=PM.bones.length,PAR=PM.par;
 const NS=MO.src.length,SI={};MO.src.forEach((s,i)=>SI[s]=i);
@@ -73,7 +74,7 @@ if(aPt.x>1.5&&aPt.x<3.5){float lo=aPt.x<2.5?smoothstep(${(RF.neck[1]-.12).toFixe
     s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
 if(aPt.x>2.5&&aPt.x<3.5){vec4 b_=projectionMatrix*vec4(mvPosition.xyz-vec3(0.,0.,.09*smoothstep(${(HEM-.035).toFixed(3)},${(HEM+.01).toFixed(3)},vR.y)),1.);gl_Position.z=b_.z/b_.w*gl_Position.w;}`);
     s.fragmentShader=`varying vec3 vR;varying vec2 vPt;varying vec2 vUv2;varying float vPart;varying vec3 vRN;
-uniform vec3 uSkin,uHairC,uShort,uShort2,uSock,uSock2,uBoot,uBoot2,uGlove;uniform vec4 uHair,uArm,uGear;uniform vec3 uFace;uniform float uWet,uSkinK,uFar;uniform sampler2D tKit,tHC,tHN,tMA,tMB,tBC;uniform float uSelf;uniform vec3 uFl;
+uniform vec3 uSkin,uHairC,uShort,uShort2,uSock,uSock2,uBoot,uBoot2,uGlove;uniform vec4 uHair,uArm,uGear;uniform vec3 uFace;uniform float uWet,uSkinK,uFar,uFade;uniform sampler2D tKit,tHC,tHN,tMA,tMB,tBC;uniform float uSelf;uniform vec3 uFl;
 ${NOISE}
 float part_;float sk_;float cl_;varying vec2 vHn;
 `+s.fragmentShader.replace('#include <color_fragment>',`
@@ -137,6 +138,7 @@ float part_;float sk_;float cl_;varying vec2 vHn;
    float la=smoothstep(.016,.013,abs(vR.x))*step(.03,vR.z)*step(vR.z,.115)*step(-.045,vR.y);c=mix(c,mix(uBoot*.6,uBoot2,step(.0,sin(vR.z*420.))),la);if(vR.y<-.068)c=mix(uBoot2,vec3(.08),.5);if(vR.y<-.082)c=vec3(.03);c*=.55+.45*smoothstep(-.004,-.012,col);rough_=.34;bmp_=.0012*n3(vR*260.)*near_;}
   c=mix(c,vec3(.05,.09,.02),.45*smoothstep(-.055,-.088,vR.y)*n3(vR*60.));
  }
+ if(uFade<1.&&uFade<fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))+.02)discard; // he stands in front of the lens
  if(uSelf>.5&&(part_>.5&&part_<1.5||part_<.5&&vR.y>${(RF.neck[1]-.10).toFixed(3)}&&abs(vR.x)<.16||part_<3.5&&length(vViewPosition)<(part_<.5&&vR.y>1.04?.14:part_>1.5&&part_<2.5&&abs(vR.x)>.215?.27:uSelf>1.5?(part_<.5?.18:.46):.55)))discard;
  if(sk_>0.)c*=mix(1.,uSkinK,sk_);if(!gl_FrontFacing)c*=.35;
  diffuseColor.rgb=c;`)
@@ -210,7 +212,7 @@ export class Man{
   constructor(scene,look,o={}){this.o=o;this.scene=scene;this.k=look.body;this.J=PM.J[this.k];this.look=look;const G=geos(this.k);
     this.size=look.size||1;const col=(c)=>({value:new T.Color(c)});
     this.u={uSkin:col(look.skin),uHairC:col(look.hairC),uHair:{value:new T.Vector4(look.hair===0?.25:1,look.curly?1:0,0,[.0015,.007,.014,.030,.045][look.hair??2])},uFace:{value:new T.Vector3(look.brow??.9,look.beard??.12,0)},
-      uShort:col(0xffffff),uShort2:col(0),uSock:col(0xffffff),uSock2:col(0),uBoot:col(look.boot??0x111111),uBoot2:col(look.boot2??0xffffff),uGlove:{value:new T.Color(-1,-1,-1)},uFl:{value:new T.Vector3()},uHand:{value:new T.Vector3(.8,.8,PM.ht[look.body]/1.79*.98)},uHB:{value:handBase(look.body)},uArm:{value:new T.Vector4(0,0,0,0)},uGear:{value:new T.Vector4(0,look.tape||0,look.cap?1:0,0)},uWet:WET,uSkinK:SKIN,uFar:{value:0},uSelf:{value:o.self?1:0},
+      uShort:col(0xffffff),uShort2:col(0),uSock:col(0xffffff),uSock2:col(0),uBoot:col(look.boot??0x111111),uBoot2:col(look.boot2??0xffffff),uGlove:{value:new T.Color(-1,-1,-1)},uFl:{value:new T.Vector3()},uHand:{value:new T.Vector3(.8,.8,PM.ht[look.body]/1.79*.98)},uHB:{value:handBase(look.body)},uArm:{value:new T.Vector4(0,0,0,0)},uGear:{value:new T.Vector4(0,look.tape||0,look.cap?1:0,0)},uWet:WET,uFade:{value:1},uSkinK:SKIN,uFar:{value:0},uSelf:{value:o.self?1:0},
       tKit:{value:null},tHC:{value:TX.headC},tHN:{value:TX.headN},tMA:{value:TX.maskA},tMB:{value:TX.maskB},tBC:{value:TX.bodyC}};
     this.mat=material(this.u);this.mat.side=T.DoubleSide;this.mat.shadowSide=T.DoubleSide;
     this.tex=new Float32Array(NB*16);this.bones=PM.bones.map(()=>new T.Bone());this.skel=new T.Skeleton(this.bones,this.bones.map(()=>new T.Matrix4()));this.skel.update=()=>{};this.skel.computeBoneTexture();
@@ -230,8 +232,9 @@ export class Man{
     const g=new T.BufferGeometry();g.setAttribute('position',attr(new Float32Array(p),3));g.setAttribute('normal',attr(new Float32Array(n),3));g.setAttribute('aRef',attr(new Int16Array(rf),3,true));g.setAttribute('uv',attr(new Uint16Array(uv),2,true));g.setAttribute('aPt',attr(new Uint8Array(pt),2));g.setIndex(I);return g}
   /** only the bake is wanted: the moving meshes leave the scene, material and shirt stay */
   frozen(){this.u.uHand.value.z=0;[...this.lod,this.eyes,this.hair].forEach(m=>m&&this.scene.remove(m));this.skel.dispose()}
-  setLod(l){this.L=l;this.lod.forEach((m,i)=>m.visible=i===l);this.eyes.visible=l<2&&!this.o.self;if(this.hair)this.hair.visible=l===0&&!this.o.self}
-  setSelf(v){this.o.self=v;this.u.uSelf.value=v?1:0;this.setLod(this.L)}
+  setLod(l){this.L=l;this.lod.forEach((m,i)=>m.visible=i===l);this.eyes.visible=l<2&&!this.o.bare;if(this.hair)this.hair.visible=l===0&&!this.o.bare}
+  /** bare: the picture is taken from inside his own head, so the head is left out */
+  setSelf(v){this.o.self=v;const b=this.o.bare=v&&VIEW.eye;this.u.uSelf.value=b?1:0;this.setLod(this.L)}
   hide(h){if(h){this.lod.forEach(m=>m.visible=false);this.eyes.visible=false;if(this.hair)this.hair.visible=false}else this.setLod(this.L)}
   dispose(){[...this.lod,this.eyes,this.hair].forEach(m=>m&&this.scene.remove(m));this.mat.dispose();this.skel.dispose();if(this.u.tKit.value)this.u.tKit.value.dispose()}
   play(n,o={}){this.act={c:CLIPS[n],n,t:o.from||0,rate:o.rate||1,end:o.end||CLIPS[n].T,mir:o.mir,w:o.w??1,fade:o.fade||.14,upper:o.upper}}

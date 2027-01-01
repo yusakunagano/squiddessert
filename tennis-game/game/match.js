@@ -18,19 +18,20 @@ function startMatch(){
   const opp = tour && tour.opp ? tour.opp : career && career.opp ? career.opp.char : others[0];
   SETS_TO_WIN = 2; // ツアーも3セットマッチ（2セット先取）
   if (career) level = career.opp.lv; else level = tour ? Math.min(4, userLv + (tour.round || 0)) : userLv; // トーナメントは勝ち進むほど相手が強くなる
-  if (mode === 'singles' || career) {
+  if (mode === 'singles') {
     players.push(human = applyChar(mkPlayer(0, 'back', true, '#2f7cf6'), myChar));
     players.push(applyChar(mkPlayer(1, 'back', false, '#e5483b'), opp));
   } else {
+    const pair = career ? [career.opp.char, career.opp.mate] : [others[2], others[3]]; // ツアーでは決まった相手のペア
     players.push(human = applyChar(mkPlayer(0, pos, true, '#2f7cf6'), myChar));
-    players.push(applyChar(mkPlayer(0, pos === 'back' ? 'front' : 'back', false, '#7fb2ff'), others[1]));
-    players.push(applyChar(mkPlayer(1, 'back', false, '#e5483b'), others[2]));
-    players.push(applyChar(mkPlayer(1, 'front', false, '#ff9a8f'), others[3]));
+    players.push(applyChar(mkPlayer(0, pos === 'back' ? 'front' : 'back', false, '#7fb2ff'), others.find(c => !career || !career.opp.ids.includes(c.id))));
+    players.push(applyChar(mkPlayer(1, 'back', false, '#e5483b'), pair[0]));
+    players.push(applyChar(mkPlayer(1, 'front', false, '#ff9a8f'), pair[1]));
   }
   score = { pts: [0, 0], games: [0, 0], sets: [0, 0] }; rec = { won: 0, lost: 0, tech: new Set() };
   const opps = players.filter(p => p.team === 1).map(p => p.char.name).join('・');
   for (const q of players) q.stam = 1;
-  if (career) for (const q of players) if (!q.isHuman) q.staMul = career.opp.lv >= 3 ? 0.7 : 1;
+  if (career) for (const q of players) if (q.team === 1) q.staMul = career.opp.lv >= 3 ? 0.7 : 1;
   showMsg((tour ? tour.roundName + '\n' : career ? `ツアー ${career.opp.rank}位 との対戦\n` : '') + `${myChar.name} vs ${opps}`, 2.2);
   server = 0; faults = 0;
   newPoint();

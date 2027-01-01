@@ -1,8 +1,8 @@
 // 中継で見る会場：LEDの看板、試合時計、照明。dressVenue(kind) が会場ごとに切り替え、
 // flashBoards(文字) が得点の演出、updateBroadcast() が毎フレームの動きを受け持つ。
 const LED_LOOK={
-  hard:{base:'#101c4a',band:'#1c3f8f',ink:'#f4f8ff',mark:'#d9f23a',power:.92,kid:'#e8641c'},
-  clay:{base:'#16307c',band:'#2349a3',ink:'#eef2ff',mark:'#f0f4ff',power:.8,kid:'#2f86b8'},
+  hard:{base:'#121e44',band:'#1f407f',ink:'#f4f8ff',mark:'#d1e451',power:0.86,kid:'#d0662e'},
+  clay:{base:'#1a306a',band:'#27488c',ink:'#eef2ff',mark:'#f0f4ff',power:.8,kid:'#3e82aa'},
   grass:{base:'#0c3529',band:'#124636',ink:'#efe9d2',mark:'#e1c58a',power:.78,kid:'#4b3a7a'}
 };
 const LAMP_Z=17.25; // 屋根の内側のふち
@@ -43,15 +43,15 @@ function idleBoard(kind){
 function callBoard(text){
   return boards.calls[text]??=boardTexture((g,W,H)=>{
     const ramp=g.createLinearGradient(0,0,W,0);
-    for(let i=0;i<=4;i++)ramp.addColorStop(i/4,i%2?'#ffc21a':'#ff5a12');
+    for(let i=0;i<=4;i++)ramp.addColorStop(i/4,i%2?'#e4b43b':'#d45e28');
     g.fillStyle=ramp;g.fillRect(0,0,W,H);
     g.fillStyle='rgba(255,240,150,.35)';
     for(let i=0;i<32;i++){g.beginPath();g.moveTo(i*64,H);g.lineTo(i*64+30,H);g.lineTo(i*64+90,0);g.lineTo(i*64+60,0);g.fill();}
     g.textBaseline='middle';g.textAlign='center';g.font='italic 900 142px Arial,sans-serif';
     for(const x of [512,1536]){
-      g.lineWidth=16;g.strokeStyle='#a62a00';g.strokeText(text,x,110,820);
+      g.lineWidth=16;g.strokeStyle='#92320f';g.strokeText(text,x,110,820);
       g.fillStyle='#fffdf0';g.fillText(text,x,110,820);
-      drawTennisBall(g,x-486,104,42,'#e8ff4a','#fff');
+      drawTennisBall(g,x-486,104,42,'#deee62','#fff');
     }
   });
 }
@@ -140,7 +140,7 @@ function updateBroadcast(){
     boards.flash-=frameDt;boards.at+=frameDt;
     map.offset.x=-boards.at*.09;
     kit.face.color.setScalar(look.power*(boards.at<.5&&Math.floor(boards.at*12)%2?.55:1));
-    kit.spill.color.set('#a04a10');
+    kit.spill.color.set('#87471b');
     if(boards.flash<=0){kit.face.color.setScalar(look.power);kit.spill.color.set('#1c2f7a');}
   }
   // 試合時計：1秒ごとにだけ描き直す

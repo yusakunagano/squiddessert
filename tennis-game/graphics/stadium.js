@@ -94,7 +94,7 @@ function applyProps(){
   }
   // 審判台
   const chair = new THREE.Group();
-  const cm = M('#e9eef2'), cb = M('#3aa3c9');
+  const cm = M('#e9eef2'), cb = M('#4488a4');
   const leg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.8, 0.7), cb); leg.position.y = 0.9; chair.add(leg);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.9), cm); seat.position.y = 1.86; chair.add(seat);
   const backr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.9), cm); backr.position.set(0.42, 2.3, 0); chair.add(backr);
@@ -106,7 +106,7 @@ function applyProps(){
     const finishes=new Map();
     gl.scene.traverse(m => { if (!m.isMesh) return; m.receiveShadow = true; m.material.side = THREE.DoubleSide; if (m.material.name === 'Concrete') m.castShadow = true;
       if (m.material.name === 'ChairW' || m.material.name === 'ChairB') m.castShadow = true;
-      const finish={Floor:'#20473e',Wall:'#163651',Steel:'#526075',StepA:'#304354',StepB:'#34495a',Concrete:'#687582',Aisle:'#85919d'}[m.material.name];
+      const finish={Floor:'#2d4b44',Wall:'#163651',Steel:'#526075',StepA:'#304354',StepB:'#34495a',Concrete:'#687582',Aisle:'#85919d'}[m.material.name];
       if(finish){finishes.set(m.material,finish);m.material.color.set(finish);m.material.emissive.set(finish).multiplyScalar(.16);}
       if (m.material.name === 'Screen') m.visible = false; });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sbc) })); scr.position.set(0, 8.385, -(HL + 6.2 + 3.2) + 0.06); gl.scene.add(scr);
@@ -167,23 +167,23 @@ function applyProps(){
       }
       boardMap.needsUpdate=true;
     };
-    const colors={Floor:'#305638',Wall:'#124534',Steel:'#396250',StepA:'#193e32',StepB:'#23493b',Concrete:'#bbc2aa',Aisle:'#879587'};
+    const colors={Floor:'#3b563a',Wall:'#184234',Steel:'#396250',StepA:'#193e32',StepB:'#23493b',Concrete:'#bbc2aa',Aisle:'#879587'};
     // Grass pavilion: group repeated architectural details into two draws.
     const pavilion=new THREE.Group(), boxes=[], foliage=[];
     const block=(...args)=>boxes.push(args);
-    const ivory='#e2d9ba', pine='#114435', copper='#357661';
+    const ivory='#e2d9ba', pine='#114435', copper='#407060';
     block(0,7.1,-24,39,3.6,1,pine);
     block(0,7.6,-23.43,38,2.15,.14,'#142d2a');
     for(let i=-12;i<=12;i++){
       const x=i*1.55;
       block(x,7.61,-23.21,.105,2.35,.3,ivory);
       block(x,8.57,-23.19,.29,.19,.32,ivory);
-      block(x+.76,7.95,-23.32,1.4,1.03,.07,i%3?'#396362':'#294849');
+      block(x+.76,7.95,-23.32,1.4,1.03,.07,i%3?'#3e5e5e':'#2c4646');
       for(let j=1;j<6;j++)block(x+j*.255,6.99,-22.97,.042,.78,.06,ivory);
     }
     for(const y of [6.54,7.34,8.69])block(0,y,-22.98,39,.095,.13,ivory);
     block(0,9.39,-24.6,40,.23,5,copper,.32);
-    for(let i=-38;i<=38;i++)block(i*.52,9.52,-24.6,.035,.06,5,'#598d79',.32);
+    for(let i=-38;i<=38;i++)block(i*.52,9.52,-24.6,.035,.06,5,'#60897a',.32);
     for(const x of [-12,0,12]){
       const w=x?3.1:4.65;
       for(let j=0;j<32;j++)block(x,8.72+j*w/53,-22.85,2*w*(1-j/32),w/51,1.85,pine);
@@ -197,8 +197,8 @@ function applyProps(){
       block(side*3.6,.21,-15.05,2.9,.42,.46,pine);
       for(let i=0;i<39;i++){
         const x=side*(2.28+i*.069);
-        foliage.push([x,.44,-15.04,.18,.16,.24,'#356632'],
-          [x,.52+.05*Math.sin(i*13),-14.91,.075,.086,.08,i%3?ivory:'#8564ae']);
+        foliage.push([x,.44,-15.04,.18,.16,.24,'#3a6135'],
+          [x,.52+.05*Math.sin(i*13),-14.91,.075,.086,.08,i%3?ivory:'#8068a1']);
       }
     }
     for(const [parts,geometry] of [[boxes,new THREE.BoxGeometry()],[foliage,new THREE.IcosahedronGeometry(1,1)]]){
@@ -220,7 +220,7 @@ function applyProps(){
       padding.material.color.set(clay?'#14372f':lawn?'#164536':'#163651');
       if(clay&&!gallery){gallery=clayGallery();gl.scene.add(gallery);}
       if(gallery)gallery.visible=clay;
-      const clayColors={Floor:'#813e30',Wall:'#10362d',Steel:'#45494a',StepA:'#4b4947',StepB:'#424340',Concrete:'#aa9c8c',Aisle:'#938577'};
+      const clayColors={Floor:'#625f53',Wall:'#10362d',Steel:'#45494a',StepA:'#4b4947',StepB:'#424340',Concrete:'#aa9c8c',Aisle:'#938577'};
       for(const [mat,regular] of finishes){
         const tint=lawn?colors[mat.name]:clay?clayColors[mat.name]:regular;
         mat.color.set(tint);mat.emissive.set(tint).multiplyScalar(.16);
@@ -228,7 +228,7 @@ function applyProps(){
       if(lawn&&!grove){grove=grassGrove();pavilion.add(grove);}
       pavilion.visible=lawn;
       for(const part of canopy)part.visible=!lawn;
-      seats.material.color.set(lawn?'#64b76d':clay?'#ccae91':'#ffffff');
+      seats.material.color.set(lawn?'#68a370':clay?'#ccae91':'#ffffff');
       scr.position.set(0,lawn?9.47:8.385,lawn?-21.78:-(HL+9.4)+.06);
       scr.scale.setScalar(lawn?.62:clay?.77:1);
       scr.material.map=lawn?lawnMap:original;
@@ -279,7 +279,7 @@ function grassGrove(){
         const angle=rand()*Math.PI*2,d=Math.sqrt(rand()),dx=Math.cos(angle)*d,dy=Math.sin(angle)*d;
         const value=Math.max(.04,light-.31*dy-.12*dx+rand()*.33-.38);
         const size=(1.35-d)*9+rand()*4;
-        g.fillStyle='rgb('+Math.round(18+94*value)+','+Math.round(46+122*value)+','+Math.round(27+32*value+k*3)+')';
+        g.fillStyle='rgb('+Math.round(22+86*value)+','+Math.round(42+105*value)+','+Math.round(27+35*value+k*3)+')';
         g.beginPath();g.ellipse(cx+dx*r,cy+dy*r*.8,size,size*.65,angle,0,Math.PI*2);g.fill();
       }
     }

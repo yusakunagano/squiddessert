@@ -28,10 +28,11 @@ function showCareer(){
   const jp = d.stage === 'jp', t = d[d.stage], N = jp ? JP_N : WD_N;
   // 相手：自分より少し上〜すぐ下の選手
   const lo = Math.max(1, t.rank - 6), hi = Math.min(N, t.rank + 2), cand = crTable(t.rank, jp).filter(x => !x.me && x.r >= lo && x.r <= hi);
-  const o = cand[Math.floor(Math.random() * cand.length)], base = shuffle(CHARS.filter(c => c !== myChar && !c.jr))[0];
+  const o = cand[Math.floor(Math.random() * cand.length)], [base, base2] = shuffle(CHARS.filter(c => c !== myChar && !c.jr));
+  const two = mode === 'doubles', near = crTable(t.rank, jp).filter(x => !x.me && x.r !== o.r).sort((a, b) => Math.abs(a.r - o.r) - Math.abs(b.r - o.r))[0]; // ダブルスでは順位の近い選手と組んでくる
   // 日本ツアー：えらんだ強さ（やさしい・ふつう・つよい）を基準に、上位ほど少し強い。ワールドツアー：強さはランキングだけで決まる
   const lv = jp ? Math.max(0, Math.min(3, userLv + (o.r <= 10 ? 1 : 0) - (o.r > 60 && userLv > 0 ? 1 : 0))) : (o.r > 60 ? 1 : o.r > 35 ? 2 : o.r > 10 ? 3 : 4);
-  career.opp = { rank: o.r, name: o.name, lv, char: Object.assign({}, base, { name: o.name }) };
+  career.opp = { rank: o.r, name: o.name, lv, char: Object.assign({}, base, { name: o.name }), mate: Object.assign({}, base2, { name: near.name }), ids: [base.id, base2.id] };
   const el = document.getElementById('bracket'); menu.classList.add('hidden'); el.classList.remove('hidden');
   const rows = crTable(t.rank, jp).filter(x => jp || Math.abs(x.r - t.rank) <= 5 || x.r <= 3);
   const tabs = d.open ? `<div class="row crTabs"><button data-st="jp" class="${jp ? '' : 'sub'}">日本ツアー</button><button data-st="wd" class="${jp ? 'sub' : ''}">ワールドツアー</button></div>` : '';
@@ -39,7 +40,7 @@ function showCareer(){
   el.innerHTML = `${tabs}<div class="crHead"><small>${jp ? 'JAPAN TOUR' : 'ACE OPEN WORLD TOUR'}</small><h1>${jp ? '日本ランキング' : '世界ランキング'}</h1><div class="crRank"><b>${t.rank}</b><span>位</span></div>
       <div class="crStat">${t.w}勝 ${t.l}敗　最高 ${t.best}位${t.streak > 1 ? `　🔥${t.streak}連勝中` : ''}</div>${d.decay ? `<div class="crDecay">試合をしていない間に ${d.decay} 位さがりました</div>` : ''}${goal}</div>
     <div class="round crList${jp ? ' jpList' : ''}">${rows.map((x, i) => `${i > 0 && x.r - rows[i - 1].r > 1 ? '<div class="crGap">⋮</div>' : ''}<div class="mt${x.me ? ' me' : ''}${x.r === o.r ? ' opp' : ''}"><span>${x.r}位</span><span>${x.name}</span><span>${x.r === o.r ? '次の相手' : ''}</span></div>`).join('')}</div>
-    <div>次の相手：<b>${o.name}</b>（${o.r}位${jp ? '・CPU ' + LV_NAME[lv] : ''}）　3セットマッチ（2セット先取・1セット${gamesPerSet}ゲーム）</div>
+    <div>${two ? 'ダブルス　' : ''}次の相手：<b>${o.name}${two ? '・' + near.name : ''}</b>（${o.r}位${two ? '・' + near.r + '位' : ''}${jp ? '・CPU ' + LV_NAME[lv] : ''}）　3セットマッチ（2セット先取・1セット${gamesPerSet}ゲーム）</div>
     ${jp ? '' : '<div class="crGoal" style="opacity:.75;font-size:12px">ワールドツアーには強さの設定はありません。上位の選手ほど強くなります</div>'}
     <div class="row"><button id="brGo">試合開始 <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="brQuit" class="sub">やめる</button></div>`;
   if (jp) {

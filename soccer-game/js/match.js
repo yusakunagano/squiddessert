@@ -81,13 +81,14 @@ export class Match{
     return true}
   userTackle(){const u=this.user,b=this.ball;if(u.down||u.slide||u.cool>0&&!b.owner)return;const sp=hy(u.vx,u.vz);
     if(b.owner===u){const I=this.inp,l=hy(I.mx,I.mz);if(I.back&&u.yl!==undefined&&l>.2)u.yaw=u.yl;const c=this.readMan(u,l>.2?adiff(Math.atan2(I.mx,I.mz),u.yaw):null);return this.feint(u,c.k,c.s)}
-    if(u.acro||u.kick)return;
+    if(u.acro||u.kick||b.owner&&b.owner.t===u.t)return;
     if(sp>4.6||hy(b.x-u.x,b.z-u.z)>2){const a=sp>1?Math.atan2(u.vx,u.vz):u.yaw;this.slideGo(u,a)}else this.poke(u,.78)}
-  /** the button held down: he hunts the man on the ball by himself, and the nearest team-mate comes along */
-  hunt(dt){const u=this.user,b=this.ball,I=this.inp,o=b.owner;if(this.state!=='play'||b.held||o===u||o&&o.t===u.t||u.down||u.slide||u.acro||u.kick)return;let x,z;const d=hy(b.x-u.x,b.z-u.z);
+  /** the button held down: he runs to the ball, whoever has it. An opponent is hunted (the nearest team-mate comes along), a team-mate is given support from close by */
+  hunt(dt){const u=this.user,b=this.ball,I=this.inp,o=b.owner;if(this.state!=='play'||o===u||u.down||u.slide||u.acro||u.kick)return;let x,z;const d=hy(b.x-u.x,b.z-u.z),a=this.aim;
+    if(b.held||o&&o.t===u.t||!o&&a&&a!==u&&a.t===u.t&&a.recv>0){const k=cl((d-(b.held?5:2.8))/1.5,0,1);I.mx=(b.x-u.x)/(d||1)*k;I.mz=(b.z-u.z)/(d||1)*k;I.sprint=d>7&&u.st>.06;return}
     if(!o){const e=this.eta(u);x=e.x;z=e.z}else{const gx=-this.dir[u.t]*PX,dx=gx-o.x,dz=-o.z,l=hy(dx,dz)||1,g=d<3?.1:1.1,k=cl(d*.09,.1,.6);x=b.x+o.vx*k+dx/l*g;z=b.z+o.vz*k+dz/l*g}
     const ax=x-u.x,az=z-u.z,l=hy(ax,az);I.mx=l>.15?ax/l*Math.min(1,l):0;I.mz=l>.15?az/l*Math.min(1,l):0;I.sprint=d>1.6&&u.st>.06;
-    if(o&&d<1.5&&u.cool<=0&&!(o.safe>0)&&this.rnd()<dt*5)this.poke(u,[.75,.46,.36][this.level])}
+    if(I.press&&o&&d<1.5&&u.cool<=0&&!(o.safe>0)&&this.rnd()<dt*5)this.poke(u,[.75,.46,.36][this.level])}
   slideGo(p,a){p.slide=.85;p.sx=Math.sin(a)*7.6;p.sz=Math.cos(a)*7.6;p.yaw=a;p.hit=0;this.emit('slide',{p})}
   poke(p,ch){const b=this.ball,o=b.owner;p.cool=.5;p.act={n:'pass',dly:.08,id:(p.aid=(p.aid||0)+1)};if(!o||o.t===p.t||o.gk&&b.held)return;if(hy(b.x-p.x,b.z-p.z)>1.55)return;if(o.safe>0)ch*=.25;
     if(this.rnd()<ch){this.loose(p,o);this.emit('tackle',{p,o})}else if(this.rnd()<.10)this.foul(p,o,false);else p.down=Math.max(p.down,0)}
@@ -105,7 +106,7 @@ export class Match{
   weak(p){return this.level===0&&p.t!==this.my&&this.mode!=='pk'}
   vmax(p){return(this.weak(p)?.76:1)*(6.55+(p.d.pace-55)*.066)*(.84+.16*sst(0,.35,p.st))*(.88+.12*p.en)}
   // ------------------------------------------------ one step
-  step(dt){if(!(dt>0))return;if(this.inp.press)this.hunt(dt);this.t+=dt;this.st+=dt;const b=this.ball;
+  step(dt){if(!(dt>0))return;if(this.inp.go||this.inp.press)this.hunt(dt);this.t+=dt;this.st+=dt;const b=this.ball;
     if(this.mode==='pk')this.pkStep(dt);
     else if(this.state==='play'||this.state==='dead'&&this.st<8){this.clock+=dt;if(this.clock>=this.halfLen&&this.state==='play'){const danger=b.owner&&Math.abs(b.x)>33&&b.x*this.dir[b.lastT]>0;if(!danger&&!this.shotLive()||this.clock>this.halfLen+14)return this.whistleEnd()}}
     if(this.state==='kickoff'&&this.mode!=='pk'&&this.st>2.1&&!this.hold){const k=this.team(this.ko)[9],m=this.team(this.ko)[7];if(!k.kick&&!this.koD){this.koD=1;this.passTo(k,m,{dly:.3,err:.2});this.emit('whistle',{k:'start'})}}else if(this.state!=='kickoff')this.koD=0;

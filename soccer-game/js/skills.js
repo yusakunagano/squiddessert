@@ -54,11 +54,11 @@ export const skills={
     p.ret=null;const ln=this.lane(p,u.x+u.vx*.8,u.z+u.vz*.8,p.t),d=hy(u.x-p.x,u.z-p.z);this.passTo(p,u,{ret:true,lob:ln<.22&&d>7,ang:.62,err:.55,dly:.07});this.emit('return',{p,to:u});return true},
   // ---------------------------------------------- strikes at a ball that is still moving
   reachY(p){return 1.74+.26+p.a.tall+p.a.jmp*.0046*(.85+.15*p.en)},
-  /** first moment within tmax at which he can meet the ball, and how */
-  contact(p,tmax,gz=0){const L=this.path;if(!L||p.kick||p.down||p.slide||p.acro)return null;const gx=this.goalX(p.t),top=this.reachY(p),va=hy(p.vx,p.vz);
+  /** first moment within tmax at which he can meet the ball, and how. fresh: the button came at the right moment, then he dares the overhead kick also from side-on */
+  contact(p,tmax,gz=0,fresh=false){const L=this.path;if(!L||p.kick||p.down||p.slide||p.acro)return null;const gx=this.goalX(p.t),top=this.reachY(p),va=hy(p.vx,p.vz);
     for(let i=1;i*PD<=tmax;i++){const t=i*PD,[x,y,z]=L[i];if(y>top)continue;const px=p.x+p.vx*t,pz=p.z+p.vz*t,dx=x-px,dz=z-pz,d=hy(dx,dz);if(d>1.0+Math.min(1.4,t*2.6))continue;
       const ga=Math.atan2(gx-x,gz-z),turn=Math.abs(ad(ga,p.yaw)),lat=dx*-Math.cos(p.yaw)+dz*Math.sin(p.yaw),ahead=(x-p.x)*Math.sin(p.yaw)+(z-p.z)*Math.cos(p.yaw);let n;
-      if(y<.42)n='first';else if(turn>1.75&&y>.95&&y<2.35)n='bike';else if(y>1.52)n='head';else if(ahead>1.5&&va>3.6&&y>.45&&y<1.5&&turn<1.2)n='dive';else if(y>.88)n=Math.abs(lat)>.30||turn>.9?'side':'volley';else n='volley';
+      if(y<.42)n='first';else if(turn>1.75&&y>.95&&y<2.35||fresh&&turn>1.05&&t>.14&&t<.52&&y>.80&&y<2.35&&hy(gx-x,z)<24)n='bike';else if(y>1.52)n='head';else if(ahead>1.5&&va>3.6&&y>.45&&y<1.5&&turn<1.2)n='dive';else if(y>.88)n=Math.abs(lat)>.30||turn>.9?'side':'volley';else n='volley';
       return{t,x,y,z,n,turn,lat}}
     return null},
   /** meets the ball at contact c; to = [x,y,z] for a shot, or a team-mate m for a pass */

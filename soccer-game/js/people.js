@@ -8,7 +8,7 @@ const PM=window.PEOPLE.meta,PB=unpack(window.PEOPLE.bin);window.PEOPLE.bin=null;
 const TA={int16:Int16Array,int8:Int8Array,uint8:Uint8Array,uint16:Uint16Array};
 const arr=n=>{const[o,l,t]=PM.idx[n];return new TA[t](PB,o,l)};
 const MO=window.MOTION,MB=unpack(MO.bin);MO.bin=null;
-export const VIEW={eye:false}; // whether the player looks out of the eyes of his man or over his shoulder
+export const VIEW={eye:false,tv:false}; // whether the player looks out of the eyes of his man or over his shoulder
 export const NBODY=PM.J.length;
 const BI={};PM.bones.forEach((b,i)=>BI[b]=i);const NB=PM.bones.length,PAR=PM.par;
 const NS=MO.src.length,SI={};MO.src.forEach((s,i)=>SI[s]=i);
@@ -204,7 +204,7 @@ export function kitTexture(k,num,name,size=512){const c=document.createElement('
   // phones allow only so much canvas memory in all: as soon as the picture is on the graphics card the drawing is thrown away
   t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=0};return t}
 
-const _ik=Array.from({length:9},()=>new T.Vector3()),adf=(a,b)=>{let d=(a-b)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return d};
+const _m1=new T.Matrix4(),_m2=new T.Matrix4(),mix3=(a,b,t)=>a+(b-a)*t;const _ik=Array.from({length:9},()=>new T.Vector3()),adf=(a,b)=>{let d=(a-b)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return d};
 // ---------- quaternion helpers on flat arrays
 const _v=new T.Vector3(),_v2=new T.Vector3(),_v3=new T.Vector3(),_q=new T.Quaternion(),_q2=new T.Quaternion(),_q3=new T.Quaternion(),_e=new T.Euler();
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,sst=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
@@ -278,7 +278,9 @@ export class Man{
     {const f=this.fist??=.62+Math.random()*.5,w=this.palm??(sp>5.4?f+1.25:sp>1.4?f+.55:f),h=this.u.uHand.value,k=Math.min(1,dt*7);h.x+=(w*.94-h.x)*k;h.y+=(w*1.06-h.y)*k}
     if(this.trick)this.trick(this);if(this.over)this.over(this);
     // chest, arms and head never snap from one pose to the next: they follow with a little weight
-    {const L=this.lastQ??=Float32Array.from(Q),k=dt>.25?1:1-Math.exp(-dt*20);for(const n of UP){const o=SI[n]*4;_q.fromArray(L,o).slerp(_q2.fromArray(Q,o),k).toArray(Q,o)}L.set(Q)}
+    // and no hip, knee or ankle turns faster than a man's can
+    {const L=this.lastQ??=Float32Array.from(Q),k=dt>.25?1:1-Math.exp(-dt*20);if(dt<.25)for(const n of LOW){const o=SI[n]*4,a=_q.fromArray(L,o).angleTo(_q2.fromArray(Q,o)),m=dt*(n==='Hips'?14:n.includes('UpLeg')?20:30);if(a>m)_q.slerp(_q2,m/a).toArray(Q,o)}
+     for(const n of UP){const o=SI[n]*4;_q.fromArray(L,o).slerp(_q2.fromArray(Q,o),k).toArray(Q,o)}L.set(Q)}
     this.H=H;this.solve()}
   bend(c0){const c=c0,cu=c0*(1-.45*sst(.3,2.2,this.sp)); // ready to spring: knees and hips folded, weight forward. stance 1: side-on with the left foot ahead, -1: the right one, 0: square (keepers)
     const t=this.stance,a=Math.abs(t),st=(n,q,w=cu)=>{const o=SI[n]*4;_q.fromArray(this.Q,o).slerp(q,w).toArray(this.Q,o)};
@@ -300,6 +302,29 @@ export class Man{
     st('Hips',quat(-.95,0,.25));st('LowerBack',quat(-.75,0,.2));st('Spine',quat(-.55,0,.12));st('Spine1',quat(-.4,0,.08));st('Neck1',quat(-.1,0,0));st('Head',quat(.05,0,0));
     st('RightUpLeg',quat(-1.42,-.05,0));st('RightLeg',quat(-1.38,-.05,0));st('RightFoot',quat(-.7,-.1,0));st('LeftUpLeg',quat(-1.36,.75,0));st('LeftLeg',quat(1.40,1.05,.15));st('LeftFoot',quat(1.75,1.05,.15));
     this.arm(0,new T.Vector3(.75,-.5,-.55),c,.1);this.arm(1,new T.Vector3(-.8,.25,.1),c,.25)}
+  /** what a recording or a mixed pose may get wrong: knees bend only backwards, the crook of the elbow lies in the plane of the arm, the forearm shares the turn of the hand, wrists and ankles have their limits, a raised arm lifts the shoulder */
+  joints(again){const BQ=this.BQ,J=this.J,R=this.jr??=[0,1].map(i=>{const e=i?'.R':'.L',b=n=>BI[n+e],d=(a,c)=>new T.Vector3(J[c][0]-J[a][0],J[c][1]-J[a][1],J[c][2]-J[a][2]).normalize(),U=d(b('upperarm01'),b('lowerarm01')),F=d(b('lowerarm01'),b('wrist'));return{u1:b('upperarm01'),u2:b('upperarm02'),f1:b('lowerarm01'),f2:b('lowerarm02'),w:b('wrist'),cl:b('clavicle'),sh:b('shoulder01'),U,F,H:U.clone().cross(F).normalize(),t:b('upperleg01'),t2:b('upperleg02'),s:b('lowerleg01'),f:b('foot'),TH:d(b('upperleg01'),b('lowerleg01')),SH:d(b('lowerleg01'),b('foot'))}});
+    for(const r of R){const u=_ik[0].copy(r.U).applyQuaternion(BQ[r.u1]),f=_ik[1].copy(r.F).applyQuaternion(BQ[r.f1]),n=_ik[2].crossVectors(u,f),sn=n.length(),w=sst(.10,.35,sn);
+      let tw=0;if(w>0){n.multiplyScalar(1/sn);const h=_ik[3].copy(r.H).applyQuaternion(BQ[r.u1]);h.addScaledVector(u,-h.dot(u)).normalize();tw=clamp(Math.atan2(_ik[4].crossVectors(h,n).dot(u),h.dot(n)),-1.5,1.5)*w}
+      if(again)r.a=tw;else r.a=(r.a||0)+(tw-(r.a||0))*Math.min(1,(this.dt||.016)*12);{const a=r.a;BQ[r.u1].premultiply(_q.setFromAxisAngle(u,a*.55));if(r.u2!==undefined)BQ[r.u2].premultiply(_q.setFromAxisAngle(u,a))}
+      // hand against forearm: bend at most 65 degrees, and half of the turn belongs to the forearm
+      this.cap(BQ[r.f1],BQ[r.w],1.13);_q.copy(BQ[r.f1]).invert().multiply(BQ[r.w]);let t=2*Math.atan2(_q.x*r.F.x+_q.y*r.F.y+_q.z*r.F.z,_q.w);if(t>Math.PI)t-=2*Math.PI;if(t<-Math.PI)t+=2*Math.PI;BQ[r.f2].copy(BQ[r.f1]).multiply(_q.setFromAxisAngle(r.F,clamp(t,-1.6,1.6)*.55));
+      const el=_ik[5].copy(u).applyQuaternion(_q.copy(BQ[BI.spine01]).invert()).y,up=sst(-.05,.95,el)*.34;if(up>0&&!again){_q.setFromAxisAngle(_ik[6].set(0,0,1),r===R[0]?up:-up);for(const b of[r.cl,r.sh])if(b!==undefined)BQ[b].multiply(_q)}
+      // knee: the shin never in front of the line of the thigh
+      const th=_ik[0].copy(r.TH).applyQuaternion(BQ[r.t]),s=_ik[1].copy(r.SH).applyQuaternion(BQ[r.s]),fw=_ik[2].set(0,0,1).applyQuaternion(BQ[r.t]);fw.addScaledVector(th,-fw.dot(th)).normalize();const ax=s.dot(fw);if(ax>.03){const g=_ik[3].copy(s).addScaledVector(fw,.03-ax).normalize();_q.setFromUnitVectors(s,g);BQ[r.s].premultiply(_q);BQ[r.f].premultiply(_q)}
+      this.cap(BQ[r.s],BQ[r.f],.95)}}
+  /** b may differ from a by at most m radians */
+  cap(a,b,m){const d=a.angleTo(b);if(d>m)b.copy(_q3.copy(a).slerp(b,m/d))}
+  /** both hands (or one) on a ball: shoulders, elbows and wrists are solved backwards from the palms. grip: {x,y,z world centre, L, R weights, back 0..1: the right palm behind the ball, as in a throw} */
+  grab(FK,dy){const g=this.grip,P=this.P,BQ=this.BQ,sz=this.size,c=Math.cos(this.yaw),s=Math.sin(this.yaw),X=g.x-this.pos.x,Z=g.z-this.pos.z,C=new T.Vector3((X*c-Z*s)/sz,(g.y-this.pos.y-this.lift)/sz-dy,(Z*c+X*s)/sz),hb=handBase(this.k).elements;
+    for(const i of[0,1]){const w=i?g.R:g.L;if(w<=.01)continue;const r=this.jr[i],m=i?-1:1,bk=i?g.back||0:0,A=(b,o)=>o.set(P[b*3],P[b*3+1],P[b*3+2]);
+      const n=_ik[0].set(mix3(m*.90,-.15,bk),mix3(-.30,-.38,bk),mix3(-.10,-.90,bk)).normalize(),z=_ik[1].set(mix3(-m*.10,0,bk),mix3(.50,.92,bk),mix3(.86,-.30,bk));z.addScaledVector(n,-z.dot(n)).normalize();
+      const x=_ik[2].crossVectors(n,z),y0=new T.Vector3(hb[3]*m,hb[4],hb[5]),z0=new T.Vector3(hb[6]*m,hb[7],hb[8]),x0=new T.Vector3().crossVectors(y0,z0),q=new T.Quaternion().setFromRotationMatrix(_m1.makeBasis(x,n,z)).multiply(_q.setFromRotationMatrix(_m2.makeBasis(x0,y0,z0)).invert());
+      const G=_ik[3].copy(C).addScaledVector(n,.11/sz+.022).addScaledVector(z,-.082),H=A(r.u1,_ik[4]),K=A(r.f1,_ik[5]),N=A(r.w,_ik[6]);G.lerpVectors(N,G,w);const a=K.distanceTo(H),b=N.distanceTo(K),D=G.clone().sub(H);let d=D.length();const M=(a+b)*.985;if(d>M){D.multiplyScalar(M/d);d=M;G.copy(H).add(D)}D.multiplyScalar(1/d);
+      const o=new T.Vector3(m*(.55+.5*bk),-.85+.75*bk,-.38).lerp(_ik[7].subVectors(K,H).normalize(),1-w);o.addScaledVector(D,-o.dot(D)).normalize();const l=(a*a-b*b+d*d)/(2*d),K2=H.clone().addScaledVector(D,l).addScaledVector(o,Math.sqrt(Math.max(0,a*a-l*l)));
+      _q.setFromUnitVectors(_ik[7].subVectors(K,H).normalize(),_ik[8].subVectors(K2,H).normalize());BQ[r.u1].premultiply(_q);if(r.u2!==undefined)BQ[r.u2].premultiply(_q);
+      _q.setFromUnitVectors(_ik[7].subVectors(N,K).normalize(),_ik[8].subVectors(G,K2).normalize());BQ[r.f1].premultiply(_q);BQ[r.f2].premultiply(_q);BQ[r.w].slerp(q,w)}
+    this.joints(true);FK()}
   /** a foot that stands stays where it stands until it is lifted: hips, knees and ankles follow it. When the body has turned or drifted too far he takes a step */
   plant(F,FK,dy,leg){const S=this.ft??=[0,1].map(()=>({on:0,x:0,z:0,y:0,ox:0,oz:0,oy:0,st:0,px:0,pz:0,n:0})),dt=this.dt||.016,P=this.P,BQ=this.BQ,sz=this.size,sp=this.sp,c=Math.cos(this.yaw),s=Math.sin(this.yaw);
     const free=Math.abs(this.roll.w)<.9999||this.slide>.01||this.floor||Math.abs(this.lift)>.02||dt>.12,jump=Math.hypot(this.pos.x-(this.lx??1e9),this.pos.z-(this.lz??1e9))>Math.max(1,sp*dt*3);this.lx=this.pos.x;this.lz=this.pos.z;
@@ -327,10 +352,10 @@ export class Man{
     for(let i=0;i<NB;i++)BQ[i].fromArray(Q,DRIVE[i]*4);
     // hanging arms let the shoulders sink; without this the deltoids stand up like pads
     for(const i of[0,1]){const e=i?'.R':'.L',sg=i?1:-1;_v.set(this.J[BI['lowerarm01'+e]][0]-this.J[BI['upperarm01'+e]][0],this.J[BI['lowerarm01'+e]][1]-this.J[BI['upperarm01'+e]][1],this.J[BI['lowerarm01'+e]][2]-this.J[BI['upperarm01'+e]][2]).normalize().applyQuaternion(BQ[BI['upperarm01'+e]]);_v.applyQuaternion(_q.copy(BQ[BI.spine01]).invert());const k=sst(.35,.95,-_v.y)*.22;if(k>0){_q2.setFromAxisAngle(_v2.set(0,0,1),sg*k);for(const n of['clavicle','shoulder01']){const b=BI[n+e];if(b!==undefined)BQ[b].multiply(_q2)}}}
-    const FKd=()=>{P[0]=0;P[1]=this.H*leg*1.0;P[2]=0;for(let i=1;i<NB;i++){const p=PAR[i];_v.set(J[i][0]-J[p][0],J[i][1]-J[p][1],J[i][2]-J[p][2]).applyQuaternion(BQ[p]);P[i*3]=P[p*3]+_v.x;P[i*3+1]=P[p*3+1]+_v.y;P[i*3+2]=P[p*3+2]+_v.z}};FKd();
+    this.joints();const FKd=()=>{P[0]=0;P[1]=this.H*leg*1.0;P[2]=0;for(let i=1;i<NB;i++){const p=PAR[i];_v.set(J[i][0]-J[p][0],J[i][1]-J[p][1],J[i][2]-J[p][2]).applyQuaternion(BQ[p]);P[i*3]=P[p*3]+_v.x;P[i*3+1]=P[p*3+1]+_v.y;P[i*3+2]=P[p*3+2]+_v.z}};FKd();
     // stand on the soles
     let lo=9;const F=[BI['foot.L'],BI['foot.R']];for(const f of F)for(const z of[-.07,.19]){_v.set(0,-.088*leg,z*leg).applyQuaternion(BQ[f]);lo=Math.min(lo,P[f*3+1]+_v.y)}
-    const fl=this.slide>.5||this.lift>.02||this.floor?0:lo>.0?-Math.max(0,lo-.045*sst(2.4,4.2,this.sp)):-lo;let dy=(this.floor?0:lo<0?-lo:fl)*(1-this.slide);dy=this.plant(F,FKd,dy,leg);
+    const fl=this.slide>.5||this.lift>.02||this.floor?0:lo>.0?-Math.max(0,lo-.045*sst(2.4,4.2,this.sp)):-lo;let dy=(this.floor?0:lo<0?-lo:fl)*(1-this.slide);dy=this.plant(F,FKd,dy,leg);if(this.grip)this.grab(FKd,dy);
     _q3.setFromAxisAngle(_v2.set(0,1,0),this.yaw);const full=_q3.clone().multiply(this.roll),rolled=Math.abs(this.roll.w)<.9999,py=this.pivot??P[1];
     const M=this.skel.boneMatrices,x0=this.pos.x,y0=this.pos.y+this.lift,z0=this.pos.z;
     let up=0;if(this.slide>0){const d=this.slide*(P[1]-.235);let l=9;for(let i=0;i<NB;i++)P[i*3+1]-=d;for(const f of F)for(const z of[-.07,.19]){_v.set(0,-.088*leg,z*leg).applyQuaternion(BQ[f]);l=Math.min(l,P[f*3+1]+_v.y)}up=Math.max(0,-l-dy)}

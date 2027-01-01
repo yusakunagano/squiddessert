@@ -125,15 +125,18 @@ function pose(x,dt,skip){const p=x.p,m=W.m,b=m.ball,sp=hy(p.vx,p.vz);
   // lean into turns and runs
   const ca=adiff(p.yaw,x.py??p.yaw)/Math.max(dt,.001);x.py=p.yaw;const wantB=cl(-ca*sp*.018,-.28,.28);x.bank+=(wantB-x.bank)*Math.min(1,dt*7);const acc=(sp-(x.ps??sp))/Math.max(dt,.001);x.ps=sp;x.lean+=(cl(acc*.018+sp*.012,-.16,.24)-x.lean)*Math.min(1,dt*6);
   if(x.o.bare)x.lean=Math.min(x.lean,.02);
-  const own=b.owner===p,close=sp<3.4&&(own||(b.owner&&b.owner.t!==p.t&&d<4.5));let cr=p.gk&&!b.held&&Math.abs(b.x-p.x)<30&&sp<3?.62:close?own?.30:.72-.34*cl((sp-1)/2,0,1):0;if(m.state!=='play'&&!p.gk)cr=0;x.crouch+=(cr-x.crouch)*Math.min(1,dt*6);x.arms+=((own&&sp<6?.30:close?.55:0)-x.arms)*Math.min(1,dt*5);
+  const own=b.owner===p,close=sp<3.4&&(own||(b.owner&&b.owner.t!==p.t&&d<4.5));const rd=p.gk&&!p.dive&&!b.held&&m.mode!=='pk'||p.gk&&!p.dive&&m.mode==='pk'&&p===m.pk.g?(m.mode==='pk'?1:p.ready||0):0;x.rdy=(x.rdy||0)+(rd-(x.rdy||0))*Math.min(1,dt*(rd>.9?13:5));let cr=p.gk&&!b.held&&Math.abs(b.x-p.x)<40&&sp<3?.34+.52*x.rdy+(p.setT>0&&p.setT<.3?-.30*Math.sin(p.setT/.3*Math.PI):0):close?own?.30:.72-.34*cl((sp-1)/2,0,1):0;if(m.state!=='play'&&!p.gk)cr=0;x.crouch+=(cr-x.crouch)*Math.min(1,dt*(p.gk&&p.setT>0?16:6));x.arms+=((own&&sp<6?.30:close?.55:0)-x.arms)*Math.min(1,dt*5);
   // a defender stands side-on, the foot on the inside ahead, and shows the man with the ball the way to the touchline
   {const g=p.z*Math.sin(p.yaw);if(Math.abs(g)>2||!x.sd)x.sd=g<0?-1:1;x.stance+=((close&&!own&&!p.gk?x.sd:0)-x.stance)*Math.min(1,dt*4)}
   x.slide=p.slide>0?Math.min(1,(.85-p.slide)*6):p.up&&p.down>0?p.down/.55:0;if(!p.down)p.up=0;
   x.roll.identity();x.lift=0;x.floor=!!(x.act&&x.act.n==='jump');x.over=null;
   skill(x,p,dt);
+  if(x.rdy>.02){const k=x.rdy,j=.05*Math.sin(T0*5+p.i);x.over=q=>{q.arm(0,V(.72,-.62+j+.16*k,.62),k*.85,.55);q.arm(1,V(-.72,-.62-j+.16*k,.62),k*.85,.55)}}
   if(p.down>0&&!p.up){const e=p.down,k=Math.min(1,(1.5-Math.min(e,1.5))*4.5+(e<.95?.0:0)+.2)*cl(e/.45,0,1);const a=adiff(p.fallA??p.yaw,p.yaw);x.roll.setFromAxisAngle(ax.set(Math.cos(a),0,-Math.sin(a)),1.42*k);x.lift=-.74*k;x.floor=k>.2;x.over=q=>{q.arm(0,V(.5,.7,.5),k,.2);q.arm(1,V(-.5,.6,.5),k,.2)}}
   if(p.dive){const D=p.dive,k=cl(D.t/D.T,0,1),e=k*(2-k),side=Math.sign(-D.dz*Math.sin(p.yaw)||1),aft=cl((D.t-D.T)/.28,0,1),up=cl((D.t-D.T-.72)/.33,0,1),w=e*(1-up);const big=Math.abs(D.dz)>.7;
-    if(big){const an=side*(1.38+.15*aft)*w;x.roll.setFromAxisAngle(ax.set(0,0,1),-an);x.lift=mix((D.y-.98)*w*.9,-.76*(1-up),aft);x.floor=true;x.over=q=>{q.arm(0,V(side*.12+.08,1,.22),w,.05);q.arm(1,V(side*.12-.08,1,.22),w,.05)}}
+    if(big){const an=side*(1.38+.15*aft)*w;x.roll.setFromAxisAngle(ax.set(0,0,1),-an);x.lift=mix((D.y-.98)*w*.9,-.76*(1-up),aft);x.floor=true;x.over=q=>{q.arm(0,V(side*.12+.08,1,.22),w,.05);q.arm(1,V(side*.12-.08,1,.22),w,.05)};
+      // he pushes off with the near leg and pulls the other knee up
+      const kn=w*(1-.5*aft);x.trick=q=>{q.leg(side,-1.05,-.10*side,.35,kn*.9);q.leg(-side,mix(-.5,.16,sm(0,.55,k)),.12*side,mix(.7,.22,sm(0,.55,k)),kn)}}
     else{x.crouch=Math.max(x.crouch,D.y<.9?w:0);x.over=q=>{const y=cl((D.y-1.35)*1.4,-1.1,1.6);q.arm(0,V(.12,y,.8),w,.1);q.arm(1,V(-.12,y,.8),w,.1)}}}
   else if(b.held===p){x.over=p.gk?q=>{q.arm(0,V(.25,-.75,.5),1,.9);q.arm(1,V(-.25,-.75,.5),1,.9)}:q=>{q.arm(0,V(.1,1,.05),1,-.1);q.arm(1,V(-.1,1,.05),1,-.1)}}
   if(m.state==='goal'&&m.st>.3){const g=m.goals.at(-1);if(p.t===g.t&&!x.o.bare){const s=(p===g.p?1:.0);x.over=s?q=>{q.arm(0,V(1,.25,.1),1,.1);q.arm(1,V(-1,.25,.1),1,.1)}:q=>{const j=.6+.4*Math.sin(m.st*7+p.i);q.arm(0,V(.4,j,.3),1,.2);q.arm(1,V(-.4,j,.3),1,.2)};if(sp<1&&!x.act&&Math.random()<.02)x.play('jump',{from:.4})}}
@@ -197,10 +200,10 @@ function camera(dt){const back=!VIEW.eye,m=W.m,p=me(),man=W.men.find(x=>x.p===p)
   if(back);else if(p.fx&&p.fx.k==='spin'){const k=p.fx.t/p.fx.F.T;rl+=.16*p.fx.s*Math.sin(k*3.14)}else if(p.fx)rl+=.07*p.fx.s*Math.sin(p.fx.t/p.fx.F.T*6.28);
   if(p.jump>0)tmp.y+=.42*Math.sin(Math.min(1,p.jump/.55)*Math.PI);
   tmp.y+=Math.cos(phase*2)*.032*bob;const sx=-Math.cos(inp.cy),sz=Math.sin(inp.cy);tmp.x+=Math.sin(inp.cy)*fw+sx*Math.sin(phase)*.022*bob;tmp.z+=Math.cos(inp.cy)*fw+sz*Math.sin(phase)*.022*bob;
-  if(W.sw>0){W.sw=Math.max(0,W.sw-dt);const k=1-W.sw/.28,e=k*k*(3-2*k);eye.lerpVectors(W.from,tmp,e)}else{const k=1-Math.exp(-dt*(m.state==='kickoff'?60:38));if(eye.distanceTo(tmp)>2.5)eye.copy(tmp);else{eye.x+=(tmp.x-eye.x)*Math.min(1,k*1.4);eye.z+=(tmp.z-eye.z)*Math.min(1,k*1.4);eye.y+=(tmp.y-eye.y)*k*.6}}
+  if(W.sw>0){W.sw=Math.max(0,W.sw-dt);const k=1-W.sw/.28,e=k*k*(3-2*k);eye.lerpVectors(W.from,tmp,e)}else{const k=1-Math.exp(-dt*(m.state==='kickoff'?60:back?11:38));if(eye.distanceTo(tmp)>2.5)eye.copy(tmp);else{eye.x+=(tmp.x-eye.x)*Math.min(1,k*1.4);eye.z+=(tmp.z-eye.z)*Math.min(1,k*1.4);eye.y+=(tmp.y-eye.y)*k*.6}}
   inp.shake=Math.max(0,(inp.shake||0)-dt*2.4);const s=inp.shake*inp.shake,pt=cl(inp.cp+W.tilt+(W.acP||0)+Math.sin(phase*2+.6)*.006*bob+Math.sin(T0*41)*.02*s,-1.45,1.2),yw=inp.cy+Math.sin(phase)*.004*bob+Math.cos(T0*37)*.018*s;W.aimP=pt;W.aimY=yw;
   const strafe=(-Math.cos(inp.cy)*p.vx+Math.sin(inp.cy)*p.vz)/8;roll+=((-strafe*.05+rl+Math.sin(phase)*.006*bob)-roll)*Math.min(1,dt*9);
-  cam.position.copy(eye);if(back){const tall=innerHeight>innerWidth,B=tall?3.3:3.3,S=tall?.30:.85;cam.position.set(cl(eye.x-Math.sin(yw)*B-Math.cos(yw)*S,-PX-4,PX+4),Math.max(.4,eye.y+(tall?.60:.50)-Math.sin(pt)*B*.3),cl(eye.z-Math.cos(yw)*B+Math.sin(yw)*S,-PZ-3.6,PZ+3.6));
+  cam.position.copy(eye);if(back){const tall=innerHeight>innerWidth,B=tall?5.9:5.7,S=tall?.25:.75;cam.position.set(cl(eye.x-Math.sin(yw)*B-Math.cos(yw)*S,-PX-4,PX+4),Math.max(.4,eye.y+(tall?1.75:1.45)-Math.sin(pt)*B*.3),cl(eye.z-Math.cos(yw)*B+Math.sin(yw)*S,-PZ-3.6,PZ+3.6));
     if(Math.abs(cam.position.z)<GW+.3&&Math.abs(cam.position.x)>PX+1.1){cam.position.x=Math.sign(cam.position.x)*(PX+1.1);cam.position.y=Math.min(cam.position.y,2.05)}} // in the goal he stays in front of the net
 
   dirV.set(Math.sin(yw)*Math.cos(pt),Math.sin(pt),Math.cos(yw)*Math.cos(pt));cam.up.set(0,1,0);cam.lookAt(tmp.copy(cam.position).add(dirV));cam.rotateZ(-roll);
@@ -264,7 +267,7 @@ function hud(dt){if(moodT>0&&(moodT-=dt)<=0)$('mup').className='';const m=W.m,u=
 let lastT=0,lean=0; // lean: how much work is spared when the machine cannot keep up (see govern)
 /** what the hands are doing at this very moment; read again at every press, so nothing waits for the next picture */
 function readMove(){const I=W.m.inp;let f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0),s=(K.KeyD?1:0)-(K.KeyA?1:0);if(touch){f=inp.fz;s=inp.fx}const a=inp.yaw;I.mx=Math.sin(a)*f-Math.cos(a)*s;I.mz=Math.cos(a)*f+Math.sin(a)*s;I.sprint=!!(K.ShiftLeft||K.ShiftRight||inp.tsp)}
-function control(dt){const m=W.m,I=m.inp;if(K.ArrowLeft)look(-900*dt,0),inp.last=T0;if(K.ArrowRight)look(900*dt,0);readMove();I.yaw=W.aimY??inp.yaw;I.pitch=W.aimP??inp.pitch;I.eye=VIEW.eye||W.sw>0?null:cam.position;I.back=!VIEW.eye;if(inp.act!=null){inp.act+=dt;if(m.ball.owner===m.user||m.mode==='pk')inp.act=null}I.go=inp.act!=null;I.press=inp.act>=.2;I.auto=T0-inp.last>.7;if(inp.charge)inp.charge.t+=dt;tryBuf(dt);
+function control(dt){const m=W.m,I=m.inp;if(K.ArrowLeft)look(-900*dt,0),inp.last=T0;if(K.ArrowRight)look(900*dt,0);readMove();I.yaw=W.aimY??inp.yaw;I.pitch=W.aimP??inp.pitch;I.eye=VIEW.eye||W.sw>0?null:cam.position;I.back=!VIEW.eye;if(inp.act!=null){inp.act+=dt;if(m.ball.owner===m.user||m.mode==='pk')inp.act=null}I.go=inp.act!=null;I.aim=!!inp.charge&&inp.charge.a==='shoot'&&m.ball.owner===m.user;I.press=inp.act>=.2;I.auto=T0-inp.last>.7;if(inp.charge)inp.charge.t+=dt;tryBuf(dt);
   if(m.mode==='pk'&&!m.pk.me)I.mx=I.mz=0}
 let alive=0,slips=0;
 /** a number that went wrong must not spread and stop the match: whoever has one goes back to where he last stood */

@@ -204,6 +204,7 @@ export function kitTexture(k,num,name,size=512){const c=document.createElement('
   // phones allow only so much canvas memory in all: as soon as the picture is on the graphics card the drawing is thrown away
   t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=0};return t}
 
+const _ik=Array.from({length:9},()=>new T.Vector3()),adf=(a,b)=>{let d=(a-b)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return d};
 // ---------- quaternion helpers on flat arrays
 const _v=new T.Vector3(),_v2=new T.Vector3(),_v3=new T.Vector3(),_q=new T.Quaternion(),_q2=new T.Quaternion(),_q3=new T.Quaternion(),_e=new T.Euler();
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,sst=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
@@ -249,7 +250,7 @@ export class Man{
   dispose(){[...this.lod,this.eyes,this.hair].forEach(m=>m&&this.scene.remove(m));this.mat.dispose();this.skel.dispose();if(this.u.tKit.value)this.u.tKit.value.dispose()}
   play(n,o={}){this.act={c:CLIPS[n],n,t:o.from||0,rate:o.rate||1,end:o.end||CLIPS[n].T,mir:o.mir,w:o.w??1,fade:o.fade||.14,upper:o.upper}}
   /** dt seconds; sp ground speed; mv angle of the movement relative to the facing */
-  animate(dt,sp,mv=0){this.t+=dt;this.sp=sp;const acc=this.acc;acc.fill(0);
+  animate(dt,sp,mv=0){this.t+=dt;this.dt=dt;this.drop=0;this.sp=sp;const acc=this.acc;acc.fill(0);
     this.ss+=(sp-this.ss)*Math.min(1,dt*(Math.abs(sp-this.ss)>4?30:11));const C=CLIPS,s=this.ss/this.size;let wI=0,wW=0,wJ=0,wR=0,wF=0,wS=0; // recorded gaits from standing to a flat-out sprint, each blended into the next
     if(s<1.3){wW=sst(.05,1.1,s);wI=1-wW}else if(s<3.1){wJ=(s-1.3)/1.8;wW=1-wJ}else if(s<4){wR=sst(3.1,4,s);wJ=1-wR}else if(s<5){wF=sst(4,5,s);wR=1-wF}else{wS=sst(5,7,s);wF=1-wS}
     const back=Math.cos(mv)<-.35?-1:1;const T_=wI*1.1+wW*C.walk.T+wJ*C.jog.T+wR*C.run.T+wF*C.fast.T+wS*C.sprint.T,vN=Math.max(.6,wW*C.walk.v+wJ*C.jog.v+wR*C.run.v+wF*C.fast.v+wS*C.sprint.v);
@@ -279,11 +280,12 @@ export class Man{
     // chest, arms and head never snap from one pose to the next: they follow with a little weight
     {const L=this.lastQ??=Float32Array.from(Q),k=dt>.25?1:1-Math.exp(-dt*20);for(const n of UP){const o=SI[n]*4;_q.fromArray(L,o).slerp(_q2.fromArray(Q,o),k).toArray(Q,o)}L.set(Q)}
     this.H=H;this.solve()}
-  bend(c){ // ready to spring: knees and hips folded, weight forward. stance 1: side-on with the left foot ahead, -1: the right one, 0: square (keepers)
-    const t=this.stance,a=Math.abs(t),st=(n,q,w=c)=>{const o=SI[n]*4;_q.fromArray(this.Q,o).slerp(q,w).toArray(this.Q,o)};
+  bend(c0){const c=c0,cu=c0*(1-.45*sst(.3,2.2,this.sp)); // ready to spring: knees and hips folded, weight forward. stance 1: side-on with the left foot ahead, -1: the right one, 0: square (keepers)
+    const t=this.stance,a=Math.abs(t),st=(n,q,w=cu)=>{const o=SI[n]*4;_q.fromArray(this.Q,o).slerp(q,w).toArray(this.Q,o)};
     st('Hips',quat(.35-.10*a,-.52*t,0));st('LowerBack',quat(.5-.10*a,-.34*t,0));st('Spine',quat(.55-.12*a,-.20*t,0));st('Spine1',quat(.5-.10*a,-.10*t,0));st('Neck1',quat(.15,0,0));st('Head',quat(-.05,0,0));
     // thigh, shin, foot, turned out, apart: ahead, square, behind
-    const w=c*(1-.8*Math.max(a,.9)*sst(.6,2.4,this.sp));for(const[n,s]of[['Left',1],['Right',-1]]){const f=t*s,q=f>0?STANCE[0]:STANCE[2],m=STANCE[1],g=Math.abs(f),v=m.map((x,i)=>x+(q[i]-x)*g);st(n+'UpLeg',quat(v[0],s*v[3]*.75,s*v[4]),w);st(n+'Leg',quat(v[1],s*v[3]*.7,-s*v[4]),w);st(n+'Foot',quat(v[2],s*v[3],0),w)}}
+    const go=sst(.25,1.3,this.sp),w=c*(1-go);this.drop=c*.15*go*(1-.5*sst(4,7,this.sp)); // on the move the legs keep stepping and only the hips sink
+    for(const[n,s]of[['Left',1],['Right',-1]]){const f=t*s,q=f>0?STANCE[0]:STANCE[2],m=STANCE[1],g=Math.abs(f),v=m.map((x,i)=>x+(q[i]-x)*g);st(n+'UpLeg',quat(v[0],s*v[3]*.75,s*v[4]),w);st(n+'Leg',quat(v[1],s*v[3]*.7,-s*v[4]),w);st(n+'Foot',quat(v[2],s*v[3],0),w)}}
   spread(c){const t=this.stance;c*=1-.85*sst(.8,3.2,this.sp); // on the move the arms swing freely
     for(const i of[0,1]){const s=i?-1:1,f=t*s;this.arm(i,_v.set(s*(.80-.12*f),-.42-.14*f,.34+.30*f),c,.42)}}
   /** point an arm (0 left, 1 right) in direction d (own space); fold bends the elbow forward/up */
@@ -298,6 +300,29 @@ export class Man{
     st('Hips',quat(-.95,0,.25));st('LowerBack',quat(-.75,0,.2));st('Spine',quat(-.55,0,.12));st('Spine1',quat(-.4,0,.08));st('Neck1',quat(-.1,0,0));st('Head',quat(.05,0,0));
     st('RightUpLeg',quat(-1.42,-.05,0));st('RightLeg',quat(-1.38,-.05,0));st('RightFoot',quat(-.7,-.1,0));st('LeftUpLeg',quat(-1.36,.75,0));st('LeftLeg',quat(1.40,1.05,.15));st('LeftFoot',quat(1.75,1.05,.15));
     this.arm(0,new T.Vector3(.75,-.5,-.55),c,.1);this.arm(1,new T.Vector3(-.8,.25,.1),c,.25)}
+  /** a foot that stands stays where it stands until it is lifted: hips, knees and ankles follow it. When the body has turned or drifted too far he takes a step */
+  plant(F,FK,dy,leg){const S=this.ft??=[0,1].map(()=>({on:0,x:0,z:0,y:0,ox:0,oz:0,oy:0,st:0,px:0,pz:0,n:0})),dt=this.dt||.016,P=this.P,BQ=this.BQ,sz=this.size,sp=this.sp,c=Math.cos(this.yaw),s=Math.sin(this.yaw);
+    const free=Math.abs(this.roll.w)<.9999||this.slide>.01||this.floor||Math.abs(this.lift)>.02||dt>.12,jump=Math.hypot(this.pos.x-(this.lx??1e9),this.pos.z-(this.lz??1e9))>Math.max(1,sp*dt*3);this.lx=this.pos.x;this.lz=this.pos.z;
+    const dl=free?0:this.drop||0;let any=dl>.002;const T_=this.tg??=[[0,0,0],[0,0,0]];
+    for(const i of[0,1]){const f=F[i],o=S[i],X=P[f*3],Z=P[f*3+2],nx=this.pos.x+(X*c+Z*s)*sz,nz=this.pos.z+(Z*c-X*s)*sz;let h=9;for(const z of[-.07,.19]){_v.set(0,-.088*leg,z*leg).applyQuaternion(BQ[f]);h=Math.min(h,P[f*3+1]+_v.y+dy)}
+      const v=Math.hypot(nx-o.px,nz-o.pz)/dt;o.px=nx;o.pz=nz;
+      if(free||jump){o.on=0;o.ox=o.oz=o.oy=o.st=0;T_[i][0]=T_[i][1]=T_[i][2]=0;continue}
+      if(o.on){const ex=o.x-nx,ez=o.z-nz,e=Math.hypot(ex,ez),y=adf(o.y,this.yaw),still=sp<.7&&!this.act,lim=still?.15:this.act?.30:.11+.022*sp;
+        if(h>.06||e>lim*1.9||(e>lim||Math.abs(y)>.5)&&!(still&&S[1-i].st>0)){o.on=0;if(still&&h<.06)o.st=.26}else{o.ox=ex;o.oz=ez;o.oy=y}}
+      else if(h<.036&&o.st<=0&&v<Math.max(.8,sp*.38)){o.on=1;o.x=nx+o.ox;o.z=nz+o.oz;o.y=this.yaw+o.oy}
+      if(!o.on){const k=Math.exp(-dt*(o.st>0?12:9));o.ox*=k;o.oz*=k;o.oy*=k}
+      let up=0;if(o.st>0){o.st=Math.max(0,o.st-dt);up=.065*Math.sin((1-o.st/.26)*Math.PI)}
+      const t=T_[i];t[0]=(o.ox*c-o.oz*s)/sz;t[2]=(o.oz*c+o.ox*s)/sz;t[1]=up;if(Math.abs(t[0])+Math.abs(t[2])>.003||up>.001||Math.abs(o.oy)>.01)any=true}
+    if(!any)return dy;
+    for(const i of[0,1]){const e=i?'.R':'.L',u=BI['upperleg01'+e],k=BI['lowerleg01'+e],f=F[i],t=T_[i],A=(b,o)=>o.set(P[b*3],P[b*3+1],P[b*3+2]);
+      const H=A(u,_ik[0]),K=A(k,_ik[1]),N=A(f,_ik[2]),G=_ik[3].set(N.x+t[0],N.y+t[1]+dl,N.z+t[2]),a=K.distanceTo(H),b=N.distanceTo(K),D=_ik[4].subVectors(G,H);let d=D.length();const m=(a+b)*.998;if(d>m){D.multiplyScalar(m/d);d=m;G.copy(H).add(D)}D.multiplyScalar(1/d);
+      // the knee stays on the side it was
+      const o_=_ik[5].subVectors(K,H),q=_ik[6].subVectors(N,H).normalize();o_.addScaledVector(q,-o_.dot(q));_q.setFromUnitVectors(q,D);o_.applyQuaternion(_q);const w=sst(.03,.005,o_.length());if(w>0){_ik[7].set(0,0,1).applyQuaternion(BQ[u]);o_.addScaledVector(_ik[7],w*.05)}o_.addScaledVector(D,-o_.dot(D)).normalize();
+      const l=(a*a-b*b+d*d)/(2*d),hh=Math.sqrt(Math.max(0,a*a-l*l)),K2=_ik[7].copy(H).addScaledVector(D,l).addScaledVector(o_,hh);
+      _q.setFromUnitVectors(q.subVectors(K,H).normalize(),_ik[8].subVectors(K2,H).normalize());for(const n of['upperleg01','upperleg02']){const j=BI[n+e];if(j!==undefined)BQ[j].premultiply(_q)}
+      _q.setFromUnitVectors(q.subVectors(N,K).normalize(),_ik[8].subVectors(G,K2).normalize());BQ[k].premultiply(_q);
+      const y=clamp(S[i].oy,-.7,.7);if(Math.abs(y)>.005){BQ[f].premultiply(_q.setFromAxisAngle(_ik[8].set(0,1,0),y));BQ[k].premultiply(_q.setFromAxisAngle(_ik[8],y*.35))}}
+    FK();return dy-dl}
   solve(){const J=this.J,Q=this.Q,P=this.P,BQ=this.BQ,sz=this.size,leg=PM.ht[this.k]/1.79;
     for(let i=0;i<NB;i++)BQ[i].fromArray(Q,DRIVE[i]*4);
     // hanging arms let the shoulders sink; without this the deltoids stand up like pads
@@ -305,7 +330,7 @@ export class Man{
     const FKd=()=>{P[0]=0;P[1]=this.H*leg*1.0;P[2]=0;for(let i=1;i<NB;i++){const p=PAR[i];_v.set(J[i][0]-J[p][0],J[i][1]-J[p][1],J[i][2]-J[p][2]).applyQuaternion(BQ[p]);P[i*3]=P[p*3]+_v.x;P[i*3+1]=P[p*3+1]+_v.y;P[i*3+2]=P[p*3+2]+_v.z}};FKd();
     // stand on the soles
     let lo=9;const F=[BI['foot.L'],BI['foot.R']];for(const f of F)for(const z of[-.07,.19]){_v.set(0,-.088*leg,z*leg).applyQuaternion(BQ[f]);lo=Math.min(lo,P[f*3+1]+_v.y)}
-    const fl=this.slide>.5||this.lift>.02||this.floor?0:lo>.0?-Math.max(0,lo-(this.sp>3?.045:0)):-lo;const dy=(this.floor?0:lo<0?-lo:fl)*(1-this.slide);
+    const fl=this.slide>.5||this.lift>.02||this.floor?0:lo>.0?-Math.max(0,lo-.045*sst(2.4,4.2,this.sp)):-lo;let dy=(this.floor?0:lo<0?-lo:fl)*(1-this.slide);dy=this.plant(F,FKd,dy,leg);
     _q3.setFromAxisAngle(_v2.set(0,1,0),this.yaw);const full=_q3.clone().multiply(this.roll),rolled=Math.abs(this.roll.w)<.9999,py=this.pivot??P[1];
     const M=this.skel.boneMatrices,x0=this.pos.x,y0=this.pos.y+this.lift,z0=this.pos.z;
     let up=0;if(this.slide>0){const d=this.slide*(P[1]-.235);let l=9;for(let i=0;i<NB;i++)P[i*3+1]-=d;for(const f of F)for(const z of[-.07,.19]){_v.set(0,-.088*leg,z*leg).applyQuaternion(BQ[f]);l=Math.min(l,P[f*3+1]+_v.y)}up=Math.max(0,-l-dy)}

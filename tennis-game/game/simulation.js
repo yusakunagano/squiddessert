@@ -326,6 +326,10 @@ function aiMove(dt){
       if (p.role === 'front' || p.netRush) { tx = bx * 0.8; ty = s * 3.5; }
       else { tx = bx; ty = s * (HL + 0.9); }
       if (mode === 'doubles' && p.role === 'back') tx = bx * 0.6;
+      // 守る位置に着いたら、ボールの動きに合わせてじりじり動かず、その場で足踏みして待つ
+      const off = Math.hypot(tx - p.x, ty - p.y);
+      p.onSpot = state === 'rally' && off < (p.onSpot ? .6 : .22);
+      if (p.onSpot) { tx = p.x; ty = p.y; }
     }
     if ((p.fallT ?? 9) < FALL_T) { accelerate(p, 0, 0, dt); clampSide(p); continue; }
     if (splitting(p)) { accelerate(p, (p.mvx || 0) * .55, (p.mvy || 0) * .55, dt); clampSide(p); continue; }

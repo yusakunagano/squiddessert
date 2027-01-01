@@ -192,7 +192,6 @@ function hitEffects(R,f){
   const near=p===human?1:p.team===human?.team?.6:.34;
   cameraFx.kick=Math.max(cameraFx.kick,k*near);
   if(p===human&&!replay)cameraFx.punch=Math.max(cameraFx.punch,Math.max(0,k-.35)/.65);
-  if(!replay&&!online&&k>.7&&(p===human||p.shot==='sm'&&!p.serveSwing))cameraFx.freeze=.05+.03*k;
 }
 // 端で踏ん張る足元：踏み込みの音、滑る跡と砂ぼこり。
 function braceEffects(R,f,dt){
@@ -211,14 +210,8 @@ function braceEffects(R,f,dt){
   }
 }
 // カメラマンが持つカメラの、ごくわずかな揺れ。強打の瞬間だけ少し強くなる。
-// kick＝衝撃の揺れ、punch＝強打での寄り、dig＝端で踏ん張る選手への寄り、freeze＝打点の一瞬のため。
-const cameraFx={t:0,kick:0,punch:0,dig:0,freeze:0};
-// 強打の当たった瞬間だけ、ほんの一瞬（0.05〜0.08秒）時間をためる。オンラインでは使わない。
-function impactTime(dt){
-  if(!(cameraFx.freeze>0)||online||replay)return dt;
-  const held=Math.min(dt,cameraFx.freeze);cameraFx.freeze-=held;
-  return dt-held*.72;
-}
+// kick＝衝撃の揺れ、punch＝強打での寄り、dig＝端で踏ん張る選手への寄り。
+const cameraFx={t:0,kick:0,punch:0,dig:0};
 function cameraLife(dt){
   if(VIEWER||state==='menu')return;
   const c=cameraFx;c.t+=dt;c.kick*=Math.exp(-dt*9);c.punch*=Math.exp(-dt*5.5);

@@ -234,7 +234,7 @@ function viewerUpdate(dt){
   const stroke = (shot, prepType, hitAt) => {
     p.prepType = prepType;
     if(shot!=='sm'){
-      const volley=shot[1]==='v',dx=shot==='bvc'?0:(shot[0]==='f'?1:-1)*(volley?.68:.84);
+      const volley=shot[1]==='v',dx=shot==='bvc'?0:(shot[0]==='f'?1:-1)*(p.lefty?-1:1)*(volley?.68:.84);
       const q=p.previewContact=new V3(p.x+dx,/low$/.test(a)?(volley?.42:.5):/high$/.test(a)?(volley?1.98:1.55):volley?1.32:1.02,
         p.y-(volley?/low$/.test(a)?.9:/high$/.test(a)?.6:.77:.56));
       const dt=t-hitAt;

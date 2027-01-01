@@ -72,3 +72,4 @@ body.t #tip{top:29%;bottom:auto}
 body.t #viewB{right:12px;top:58px;width:44px;height:36px;padding:0;flex-direction:column;justify-content:center;gap:1px;font-size:10px}body.t #viewB svg{width:16px;height:16px}
 #opts .more .plan{padding-top:4px}#opts .more>summary{padding:0 15px;background:#ffffff12}
 @media(orientation:portrait){body.t #viewB{top:12px;right:62px;height:44px}}
+#touch.far .b4{display:none}

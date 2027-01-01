@@ -219,6 +219,9 @@ const LEG=.89*1.03,STANCE=[[-.90,.10,0,.08,.09],[-.75,.42,0,.35,.05],[-.40,.96,.
 const handB={},handBase=k=>handB[k]??=(()=>{const w=PM.J[k][BI['wrist.L']],l=PM.J[k][BI['lowerarm02.L']],z=new T.Vector3(w[0]-l[0],w[1]-l[1],w[2]-l[2]).normalize(),y=new T.Vector3(.75,.55,-.25);y.addScaledVector(z,-y.dot(z)).normalize();const x=y.clone().cross(z);return new T.Matrix3().set(x.x,y.x,z.x,x.y,y.y,z.y,x.z,y.z,z.z)})();
 /** a man of flesh for a card: his own hair, beard, boots and height */
 export function lookOf(d,L){if(d.look)Object.assign(L,d.look);if(d.h)L.size=d.h/100/PM.ht[L.body];return L}
+const FLOW=x=>({x,vr:0,d:0,dv:0}),melt=(F,x,dt,am,w)=>{const v=(x-F.x)/dt,m=am*dt;F.x=x;F.vr+=clamp(v-F.vr,-m,m);const d0=F.d-(v-F.vr)*dt,u=F.dv+w*d0,E=Math.exp(-w*dt);F.d=(d0+u*dt)*E;F.dv=(F.dv-w*u*dt)*E;return F.d};
+// for every joint: how hard it can be speeded up (rad/s2), how fast it turns at most (rad/s), how soon an offset melts
+const JL=MO.src.map(n=>n==='Hips'?[110,14,17]:/UpLeg/.test(n)?[300,18,20]:/Leg|Foot/.test(n)?[420,26,22]:/Hand|ForeArm/.test(n)?[230,20,17]:/Arm/.test(n)?[170,16,16]:/Shoulder/.test(n)?[90,10,16]:[80,9,15]);
 export class Man{
   constructor(scene,look,o={}){this.o=o;this.scene=scene;this.k=look.body;this.J=PM.J[this.k];this.look=look;const G=geos(this.k);
     this.size=look.size||1;const col=(c)=>({value:new T.Color(c)});
@@ -277,11 +280,18 @@ export class Man{
     if(this.look_||this.lookP){const y=clamp(this.look_,-1.25,1.25),p=clamp(this.lookP,-.5,.75);mulA(['Neck1'],quat(p*.4,y*.45,0));mulA(['Head'],quat(p*.8,y*.85,0));mulA(['Spine1'],quat(0,y*.12,0))}
     {const f=this.fist??=.62+Math.random()*.5,w=this.palm??(sp>5.4?f+1.25:sp>1.4?f+.55:f),h=this.u.uHand.value,k=Math.min(1,dt*7);h.x+=(w*.94-h.x)*k;h.y+=(w*1.06-h.y)*k}
     if(this.trick)this.trick(this);if(this.over)this.over(this);
-    // chest, arms and head never snap from one pose to the next: they follow with a little weight
-    // and no hip, knee or ankle turns faster than a man's can
-    {const L=this.lastQ??=Float32Array.from(Q),k=dt>.25?1:1-Math.exp(-dt*20);if(dt<.25)for(const n of LOW){const o=SI[n]*4,a=_q.fromArray(L,o).angleTo(_q2.fromArray(Q,o)),m=dt*(n==='Hips'?14:n.includes('UpLeg')?20:30);if(a>m)_q.slerp(_q2,m/a).toArray(Q,o)}
-     for(const n of UP){const o=SI[n]*4;_q.fromArray(L,o).slerp(_q2.fromArray(Q,o),k).toArray(Q,o)}L.set(Q)}
-    this.H=H;this.solve()}
+    this.H=this.flow(Q,H,dt);this.solve()}
+  /** limbs have mass. While a movement runs as recorded nothing is changed and nothing lags; but when one movement gives way to another, a joint can only be speeded up or slowed down so fast. What is missing is kept as an offset which then melts away without a jerk in place or in speed */
+  flow(Q,H,dt){const F=this.fl??={q:Float32Array.from(Q),vr:new Float32Array(NS*3),d:new Float32Array(NS*3),dv:new Float32Array(NS*3),y:FLOW(0),h:FLOW(H)};
+    if(dt>.25||dt<=0){if(dt>0){F.q.set(Q);F.vr.fill(0);F.d.fill(0);F.dv.fill(0);F.h=FLOW(H)}return H}
+    const hit=this.act||this.quick?1.5:1;for(let i=0;i<NS;i++){const o=i*4,j=i*3,K=JL[i];_q.fromArray(Q,o).normalize();_q2.fromArray(F.q,o).conjugate();_q.toArray(F.q,o);_q2.premultiply(_q);if(_q2.w<0)_q2.set(-_q2.x,-_q2.y,-_q2.z,-_q2.w);
+      const sn=Math.hypot(_q2.x,_q2.y,_q2.z),g=sn>1e-6?2*Math.atan2(sn,_q2.w)/sn/dt:0,tx=_q2.x*g,ty=_q2.y*g,tz=_q2.z*g;let ex=tx-F.vr[j],ey=ty-F.vr[j+1],ez=tz-F.vr[j+2];const el=Math.hypot(ex,ey,ez),m=K[0]*hit*dt,k=el>m?m/el:1;
+      let vx=F.vr[j]+ex*k,vy=F.vr[j+1]+ey*k,vz=F.vr[j+2]+ez*k;const vl=Math.hypot(vx,vy,vz),c=vl>K[1]*hit?K[1]*hit/vl:1;vx*=c;vy*=c;vz*=c;F.vr[j]=vx;F.vr[j+1]=vy;F.vr[j+2]=vz;ex=tx-vx;ey=ty-vy;ez=tz-vz;
+      const w=K[2],E=Math.exp(-w*dt);let n=0;for(let a=0;a<3;a++){const d0=F.d[j+a]-(a===0?ex:a===1?ey:ez)*dt,v0=F.dv[j+a],u=v0+w*d0,d=(d0+u*dt)*E;F.d[j+a]=d;F.dv[j+a]=(v0-w*u*dt)*E;n+=d*d}
+      n=Math.sqrt(n);if(n>1.5){const r=1.5/n;for(let a=0;a<3;a++){F.d[j+a]*=r;F.dv[j+a]*=r}n=1.5}if(n>.0004){const r=Math.sin(n/2)/n;_q2.set(F.d[j]*r,F.d[j+1]*r,F.d[j+2]*r,Math.cos(n/2));_q.premultiply(_q2).toArray(Q,o)}}
+    return H+melt(F.h,H,dt,16,14)}
+  /** the turn of the whole body, by the same rule */
+  turnTo(y,dt){const F=this.fl;if(!F||!(dt>0)||dt>.25||this.o.bare||Math.abs(adf(y,F.y.x))>1.7){if(F)F.y=FLOW(y);this.yaw=y;return}F.y.x=y-adf(y,F.y.x);this.yaw=y+melt(F.y,y,dt,95,17)}
   bend(c0){const c=c0,cu=c0*(1-.45*sst(.3,2.2,this.sp)); // ready to spring: knees and hips folded, weight forward. stance 1: side-on with the left foot ahead, -1: the right one, 0: square (keepers)
     const t=this.stance,a=Math.abs(t),st=(n,q,w=cu)=>{const o=SI[n]*4;_q.fromArray(this.Q,o).slerp(q,w).toArray(this.Q,o)};
     st('Hips',quat(.35-.10*a,-.52*t,0));st('LowerBack',quat(.5-.10*a,-.34*t,0));st('Spine',quat(.55-.12*a,-.20*t,0));st('Spine1',quat(.5-.10*a,-.10*t,0));st('Neck1',quat(.15,0,0));st('Head',quat(-.05,0,0));

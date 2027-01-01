@@ -14,6 +14,7 @@ float marks(vec2 p,float a){vec2 q=abs(p);float w=.06,m=0.;
  m=max(m,1.-smoothstep(.12-a,.12+a,length(q-vec2(41.5,0.))));m=max(m,ln_(length(q-vec2(41.5,0.))-9.15,w,a)*step(q.x,36.));
  m=max(m,ln_(length(q-vec2(52.5,34.))-1.,w,a)*step(q.x,52.5)*step(q.y,34.));return m;}
 uniform float uWet;uniform vec3 uG1,uG2;
+float in2_(vec2 p){return step(abs(p.x),52.5)*step(abs(p.y),34.);}
 // the turf without its blades: mowing, patches, wear. v is the horizontal direction from the eye
 vec3 turf(vec2 p,vec2 v){float in_=step(abs(p.x),52.5)*step(abs(p.y),34.);float band=clamp(sin(p.x*.598399)*10.,-1.,1.),b2=clamp(sin(p.y*.554398)*10.,-1.,1.);
  float lean=in_*(band*(v.x*.74+.30)+b2*v.y*.20);vec3 c=mix(uG1,uG2,.5+.44*lean);
@@ -25,14 +26,15 @@ const image=(u,srgb,an)=>{const t=new T.Texture(),im=new Image();im.onload=()=>{
 let TT=null;const tex=()=>TT??={c:image(window.TURF.c,true,16),h:image(window.TURF.h,false,8)};
 
 export function buildPitch(scene,q,wet,S){const TX=tex(),NF=q.low?14:30,M=window.TURF.mean,feet=Array.from({length:NF},()=>new T.Vector4(0,0,0,1));
-  const U={uLed:{value:S.lamps?.9:.1},uWet:wet,uG1:{value:new T.Color(...(S.g1||[.036,.082,.015]))},uG2:{value:new T.Color(...(S.g2||[.074,.146,.027]))},tG:{value:TX.c},tH:{value:TX.h},uFar:FAR,uCam:{value:new T.Vector3()},uT:{value:0},uFw:{value:new T.Vector2()},uBalls:{value:new T.Vector4(0,0,0,0)},uFt:{value:feet}};
+  const U={uLed:{value:S.lamps?.9:.1},uWet:wet,uG1:{value:new T.Color(...(S.g1||[.043,.081,.018]))},uG2:{value:new T.Color(...(S.g2||[.088,.143,.033]))},tG:{value:TX.c},tH:{value:TX.h},uFar:FAR,uCam:{value:new T.Vector3()},uT:{value:0},uFw:{value:new T.Vector2()},uBalls:{value:new T.Vector4(0,0,0,0)},uFt:{value:feet}};
   const m=new T.MeshStandardMaterial({roughness:.95,envMapIntensity:.30});m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader='varying vec3 vW;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader=`varying vec3 vW;uniform sampler2D tG,tH;uniform vec3 uCam;uniform float uLed,uFar;uniform vec4 uFt[${NF}];`+NOISE+LINES+'vec3 slope_;float dist_;\n'+s.fragmentShader.replace('#include <color_fragment>',`vec2 p=vW.xz,e=p-uCam.xz;float dist=length(vW-uCam);dist_=dist;vec2 vd=e/max(length(e),.01);vec2 px_=dFdx(p),py_=dFdy(p);float aa=max(length(abs(px_)+abs(py_))*.5,.004);
    // the same square of turf laid in two directions, so that it never repeats to the eye
    bool m_=n2(p*1.15)>.5;mat2 R=mat2(.8,.6,-.6,.8);vec2 uv_=m_?R*p/1.61+.37:p/${window.TURF.size.toFixed(3)};float sc_=m_?1./1.61:1./${window.TURF.size.toFixed(3)};if(m_){px_=R*px_;py_=R*py_;}
    vec3 g=textureGrad(tG,uv_,px_*sc_,py_*sc_).rgb/vec3(${M.map(x=>x.toFixed(5)).join(',')});vec3 hh=textureGrad(tH,uv_,px_*sc_,py_*sc_).xyz;vec2 sl=(hh.yz-.5)*2.;if(m_)sl=sl*R;
-   float near=smoothstep(34.,3.,dist);g=mix(vec3(1.),g,mix(.92,.72,smoothstep(2.,11.,dist)));
-   float mid=n2(p*5.3)*.5+n2(p*11.7)*.5;vec3 c=turf(p,vd)*g*(1.+(mid-.5)*.34*smoothstep(4.,16.,dist)*smoothstep(75.,18.,dist));
+   float near=smoothstep(34.,3.,dist);g=mix(vec3(1.),g,mix(1.12,.95,smoothstep(2.,14.,dist)));g*=mix(1.,.58+.84*hh.x,near*.8);
+   float mid=n2(p*5.3)*.5+n2(p*11.7)*.5;vec3 c=turf(p,vd)*max(g,0.)*(1.+(mid-.5)*.44*smoothstep(4.,16.,dist)*smoothstep(75.,18.,dist));
+   if(dist<30.){vec2 k=p*1.7,ci=floor(k);float h=h2(ci+.5),h1=h2(ci+9.5);vec2 o=(fract(k)-.5)-.5*(vec2(h1,fract(h1*57.))-.5);float an=h1*6.28;o=mat2(cos(an),-sin(an),sin(an),cos(an))*o;float dv=step(.86,h)*(1.-smoothstep(.02,.075,length(o*vec2(.55,1.5))+.05*(n2(p*31.)-.5)))*smoothstep(30.,16.,dist)*in2_(p);c=mix(c,vec3(.085,.060,.032)*(.6+.8*n2(p*70.)),dv*.75);}
    float pt=marks(p+sl*.012*near,aa);c=mix(c,vec3(.76,.80,.74)*(.62+.42*min(g.g,1.6)),pt*mix(1.,smoothstep(.10,.42,hh.x),near)*.95);
    slope_=vec3(sl*near,near);
    if(abs(p.x)>57.2||abs(p.y)>38.6){c=vec3(.060,.062,.066)*(.8+.4*n2(p*3.));slope_=vec3(0.);}

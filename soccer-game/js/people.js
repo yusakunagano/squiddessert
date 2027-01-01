@@ -65,12 +65,14 @@ vec3 hand_(vec3 l,float c,out float an){float t=smoothstep(-.040,-.050,l.x)*smoo
 `+s.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
 vec3 hD_=vec3(0.);vHn=vec2(0.,1.);if(aPt.x>3.5&&aPt.x<4.5&&uHand.z>0.){bool rt=position.x<0.;vec3 l=aRef*2.2;if(rt)l.x=-l.x;float an;vec3 d=(hand_(l,rt?uHand.y:uHand.x,an)-l)*uHand.z;hD_=uHB*d;vec3 n=objectNormal;if(rt){hD_.x=-hD_.x;n.x=-n.x;}n=n*uHB;vHn=vec2(n.y,rt?-1.:1.);n.yz=vec2(n.y*cos(an)-n.z*sin(an),n.z*cos(an)+n.y*sin(an));n=uHB*n;if(rt)n.x=-n.x;objectNormal=n;}`).replace('#include <begin_vertex>',`#include <begin_vertex>
 transformed+=hD_;
+if(aPt.x<.5&&aRef.y*2.2<.95&&abs(aRef.x)*2.2<.40){float y_=aRef.y*2.2,k_=1.-uGear.x;transformed+=normal*k_*(.0085*exp(-pow((y_-${RF.knee.toFixed(3)}+.155)/.075,2.))*(.55-.75*normal.z)+.0070*exp(-pow((y_-${RF.knee.toFixed(3)}-.20)/.11,2.)));}
 vR=aRef*2.2;vPart=aPt.x;vPt=vec2(aPt.y/255.,0.);vUv2=uv;vRN=normal;
 if(aPt.x>.5&&aPt.x<1.5)transformed+=normal*uHair.w*vPt.x*${TOPF('vR.y')}*(.62+.25*sin(aRef.x*70.)*sin(aRef.z*60.+aRef.y*50.));
 if(aPt.x<.5&&abs(vR.x)>.21&&vR.y>1.04)transformed+=normal*uArm.w*.0045;if(aPt.x<.5&&abs(vR.x)<.40&&vR.y<.95)transformed+=normal*uGear.x*.017*smoothstep(.10,.22,vR.y);
 if(aPt.x<.5)transformed-=normal*.016*smoothstep(.045,.075,abs(vR.x))*step(abs(vR.x),.2)*smoothstep(${(RF.neck[1]+.03).toFixed(3)},${(RF.neck[1]-.01).toFixed(3)},vR.y)*step(${(RF.neck[1]-.14).toFixed(3)},vR.y);
 if(aPt.x>1.5&&aPt.x<2.5){ // cloth lies on the shoulder and falls from it
  vec3 q_=vec3(abs(vR.x),vR.yz)-${v3(RF.sh)};float g_=exp(-dot(q_,q_)*85.);transformed-=normal*g_*.004;}
+if(aPt.x>2.5&&aPt.x<3.5)transformed+=normal*vec3(1.,0.,1.)*(.016*smoothstep(.775,.690,vR.y)-.006*smoothstep(.90,.84,vR.y)*smoothstep(.74,.80,vR.y)); // the legs of the shorts hang straight and open at the hem
 if(aPt.x>1.5&&aPt.x<3.5){float lo=aPt.x<2.5?smoothstep(${(RF.neck[1]-.12).toFixed(3)},${(RF.hip-.02).toFixed(3)},vR.y):max(smoothstep(1.0,.68,vR.y),smoothstep(.79,.87,vR.y));
  float a=sin(vR.y*21.+vR.x*9.+uFl.x*11.)*.6+sin(vR.y*13.-vR.z*17.+uFl.x*17.)*.4;transformed+=normal*(a*lo*.013*uFl.y);transformed.z-=lo*lo*.018*uFl.y;}`);
     // what the shirt covers of the shorts is drawn a little further off, so that a raised thigh never pushes them through the cloth
@@ -113,15 +115,17 @@ float part_;float sk_;float cl_;varying vec2 vHn;
   vec2 nk=vec2(vR.x/.078,(vR.z-${(RF.neck[2]+.005).toFixed(3)})/.080);float col=length(nk)-1.;float cy=vR.y-(${(RF.neck[1]-.012).toFixed(3)}-.055*smoothstep(.0,.09,vR.z-${RF.neck[2].toFixed(3)}));
   if(cy>0.&&col<.75)discard;if(sl&&al>.86)discard;
   bool back=vRN.z<0.;float uKY=${KY.toFixed(4)};vec2 k=vec2(vR.x/.84+.5,(vR.y-uKY)/${KS.toFixed(3)});if(back)k.x=1.-k.x;k.x=clamp(k.x,.004,.996)*.5+(back?.5:0.);
-  c=texture2D(tKit,k).rgb;float edge=sl?al-.755:-1.;c=mix(c,uSock2,step(0.,edge));if(uGear.z>.5&&sl&&vR.x>0.&&al>.30&&al<.56){float b_=(al-.30)/.26;c=mix(vec3(.80,.62,.03),vec3(.62,.02,.03),step(.33,b_)*step(b_,.67));}c=mix(c,uSock2,smoothstep(-.017,-.015,cy)*step(abs(vR.x),.13));
+  c=texture2D(tKit,k).rgb;float edge=sl?al-.755:-1.;c=mix(c,uSock2,step(0.,edge));if(uGear.z>.5&&sl&&vR.x>0.&&al>.30&&al<.56){float b_=(al-.30)/.26;c=mix(vec3(.80,.62,.03),vec3(.62,.02,.03),step(.33,b_)*step(b_,.67));}{float rim=max(-cy,(col-.75)*.079);c=mix(c,uSock2,smoothstep(.0125,.0110,rim)*step(abs(vR.x),.13));c*=1.-.30*smoothstep(.0035,.0,abs(rim-.0135))*near_;}
   float hem=sl?.80-al:(vR.y-${(HEM-.004).toFixed(3)})*1.4;c*=.72+.28*smoothstep(0.,.012,hem);
   // folds
   float lo=smoothstep(${(RF.neck[1]-.10).toFixed(3)},${(RF.hip+.06).toFixed(3)},vR.y);
   vec3 wq=vR+.05*vec3(n3(vR*9.),n3(vR*9.+4.),n3(vR*9.+8.))+vec3(0.,uFl.x*.004,0.);float side_=abs(vR.x);
   float w1=n3(vec3(wq.x*8.+side_*7.,wq.y*13.-side_*16.,wq.z*8.+3.)),w2=n3(vec3(wq.x*24.,wq.y*9.+side_*10.,wq.z*22.)),w3=n3(vec3(wq.x*30.,wq.y*5.,wq.z*30.));
-  float f1=1.-abs(w1*2.-1.),f2=1.-abs(w2*2.-1.);f1*=f1;f2*=f2;float arm_=sl?1.:0.;
-  bmp_=(f1*.0070*(.30+.9*lo)+f2*.0024*(.35+lo))*smoothstep(.012,.003,fw)+w3*.004*lo;
-  c*=.82+.10*w1+.16*f1*(.4+lo*.6)+.05*f2;
+  float f1=1.-sqrt(pow(w1*2.-1.,2.)+.030),f2=1.-sqrt(pow(w2*2.-1.,2.)+.045);f1*=f1;f2*=f2;float arm_=sl?1.:0.;
+  // cloth hangs: long soft pleats that open towards the hem, and a bunch of short ones over the waist
+  float pl=n3(vec3(atan(wq.z-.02,wq.x)*4.2+w1*.9,wq.y*2.6,2.+uFl.x*.12)),wb=exp(-pow((vR.y-1.02)/.07,2.));float pf=smoothstep(.30,.70,pl);
+  bmp_=(f1*.0044*(.30+.9*lo)+f2*.0018*(.35+lo)+(sl?0.:pf*.0070*lo)+n3(vec3(wq.x*9.,wq.y*44.,wq.z*9.))*.0030*wb)*smoothstep(.016,.004,fw)+w3*.0025*lo;
+  c*=.84+.08*w1+.10*f1*(.4+lo*.6)+.04*f2+(sl?0.:(pf-.5)*.16*lo);
   vec2 h=vR.xy*2400.;c*=1.-.16*smoothstep(.0012,.0003,fw)*step(.0,sin(h.x)*sin(h.y));cl_=1.;rough_=.78;c=mix(c,c*.62,uWet*.7);
  }else if(part_<3.5){ // shorts
   if(vR.y<.682||vR.y>.925)discard;c=uShort;float side=smoothstep(.030,.026,abs(vR.z-.02))*step(.11,abs(vR.x));c=mix(c,uShort2,side);c*=.72+.28*smoothstep(.682,.689,vR.y);c=mix(c,uShort2,smoothstep(.708,.707,vR.y)*.0);
@@ -143,7 +147,10 @@ float part_;float sk_;float cl_;varying vec2 vHn;
  }
  if(uFade<1.&&uFade<fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))+.02)discard; // he stands in front of the lens
  if(uSelf>.5&&(part_>.5&&part_<1.5||part_<.5&&vR.y>${(RF.neck[1]-.10).toFixed(3)}&&abs(vR.x)<.16||part_<3.5&&length(vViewPosition)<(part_<.5&&vR.y>1.04?.14:part_>1.5&&part_<2.5&&abs(vR.x)>.215?.27:uSelf>1.5?(part_<.5?.18:.46):.55)))discard;
- if(sk_>0.)c*=mix(1.,uSkinK,sk_);if(!gl_FrontFacing)c*=.35;
+ // dyed cloth is never as loud as paint; mud and grass stay on whoever went down
+ if(cl_>.5||part_>4.5){float l_=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l_),c,.92);c=c*.92+.008;}
+ if(uFl.z>.01&&part_<5.5&&!(part_>.5&&part_<1.5)&&!(part_>3.5&&part_<4.5)){float rg=part_<.5?(vR.y<.95?.85:.35):part_<2.5?.55*smoothstep(1.25,.95,vR.y):1.;float dn=n3(vR*vec3(8.,6.,8.)+3.)*.55+n3(vR*33.)*.30+n3(vR*120.)*.15;float dm=smoothstep(1.02-uFl.z*.62,1.20-uFl.z*.55,dn+.22*rg)*rg;c=mix(c,mix(vec3(.085,.060,.030),vec3(.065,.085,.022),n3(vR*5.+9.)),dm*.72);}
+ if(sk_>0.){c*=mix(vec3(1.),vec3(.95,.865,.79),sk_*smoothstep(.10,.45,uSkin.g));c*=mix(1.,uSkinK,sk_);}if(!gl_FrontFacing)c*=.35;
  diffuseColor.rgb=c;`)
     .replace('#include <roughnessmap_fragment>',`float roughnessFactor=rough_;if(sk_>.5){float sw=n3(vR*55.)*.6+n3(vR*170.)*.4;roughnessFactor=mix(.56,.27,smoothstep(.42,.72,sw)*(.62+.38*uWet));}`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -309,7 +316,7 @@ export class Man{
       const x=_q.x,y=_q.y,z=_q.z,w=_q.w,a=J[i][0],b=J[i][1],c=J[i][2];
       const m0=(1-2*(y*y+z*z))*sz,m1=2*(x*y+w*z)*sz,m2=2*(x*z-w*y)*sz,m4=2*(x*y-w*z)*sz,m5=(1-2*(x*x+z*z))*sz,m6=2*(y*z+w*x)*sz,m8=2*(x*z+w*y)*sz,m9=2*(y*z-w*x)*sz,m10=(1-2*(x*x+y*y))*sz;
       M[o]=m0;M[o+1]=m1;M[o+2]=m2;M[o+3]=0;M[o+4]=m4;M[o+5]=m5;M[o+6]=m6;M[o+7]=0;M[o+8]=m8;M[o+9]=m9;M[o+10]=m10;M[o+11]=0;M[o+12]=_v.x-(m0*a+m4*b+m8*c);M[o+13]=_v.y-(m1*a+m5*b+m9*c);M[o+14]=_v.z-(m2*a+m6*b+m10*c);M[o+15]=1}
-    this.skel.boneTexture.needsUpdate=true;this.u.uFl.value.set(this.t,Math.min(1,this.sp/6+.05),0)}
+    this.skel.boneTexture.needsUpdate=true;this.u.uFl.value.set(this.t,Math.min(1,this.sp/6+.05),this.dirt||0)}
   /** moves the finished pose (the eyes decide where the body hangs) */
   shift(x,y,z){const M=this.skel.boneMatrices;for(let i=0;i<NB;i++){M[i*16+12]+=x;M[i*16+13]+=y;M[i*16+14]+=z}}
   /** the balls of both feet as they are drawn, also in a replay */

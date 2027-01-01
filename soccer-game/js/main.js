@@ -115,7 +115,9 @@ const me=()=>W.m.mode==='pk'&&!W.m.pk.me?W.m.pk.g:W.m.user;
 
 // ---------- from the simulation to bodies
 const qz=new T.Quaternion(),ax=V(0,0,0);
-function pose(x,dt,skip){const p=x.p,m=W.m,b=m.ball,sp=hy(p.vx,p.vz);x.pos.set(p.x,0,p.z);x.yaw=p.yaw;
+function pose(x,dt,skip){const p=x.p,m=W.m,b=m.ball,sp=hy(p.vx,p.vz);
+  // kit gets dirty with the minutes, and at once when he slides, dives or falls
+  x.dirt=Math.min(1,Math.max(x.dirt||0,.30*Math.min(1,(m.clock+(m.half-1)*m.halfLen)/(2*m.halfLen)))+(p.slide>0||p.down>0||p.dive?dt*.22:0));x.pos.set(p.x,0,p.z);x.yaw=p.yaw;
   if(p.act&&p.act.id!==x.aid){x.aid=p.act.id;const n=p.act.n,c=CLIPS[n],h=n==='jump'?c.peak:c.hit;x.play(n,{from:Math.max(0,h-p.act.dly),end:n==='jump'?h+.55:p.act.cut?h-.05:Math.min(c.T,h+.62),fade:Math.min(.12,p.act.dly+.03)});p.act.seen=1}
   const mv=sp>.3?adiff(Math.atan2(p.vx,p.vz),p.yaw):0,d=hy(b.x-p.x,b.z-p.z);x.look_=adiff(Math.atan2(b.x-p.x,b.z-p.z),p.yaw);if(Math.abs(x.look_)>2.1)x.look_=0;// he follows the ball with his eyes more than with his neck, and looks up again and again
   {const g=sm(.1,.9,Math.sin(T0*.83+p.i*1.9)+.6*Math.sin(T0*1.37+p.i*4.1)),near=b.owner===p?.10:0;x.lookP=cl(Math.atan2(1.6-b.y,Math.max(d,.5)),-.6,.8)*(d<14?mix(.62,.16,g*(d>.9?1:.35))+near:.12)}

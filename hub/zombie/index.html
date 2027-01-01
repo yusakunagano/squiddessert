@@ -286,7 +286,20 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 }
 @media(max-height:390px) and (orientation:landscape){#title .mark{display:none}#title .tt{gap:6px}.phones{display:none}}
 @media(prefers-reduced-motion:reduce){.slate i,.scratch svg,#title.enter .tt,#intro.go{animation:none}#drizzle{display:none}}
-</style></head>
+#wrap>canvas,#intro,#fieldLoad{touch-action:none;-webkit-touch-callout:none}
+#wrap{overscroll-behavior:none}
+#fieldLoad{position:absolute;inset:0;z-index:100;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at center,#19232cf7,#04070bfC);color:white;cursor:progress}
+#fieldLoad small{color:#ffbe71;font:bold 12px monospace;letter-spacing:.28em}
+#fieldLoad strong{font-size:clamp(17px,4.7vw,25px);letter-spacing:.065em;margin:12px 0 17px}
+#fieldLoad i{height:4px;background:#ffffff24;overflow:hidden;width:min(70vw,330px);justify-self:center}
+#fieldLoad i:after{content:"";display:block;height:100%;width:36%;background:linear-gradient(90deg,#bc121c,#ffb656);animation:loadSweep 1.05s ease-in-out infinite alternate;will-change:transform}
+@keyframes loadSweep{to{transform:translateX(177%)}}
+#intro.pending .scratch svg{display:none}
+#intro.pending #tapHint:before{content:"";display:inline-block;vertical-align:-.16em;margin-right:.65em;width:.92em;height:.92em;border:2px solid #fff6;border-top-color:white;border-radius:50%;animation:loadSpin .85s linear infinite;will-change:transform}
+@keyframes loadSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#fieldLoad i:after,#intro.pending #tapHint:before{animation:none}}
+</style>
+</head>
 <body>
 
 <div id="wrap">
@@ -297,13 +310,14 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 <div id="bossw" hidden><small>巨大ゾンビ</small><div id="bossbg"><div id="bossbar"></div></div><span id="bossCue"></span></div>
 <div id="sticks" hidden><div class="stick" id="stM"><i></i><span>移動</span></div><div class="stick" id="stL"><i></i><span>向き</span></div></div>
 <div id="wmenu" hidden></div><div id="lock" hidden></div><button id="sw" class="tb" hidden aria-label="武器を切り替える" aria-controls="wmenu" aria-expanded="false"><svg viewBox="0 0 32 20" fill="currentColor" aria-hidden="true"><path d="M3 3h26v5H17l-1 4H11l-1 6H3l3-10H3zm9 5-1 3h4l1-3Z" fill-rule="evenodd"/></svg>武器</button><button id="turn" class="tb" hidden aria-label="後ろを向く"><svg viewBox="0 0 32 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16C-3 6 13 1 21 4c9 3 8 12 0 12H11m5-5-5 5 5 3"/></svg>後ろ</button><button id="fire" class="tb" hidden>撃つ</button>
-<div id="intro" role="button" tabindex="0" aria-label="タップしてはじめる">
+<div id="fieldLoad" hidden role="status" aria-live="polite"><small>LOADING</small><strong></strong><i></i></div>
+<div id="intro" class="pending" role="button" tabindex="0" aria-label="タップしてはじめる">
  <div class="slate"><i></i>SHIBUYA <b></b> TOKYO　<span>23:58</span></div>
  <div class="mast">
   <h1 class="mark" aria-label="センター街 ゾンビナイト"><span>センター街</span><canvas class="logotype" width="1488" height="930" aria-hidden="true"></canvas></h1>
   <p class="iline"></p>
  </div>
- <div class="tapline"><div class="scratch"><span id="tapHint">読み込み中…</span><svg width="21" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.8"><path d="M2 3L9 10 2 17M10 3L17 10 10 17"/></svg></div></div>
+ <div class="tapline"><div class="scratch"><span id="tapHint" aria-live="polite">読み込み中…</span><svg width="21" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.8"><path d="M2 3L9 10 2 17M10 3L17 10 10 17"/></svg></div></div>
  <div class="phones"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 16v-4a9 9 0 1118 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></svg>ヘッドホン推奨</div>
 </div>
 <div class="ov" id="title" hidden>
@@ -351,7 +365,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
   /^(?:[1-9]|10)$/.test(mode.get('boss'))?'ボス戦':'ゾンビ犬と遭遇';
  document.querySelector('#intro .iline:last-child').textContent=(['渋谷倉庫街','東口地下道','東都病院','屋上送信塔','地下駐車場','旧渋谷駅','低温保管庫','地下水路','変電室','中央研究棟'][(visit||Number(mode.get('boss')))-1]||'渋谷倉庫街')+'　／　'+encounter;
  window.autoTrial=true;
- }else hint.textContent='タップしてはじめる';
+ }else hint.textContent='読み込み中…';
  function queue(e){
   if(window.autoTrial||window.gameReady||window.bootFailed||e.isComposing)return;
   window.startRequested=true;
@@ -361,7 +375,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
  window.addEventListener('keydown',queue);
  window.addEventListener('error',e=>{
   if(window.gameReady)return;
-  window.bootFailed=true;
+  window.bootFailed=true;intro.classList.remove('pending');
   hint.textContent=/webgl/i.test(e.message||'')?'3D描画を開始できません。SafariかChromeでこのページを開いてください。':'読み込みに失敗しました。ページを再読み込みしてください。';
  });
 })();
@@ -1395,6 +1409,30 @@ const trialMode=!!window.autoTrial;
 const glassTrial=trialMode&&new URLSearchParams(location.search).get('glass')==='1';
 const wrap=document.getElementById('wrap');
 const tapHint=document.getElementById('tapHint');
+const fieldLoad=document.getElementById('fieldLoad');
+let waitForScene=false;
+function loadScene(text,work,immediate=false){
+ if(!fieldLoad.hidden)return;
+ fieldLoad.querySelector('strong').textContent=text;
+ fieldLoad.hidden=false;
+ function build(){
+  try{
+   work();
+   if(run)waitForScene=true;
+   else fieldLoad.hidden=true;
+  }catch(err){sceneError();throw err}
+ }
+ // Paint the indicator before synchronous geometry creation.
+ if(immediate)build();else requestAnimationFrame(()=>requestAnimationFrame(build));
+}
+function sceneError(){
+ waitForScene=false;
+ fieldLoad.querySelector('small').textContent='ERROR';
+ fieldLoad.querySelector('strong').textContent='読み込み失敗。再読み込みしてください';
+ fieldLoad.querySelector('i').hidden=true;
+}
+window.addEventListener('error',()=>{if(waitForScene)sceneError()});
+
 const R=new THREE.WebGLRenderer({antialias:!trialMode});R.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
 wrap.prepend(R.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x02050a);scene.fog=new THREE.Fog(0x9ca7ae,9,83);
@@ -3904,10 +3942,10 @@ function netTick(dt){if(!net.role)return;net.t-=dt;if(net.t>0)return;net.t=1/15;
  else{net.send({t:'g',area:S.stage,h:myState()});const ids=[...new Set([...Object.keys(net.acc),...Object.keys(net.accL)])];if(ids.length){net.send({t:'dmg',area:S.stage,l:ids.map(id=>[+id,+(net.acc[id]||0).toFixed(2),net.accH[id]?1:0,net.accL[id]||0,net.shots[id]])},1);net.acc={};net.accH={};net.accL={};net.shots={}}}}
 function onMsg(o,from){
  if(o.t==='hello'){net.slot=o.slot;return}
- if(o.t==='start'){if(net.role)return;if(o.diff&&DIFFS[o.diff]){DIFF=DIFFS[o.diff]}net.slot=net.slot||o.slots.find(s=>s!==0)||1;st('');start('guest',o.seed,o.slots);return}
+ if(o.t==='start'){if(net.role)return;if(o.diff&&DIFFS[o.diff]){DIFF=DIFFS[o.diff]}net.slot=net.slot||o.slots.find(s=>s!==0)||1;st('');loadScene('協力プレイを準備中…',()=>start('guest',o.seed,o.slots),true);return}
  if(!S||!net.role)return;const p=S.p;
  if(o.t==='area'){
-  if(net.role==='guest'&&o.area===S.stage+1&&o.area<=files.length)enterArea(o.area,o.k,o.seed,o.slots);
+  if(net.role==='guest'&&o.area===S.stage+1&&o.area<=files.length)loadScene('次のエリアを準備中…',()=>enterArea(o.area,o.k,o.seed,o.slots),true);
   return
  }
  if(o.area!=null&&o.area!==S.stage)return;
@@ -3963,7 +4001,7 @@ function guestZ(dt){for(const z of S.zs){
    b.received=S.t;advanceSide(z,b);
   }
   const s=Math.hypot(z.x-ox,z.z-oz)/Math.max(dt,1e-3),T=zTarget(z);poseZ(z,s,T.x,T.z)}}
-document.getElementById('host').onclick=hostRoom;document.getElementById('join').onclick=joinRoom;document.getElementById('hoststart').onclick=hostStart;
+document.getElementById('host').onclick=hostRoom;document.getElementById('join').onclick=joinRoom;document.getElementById('hoststart').onclick=()=>loadScene('協力プレイを準備中…',hostStart);
 document.getElementById('code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom()});
 // people
 const FOE={yan:{sp:5.2,see:4.5,give:1.2,c:0xffd23d,head:0xffd23d,n:'ヤンキー',s:1},
@@ -10388,6 +10426,13 @@ function onKill(z,head){cancelDescent(z);if(z.shocks)rippleBoss(z,true);S.kills+
 let pendingShot=false,mouseDown=false,locked=false,look=null,move=null;
 const isTouch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===R.domElement});
+// Cancel browser zoom only over the playfield. Keep touch events for aim and movement.
+const playSurface=document.getElementById('wrap');
+function preventPlayZoom(e){
+ if(run&&e.cancelable&&!e.target.closest('input,button,a,.ov,#report'))e.preventDefault();
+}
+for(const name of ['touchstart','touchend','dblclick','gesturestart','gesturechange','gestureend'])
+ playSurface.addEventListener(name,preventPlayZoom,{capture:true,passive:false});
 R.domElement.addEventListener('mousedown',e=>{if(!run)return;if(!locked&&!isTouch){try{const q=R.domElement.requestPointerLock();if(q&&q.catch)q.catch(()=>{})}catch(_){}}mouseDown=true});
 addEventListener('mouseup',()=>mouseDown=false);
 addEventListener('mousemove',e=>{if(!run||isTouch)return;const k=S.p.wp==='sn'?.4:1;S.p.yaw-=e.movementX*.0025*k;S.p.pitch=Math.max(-1.2,Math.min(1.2,S.p.pitch-e.movementY*.0025*k))});
@@ -12057,11 +12102,11 @@ function start(role,seed,slots){clearTitleZ();clearInput();ui('radio').hidden=ui
  }
  stageIntro(!!bossJump);
  document.getElementById('title').hidden=true;document.getElementById('res').hidden=true;run=true;fireB.hidden=sticksEl.hidden=swB.hidden=turnB.hidden=!isTouch;if(!isTouch&&!trialMode){try{const q=R.domElement.requestPointerLock();if(q&&q.catch)q.catch(()=>{})}catch(_){}}}
-ui('advance').onclick=nextArea;
-ui('continue').onclick=()=>{unlockVoice();resumeCase(savedCase())};
-ui('retryArea').onclick=()=>resumeCase(checkpoint);
+ui('advance').onclick=()=>loadScene(S.stage===files.length?'タイトルに戻っています':'次のエリアを準備中…',nextArea);
+ui('continue').onclick=()=>{unlockVoice();loadScene('続きから再開中…',()=>resumeCase(savedCase()))};
+ui('retryArea').onclick=()=>loadScene('エリアを再開中…',()=>resumeCase(checkpoint));
 refreshCase();
-document.getElementById('go').onclick=()=>{unlockVoice();netReset();start()};document.getElementById('again').onclick=()=>{netReset();start()};
+document.getElementById('go').onclick=()=>{unlockVoice();loadScene('渋谷倉庫街を準備中…',()=>{netReset();start()})};document.getElementById('again').onclick=()=>loadScene('ゲームを準備中…',()=>{netReset();start()});
 function end(why){ui("radio").hidden=ui("report").hidden=true;closeWMenu();turnB.hidden=true;lockEl.hidden=true;lockZ=null;const coop=!!net.role;if(coop){net.role=null;setTimeout(netReset,300)}run=false;fireB.hidden=rlB.hidden=swB.hidden=sticksEl.hidden=true;stM.x=stM.y=stL.x=stL.y=0;document.getElementById('bossw').hidden=true;mouseDown=false;try{document.exitPointerLock()}catch(_){}
  document.getElementById('res').hidden=false;document.getElementById('rh').textContent=why?'接続が切れました':coop?'全員やられた…':'やられた…';document.getElementById('rp').textContent=(why?why+'。':'')+`${coop?'みんなで':''}WAVE ${S.wave}まで生き延び、ゾンビを${S.kills}体倒した。`;document.getElementById('again').textContent='ひとりでもう一回';
  ui('retryArea').hidden=!S.story||coop||!checkpoint;
@@ -12386,7 +12431,12 @@ function loop(now){
   const slots=Math.max(0,Math.min(6,local.length)-attached);
   local.forEach((l,i)=>l.visible=i<slots);
  }
- if(comp)comp.render();else R.render(scene,cam);requestAnimationFrame(loop)}
+ if(comp)comp.render();else R.render(scene,cam);
+ if(waitForScene){
+  waitForScene=false;
+  requestAnimationFrame(()=>{fieldLoad.hidden=true});
+ }
+ requestAnimationFrame(loop)}
 let prelude;
 if(trialMode){start()}else{newGame(1)}
 photoReady.then(()=>{
@@ -12433,7 +12483,7 @@ if(trialMode){
   window.gameReady=true;
  });
 }else{
- window.gameReady=true;tapHint.textContent=isTouch?'タップしてはじめる':'クリックしてはじめる';
+ ui('intro').classList.remove('pending');window.gameReady=true;tapHint.textContent=isTouch?'タップしてはじめる':'クリックしてはじめる';
 }
 for(const event of ['pointerdown','click','touchstart'])
  document.getElementById('intro').addEventListener(event,introGo,{passive:true});

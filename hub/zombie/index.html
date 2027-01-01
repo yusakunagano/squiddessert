@@ -242,6 +242,11 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 #title .mp{gap:10px;align-items:stretch}
 #title #go,#title #continue{position:relative;isolation:isolate;background:transparent;font-size:clamp(16px,2.2vh,21px);letter-spacing:.1em;padding:clamp(12px,1.7vh,18px) 0}
 #title #continue{font-size:15px;background:#e5ecec;color:#10191c}
+#title .soloRow{display:grid;grid-template-columns:1.25fr 1fr;gap:7px}
+#title #train,#leaveDrill{color:#ffe4a6;background:#191810eb;border:1px solid #dfa657;letter-spacing:.03em;padding:9px 4px;font:bold clamp(13px,3.6vw,16px) system-ui;white-space:nowrap}
+#leaveDrill{pointer-events:auto;touch-action:manipulation;font-size:13px;padding:9px 12px;border-radius:4px}
+#hud:has(#leaveDrill:not([hidden])){align-items:center}
+#hud:has(#leaveDrill:not([hidden])) span:last-child{display:none}
 #go:after{content:"›";position:absolute;right:6%;line-height:.73;font-size:1.5em}
 #title .mprow{display:flex;gap:7px;justify-content:stretch}
 #title .join{flex:1.7;gap:5px;min-width:0}
@@ -303,7 +308,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 <body>
 
 <div id="wrap">
-<div id="hud"><span id="areaName" hidden><span id="district"></span><small id="objective"></small></span><span id="countLine">WAVE <b id="wv">1</b></span><span>撃破 <b id="kills">0</b></span><span>ベスト <b id="best">0</b></span></div>
+<div id="hud"><span id="areaName" hidden><span id="district"></span><small id="objective"></small></span><span id="countLine">WAVE <b id="wv">1</b></span><span>撃破 <b id="kills">0</b></span><button id="leaveDrill" hidden>練習終了</button><span>ベスト <b id="best">0</b></span></div>
 <div id="scope" hidden></div><div id="cross"></div><div id="dmg"></div>
 <div id="alert"></div>
 <div id="bottom"><div id="hpw"><small>体力 <span id="vitals">160 / 160</span></small><div id="hpbar"><div id="hp"></div></div></div><div id="ammo">12<small> / 12</small></div></div>
@@ -327,11 +332,11 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
    <div><svg width="25" height="16" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 6v4m4-7v10m4-12v14m4-10v6m4-9v12m4-8v4"/></svg> 佐伯 <span>警視庁無線　CH 03</span></div>
    <p id="line">神崎、聞こえるか？　渋谷で人が襲われてる。</p>
   </div>
-  <div id="diff" role="group" aria-label="難易度"><span>難易度</span><button data-d="easy" aria-pressed="false">かんたん</button><button data-d="normal" aria-pressed="true">ふつう</button><button data-d="hard" aria-pressed="false">むずかしい</button></div>
-  <div class="mp"><button id="continue" hidden></button><button id="go">ひとりで遊ぶ</button>
+  <div id="diff" role="group" aria-label="難易度"><span>難易度</span><button data-d="easy" aria-pressed="true">かんたん</button><button data-d="normal" aria-pressed="false">ふつう</button><button data-d="hard" aria-pressed="false">むずかしい</button></div>
+  <div class="mp"><button id="continue" hidden></button><div class="soloRow"><button id="go">ひとりで遊ぶ</button><button id="train">トレーニング</button></div>
   <div class="mprow"><button id="host" class="alt">部屋を作る</button><button id="hoststart" hidden>この人数でスタート</button><span class="join"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4桁の番号" aria-label="部屋番号" autocomplete="off"><button id="join" class="alt">部屋に入る</button></span></div>
   <p id="netst" aria-live="polite"></p></div>
-  <details class="how"><summary>操作と遊び方</summary><small>各エリアの敵を倒すとボスが出現。赤い予告範囲から離れ、攻撃後の隙を狙おう。ボスを倒して手がかりを集め、事件の真相を突き止めよう。ひとりプレイは次のエリアから再開できます。</small><small><span class="pc">PC：マウスで視点・クリックで撃つ・WASDで移動・Shiftで走る・Rで装填・V（またはC）で後ろを向く・Q / 1〜8キー / Tabキー（メニュー）で武器切替<br></span><span class="tc">スマホ：左下のスティックで移動、右下のスティックで向き、「後ろ」ボタンで振り向く、「撃つ」ボタン、「武器」ボタンで武器メニュー<br></span>みんなで遊ぶ（最大4人）：1台目で「部屋を作る」→ 出てきた4桁の番号を、ほかの端末の「部屋に入る」に入力 → そろったら「この人数でスタート」</small><small>脚を3回撃つと、ゾンビは上半身だけで這ってくる。車にはねられないように注意。止まった車からもゾンビが出てくる。ゾンビを倒すと、ときどき回復アイテム（白い箱に赤十字）が落ちる。</small></details>
+  <details class="how"><summary>操作と遊び方</summary><small>トレーニングでは体力も弾も減りません。全8種類の武器を試せます。右上の「練習終了」でタイトルに戻れます。</small><small>各エリアの敵を倒すとボスが出現。赤い予告範囲から離れ、攻撃後の隙を狙おう。ボスを倒して手がかりを集め、事件の真相を突き止めよう。ひとりプレイは次のエリアから再開できます。</small><small><span class="pc">PC：マウスで視点・クリックで撃つ・WASDで移動・Shiftで走る・Rで装填・V（またはC）で後ろを向く・Q / 1〜8キー / Tabキー（メニュー）で武器切替<br></span><span class="tc">スマホ：左下のスティックで移動、右下のスティックで向き、「後ろ」ボタンで振り向く、「撃つ」ボタン、「武器」ボタンで武器メニュー<br></span>みんなで遊ぶ（最大4人）：1台目で「部屋を作る」→ 出てきた4桁の番号を、ほかの端末の「部屋に入る」に入力 → そろったら「この人数でスタート」</small><small>脚を3回撃つと、ゾンビは上半身だけで這ってくる。車にはねられないように注意。止まった車からもゾンビが出てくる。ゾンビを倒すと、ときどき回復アイテム（白い箱に赤十字）が落ちる。</small></details>
  </div>
 </div>
 <canvas id="drizzle" aria-hidden="true"></canvas>
@@ -3903,7 +3908,7 @@ function recoverHealth(p,n){
  p.hp=Math.min(PLAYER_HP,p.hp+n);
  if(p.hp>before)msg('回復！ 体力+'+Math.ceil(p.hp-before),1.5);
 }
-function hurtMe(d){const p=S.p;if(p.dn||S.closed)return;d=Math.max(1,Math.round(d*DIFF.dmg));p.hp-=d;ouch(d,p.hp<=0);p.hurt=.4;const el=document.getElementById('dmg');el.style.opacity=1;setTimeout(()=>el.style.opacity=0,180);
+function hurtMe(d){if(S.practice)return;const p=S.p;if(p.dn||S.closed)return;d=Math.max(1,Math.round(d*DIFF.dmg));p.hp-=d;ouch(d,p.hp<=0);p.hurt=.4;const el=document.getElementById('dmg');el.style.opacity=1;setTimeout(()=>el.style.opacity=0,180);
  if(p.hp>0)return;p.hp=0;if(!net.role){updHud();end();return}p.dn=1;p.dnT=10}
 function myState(){const p=S.p;return [net.slot,+p.x.toFixed(2),+p.z.toFixed(2),+p.yaw.toFixed(3),p.dn?1:0]}
 // Broadcast absolute wear. Dropped snapshots cannot restore a lost hand.
@@ -7953,8 +7958,8 @@ function newGame(stage,story=false){
 const DIFFS={easy:{name:'かんたん',dmg:.45,sp:.8,cnt:.65,drop:.3,late:1,car:1.6,regen:2.4,heal:60},
  normal:{name:'ふつう',dmg:.7,sp:.9,cnt:.85,drop:.2,late:0,car:1.2,regen:0,heal:45},
  hard:{name:'むずかしい',dmg:1,sp:1,cnt:1,drop:.15,late:0,car:1,regen:0,heal:36}};
-let diffKey='normal';try{diffKey=localStorage.getItem('zdiff')||'normal'}catch(e){}if(!DIFFS[diffKey])diffKey='normal';let DIFF=DIFFS[diffKey];
-function setDiff(k){if(!DIFFS[k])return;diffKey=k;DIFF=DIFFS[k];try{localStorage.setItem('zdiff',k)}catch(e){}document.querySelectorAll('#diff button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===k?'true':'false'))}
+let diffKey='easy',DIFF=DIFFS.easy;
+function setDiff(k){if(!DIFFS[k])return;diffKey=k;DIFF=DIFFS[k];document.querySelectorAll('#diff button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===k?'true':'false'))}
 function canAddEnemy(){
  const cap=diffKey==='easy'?3:diffKey==='hard'?5:4;
  return !S.boss&&S.left>0&&S.st<=0&&S.zs.filter(z=>!z.dead).length<cap;
@@ -8563,6 +8568,12 @@ function woundMark(z,hit,hand=false){
  if(list.length>16){const old=list.shift();old.patch.parent.remove(old.patch);old.patch.geometry.dispose();if(z.marks)z.marks=z.marks.filter(f=>f!==old.place)}
 }
 function keepBody(z){
+ if(S.practice){
+  scene.remove(z.m);
+  const i=world.indexOf(z.m);if(i>=0)world.splice(i,1);
+  z.m.traverse(c=>{if(c.userData.wound||c.userData.ownSurface)c.geometry.dispose()});
+  return;
+ }
  if(z.m.userData.resting)return;
  const stain=detail(scene,geo('restingShadow',()=>new THREE.PlaneGeometry(1,1,12,16)),MC.restingShadow||(MC.restingShadow=new THREE.MeshBasicMaterial({map:decayMap('shadow'),transparent:true,depthWrite:false,color:0x201918,opacity:.96})),0,0,0);
  const yaw=z.m.rotation.y,back=z.legless?.22:z.fly?0:.91,scale=z.sc||1;
@@ -10416,6 +10427,11 @@ function spawnBoss(ty,at){
  if(isGuard(zo))zo.hp=zo.max=S.stage===2?33:55;
  o.m.position.set(x,zo.y,z);add(o.m);const gl=new THREE.PointLight(0xff976d,.58,10);gl.position.y=2;o.m.add(gl);zo.id=at?at.id:++S.zid;S.zs.push(zo);bossUI(zo)}
 function onKill(z,head){cancelDescent(z);if(z.shocks)rippleBoss(z,true);S.kills++;document.getElementById('kills').textContent=S.kills;const p=S.p;
+ if(S.practice){
+  S.st=1.6;
+  msg(head?'ヘッドショット！':'撃破！',.9);
+  return;
+ }
  if(z===S.boss){hideAttack(z);S.st=5;S.boss=null;document.getElementById('bossw').hidden=true;if(isGuard(z))guardDown();else if(S.story)closeArea();else msg(BNAME[z.ty]+'を倒した！',3,1);net.send({t:'heal'},1);p.rockets=Math.min(6,p.rockets+3)}
  else if(head)msg('ヘッドショット！',.7);
  if(Math.random()<(z===S.boss||BNAME[z.ty]&&z.ty!=='boss'?1:DIFF.drop)||z.ty==='boss')dropItem(z.x,z.z);
@@ -10456,7 +10472,7 @@ fireB.addEventListener('pointerdown',e=>{e.preventDefault();pendingShot=true;mou
 const turnB=document.getElementById('turn');function turnAround(){if(S&&run&&!S.p.dn&&!(S.p.turn>0)){S.p.turn=.22}}
 turnB.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();turnAround()});
 const swB=document.getElementById('sw'),wmenu=document.getElementById('wmenu');
-function wmText(k){const p=S.p,W=WP[k];return k==='kn'?'近距離・強力':k==='rl'?p.rockets+'発':k==='gr'?p.grenades+'個':k==='fl'?Math.ceil(p.ammo.fl)+'%':p.ammo[k]+' / '+W.mag}
+function wmText(k){const p=S.p,W=WP[k];return S.practice?'∞':k==='kn'?'近距離・強力':k==='rl'?p.rockets+'発':k==='gr'?p.grenades+'個':k==='fl'?Math.ceil(p.ammo.fl)+'%':p.ammo[k]+' / '+W.mag}
 const WICON={gun:'M8 10h36v5H28l-3 4h-4l-3 9h-7l3-10H8z',
  sg:'M2 12h38v3H2zM2 16h38v2H2zM40 11h6l14 3v6l-12 1-5 6h-5l3-7h-1z',
  rl:'M4 12h46v8H4zM50 10h10v12H50zM18 20h5l-2 8h-5zM28 20h4v6h-4zM20 8h10v4H20z',
@@ -11931,7 +11947,7 @@ let AC=null;function bang(pt=1){try{AC=AC||new (window.AudioContext||window.webk
 function startReload(){const p=S&&S.p;if(!run||!p||p.wp==='rl'||p.wp==='gr'||p.wp==='kn'||p.reload>0||p.ammo[p.wp]>=WP[p.wp].mag)return;p.reload=WP[p.wp].reload;msg(p.wp==='fl'?'燃料補給中…':'装填中…',p.reload)}
 const ray=new THREE.Raycaster();
 function shoot(){if(S.closed)return;const p=S.p,W=WP[p.wp];if(p.wp==='rl')return fireRocket();if(p.wp==='gr')return throwGrenade();if(p.wp==='kn')return stab();if(p.wp==='fl')return flame();if(p.reload>0||p.cd>0)return;if(p.ammo[p.wp]<=0){startReload();return}
- p.ammo[p.wp]--;p.cd=W.cd;p.kick=W.kick;flareAge=0;cycling.queue(p.wp);flash.visible=true;flash.material.rotation=Math.random()*Math.PI;
+ if(!S.practice)p.ammo[p.wp]--;p.cd=W.cd;p.kick=W.kick;flareAge=0;cycling.queue(p.wp);flash.visible=true;flash.material.rotation=Math.random()*Math.PI;
  flash.position.x=p.wp==='sg'?(p.ammo.sg%2?.022:-.022):0;flash.position.y=({sg:.047,mg:.03,sn:.045})[p.wp]||.03;flash.position.z=({gun:-.204,sg:-.61,mg:-.59,sn:-.86})[p.wp]||-.24;bang(W.snd);
  const live=S.zs.filter(z=>!z.dead).map(z=>z.m);let anyHit=false;
  for(let n=0;n<W.pellets;n++){ray.setFromCamera({x:(Math.random()-.5)*W.spread*2,y:(Math.random()-.5)*W.spread*2},cam);ray.far=W.range;
@@ -11963,7 +11979,7 @@ function shoot(){if(S.closed)return;const p=S.p,W=WP[p.wp];if(p.wp==='rl')return
  if(anyHit){const c=document.getElementById('cross');c.classList.add('hit');setTimeout(()=>c.classList.remove('hit'),90)}
  if(p.ammo[p.wp]===0)startReload()}
 function flame(){const p=S.p;if(p.reload>0)return;if(p.ammo.fl<=0){startReload();return}
- const dt=1/60;p.ammo.fl=Math.max(0,p.ammo.fl-22*dt);p.kick=.15;
+ const dt=1/60;if(!S.practice)p.ammo.fl=Math.max(0,p.ammo.fl-22*dt);p.kick=.15;
  const dir=new THREE.Vector3();cam.getWorldDirection(dir);
  const nozzle=gun.localToWorld(new THREE.Vector3(0,.029,-.525));
  const jet=cam.position.clone().addScaledVector(dir,4).sub(nozzle).normalize();
@@ -11987,7 +12003,7 @@ function setWeapon(w){flareAge=1;slide.position.z=0;flash.visible=false;discharg
  cam.fov=w==='sn'?32:66;cam.updateProjectionMatrix();document.getElementById('scope').hidden=w!=='sn'}
 function cycleWeapon(d=1){const p=S.p,own=WORDER.filter(k=>p.own[k]);setWeapon(own[(own.indexOf(p.wp)+d+own.length)%own.length])}
 function fireRocket(){const p=S.p;if(p.cd>0)return;if(p.rockets<=0){msg('ロケット弾がない（4体倒すごとに1発補充）',1.5);p.cd=.5;return}
- p.rockets--;p.cd=1;p.kick=2;bang();bang();
+ if(!S.practice)p.rockets--;p.cd=1;p.kick=2;bang();bang();
  const dir=new THREE.Vector3();cam.getWorldDirection(dir);const pos=cam.position.clone().addScaledVector(dir,.8);pos.y-=.15;
  const m=new THREE.Mesh(geo('rocket',()=>new THREE.CylinderGeometry(.06,.06,.45,10)),M(0x556b3a));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
  const tail=new THREE.Mesh(geo('rtail',()=>new THREE.SphereGeometry(.12,8,6)),new THREE.MeshBasicMaterial({color:0xffb040}));tail.position.y=-.3;m.add(tail);
@@ -11997,7 +12013,7 @@ function explode(pt,fxOnly){const p=S.p;if(!fxOnly&&net.role==='host')net.send({
  const ball=firePuff();ball.userData.blast=true;ball.position.copy(pt);scene.add(ball);S.parts.push({m:ball,v:new THREE.Vector3(),t:.35,grow:1});
  if(fxOnly){p.shake=Math.max(p.shake,.2);return}
  for(const z of S.zs){if(z.dead)continue;const d=Math.hypot(z.x-pt.x,z.z-pt.z,Math.max(0,Math.abs((z.y||0)+(z.fly?0:1)-pt.y)-1.5));if(d<4.8){z.flinch=.6;if(d>.3&&net.role!=='guest'){z.x+=(z.x-pt.x)/d*1.2;z.z+=(z.z-pt.z)/d*1.2}hurtZ(z,Math.round(14*(1-d/4.8))+3,false)}}
- const pd=Math.hypot(p.x-pt.x,p.z-pt.z);if(pd<2.6){p.hp=Math.max(1,p.hp-18);p.hurt=.4}
+ const pd=Math.hypot(p.x-pt.x,p.z-pt.z);if(!S.practice&&pd<2.6){p.hp=Math.max(1,p.hp-18);p.hurt=.4}
  p.shake=Math.max(p.shake,pd<12?.5:.2)}
 const xL=new THREE.PointLight(0xffa040,0,18);scene.add(xL);
 function stab(){const p=S.p;if(p.cd>0)return;p.cd=.42;p.slash=.28;bang(3.2);
@@ -12008,7 +12024,7 @@ function stab(){const p=S.p;if(p.cd>0)return;p.cd=.42;p.slash=.28;bang(3.2);
   burst(new THREE.Vector3(z.x,(z.y||0)+(z.fly?0:1.2*z.sc),z.z),10,0x7a0a10);hit=true}
  if(hit){const c=document.getElementById('cross');c.classList.add('hit');setTimeout(()=>c.classList.remove('hit'),90)}}
 function throwGrenade(){const p=S.p;if(p.cd>0)return;if(p.grenades<=0){msg('手榴弾がない（5体倒すごとに1個補充）',1.5);p.cd=.5;return}
- p.grenades--;p.cd=.9;p.kick=1.5;const dir=new THREE.Vector3();cam.getWorldDirection(dir);
+ if(!S.practice)p.grenades--;p.cd=.9;p.kick=1.5;const dir=new THREE.Vector3();cam.getWorldDirection(dir);
  const m=new THREE.Mesh(geo('gren',()=>new THREE.SphereGeometry(.09,12,10)),M(0x3a5a2a));m.position.copy(cam.position).addScaledVector(dir,.6);m.position.y-=.1;scene.add(m);
  S.gr.push({m,v:dir.multiplyScalar(11).add(new THREE.Vector3(0,4,0)),t:1.8})}
 function updGrenades(dt){S.gr=S.gr.filter(g=>{g.v.y-=14*dt;const q=g.m.position;q.addScaledVector(g.v,dt);g.m.rotation.x+=dt*8;
@@ -12047,7 +12063,7 @@ function burst(pt,n,col){
 let nextStage=1;
 function start(role,seed,slots){clearTitleZ();clearInput();ui('radio').hidden=ui('report').hidden=true;
  checkpoint=null;ui('kills').textContent=0;net.role=(role==='host'||role==='guest')?role:null;if(net.role){net.seed=seed;SR=mulberry(seed);try{newGame(1,true)}finally{SR=()=>Math.random()}for(const sl of slots||[])if(sl!==net.slot)makeMate(sl);msg((slots?slots.length:2)+'人で生き延びろ！ あなたは'+PNAME[net.slot],3.5) }else{
- newGame(bossJump||visitArea||1,campaign);
+ if(role==='practice')newGame(1,false);else newGame(bossJump||visitArea||1,campaign);
  if(trialMode&&!campaign){
   S.trial=true;
   const car=S.lights.find(o=>o.userData.glow).parent;
@@ -12101,7 +12117,43 @@ function start(role,seed,slots){clearTitleZ();clearInput();ui('radio').hidden=ui
  }
  }
  stageIntro(!!bossJump);
+ if(role==='practice'){
+  S.practice=true;S.ct=Infinity;S.st=1.8;S.p.pitch=-.1;
+  ui('countLine').hidden=true;ui('areaName').hidden=false;
+  ui('district').textContent='練習';ui('objective').textContent='無敵・弾無限';
+  ui('leaveDrill').hidden=false;
+  msg(isTouch?'左で移動　右で照準':'WASDで移動　マウスで照準',3);
+  updHud();
+ }
  document.getElementById('title').hidden=true;document.getElementById('res').hidden=true;run=true;fireB.hidden=sticksEl.hidden=swB.hidden=turnB.hidden=!isTouch;if(!isTouch&&!trialMode){try{const q=R.domElement.requestPointerLock();if(q&&q.catch)q.catch(()=>{})}catch(_){}}}
+function practiceTick(dt){
+ if(S.zs.some(z=>!z.dead)||(S.st-=dt)>0)return;
+ const drills=[
+  ['walk',6,0,isTouch?'射撃ボタンで撃とう':'クリックで射撃'],
+  ['worker',8,1.1,'頭を狙ってみよう'],
+  ['spine',6,-1,isTouch?'「武器」で切り替え':'数字キーで武器変更'],
+  ['run',10,.7,'動きに合わせて狙おう'],
+  ['big',5,0,'脚を狙ってみよう']
+ ];
+ const [kind,distance,side,hint]=drills[S.kills%drills.length];
+ const point=approachSpot(distance,side,.58);
+ spawnZ(kind,{...point,id:++S.zid});
+ if(S.kills<drills.length)msg(hint,2);
+ else msg('',0);
+ warnBehind(point,'ゾンビ');
+}
+ui('train').onclick=()=>{
+ unlockVoice();loadScene('トレーニングを準備中…',()=>{netReset();start('practice')});
+};
+function leavePractice(){
+ if(!run||!S.practice)return;
+ run=false;releaseField();ui('leaveDrill').hidden=true;
+ ui('areaName').hidden=true;ui('countLine').hidden=false;
+ ui('title').hidden=false;refreshCase();setDiff('easy');
+ ui('train').focus({preventScroll:true});
+}
+ui('leaveDrill').onclick=leavePractice;
+addEventListener('keydown',e=>{if(e.key==='Escape')leavePractice()});
 ui('advance').onclick=()=>loadScene(S.stage===files.length?'タイトルに戻っています':'次のエリアを準備中…',nextArea);
 ui('continue').onclick=()=>{unlockVoice();loadScene('続きから再開中…',()=>resumeCase(savedCase()))};
 ui('retryArea').onclick=()=>loadScene('エリアを再開中…',()=>resumeCase(checkpoint));
@@ -12153,7 +12205,7 @@ function upd(dt,moveDt=dt){const p=S.p;S.t+=dt;
  p.kick=Math.max(0,p.kick-dt*8);if(p.turn>0){const st=Math.min(dt,p.turn);p.yaw+=Math.PI*st/.22;p.turn-=st}p.slash=Math.max(0,(p.slash||0)-dt);p.hurt=Math.max(0,p.hurt-dt);if(DIFF.regen&&!p.dn&&p.hp<PLAYER_HP)p.hp=Math.min(PLAYER_HP,p.hp+DIFF.regen*dt);
  if(net.role==='guest')guestZ(dt);else{
  // waves
- if(S.story)storyTick(dt);else if(S.left>0){S.st-=dt;if(canAddEnemy()){spawnZ();countEnemy()}}
+ if(S.practice)practiceTick(dt);else if(S.story)storyTick(dt);else if(S.left>0){S.st-=dt;if(canAddEnemy()){spawnZ();countEnemy()}}
  else if(!S.zs.some(z=>!z.dead)){if(!S.pause){S.pause=5;msg(`WAVE ${S.wave} クリア！`,2.5,1);if(!p.dn)p.hp=Math.min(PLAYER_HP,p.hp+DIFF.heal);net.send({t:'heal',n:DIFF.heal},1)}else{S.pause-=dt;if(S.pause<=0)nextWave()}}
  for(const z of S.zs){
   if(z.dead){z.dt+=dt;settleLeap(z);if(z.m.userData.fall){z.m.userData.fall(z);continue}if(z.legless){
@@ -12222,7 +12274,7 @@ function updHud(){const p=S.p;const health=Math.ceil(THREE.MathUtils.clamp(p.hp,
   ui('hp').style.width=(100*health/PLAYER_HP)+'%';
   ui('vitals').textContent=health+' / '+PLAYER_HP;
  }
- const W=WP[p.wp];document.getElementById('ammo').innerHTML='<small>'+W.name+'</small> '+(p.wp==='rl'?p.rockets+'<small> 発</small>':p.wp==='gr'?p.grenades+'<small> 個</small>':p.wp==='kn'?'<small>∞</small>':p.reload>0?'—':(p.wp==='fl'?Math.ceil(p.ammo.fl)+'<small>%</small>':p.ammo[p.wp]+'<small> / '+W.mag+'</small>'))}
+ const W=WP[p.wp];document.getElementById('ammo').innerHTML='<small>'+W.name+'</small> '+(S.practice?'∞':p.wp==='rl'?p.rockets+'<small> 発</small>':p.wp==='gr'?p.grenades+'<small> 個</small>':p.wp==='kn'?'<small>∞</small>':p.reload>0?'—':(p.wp==='fl'?Math.ceil(p.ammo.fl)+'<small>%</small>':p.ammo[p.wp]+'<small> / '+W.mag+'</small>'))}
 // Move the shadow camera in whole light-space texels to keep long cast
 // shadows from crawling as the player walks. Keep the key direction fixed.
 const shadowDir=new THREE.Vector3(),shadowU=new THREE.Vector3(),shadowV=new THREE.Vector3();

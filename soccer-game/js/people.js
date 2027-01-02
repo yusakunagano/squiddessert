@@ -257,7 +257,7 @@ export class Man{
     this.ss+=(sp-this.ss)*Math.min(1,dt*(Math.abs(sp-this.ss)>4?30:11));const C=CLIPS,s=this.ss/this.size;let wI=0,wW=0,wJ=0,wR=0,wF=0,wS=0; // recorded gaits from standing to a flat-out sprint, each blended into the next
     if(s<1.3){wW=sst(.05,1.1,s);wI=1-wW}else if(s<3.1){wJ=(s-1.3)/1.8;wW=1-wJ}else if(s<4){wR=sst(3.1,4,s);wJ=1-wR}else if(s<5){wF=sst(4,5,s);wR=1-wF}else{wS=sst(5,7,s);wF=1-wS}
     const back=Math.cos(mv)<-.35?-1:1;const T_=wI*1.1+wW*C.walk.T+wJ*C.jog.T+wR*C.run.T+wF*C.fast.T+wS*C.sprint.T,vN=Math.max(.6,wW*C.walk.v+wJ*C.jog.v+wR*C.run.v+wF*C.fast.v+wS*C.sprint.v);
-    const rate=s<.05?0:clamp(s/vN,.6,1.58)/T_;this.ph=(this.ph+dt*rate*back+1)%1;
+    const rate=this.rate_=s<.05?0:clamp(s/vN,.6,1.58)/T_;this.ph=(this.ph+dt*rate*back+1)%1;
     let H=0;if(wI>.001)H=sample(C.idle,this.t,wI,acc,H);if(wW>.001)H=sample(C.walk,(this.ph+C.walk.p0)*C.walk.T,wW,acc,H);if(wJ>.001)H=sample(C.jog,(this.ph+C.jog.p0)*C.jog.T,wJ,acc,H);if(wR>.001)H=sample(C.run,(this.ph+C.run.p0)*C.run.T,wR,acc,H);if(wF>.001)H=sample(C.fast,(this.ph+C.fast.p0)*C.fast.T,wF,acc,H);if(wS>.001)H=sample(C.sprint,(this.ph+C.sprint.p0)*C.sprint.T,wS,acc,H);
     const Q=this.Q;const norm=a=>{for(let i=0;i<NS*4;i+=4){const l=1/Math.hypot(a[i],a[i+1],a[i+2],a[i+3]);a[i]*=l;a[i+1]*=l;a[i+2]*=l;a[i+3]*=l}};norm(acc);Q.set(acc);
     // a footballer sprints with more knee and more elbow than the man in the recording

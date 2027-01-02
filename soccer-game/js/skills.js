@@ -40,8 +40,8 @@ export const skills={
     return true},
   feintStep(p,dt){const X=p.fx,F=X.F;X.t+=dt;const k=cl(X.t/F.T,0,1);if(this.ball.owner!==p||p.down){p.fx=null;return}if(k>=1){const a=X.yaw+F.out*X.s;p.fx=null;p.burst=F.burst;p.bx=Math.sin(a);p.bz=Math.cos(a);if(X.k==='push')p.long=.5}},
   // ---------------------------------------------- passes: solved for the moment they reach the runner
-  run(m,o){const s=this.dir[m.t],v=hy(m.vx,m.vz),top=this.vmax(m);if(o.ret){const w=v>1.5?[m.vx/v,m.vz/v]:[s,0],q=Math.max(v,top*.70);return[w[0]*q,w[1]*q]}if(o.thru)return[mix(m.vx,s*top*.86,.62),m.vz*.72];return[m.vx*.97,m.vz*.97]},
-  passFire(p,m,o={}){const b=this.ball,mu=this.mu(),R=this.run(m,o),lob=o.lob;let t=.8,V=null,tx,tz,d;const off=o.thru||o.ret?1.1:0,s=this.dir[p.t];
+  run(m,o){const s=this.dir[m.t],v=hy(m.vx,m.vz),top=this.vmax(m);if(o.ret){const w=v>1.5?[m.vx/v,m.vz/v]:[s,0],q=Math.max(v,top*.70);return[w[0]*q,w[1]*q]}if(o.rv)return[mix(m.vx,o.rv[0],.72),mix(m.vz,o.rv[1],.72)];if(o.thru)return[mix(m.vx,s*top*.86,.62),m.vz*.72];return[m.vx*.97,m.vz*.97]},
+  passFire(p,m,o={}){const b=this.ball,mu=this.mu(),R=this.run(m,o),lob=o.lob;let t=.8,V=null,tx,tz,d;const off=!o.rv&&(o.thru||o.ret)?1.1:0,s=this.dir[p.t];
     const k=(1.15-p.d.pass/100)*(o.err??1)*(1.25-.25*p.en);let ex=0,ez=0;const ang=o.ang??cl(.80-hy(m.x-b.x,m.z-b.z)*.006,.50,.75),y=o.y??(lob?.9:BR),back=lob?5:0;
     if(!lob){const base=o.ret||o.thru?16:o.fast?15:11,va=o.fast?7:o.thru||o.ret?4.2:5.6;for(t=.25;t<4;t+=.05){tx=cl(m.x+R[0]*t+s*off,-PX+1.2,PX-1.2);tz=cl(m.z+R[1]*t,-PZ+1.2,PZ-1.2);d=hy(tx-b.x,tz-b.z);V=Math.min(27,Math.max(rollSpeed(d,va,mu),base-(d<9?(9-d)*.6:0)));if(rollTime(V,d,mu)<=t)break}} // the first place where ball and runner can meet
     else for(let i=0;i<6;i++){tx=cl(m.x+R[0]*t+s*off,-PX+1.2,PX-1.2);tz=cl(m.z+R[1]*t,-PZ+1.2,PZ-1.2);d=hy(tx-b.x,tz-b.z);const f=flyTo(b,tx,y,tz,{ang,back});V=f.V;t=f.t}
@@ -67,7 +67,7 @@ export const skills={
     if(n==='head'){p.jump=c.t+.3;p.act={n:'jump',dly:c.t,id:(p.aid=(p.aid||0)+1)}}else if(n==='first'||n==='volley')p.act={n:o.m?'pass':'shoot',dly:c.t,id:(p.aid=(p.aid||0)+1)};
     p.kick={t:c.t,fn:()=>{const b=this.ball;if(b.owner||b.held||hy(b.x-c.x,b.z-c.z)>.95||Math.abs(b.y-c.y)>.55||this.state!=='play'){this.emit('whiff',{p,k:n});p.cool=.4;return}
       this.emit('acro',{p,k:n,shot:!o.m&&!o.clear});if(n==='head'||n==='dive')this.emit('head',{p});
-      if(o.m){this.passFire(p,o.m,{err:(o.err??1)*(HARD[n]+.2),lob:n==='head'||n==='bike'?false:o.lob,thru:o.thru,ret:o.ret,fast:o.fast});return}
+      if(o.m){this.passFire(p,o.m,{err:(o.err??1)*(HARD[n]+.2),lob:n==='head'||n==='bike'?false:o.lob,thru:o.thru,rv:o.rv,ret:o.ret,fast:o.fast});return}
       const v=mix(...PACE[n],o.pow)*(.90+p.d.shot/900),d=hy(o.to[0]-b.x,o.to[2]-b.z),k=(o.err??1)*(this.boxT>this.t?2.1+1.1*cl((2.4-this.press(p))/1.4,0,1):1)*(1.27-p.a.tec/100)*d*.10*HARD[n]*(1.25-.25*p.en);const f=flyTo(b,o.to[0],Math.max(.12,o.to[1]+this.err(p,k*.7)),o.to[2]+this.err(p,k),{v,curl:o.curl||0,back:n==='head'||n==='dive'?0:-4});this.strike(p,f.V,{shot:!o.clear,curl:o.curl||0,back:n==='head'||n==='dive'?0:-4,noOff:true,cool:.5})}}},
   acroStep(p,dt){const A=p.acro;A.t+=dt;if(A.t<A.T){const r=Math.max(.02,A.T-A.t),k=Math.min(1,dt/r*1.0),vx=(A.x-p.x)/r,vz=(A.z-p.z)/r,l=hy(vx,vz),m=Math.min(1,8.4/(l||1));p.vx=mix(p.vx,vx*m,Math.min(1,dt*22+k));p.vz=mix(p.vz,vz*m,Math.min(1,dt*22+k));if(A.face!=null)p.yaw+=ad(A.face,p.yaw)*Math.min(1,dt*14)}
     else{const fall=/bike|dive|side/.test(A.n);p.vx*=Math.exp(-(fall?2.6:1.4)*dt);p.vz*=Math.exp(-(fall?2.6:1.4)*dt);if(A.t>A.T+(fall?.42:.22)){p.acro=null;if(fall){p.down=A.n==='side'?.55:.85;p.up=0;p.fallA=A.n==='bike'?p.yaw+Math.PI:A.n==='side'?p.yaw-A.side*1.57:p.yaw}}}

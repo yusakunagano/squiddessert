@@ -310,6 +310,8 @@ export class Man{
     _q2.setFromUnitVectors(rs,D);const o=SI[s+'Arm']*4;_q.fromArray(this.Q,o).slerp(_q2,w).toArray(this.Q,o);
     const D2=D.clone().add(new T.Vector3(0,fold*.6,fold)).normalize();rs.set(R.wr[0]-R.el[0],R.wr[1]-R.el[1],R.wr[2]-R.el[2]).multiply(_v3.fromArray(sh)).normalize();_q2.setFromUnitVectors(rs,D2);
     for(const n of['ForeArm','Hand']){const o=SI[s+n]*4;_q.fromArray(this.Q,o).slerp(_q2,w).toArray(this.Q,o)}}
+  /** upper arm and forearm each in a direction of its own, given for the left; the right one mirrors it */
+  arm2(i,a,f,w){const s=i?'Right':'Left',m=i?-1:1,R=PM.ref,go=(n,p,q,d)=>{const r=_v2.set((q[0]-p[0])*m,q[1]-p[1],q[2]-p[2]).normalize();_q2.setFromUnitVectors(r,_v3.set(d[0]*m,d[1],d[2]).normalize());for(const k of n){const o=SI[s+k]*4;_q.fromArray(this.Q,o).slerp(_q2,w).toArray(this.Q,o)}};go(['Arm'],R.sh,R.el,a);go(['ForeArm','Hand'],R.el,R.wr,f)}
   /** one joint turned to (x,y,z) in his own space, with weight w */
   set(n,x,y,z,w){const o=SI[n]*4;_q.fromArray(this.Q,o).slerp(quat(x,y,z),w).toArray(this.Q,o)}
   leg(s,x,z,shin,w){const n=s>0?'Right':'Left';this.set(n+'UpLeg',x,0,z,w);this.set(n+'Leg',shin,0,z,w);this.set(n+'Foot',shin+.5,0,z,w)}

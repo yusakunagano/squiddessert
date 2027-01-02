@@ -83,7 +83,7 @@ export function buildStands(scene,renderer,home,away,q,env){const out={uB:{value
   return out}
 
 export const SKIES={night:{sun:[-55,58,-42],sunC:0xf4f7ff,sunI:1.75,more:[[55,58,42,1.60],[55,58,-42,1.35],[-55,58,42,1.35]],hemi:[0x9fb4d8,0x24361c,.55],top:0x03050c,hor:0x182130,expo:1.42,lamps:1,crowd:.66,env:.6,fog:.0030},
-  day:{sun:[-14,50,66],sunC:0xffeacb,sunI:5.7,hemi:[0xcfdcf0,0x6a7448,2.9],top:0x1f58ac,hor:0xb4cee2,expo:1.12,lamps:0,crowd:.78,env:.8,fog:.0026},
+  day:{sun:[-14,50,66],sunC:0xffeacb,sunI:6.5,hemi:[0xc6d6f0,0x646f45,2.6],top:0x1f58ac,hor:0xb4cee2,expo:1.12,lamps:0,crowd:.78,env:.72,fog:.0026},
   rain:{sun:[-55,58,-42],sunC:0xeaf0ff,sunI:1.55,more:[[55,58,42,1.45],[55,58,-42,1.2],[-55,58,42,1.2]],hemi:[0x9fb0d0,0x243a1e,.7],top:0x0a0d14,hor:0x252d3a,expo:1.34,lamps:1,crowd:.58,env:.8,fog:.0050,rain:1}};
 export function buildSky(scene,renderer,k,q){const S=SKIES[k];const m=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{a:{value:new T.Color(S.top)},b:{value:new T.Color(S.hor)},s:{value:new T.Vector3(...S.sun).normalize()},d:{value:S.lamps?0:1}},vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:NOISE+`uniform vec3 a,b,s;uniform float d;varying vec3 v;void main(){vec3 n=normalize(v);float h=max(n.y,0.);vec3 c=mix(b,a,pow(h,.55));vec2 q=n.xz/(h+.18);float f=0.,w=.5;vec2 p=q*2.2;for(int i=0;i<5;i++){f+=w*n2(p);p=p*2.1+3.;w*=.5;}float cl=smoothstep(.48,.78,f)*smoothstep(.02,.3,h);c=mix(c,d>.5?vec3(.92,.94,.97)*(.75+.4*smoothstep(.8,.5,f)):b*1.3,cl*(d>.5?.85:.5));float u=max(dot(n,s),0.);c+=d*(vec3(1.,.9,.7)*(pow(u,900.)*14.+pow(u,18.)*.35));gl_FragColor=vec4(c,1.);}`});

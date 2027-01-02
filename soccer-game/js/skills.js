@@ -41,14 +41,22 @@ export const skills={
   feintStep(p,dt){const X=p.fx,F=X.F;X.t+=dt;const k=cl(X.t/F.T,0,1);if(this.ball.owner!==p||p.down){p.fx=null;return}if(k>=1){const a=X.yaw+F.out*X.s;p.fx=null;p.burst=F.burst;p.bx=Math.sin(a);p.bz=Math.cos(a);if(X.k==='push')p.long=.5}},
   // ---------------------------------------------- passes: solved for the moment they reach the runner
   run(m,o){const s=this.dir[m.t],v=hy(m.vx,m.vz),top=this.vmax(m);if(o.ret){const w=v>1.5?[m.vx/v,m.vz/v]:[s,0],q=Math.max(v,top*.70);return[w[0]*q,w[1]*q]}if(o.rv)return[mix(m.vx,o.rv[0],.72),mix(m.vz,o.rv[1],.72)];if(o.thru)return[mix(m.vx,s*top*.86,.62),m.vz*.72];return[m.vx*.97,m.vz*.97]},
-  passFire(p,m,o={}){const b=this.ball,mu=this.mu(),R=this.run(m,o),lob=o.lob;let t=.8,V=null,tx,tz,d;const off=!o.rv&&(o.thru||o.ret)?1.1:0,s=this.dir[p.t];
+  /** a pass along the turf to this man: where the ball meets him, and how many seconds the quickest opponent comes too late to cut it out. To his feet, or a step to the side where nobody stands */
+  ground(u,m){const b=this.ball,mu=this.mu(),L=hy(m.x-b.x,m.z-b.z)||1,nx=-(m.z-b.z)/L,nz=(m.x-b.x)/L,O=this.team(1-u.t);let B=null;
+    const tab=(V,d)=>{const A=[0];let v=V,p=0,t=0;while(p<d&&t<5){v-=(mu*G+.1*v)*.03;if(v<=.1){t=5;break}p+=v*.03;t+=.03;while(A.length*.5<=p)A.push(t)}A.push(t);return A};
+    for(const w of[0,-1.5,1.5,-2.8,2.8]){if(B&&B.g>.30)break;const R=[m.vx*.95+nx*w,m.vz*.95+nz*w];let t,tx,tz,d,V;t=L/12;for(let i=0;i<3;i++){tx=m.x+R[0]*t;tz=m.z+R[1]*t;d=hy(tx-b.x,tz-b.z)||1;V=Math.max(rollSpeed(d,6.2,mu),12-(d<9?(9-d)*.6:0));t=rollTime(V,d,mu)}
+      if(Math.abs(tx)>PX-.8||Math.abs(tz)>PZ-.8)continue;let g=9;const A=tab(V,d),ux=(tx-b.x)/d,uz=(tz-b.z)/d;
+      for(const q of O){if(q.down||q.gk&&d<1)continue;const a=(q.x-b.x)*ux+(q.z-b.z)*uz;if(a<-2||a>d+6)continue;for(const k of[a-1.5,a,a+1.5,d]){const s=cl(k,.6,d),T=.07+A[Math.min(A.length-1,Math.round(s*2))],x=b.x+ux*s,z=b.z+uz*s;g=Math.min(g,Math.max(0,hy(x-q.x-q.vx*Math.min(T,.5),z-q.z-q.vz*Math.min(T,.5))-.75)/6.6+.12-T*.92)}}
+      const v=Math.min(g,.5)-Math.abs(w)*.03;if(!B||v>B.v)B={v,g,R,d,x:tx,z:tz}}
+    return B},
+  passFire(p,m,o={}){const b=this.ball,mu=this.mu(),R=o.sht&&!o.ret&&!o.lob&&this.state==='play'&&this.ground(p,m)?.R||o.R||this.run(m,o),lob=o.lob;let t=.8,V=null,tx,tz,d;const off=!o.rv&&(o.thru||o.ret)?1.1:0,s=this.dir[p.t];
     const k=(1.15-p.d.pass/100)*(o.err??1)*(1.25-.25*p.en);let ex=0,ez=0;const ang=o.ang??cl(.80-hy(m.x-b.x,m.z-b.z)*.006,.50,.75),y=o.y??(lob?.9:BR),back=lob?5:0;
-    if(!lob){const base=o.ret||o.thru?16:o.fast?15:11,va=o.fast?7:o.thru||o.ret?4.2:5.6;for(t=.25;t<4;t+=.05){tx=cl(m.x+R[0]*t+s*off,-PX+1.2,PX-1.2);tz=cl(m.z+R[1]*t,-PZ+1.2,PZ-1.2);d=hy(tx-b.x,tz-b.z);V=Math.min(27,Math.max(rollSpeed(d,va,mu),base-(d<9?(9-d)*.6:0)));if(rollTime(V,d,mu)<=t)break}} // the first place where ball and runner can meet
+    if(!lob){const base=o.ret||o.thru?16:o.fast?15:o.sht?12:11,va=o.sht&&!o.fast?6.2:o.fast?7:o.thru||o.ret?4.2:5.6;for(t=.25;t<4;t+=.05){tx=cl(m.x+R[0]*t+s*off,-PX+1.2,PX-1.2);tz=cl(m.z+R[1]*t,-PZ+1.2,PZ-1.2);d=hy(tx-b.x,tz-b.z);V=Math.min(27,Math.max(rollSpeed(d,va,mu),base-(d<9?(9-d)*.6:0)));if(rollTime(V,d,mu)<=t)break}} // the first place where ball and runner can meet
     else for(let i=0;i<6;i++){tx=cl(m.x+R[0]*t+s*off,-PX+1.2,PX-1.2);tz=cl(m.z+R[1]*t,-PZ+1.2,PZ-1.2);d=hy(tx-b.x,tz-b.z);const f=flyTo(b,tx,y,tz,{ang,back});V=f.V;t=f.t}
     ex=this.err(p,k*d*.085);ez=this.err(p,k*d*.085);const a=Math.atan2(tx+ex-b.x,tz+ez-b.z);if(lob)V=flyTo(b,tx+ex,y,tz+ez,{ang,back}).V;else V=[Math.sin(a)*V,0,Math.cos(a)*V];
-    this.strike(p,V,{to:m,back,recv:t+1.3,lng:o.lng});this.goal_={x:tx,z:tz,t:this.t+t,m}},
+    this.strike(p,V,{to:m,back,recv:t+1.3,lng:o.lng,sht:o.sht});this.goal_={x:tx,z:tz,t:this.t+t,m}},
   // ---------------------------------------------- one-two
-  oneTwo(u,m,o={}){if(!m)return false;m.ret={to:u,till:this.t+4};this.passTo(u,m,{fast:true,err:.4,dly:.07,...o});this.emit('onetwo',{p:u,m});return true},
+  oneTwo(u,m,o={}){if(!m)return false;m.ret={to:u,till:this.t+4};this.passTo(u,m,{fast:true,err:.2,sht:u.t===this.my&&!!u.user,dly:.07,...o});this.emit('onetwo',{p:u,m});return true},
   /** the wall: he plays it back first time, into the run */
   wall_(p,dt){const r=p.ret;if(!r)return false;const u=r.to;if(this.t>r.till||u.down){p.ret=null;return false}const s=this.dir[p.t];if(this.offside){const O=this.team(1-p.t).map(q=>q.x*s).sort((a,b)=>b-a);if(u.x*s>Math.max(O[1],this.ball.x*s,0)+.25){r.wait=(r.wait||0)+dt;if(r.wait>.7)p.ret=null;return!!p.ret}}
     p.ret=null;const ln=this.lane(p,u.x+u.vx*.8,u.z+u.vz*.8,p.t),d=hy(u.x-p.x,u.z-p.z);this.passTo(p,u,{ret:true,lob:ln<.22&&d>7,ang:.62,err:.55,dly:.07});this.emit('return',{p,to:u});return true},

@@ -103,9 +103,9 @@ function events(){const m=W.m,u=m.user,b=m.ball,d=hy(b.x-cam.position.x,b.z-cam.
   case'bounce':sfx.bounce(e.v,d);break;case'net':sfx.net(d);W.goals.hit(e.s,e.x,e.y,e.z,e.sp);break;case'post':sfx.post(d);sfx.ooh();say('ポスト！',1.6);W.ex=.8;break;
   case'tackle':sfx.thud(d);if(e.p===u)say('ボールを奪った！',1.6);else if(e.o===u){say(`${nm(e.p)}に奪われた`,1.6);inp.shake=.5}else if(Math.random()<.4)say(`${nm(e.p)}が奪う`,1.5);break;
   case'slide':sfx.slide(hy(e.p.x-cam.position.x,e.p.z-cam.position.z));break;case'block':sfx.thud(d);if(e.p!==u)say(`${nm(e.p)}がブロック`,1.4);break;
-  case'dive':sfx.ooh(.35);break;case'save':sfx.thud(d);sfx.ooh();W.ex=.75;if(m.mode!=='pk')say(e.hold?`${nm(e.p)}ががっちりキャッチ`:`${nm(e.p)}がはじいた！`,2);break;
-  case'miss':sfx.ooh();say(e.y>GH?'枠の上！':'わずかに外れた',2);break;
-  case'foul':sfx.whistle();W.ex=.5;say(e.pen?'ペナルティーキック！':`${nm(e.p)}のファウル${e.card?'、イエローカード':''}`,2.6);if(e.pen)big('PK');if(e.card){W.card=2.4}break;
+  case'dive':sfx.ooh(.35);break;case'save':if(e.from&&Math.random()<.7)gest(e.from,'head');sfx.thud(d);sfx.ooh();W.ex=.75;if(m.mode!=='pk')say(e.hold?`${nm(e.p)}ががっちりキャッチ`:`${nm(e.p)}がはじいた！`,2);break;
+  case'miss':if(e.p)gest(e.p,'head');sfx.ooh();say(e.y>GH?'枠の上！':'わずかに外れた',2);break;
+  case'foul':if(e.p)gest(e.p,'appeal');sfx.whistle();W.ex=.5;say(e.pen?'ペナルティーキック！':`${nm(e.p)}のファウル${e.card?'、イエローカード':''}`,2.6);if(e.pen)big('PK');if(e.card){W.card=2.4}break;
   case'offside':sfx.whistle();say(`${nm(e.p)}、オフサイド`,2.4);break;
   case'dead':if(e.type==='corner')say(`${m.T[e.t].n}のコーナーキック`,2.2);else if(e.type==='throw')say(`${m.T[e.t].n}のスローイン`,1.6);else if(e.type==='goalkick')say('ゴールキック',1.4);break;
   case'setup':if(e.user){fade();aimAtGoal()}break;
@@ -130,6 +130,17 @@ let fadeT=0;function fade(){$('fade').style.transition='none';$('fade').style.op
 const me=()=>W.m.mode==='pk'&&!W.m.pk.me?W.m.pk.g:W.m.ctl();
 
 // ---------- from the simulation to bodies
+/** what men do with their hands when they are not running for the ball: T seconds, upper arm, forearm, which arms */
+const GEST={head:[2.1,[.72,.50,.40],[-.86,.50,-.12],3],hips:[3.2,[.74,-.62,-.42],[-.62,-.66,.42],3],call:[1.0,[.22,.88,.42],[.02,1,.20],1],point:[1.1,[.25,-.02,1],[.10,.02,1],1],appeal:[1.6,[.74,-.30,.60],[.55,.42,.72],3]};
+function gest(p,n){const x=W.men.find(q=>q.p===p);if(x&&!x.o.bare&&!(x.g_&&x.g_.t<x.g_.T))x.g_={n,t:0,T:GEST[n][0]*(.85+Math.random()*.3),s:Math.random()*2|0}}
+function gestures(x,p,dt,sp,d){const m=W.m,b=m.ball;
+  if(!p.user&&!p.gk&&m.state==='play'&&!b.held){const o=b.owner;if(o&&o!==p&&o.t===p.t&&d<32&&(p.dash>0&&!(x.da>0)||Math.random()<dt*.035))gest(p,Math.random()<.6?'call':'point');x.da=p.dash}
+  else if(!p.user&&m.state==='dead'&&sp<.5&&Math.random()<dt*(p.en<.75?.5:.10))gest(p,'hips');
+  const g=x.g_;if(!g)return;g.t+=dt;if(g.t>=g.T||p.kick||p.slide>0||p.down>0||p.dive||p.acro||p.fx||b.owner===p||b.held===p){x.g_=g.t>g.T||p.kick||p.acro?null:g;if(!x.g_||b.owner===p)return}
+  const[,a,f,who]=GEST[g.n],w=sm(0,.28,g.t)*(1-sm(g.T-.35,g.T,g.t))*(who===3?1-sm(1.6,4,sp):.9);if(w<.01)return;const was=x.over;x.over=q=>{if(was)was(q);if(who===3){q.arm2(0,a,f,w);q.arm2(1,a,f,w);if(g.n==='head')q.set('Head',.30,0,0,w*.5)}else q.arm2(g.s,a,f,w)}}
+/** shoulder to shoulder: both lean in, the near arm out to feel the other */
+function jostle(x,p,dt,sp){const m=W.m,b=m.ball;let e=null,l=1.15;if(m.state==='play'&&!p.gk&&!p.slide&&!p.down&&!p.acro&&hy(b.x-p.x,b.z-p.z)<4)for(const q of m.team(1-p.t)){const k=hy(q.x-p.x,q.z-p.z);if(k<l&&!q.down&&!q.slide){l=k;e=q}}
+  let s=0;if(e){const a=adiff(Math.atan2(e.x-p.x,e.z-p.z),p.yaw);s=Math.sin(a)*sm(1.15,.7,l)*(Math.cos(a)>-.8?1:0)}x.jo=mix(x.jo||0,s,Math.min(1,dt*6));const k=Math.abs(x.jo);if(k<.03||x.o.bare)return;x.bank-=x.jo*.9*Math.min(1,dt*7)*.16;x.crouch=Math.max(x.crouch,.26*k);const i=x.jo>0?0:1,was=x.over;x.over=q=>{if(was)was(q);q.arm2(i,[.80,-.52,.18],[.55,-.12,.80],k*.72)}}
 const qz=new T.Quaternion(),ax=V(0,0,0);
 function pose(x,dt,skip){const p=x.p,m=W.m,b=m.ball,sp=hy(p.vx,p.vz);
   // kit gets dirty with the minutes, and at once when he slides, dives or falls
@@ -141,7 +152,8 @@ function pose(x,dt,skip){const p=x.p,m=W.m,b=m.ball,sp=hy(p.vx,p.vz);
   // lean into turns and runs
   const ca=adiff(p.yaw,x.py??p.yaw)/Math.max(dt,.001);x.py=p.yaw;const wantB=cl(-ca*sp*.018,-.28,.28);x.bank+=(wantB-x.bank)*Math.min(1,dt*7);const acc=(sp-(x.ps??sp))/Math.max(dt,.001);x.ps=sp;x.lean+=(cl(acc*.018+sp*.012,-.16,.24)-x.lean)*Math.min(1,dt*6);
   if(x.o.bare)x.lean=Math.min(x.lean,.02);
-  const own=b.owner===p,close=sp<3.4&&(own||(b.owner&&b.owner.t!==p.t&&d<4.5));const rd=p.gk&&!p.dive&&!b.held&&m.mode!=='pk'||p.gk&&!p.dive&&m.mode==='pk'&&p===m.pk.g?(m.mode==='pk'?1:p.ready||0):0;x.rdy=(x.rdy||0)+(rd-(x.rdy||0))*Math.min(1,dt*(rd>.9?13:5));let cr=p.gk&&!b.held&&Math.abs(b.x-p.x)<40&&sp<3?.34+.52*x.rdy+(p.setT>0&&p.setT<.3?-.30*Math.sin(p.setT/.3*Math.PI):0):close?own?p.user&&m.inp.keep?.52:.30:.72-.34*cl((sp-1)/2,0,1):0;if(m.state!=='play'&&!p.gk)cr=0;x.crouch+=(cr-x.crouch)*Math.min(1,dt*(p.gk&&p.setT>0?16:6));x.arms+=((own&&p.user&&m.inp.keep?.85:own&&sp<6?.30:close?.55:0)-x.arms)*Math.min(1,dt*5);
+  const own=b.owner===p,close=sp<3.4&&(own||(b.owner&&b.owner.t!==p.t&&d<4.5));const rd=p.gk&&!p.dive&&!b.held&&m.mode!=='pk'||p.gk&&!p.dive&&m.mode==='pk'&&p===m.pk.g?(m.mode==='pk'?1:p.ready||0):0;x.rdy=(x.rdy||0)+(rd-(x.rdy||0))*Math.min(1,dt*(rd>.9?13:5));let cr=p.gk&&!b.held&&Math.abs(b.x-p.x)<40&&sp<3?.34+.52*x.rdy+(p.setT>0&&p.setT<.3?-.30*Math.sin(p.setT/.3*Math.PI):0):close?own?p.user&&m.inp.keep?.52:.30:.72-.34*cl((sp-1)/2,0,1):0;if(m.state!=='play'&&!p.gk)cr=0;else if(!p.gk&&!cr&&sp<2&&d<38&&p!==m.user)cr=.20+.05*Math.sin(p.i*2.3);else if(!p.gk&&!cr&&sp<2&&p===m.user&&d<30)cr=.24; // nobody stands like a post while the ball is in play
+  x.crouch+=(cr-x.crouch)*Math.min(1,dt*(p.gk&&p.setT>0?16:6));x.arms+=((own&&p.user&&m.inp.keep?.85:own&&sp<6?.30:close?.55:0)-x.arms)*Math.min(1,dt*5);
   // a defender stands side-on, the foot on the inside ahead, and shows the man with the ball the way to the touchline
   {const g=p.z*Math.sin(p.yaw);if(Math.abs(g)>2||!x.sd)x.sd=g<0?-1:1;x.stance+=((close&&!own&&!p.gk?x.sd:0)-x.stance)*Math.min(1,dt*4)}
   x.slide=p.slide>0?Math.min(1,(.85-p.slide)*6):p.up&&p.down>0?p.down/.55:0;if(!p.down)p.up=0;
@@ -156,6 +168,7 @@ function pose(x,dt,skip){const p=x.p,m=W.m,b=m.ball,sp=hy(p.vx,p.vz);
     else{x.crouch=Math.max(x.crouch,D.y<.9?w:0);x.over=q=>{const y=cl((D.y-1.35)*1.4,-1.1,1.6);q.arm(0,V(.12,y,.8),w,.1);q.arm(1,V(-.12,y,.8),w,.1)}}}
   grip(x,p,b,dt);
   if(m.state==='goal'&&m.st>.3){const g=m.goals.at(-1);if(p.t===g.t&&!x.o.bare){const s=(p===g.p?1:.0);x.over=s?q=>{q.arm(0,V(1,.25,.1),1,.1);q.arm(1,V(-1,.25,.1),1,.1)}:q=>{const j=.6+.4*Math.sin(m.st*7+p.i);q.arm(0,V(.4,j,.3),1,.2);q.arm(1,V(-.4,j,.3),1,.2)};if(sp<1&&!x.act&&Math.random()<.02)x.play('jump',{from:.4})}}
+  if(mode==='play'&&!W.intro&&!W.rep&&m.mode!=='pk'){jostle(x,p,dt,sp);if(m.state!=='goal')gestures(x,p,dt,sp,d)}
   if(W.intro){x.look_=.10*Math.sin(T0*.5+p.i*2.1);x.lookP=-.42}
   if(W.intro&&p.t===0)x.over=q=>{q.arm(0,V(1,-.16,-.24),p.i<10?1:0,0);q.arm(1,V(-1,-.16,-.24),p.i>0?1:0,0)};
   if(p.wall&&m.state==='dead')x.over=q=>{q.arm(0,V(-.25,-1,.42),1,0);q.arm(1,V(.25,-1,.42),1,0)};
@@ -315,7 +328,7 @@ function hud(dt){if(moodT>0&&(moodT-=dt)<=0)$('mup').className='';const m=W.m,u=
   $('mn').textContent=`${me().d.num} ${nm(me())}`;gauges(me());{const Q=inp.charge&&inp.charge.a==='shoot'?m.shotSpot(cl(inp.charge.t/.85,0,1)):null;let t='';if(Q){pv.set(...Q).project(cam);if(pv.z<1)t=`translate(${(pv.x*.5*innerWidth).toFixed(1)}px,${(-pv.y*.5*innerHeight).toFixed(1)}px)`}$('cross').style.transform=t}$('cross').style.opacity=+(!!inp.charge&&inp.charge.a!=='pass'||m.mode==='pk'||m.state==='dead'&&!!m.dead&&m.dead.k===u);if(touch){const c=m.ctl(),dir=c!==u||m.all&&m.state==='kickoff'&&m.ko===m.my||m.state==='dead'&&!!m.dead&&m.dead.k===u,hand=c!==u&&(b.held===c||m.state==='dead'&&m.dead.type==='throw'),cn=m.mode==='pk'?'pk':c!==u||dir&&m.state==='kickoff'?'att far':W.att===false?'def':'att';if(W.tcn!==cn||!$('touch').className&&cn)$('touch').className=W.tcn=cn;const dt_=c!==u&&m.state==='dead'?m.dead.type:'',l1=cn==='def'?'タックル':m.mode==='pk'&&!m.pk.me?'飛ぶ':dt_==='throw'?'遠くへ':dt_==='corner'?'クロス':dt_==='goalkick'||c!==u&&hand?'蹴る':c===u&&m.wantCross(u)?'クロス':'シュート',l2=cn==='def'?'スライ<br>ディング':hand?'投げる':'パス',l3=dt_==='throw'?'遠くへ':c!==u&&hand?'蹴る':'ロング';$('touch').classList.toggle('two',/遠くへ|蹴る/.test(l1)||m.state==='kickoff');for(const[k,l]of[['.b1',l1],['.b2',l2],['.b3',l3]]){const e=document.querySelector('#touch '+k);if(e.lb!==l)e.innerHTML=e.lb=l}const e=$('b4'),has=b.owner===u;e.classList.toggle('off',!has);if(!has)e.classList.remove('hot');$('b5').hidden=m.all||b.owner===u;if(has){const r=cl(1-((u.fxCool||0)-m.t)/.6,0,1);if(W.rd!==r)e.style.setProperty('--r',W.rd=r);e.classList.toggle('hot',r>=1&&m.press(u)<3.4)}}if($('tt').textContent!==(m.mode==='pk'?'':`${m.tac[0].form} ${MIND[m.tac[0].mind].n}`))$('tt').textContent=m.mode==='pk'?'':`${m.tac[0].form} ${MIND[m.tac[0].mind].n}`;
   const c=inp.charge;$('pw').style.strokeDasharray=c?`${cl(c.t/.85,0,1)*100} 100`:'0 100';$('pw').style.stroke=c&&c.t>.8&&c.a==='shoot'?'#ff5a3c':'';
   // the man a pass would go to
-  const can=b.owner===u||m.dead&&m.dead.k===u||m.ctl()!==u,t=!W.rep&&can&&m.mode!=='pk'?(inp.fl&&m.ctl()===u?m.passFor('thru',inp.yaw+Math.atan2(-inp.fl[0],-inp.fl[1]),u,inp.fl[2]):m.passFor(inp.charge&&inp.charge.a==='long'?'long':'pass',inp.charge?cl(inp.charge.t/.85,0,1):0)).m:null;const ma=$('mate');if(t){pv.set(t.x,2.12,t.z).project(cam);if(pv.z<1&&Math.abs(pv.x)<1.1){ma.style.opacity=1;ma.firstElementChild.textContent=t.d.n;ma.style.transform=`translate(${(pv.x*.5+.5)*innerWidth}px,${(-pv.y*.5+.5)*innerHeight}px) translate(-50%,-100%)`}else ma.style.opacity=0}else ma.style.opacity=0;
+  const can=b.owner===u||m.dead&&m.dead.k===u||m.ctl()!==u,t=!W.rep&&can&&m.mode!=='pk'?(inp.fl&&m.ctl()===u?m.passFor('thru',inp.yaw+Math.atan2(-inp.fl[0],-inp.fl[1]),u,inp.fl[2]):W.pt_&&W.pt_.u===m.ctl()&&T0-W.pt_.t<.08&&T0>=W.pt_.t&&W.pt_.c===!!inp.charge?W.pt_.r:(W.pt_={u:m.ctl(),t:T0,c:!!inp.charge,r:m.passFor(inp.charge&&inp.charge.a==='long'?'long':'pass',inp.charge?cl(inp.charge.t/.85,0,1):0)}).r).m:null;const ma=$('mate');if(t){pv.set(t.x,2.12,t.z).project(cam);if(pv.z<1&&Math.abs(pv.x)<1.1){ma.style.opacity=1;ma.firstElementChild.textContent=t.d.n;ma.style.transform=`translate(${(pv.x*.5+.5)*innerWidth}px,${(-pv.y*.5+.5)*innerHeight}px) translate(-50%,-100%)`}else ma.style.opacity=0}else ma.style.opacity=0;
   // where is the ball?
   pv.set(b.x,b.y,b.z);const bh=pv.clone().applyMatrix4(cam.matrixWorldInverse).z>0;pv.project(cam);const off=!W.rep&&(bh||Math.abs(pv.x)>1||Math.abs(pv.y)>1)&&b.owner!==u&&m.mode!=='pk';const bm=$('ballm');if(off){let x=pv.x,y=-pv.y;if(bh){x=-x;y=Math.abs(y)+.4}const a=Math.atan2(y*innerHeight,x*innerWidth),R=Math.min(innerWidth,innerHeight)*.36;bm.style.opacity=.9;bm.style.transform=`translate(${innerWidth/2+Math.cos(a)*R*1.25-9}px,${innerHeight/2+Math.sin(a)*R-11}px) rotate(${a}rad)`}else bm.style.opacity=0;
   // hints

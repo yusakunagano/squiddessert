@@ -28,8 +28,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 #stick{position:absolute;left:max(26px,env(safe-area-inset-left));bottom:34px;width:136px;height:136px;border-radius:50%;background:#0a0f0c3d;border:2px solid #ffffff48}#stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:#ffffff8c}
 #touch button{position:absolute;pointer-events:auto;touch-action:none;width:66px;height:66px;border-radius:50%;background:#0a0f0c52;border:2px solid #ffffff5c;text-shadow:0 1px 3px #000b;font:700 13px/1.2 var(--j)}#touch button.on{background:var(--lime);color:#0a0f0c}
 #touch .b1{right:24px;bottom:34px;width:88px;height:88px;font-size:16px;background:#b8201ea8}#touch .b2{right:126px;bottom:26px;width:74px;height:74px;font-size:15px}#touch .b4{right:24px;bottom:136px;width:74px;height:74px;font-size:15px}
-/* the rest waits out of the way at the top right, two at a time: with the ball, or without it */
-#touch .b3{display:none;right:124px;bottom:112px;width:76px;height:76px;font-size:15px}#touch .b3::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;margin:-12px;border:12px solid #0000;border-bottom:18px solid var(--lime);opacity:0;transform:rotate(var(--a,0rad)) translateY(-54px)}#touch .b3.fl::after{opacity:1}#touch :is(.b5,.b6){display:none;top:98px;width:78px;height:42px;border-radius:21px;font-size:14px;padding:0;white-space:nowrap;background:#0a0f0cb8}#touch .b6{right:12px}#touch .b5{right:98px}#touch.own .b3,#touch:not(.own,.pk) :is(.b5,.b6){display:block}#touch.pk :is(.b2,.b4){display:none}
+/* the same places whoever has the ball: 1 right below, 2 above it, 3 beside it, 4 above that, 5 on top */
+#touch .b7{right:30px;bottom:132px;width:76px;height:76px;font-size:15px;white-space:nowrap;padding:0}#touch .b3{right:125px;bottom:112px;width:76px;height:76px}#touch :is(.b2,.b3)::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;margin:-12px;border:12px solid #0000;border-bottom:18px solid var(--lime);opacity:0;transform:rotate(var(--a,0rad)) translateY(-54px)}#touch :is(.b2,.b3).fl::after{opacity:1}
+#touch :is(.b5,.b6){display:none;top:98px;width:78px;height:42px;border-radius:21px;font-size:14px;padding:0;white-space:nowrap;background:#0a0f0cb8}#touch .b6{right:12px}#touch .b5{right:98px}#touch.def .b6,#touch.att:not(.far) .b5:not([hidden]){display:block}#touch.def :is(.b3,#b4),#touch.far :is(#b4,.b7),#touch.pk :is(.b2,.b3,#b4,.b7){display:none}#touch.def .b1{background:#1c5fb0b8}
 body.t #radar{right:calc(64px + env(safe-area-inset-right));top:12px;bottom:auto;width:118px;height:78px}body.t #me{left:12px;top:46px;bottom:auto;width:132px;font-size:14px}body.t #me #tt,body.t #me #mood{display:none}body.t #stm{gap:1px;margin-top:1px}body.t #stm div{grid-template-columns:44px minmax(0,1fr) 18px;gap:4px;font-size:9.5px}body.t #stm i{height:4px;background:#0a0f0c80}body.t #stm b{font-size:12px}body.t #mup{font-size:11px}body.t #cap{top:14px;bottom:auto;font-size:14px;max-width:38vw;padding:5px 12px}body.t #bug{left:12px;top:12px;height:30px;line-height:30px;font-size:17px}body.t #bug b,body.t #bug span,body.t #bug time{padding:0 8px}body.t #pauseB{right:12px;top:12px}body.t #pkbar{left:12px;top:48px;font-size:15px}
 #menu{position:fixed;inset:0;overflow:auto;padding:clamp(18px,3.4vh,44px) max(18px,5vw) 24px;background:linear-gradient(90deg,#07120bf2 0,#07120bd8 46%,#07120b70 74%,#07120b30);touch-action:pan-y}
 #menu>*{max-width:760px}
@@ -62,7 +63,7 @@ body.t #pkbar:not([hidden])~#radar{display:none}
 body.t #tip{top:29%;bottom:auto}
 
 /* beat a man: the button that matters most with the ball at his feet */
-#b4 svg{display:none}#touch .b4.dodge{--r:1;width:90px;height:90px;right:22px;bottom:132px;border:0;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:1px;color:#0a0f0c;text-shadow:none;font:italic 900 16px/1 var(--j);letter-spacing:.02em;background:radial-gradient(circle at 50% 50%,#eaff5c 0 52%,#b9d81c 61%,#0000 62%),conic-gradient(#fff calc(var(--r)*360deg),#ffffff2e 0);box-shadow:0 4px 18px #0007}
+#b4 svg{display:none}#touch .b4.dodge{--r:1;width:86px;height:86px;right:119px;bottom:194px;border:0;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:1px;color:#0a0f0c;text-shadow:none;font:italic 900 16px/1 var(--j);letter-spacing:.02em;background:radial-gradient(circle at 50% 50%,#eaff5c 0 52%,#b9d81c 61%,#0000 62%),conic-gradient(#fff calc(var(--r)*360deg),#ffffff2e 0);box-shadow:0 4px 18px #0007}
 #touch .b4.dodge svg{display:block;width:40px;height:24px}#b4 path{fill:none;stroke:#0a0f0c;stroke-width:4.5;stroke-linejoin:miter}
 #touch .b4.dodge::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:3px solid #eaff5c;opacity:0;pointer-events:none}
 #touch .b4.dodge.hot::after{animation:ring .8s ease-out infinite}#touch .b4.dodge.on{transform:scale(.90)}#touch .b4.dodge.go svg{animation:dash .34s cubic-bezier(.2,.8,.3,1)}#touch .b4.dodge.go{animation:tilt .34s cubic-bezier(.2,.8,.3,1)}
@@ -72,6 +73,7 @@ body.t #tip{top:29%;bottom:auto}
 body.t #viewB{right:12px;top:58px;width:44px;height:36px;padding:0;flex-direction:column;justify-content:center;gap:1px;font-size:10px}body.t #viewB svg{width:16px;height:16px}
 #opts .more .plan{padding-top:4px}#opts .more>summary{padding:0 15px;background:#ffffff12}
 @media(orientation:portrait){body.t #viewB{top:12px;right:62px;height:44px}}
-#touch.far .b4{display:none}
-#touch.two .b1{display:none}#touch.two .b3{right:30px;bottom:38px;width:84px;height:84px}
-#touch :is(.b2,.b3){white-space:nowrap;padding:0;font-size:14px}
+#touch.two .b1{display:none}
+#touch :is(.b2,.b3){white-space:nowrap;padding:0;font-size:15px}#touch .b4.off{opacity:.45}
+#touch.def .b2{font-size:12px}
+@media(orientation:portrait){#touch .b4.dodge{right:25px;bottom:216px}}

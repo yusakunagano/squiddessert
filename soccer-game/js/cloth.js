@@ -34,6 +34,10 @@ export function tailor(ref,pt,I,si,sw,B,RA){const n=pt.length/2,part=i=>pt[i*2],
     if(normal)for(let i=0;i<n;i++)if(part(i)===2&&Math.abs(ref[i*3])<.24&&ref[i*3+1]<1.46){const y=ref[i*3+1],d=.019*sst(1.45,1.17,y)+.004*sst(1.46,1.38,y);p[i*3]+=normal[i*3]/127*d;p[i*3+2]+=normal[i*3+2]/127*d}
     // shorts: narrow at the waist, falling straight
     let sx=0,z0=9,z1=-9;for(let i=0;i<n;i++)if(part(i)===3){const y=ref[i*3+1],f=.96-.13*sst(.72,.88,y);p[i*3]*=f;if(y>HEM-.02&&y<HEM+.05){sx=Math.max(sx,Math.abs(p[i*3]));z0=Math.min(z0,p[i*3+2]);z1=Math.max(z1,p[i*3+2])}}
+    // the legs fall straight from the hip, a little wider at the hem than at the seat: what the data flares like a skirt is taken in
+    {const B=24,y0=.62,dy=.34/B,O=new Float32Array(B+1);let W=0;for(let i=0;i<n;i++)if(part(i)===3){const y=ref[i*3+1],b=Math.round((y-y0)/dy),x=Math.abs(p[i*3]);if(b>=0&&b<=B)O[b]=Math.max(O[b],x);if(y>.86&&y<.90)W=Math.max(W,x)}
+     const at=y=>{const q=cl((y-y0)/dy,0,B-.001),b=q|0;let a=O[b]||O[b+1],c=O[b+1]||a;return a+(c-a)*(q-b)};
+     for(let i=0;i<n;i++)if(part(i)===3){const y=ref[i*3+1],k=sst(HEM+.01,HEM-.05,y);if(!k)continue;const cx=W*.60,x=Math.abs(p[i*3]),T=W*(1.07+.09*sst(.88,.70,y)),f=cl((T-cx)/Math.max(.03,at(y)-cx),.4,1.5);if(x>cx)p[i*3]=Math.sign(p[i*3])*(cx+(x-cx)*(1+(f-1)*k));const zm=.026;p[i*3+2]=zm+(p[i*3+2]-zm)*(1-.11*k)}}
     const zc=(z0+z1)/2,rx=sx+.007,rz=(z1-z0)/2+.013;const hem=HEM*k;
     for(let i=0;i<n;i++)if(part(i)===3){const w=sst(HEM-.10,HEM-.02,ref[i*3+1]);if(!w)continue;const r=Math.hypot(p[i*3]/rx,(p[i*3+2]-zc)/rz),q=r>.85?1+(.85/r-1)*w:1;p[i*3]*=q;p[i*3+2]=zc+(p[i*3+2]-zc)*q}
     col0.forEach(([v,t,s],j)=>{const i=n+j,x=p[v*3],y=p[v*3+1],z=p[v*3+2];

@@ -55,13 +55,74 @@ function humanKind(sex){
   }
   return humanKinds[sex]={names:src.bones,J,ref,bind,parts,shapes:new Map()};
 }
+// 筋肉と関節の起伏（m）。[部位, 長さ方向の中心, 向き, 長さ方向の幅, 向きの幅, 高さ]
+// 向きは 0=前、+=外側、−=内側、π=後ろ。同じ表を形（頂点）と質感（シェーダー）の両方で使う。
+const MUSCLES=[
+  // もも：内側広筋・外側広筋・大腿直筋、ひざの皿とまわりのくぼみ、もも裏の溝
+  ['leg',.575,-.78,.048,.40,.0062],['leg',.650,1.02,.105,.46,.0050],['leg',.720,.06,.120,.26,.0034],
+  ['leg',.545,.02,.022,.34,-.0034],['leg',.497,.0,.026,.44,.0060],['leg',.492,-.92,.030,.24,-.0036],['leg',.492,.92,.030,.24,-.0036],
+  ['leg',.452,.0,.020,.20,.0034],['leg',.640,3.14,.110,.24,-.0036],['leg',.505,2.45,.045,.20,.0032],['leg',.505,-2.45,.045,.20,.0032],
+  // すね：ふくらはぎの内と外、間の溝、すねの筋、アキレス腱
+  ['leg',.368,-2.28,.060,.46,.0070],['leg',.388,2.22,.055,.42,.0058],['leg',.370,3.14,.070,.20,-.0034],
+  ['leg',.285,2.9,.022,.80,-.0026],['leg',.355,.52,.085,.24,.0036],['leg',.350,-.16,.095,.13,.0020],['leg',.345,-1.05,.085,.30,-.0022],
+  // 上腕：二頭筋・三頭筋と間の溝
+  ['uarm',.66,.15,.17,.62,.0050],['uarm',.62,1.72,.20,.24,-.0030],['uarm',.52,2.75,.20,.60,.0046],['uarm',.90,.1,.07,.40,-.0026],
+  // 前腕：腕橈骨筋・屈筋・伸筋と手首の腱
+  ['farm',.20,.95,.15,.46,.0048],['farm',.25,-.95,.17,.55,.0036],['farm',.30,2.25,.20,.34,.0032],['farm',.36,1.62,.22,.16,-.0024],
+  ['farm',.80,-.15,.16,.13,.0016],['farm',.05,2.9,.05,.30,.0034]
+];
+const limbFrames=(()=>{
+  const sho=new V3(.206,1.335,0),elb=new V3(.4475,1.0886,0),wri=new V3(.6333,.8609,-.0599);
+  return {uarm:[sho,elb.clone().sub(sho)],farm:[elb,wri.clone().sub(elb)]};
+})();
+const limbTurn=(a,b)=>{const d=Math.abs(a-b)%(2*Math.PI);return Math.min(d,2*Math.PI-d);};
+function muscleRelief(x,y,z,arm){
+  x=Math.abs(x);
+  let sum=0;
+  if(!arm){
+    const axis=y>.4953?.1147-.0147*(y-.4953)/.42:.1227-.008*(y-.0935)/.4018;
+    const turn=Math.atan2(x-axis,-z);
+    for(const [part,at,dir,long,wide,high] of MUSCLES)if(part==='leg')
+      sum+=high*Math.exp(-(((y-at)/long)**2)-((limbTurn(turn,dir)/wide)**2));
+    return sum;
+  }
+  for(const part of ['uarm','farm']){
+    const [o,d]=limbFrames[part],q=new V3(x,y,z).sub(o),t=q.dot(d)/d.lengthSq();
+    if(t<-.2||t>1.2)continue;
+    q.addScaledVector(d,-t);
+    const turn=Math.atan2(q.x*.714+q.y*.7,-q.z);
+    for(const [name,at,dir,long,wide,high] of MUSCLES)if(name===part)
+      sum+=high*Math.exp(-(((t-at)/long)**2)-((limbTurn(turn,dir)/wide)**2));
+  }
+  return sum;
+}
+const muscleGLSL=`
+  float limbTurn(float a,float b){float d=abs(a-b);return min(d,6.2831853-d);}
+  float bump2(float a,float b){return exp(-a*a-b*b);}
+  float muscles(vec3 p,float arm){
+    p.x=abs(p.x);float h=0.,t,a;
+    if(arm<.5){
+      t=p.y;
+      float axis=t>.4953?.1147-.0147*(t-.4953)/.42:.1227-.008*(t-.0935)/.4018;
+      a=atan(p.x-axis,-p.z);
+      ${MUSCLES.filter(m=>m[0]==='leg').map(([,at,dir,long,wide,high])=>`h+=${high.toFixed(5)}*bump2((t-${at.toFixed(4)})/${long.toFixed(4)},limbTurn(a,${dir.toFixed(3)})/${wide.toFixed(3)});`).join('\n      ')}
+    }else{
+      vec3 q;
+      ${['uarm','farm'].map(part=>{const [o,d]=limbFrames[part],v=n=>`vec3(${n.toArray().map(k=>k.toFixed(5)).join(',')})`;
+        return `q=p-${v(o)};t=dot(q,${v(d)})/${d.lengthSq().toFixed(6)};q-=t*${v(d)};a=atan(q.x*.714+q.y*.7,-q.z);
+      if(t>-.2&&t<1.2){${MUSCLES.filter(m=>m[0]===part).map(([,at,dir,long,wide,high])=>`h+=${high.toFixed(5)}*bump2((t-${at.toFixed(4)})/${long.toFixed(4)},limbTurn(a,${dir.toFixed(3)})/${wide.toFixed(3)});`).join('')}}`;}).join('\n      ')}
+    }
+    return h;
+  }
+`;
+const muscleTone=ch=>ch.h<1.55?.25:ch.sex==='f'?.55:ch.jr?.85:1;
 // Adjust the shared figure to one player: limb girth, shoulder and waist width.
 function humanShapes(kind,ch){
   const key=ch.id||'x';
   if(kind.shapes.has(key))return kind.shapes.get(key);
   const [span,waist,mass]=physique[ch.id]||[1,1,1];
   const smooth=THREE.MathUtils.smoothstep,young=ch.h<1.55;
-  const limb=1+(mass-1)*.62-(young?.05:0);
+  const limb=1+(mass-1)*.62-(young?.05:0),tone=muscleTone(ch);
   const isLimb=kind.names.map(n=>/^(delt|uarm|farm|wris|thigh|shin)/.test(n));
   const bind=kind.names.map(n=>kind.bind[n]);
   const out={};
@@ -91,6 +152,11 @@ function humanShapes(kind,ch){
       const top=smooth(v.y,1.08,1.28);
       const wide=1+trunk*((waist-1)*mid*.8+(span-1)*top*.7+(mass-1)*.22);
       v.x*=wide;v.z*=1+trunk*((waist-1)*mid*.6+(mass-1)*.26);
+      if(part.name==='Skin'&&limbs>.35){
+        // 素肌が見える所だけ筋肉を盛り上げる。服の下になる所では消す。
+        const isArm=arm>.35,bare=isArm?1:1-smooth(v.y,.70,.80);
+        v.addScaledVector(d.fromArray(part.normal,i*3),.75*tone*bare*muscleRelief(part.p[i*3],part.p[i*3+1],part.p[i*3+2],isArm));
+      }
       v.toArray(p,i*3);
       c.lerp(v,1-Math.min(1,limbs*1.15)).toArray(axis,i*3);
       let flush=0;
@@ -102,13 +168,15 @@ function humanShapes(kind,ch){
         }
         flush+=.03*neck;
       }
-      const s=part.shade[i];
+      // 首の上端はあごの下に隠れる。濃い影とすき間の明るさをならして、顔とつなげる。
+      const s=part.shade[i]+(.80-part.shade[i])*(part.name==='Skin'?neck*smooth(v.y,1.43,1.49):0);
       color[i*3]=s;color[i*3+1]=s*(1-flush*.85);color[i*3+2]=s*(1-flush);
       // Loose cloth trails the body. It is held at the collar and waistband.
       const hang=smooth(part.slack[i],.004,.03);
       sway[i]=part.name==='Shirt'?hang*(arm>.4?.55:.2+.8*(1-smooth(v.y,.86,1.2)))
         :part.name==='Shorts'&&part.tag[i]<9?hang*(1-smooth(v.y,.66,.93)):0;
       region[i]=part.tag[i]>9?2:arm>.35?1:0;
+      if(part.name==='Skin')region[i]=arm>.35?1:limbs>.35?0:3;
       // How close each vertex is to a hem, cuff or collar, in metres.
       trim.fill(.06,i*4,i*4+4);
       if(part.tag[i]>0&&part.tag[i]<9)trim[i*4+part.tag[i]-1]=part.edge[i];
@@ -136,8 +204,8 @@ function limbVertex(shader,rig,cover=''){
   shader.uniforms.clothTurn=rig.clothTurn;
   shader.vertexShader=`attribute vec3 limbAxis; attribute float sway; attribute float region; attribute vec4 trim;
     uniform vec3 clothSway; uniform vec4 clothTurn;
-    varying vec3 bindPos; varying float bodyRegion; varying vec4 edges;
-  `+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbindPos=position; bodyRegion=region; edges=trim;')
+    varying vec3 bindPos; varying vec3 bindTurn; varying float bodyRegion; varying vec4 edges;
+  `+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbindPos=position; bindTurn=normal; bodyRegion=region; edges=trim;')
     .replace('#include <skinning_vertex>',`
       #include <skinning_vertex>
       #ifdef USE_SKINNING
@@ -158,7 +226,7 @@ function limbVertex(shader,rig,cover=''){
         gl_Position.z=near.z/near.w*gl_Position.w; }`:''}
     `);
 }
-const bodyVaryings='varying vec3 bindPos; varying float bodyRegion; varying vec4 edges;\n';
+const bodyVaryings='varying vec3 bindPos; varying vec3 bindTurn; varying float bodyRegion; varying vec4 edges;\n';
 const bumpNormal=(height,depth)=>`
   { vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
     vec3 tx=cross(dy,normal),ty=cross(normal,dx);
@@ -167,13 +235,14 @@ const bumpNormal=(height,depth)=>`
     normal=normalize(normal-${depth}*sign(area)*slope/max(abs(area),.0000001)); }
 `;
 const skinHighlight=`
-  // A little warm fill through the skin, cooler reflected sky at grazing
-  // angles. The shared film curve rolls off the highlights.
+  // 肌の中を通る光：影に入る境目ほど赤く、明るい面は素の色。反射は空の色をわずかに拾う。
   float edgeLight=1.-max(dot(normal,normalize(vViewPosition)),0.);
-  gl_FragColor.rgb*=vec3(.90,.74,.64);
+  gl_FragColor.rgb*=vec3(.86,.685,.575);
   float lit=dot(gl_FragColor.rgb,vec3(.3,.5,.2));
-  gl_FragColor.rgb+=diffuseColor.rgb*vec3(.055,.016,.008)
-    +vec3(.8,.92,1.)*(.012+.2*lit)*edgeLight*edgeLight*edgeLight;
+  float glow=1.-smoothstep(.02,.30,lit/max(.05,dot(diffuseColor.rgb,vec3(.3,.5,.2))));
+  gl_FragColor.rgb*=mix(vec3(1.),vec3(1.20,.92,.82),glow);
+  gl_FragColor.rgb+=diffuseColor.rgb*vec3(.045,.011,.005)
+    +vec3(.85,.93,1.)*(.006+.11*lit)*edgeLight*edgeLight*edgeLight;
   #include <tonemapping_fragment>
 `;
 const skinNoise=`
@@ -185,27 +254,86 @@ const skinNoise=`
   }
 `;
 function skinResponse(mt,rig){
-  mt.roughness=.56;
+  mt.roughness=.54;
+  const ch=rig.p.char||{},cut={value:new THREE.Vector2(muscleTone(ch),ch.sex==='f'||ch.h<1.55?0:1)};
   mt.customProgramCacheKey=()=>'court-skin';
   mt.onBeforeCompile=shader=>{
     limbVertex(shader,rig);
-    shader.uniforms.sweat=rig.sweat;
-    shader.fragmentShader=bodyVaryings+skinNoise+'uniform float sweat;\n'+shader.fragmentShader
+    shader.uniforms.sweat=rig.sweat;shader.uniforms.cut=cut;
+    shader.fragmentShader=bodyVaryings+skinNoise+muscleGLSL+'uniform float sweat;uniform vec2 cut;\n'+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
-        // Uneven blood flow and tan, then fine pores that fade with distance.
+        // 血色と日焼けのむら、筋肉の溝の影、血管、うぶ毛、毛穴。細かいものは遠くで消える。
+        float armed=step(.5,bodyRegion)*(1.-step(1.5,bodyRegion)),limb=1.-step(2.5,bodyRegion);
+        float pixel=length(fwidth(bindPos));
+        float fine=1.-smoothstep(.0008,.003,pixel),middle=1.-smoothstep(.003,.012,pixel);
         float blotch=skinTone(bindPos*31.)*.62+skinTone(bindPos*83.)*.38-.5;
-        diffuseColor.rgb*=1.+vec3(.035,.085,.10)*blotch;
-        float fine=1.-smoothstep(.0008,.003,length(fwidth(bindPos)));
+        float patchy=skinTone(bindPos*vec3(19.,11.,19.)+7.)-.5;
+        float muscle=limb*muscles(bindPos,armed)*cut.x;
+        float path=skinTone(bindPos*vec3(23.,13.,23.)+3.)+.28*skinTone(bindPos*57.);
+        float vein=limb*cut.y*middle*(1.-smoothstep(.0,.055,abs(path-.64)))
+          *(armed>.5?smoothstep(.40,.52,abs(bindPos.x)):1.-smoothstep(.40,.47,bindPos.y));
+        float down=limb*cut.y*fine*smoothstep(.70,.86,skinTone(vec3(bindPos.x*760.,bindPos.y*120.,bindPos.z*760.)))
+          *(armed>.5?smoothstep(.45,.55,abs(bindPos.x)):1.-smoothstep(.50,.64,bindPos.y));
+        float sunny=limb*(armed>.5?smoothstep(.30,.52,abs(bindPos.x)):1.-smoothstep(.45,.70,bindPos.y));
+        diffuseColor.rgb*=1.+vec3(.06,.13,.15)*blotch+vec3(.05,.15,.19)*patchy*limb;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.95,.865,.80),sunny);
+        diffuseColor.rgb*=1.+clamp(muscle*vec3(20.,27.,30.),-.16,.05);
+        diffuseColor.rgb*=1.-vec3(.055,.03,.01)*vein-vec3(.20,.22,.22)*down;
         float pore=(skinTone(bindPos*720.)-.5)*fine;
         float bead=skinTone(bindPos*260.);
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor-.16*sweat*(.4+bead)+.10*blotch,.22,1.);
-      `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('pore','.00016'))
-      .replace('#include <tonemapping_fragment>',skinHighlight);
+        roughnessFactor=clamp(roughnessFactor-.20*sweat*(.4+bead)+.12*blotch,.2,1.);
+      `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('(muscle*.8+vein*.0007+blotch*.0005*middle+pore*.00018*limb)','1.0'))
+      .replace('#include <tonemapping_fragment>',`
+        // あごの下へ、胸と地面から返る光。
+        gl_FragColor.rgb+=diffuseColor.rgb*vec3(.15,.115,.10)*(1.-limb)*smoothstep(1.39,1.47,bindPos.y);`+skinHighlight);
   };
 }
+// 布のしわの模様。くり返してつながる1枚に、高さと傾きを入れておく（近くでもなめらかで、計算も軽い）。
+const CREASE_TILE=.46;
+let creaseMap;
+function clothCreases(){
+  if(creaseMap)return creaseMap;
+  const n=256,height=new Float32Array(n*n);
+  const hash=(x,y,s)=>{const v=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453;return v-Math.floor(v);};
+  const noise=(x,y,px,py,s)=>{
+    const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*f*(f*(f*6-15)+10),v=g*g*g*(g*(g*6-15)+10);
+    const at=(a,b)=>hash(((i+a)%px+px)%px,((j+b)%py+py)%py,s);
+    return (at(0,0)*(1-u)+at(1,0)*u)*(1-v)+(at(0,1)*(1-u)+at(1,1)*u)*v;
+  };
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const u=x/n,v=y/n,a=noise(u*4,v*4,4,4,1)-.5,b=noise(u*4,v*4,4,4,2)-.5;
+    // 斜めに走る大きな折れじわと、その間の細かいしわ。
+    const big=Math.abs(noise(u*7+1.5*a+7,v*4+1.3*b+4,7,4,3)-.5)*2,mid=Math.abs(noise(u*13+2.1*b+13,v*9+1.8*a+9,13,9,4)-.5)*2;
+    height[y*n+x]=.62*Math.pow(1-big,2.2)+.27*Math.pow(1-mid,1.8)+.11*noise(u*24,v*18,24,18,5);
+  }
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=n;
+  const ctx=canvas.getContext('2d'),im=ctx.createImageData(n,n),h=(x,y)=>height[((y+n)%n)*n+(x+n)%n];
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const k=4*(y*n+x);
+    im.data[k]=255*Math.min(1,h(x,y));
+    im.data[k+1]=127.5+127.5*Math.max(-1,Math.min(1,(h(x+1,y)-h(x-1,y))*5));
+    im.data[k+2]=127.5+127.5*Math.max(-1,Math.min(1,(h(x,y+1)-h(x,y-1))*5));
+    im.data[k+3]=255;
+  }
+  ctx.putImageData(im,0,0);
+  creaseMap=new THREE.CanvasTexture(canvas);creaseMap.wrapS=creaseMap.wrapT=THREE.RepeatWrapping;
+  creaseMap.flipY=false;creaseMap.anisotropy=4;
+  return creaseMap;
+}
+// 高さ（x）と、服の型の上での傾き（yzw、1mあたり）。正面と側面の2方向から貼って混ぜる。
+const creaseGLSL=`
+  uniform sampler2D creases;
+  vec4 clothFold(vec3 q,vec3 n){
+    float s=1./${CREASE_TILE};
+    vec2 w=pow(abs(n.zx)+.02,vec2(3.));w/=w.x+w.y;
+    vec3 a=texture2D(creases,q.xy*s+step(0.,n.z)*.37).xyz,b=texture2D(creases,q.zy*s+step(0.,n.x)*.53+.21).xyz;
+    a.yz=(a.yz-.5)*${(256/CREASE_TILE/5).toFixed(1)};b.yz=(b.yz-.5)*${(256/CREASE_TILE/5).toFixed(1)};
+    return vec4(a.x*w.x+b.x*w.y,a.y*w.x,a.z*w.x+b.z*w.y,b.y*w.y);
+  }
+`;
 // Trim, seams and weave are drawn in bind coordinates, so they follow the
 // cloth. The folds themselves are in the mesh; twisting adds tension creases.
 function sportsFabric(material,rig,name){
@@ -218,7 +346,8 @@ function sportsFabric(material,rig,name){
   material.onBeforeCompile=shader=>{
     limbVertex(shader,rig,shirt?'(.006+.026*(1.-smoothstep(.96,1.05,position.y)))':'.011*(1.-step(1.5,region))');
     shader.uniforms.tension=tension;
-    shader.fragmentShader=bodyVaryings+skinNoise+'uniform vec2 tension;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.uniforms.creases={value:clothCreases()};
+    shader.fragmentShader=bodyVaryings+skinNoise+creaseGLSL+'uniform vec2 tension;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 q=bindPos;
       float side=abs(q.x);
@@ -229,7 +358,10 @@ function sportsFabric(material,rig,name){
       float crease=sin(64.*q.y+22.*q.x+30.*pull+2.6*sin(11.*q.x+9.*q.z));
       float strain=${shirt?'smoothstep(.88,1.02,q.y)*(1.-smoothstep(1.08,1.28,q.y))*(1.-step(.5,bodyRegion))':'smoothstep(.62,.76,q.y)*(1.-smoothstep(.84,.9,q.y))'};
       float drape=strain*stress*crease;
-      diffuseColor.rgb*=1.+.035*drape+.020*weave;
+      // 布の細かいしわ。引っぱられる向きに伸び、わき・腰・股のまわりに集まる。
+      vec4 fold=clothFold(q,normalize(bindTurn));
+      float bunch=${shirt?'.45+.75*smoothstep(.10,.17,side)*smoothstep(1.02,1.24,q.y)+.55*(1.-smoothstep(.90,1.08,q.y))':'.50+.80*smoothstep(.72,.86,q.y)*(1.-step(1.5,bodyRegion))'};
+      diffuseColor.rgb*=.90+.16*fold.x;
       // Doubled stitching beside every sewn edge: hem, cuff, collar, waistband.
       float sewn=min(edges.x,edges.y);
       float seam=1.-smoothstep(.0008,.0022,abs(sewn-.015));
@@ -263,8 +395,15 @@ function sportsFabric(material,rig,name){
       `}
       diffuseColor.rgb*=1.-.20*seam;
       // Damp cloth between the shoulder blades and down the chest.
-      ${shirt?'float damp=smoothstep(.45,.85,skinTone(q*17.)+.5*smoothstep(1.02,1.24,q.y)*(1.-smoothstep(.05,.13,side))-.2);diffuseColor.rgb*=1.-.13*damp*sweat;':''}
-    `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('(drape*.0021+weave*.00022-seam*.0006)','1.0'))
+      ${shirt?'float damp=smoothstep(.45,.85,skinTone(q*17.)+.5*smoothstep(1.02,1.24,q.y)*(1.-smoothstep(.05,.13,side))-.2);diffuseColor.rgb*=1.-.28*damp*smoothstep(.2,.9,sweat);':''}
+    `).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+bumpNormal('(drape*.0026+weave*.00022-seam*.0007)','1.0')+`
+      { // 型の上の傾きを、いまの布の向きに直して面を傾ける。
+        vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition),tx=cross(dy,normal),ty=cross(normal,dx);
+        float area=dot(dx,tx);vec3 g=fold.yzw*bunch*.0115;
+        vec3 slope=dot(g,dFdx(bindPos))*tx+dot(g,dFdy(bindPos))*ty;
+        slope*=sign(area)/max(abs(area),.0000001);
+        normal=normalize(normal-slope*min(1.,1.1/max(.001,length(slope)))); }
+    `)
       .replace('#include <tonemapping_fragment>',`
       // Light through thin cloth, and a soft sheen across the knit.
       float graze=1.-abs(dot(normal,normalize(vViewPosition)));

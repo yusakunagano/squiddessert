@@ -33,7 +33,7 @@ function hairShape(style,banded=false,far=false){
   const seed=i=>Math.sin(341.2*Math.sin(i*456.13+.31));
   function scalp(a,t,lift){
     const front=Math.cos(a),back=Math.max(0,-front);
-    const cut=1.591-(banded ? .502:crop ? .483:.555)*front+.357*back-.16*Math.exp(-(((front-.015)/.22)**2))+
+    const cut=1.591-(banded ? .502:crop ? .60:.655)*front+.357*back-.16*Math.exp(-(((front-.015)/.22)**2))+
       (style==='swept'?.18*Math.exp(-(((front-.35)/.23)**2))-.18*back:0)+
       .025*Math.sin(7*a)+.018*Math.sin(13*a)+.03*Math.cos(6*a);
     const u=cut*t,top=Math.sin(u);
@@ -99,7 +99,7 @@ function hairShape(style,banded=false,far=false){
   if(!crop&&style!=='bun')for(let i=0;i<90;i+=far?4:1){
     const x=i/45-1,s=seed(i+91),q=seed(i+45),k=curly ? .12:.058;
     strip(far?7:17,(t,j)=>{
-      const a=(banded ? .81:1.035)-t*(1.69+.32*q)+.092*s;
+      const a=(banded ? .81:.93)-t*(1.69+.32*q)+.092*s;
       const angle=x*1.13+j*.074-(swept?.45:.24)*Math.sin(3*t)+k*.76*Math.sin(9*t+s);
       const r=1.021+(swept?.041*bellWave(t,x):0)+(.094+.043*s+(j?0:.021)+k*.55*Math.sin(t*9+x*4))*Math.sin(t*Math.PI);
       return [[.836*Math.sin(angle)*r,.043+r*Math.cos(a)*Math.cos(angle),
@@ -149,10 +149,11 @@ function sweatBand(color){
   return new THREE.Mesh(g,mat);
 }
 function applyHair(R){
-  if(R.blendHair||!R.head)return;
+  if(R.blendHair||!R.head||window.HUMAN&&!R.body)return;
+  if(sculptHead(R))return;
   const ch=R.p.char||{},style=ch.id==='mederer'&&!R.p.classic?'swept':ch.hair||'short';
   R.hairStyle=style;
-  const mat=M(ch.hairC||'#473126',{vertexColors:true,side:THREE.DoubleSide,roughness:.77,map:hairFibers(),alphaTest:.38});
+  const mat=M(ch.hairC||'#473126',{vertexColors:true,side:THREE.DoubleSide,roughness:.68,map:hairFibers(),alphaTest:.38});
   mat.color.multiplyScalar(style==='swept'?.72:.79);
   const cap=new THREE.Mesh(hairShape(style,!!ch.band),mat);
   cap.castShadow=true;R.head.add(cap);R.scalp=cap;
@@ -186,9 +187,9 @@ const physique={
 // Cross sections in head space. More samples on the face than the back of the skull.
 // Each row gives height, half width, facial plane and occiput.
 const skullSections=[
-  [-.932,.002,-.592,-.591],[-.901,.213,-.745,-.3],[-.854,.367,-.789,-.04],
-  [-.77,.51,-.81,.27],[-.64,.632,-.805,.56],[-.51,.69,-.844,.77],
-  [-.36,.718,-.89,.92],[-.18,.782,-.918,1.02],[.02,.809,-.934,1.068],
+  [-.932,.002,-.592,-.591],[-.901,.185,-.745,-.3],[-.854,.325,-.789,-.04],
+  [-.77,.456,-.81,.27],[-.64,.578,-.805,.56],[-.51,.655,-.844,.77],
+  [-.36,.706,-.89,.92],[-.18,.782,-.918,1.02],[.02,.809,-.934,1.068],
   [.22,.817,-.942,1.058],[.42,.794,-.91,.99],[.6,.73,-.823,.89],
   [.76,.62,-.69,.727],[.9,.414,-.463,.51],[.98,.215,-.243,.282],[1.008,.001,-.01,.01]
 ];
@@ -209,6 +210,7 @@ function portraitGeo(source,ch,far=false){
   const [,,,jaw,width]=physique[ch.id]||[1,1,1,1,1];
   const soft=ch.sex==='f'||ch.h<1.55;
   const medero=ch.id==='mederer';
+  const skinC=new THREE.Color(ch.skin||SKIN).toArray(),hairTint=new THREE.Color(ch.hairC||'#35241c').toArray().map((v,a)=>Math.min(1,1.25*v/skinC[a]));
   const bell=(d,w)=>Math.exp(-((d/w)**2)),smooth=THREE.MathUtils.smoothstep;
   const pos=[],uv=[],tint=[],idx=[],geo=new THREE.BufferGeometry();
   // Wind each closed ring without a normal seam.
@@ -255,7 +257,11 @@ function portraitGeo(source,ch,far=false){
         +.12*bell(y-.385,.092)*(ch.band?1:.14)+.077*bell(cs,.26)+.047*bell(y+.682,.14)*bell(r-.46,.17);
       const flush=.069*cheek+.063*tip+.028*eye;
       const stubble=medero?(.054+.055*bell(y+.42,.087))*smooth(-y,.3,.62)*(1-top-bottom):0;
-      tint.push(1-shade-stubble,1-shade-flush-.78*stubble,1-shade-1.05*flush-.55*stubble);
+      // 刈り上げ：もみあげから襟足にかけて、短い毛の色を地肌に重ねて生え際をなじませる。
+      const nape=-.06-.34*smooth(-cs,.05,.7),burn=bell(cs-.20,.13)*smooth(y,-.30,-.02);
+      const fade=ch.h<1.3?0:.74*Math.min(1,Math.max(burn,smooth(.20-cs,0,.16)*smooth(y,nape,nape+.34)));
+      const tone=[1-shade-stubble,1-shade-flush-.78*stubble,1-shade-1.05*flush-.55*stubble];
+      tint.push(...tone.map((v,a)=>v*(1-fade+fade*hairTint[a])));
     });
   }
   // Two recessed ear bowls with a rolled helix, split inner ridge and tapered lobe.
@@ -351,11 +357,12 @@ function portraitMap(ch,skin){
 // Reuse the same materials, textures, transforms and animation at both distances.
 function playerDetail(rig,cam){
   const ch=rig.p.char;
-  if(!rig.scalp||!ch)return;
+  if(!rig.scalp&&!rig.strands||!ch)return;
   const distance=cam.position.distanceToSquared(rig.head.position);
   const far=distance>(rig.head.userData.far?49:81);
   if(far===!!rig.head.userData.far)return;
   rig.head.userData.far=far;
+  if(rig.head.userData.sculpted){const [c,shape,style]=rig.hairKit;rig.strands.geometry=hairStrands(c,shape,style,far);return;}
   rig.scalp.geometry=hairShape(rig.hairStyle,!!ch.band,far);
   if(rig.knot)rig.knot.geometry=hairShape('knot',false,far);
   if(rig.head.userData.hasPortrait)rig.head.geometry=portraitGeo(HEAD_GEO,ch,far);
@@ -437,7 +444,7 @@ if(!humanHand){
 }
 let HEAD_MODEL = false; // Blenderで作った頭（あご・頬骨・鼻・耳が一体）
 try { if (THREE.GLTFLoader && window.HEAD_GLB_B64) new THREE.GLTFLoader().parse(Uint8Array.from(atob(window.HEAD_GLB_B64), ch => ch.charCodeAt(0)).buffer, '', gl => { let geo = null; gl.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry; }); if (!geo) return;
-  HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head) { R.head.geometry = geo; const ready=R.head.userData.onHeadReady; if(ready){ready(geo);delete R.head.userData.onHeadReady;} const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
+  HEAD_GEO = geo; HEAD_MODEL = true; for (const R of rigs) if (R.head && !R.head.userData.sculpted) { R.head.geometry = geo; const ready=R.head.userData.onHeadReady; if(ready){ready(geo);delete R.head.userData.onHeadReady;} const ex = R.head.getObjectByName('exParts'); if (ex) ex.visible = false; } }); } catch (e) {}
 // Bake the shade of the lacing channel, ankle opening, heel counter and
 // two-part outsole into the shared shoe vertices. No extra material passes.
 function finishShoe(model){
@@ -513,11 +520,12 @@ function buildRig(p){
   }
   if(ch.photo && portraitFit[ch.id] && PHOTO_FACE){
     const applyPortrait=map=>{
+      if(head.userData.sculpted)return;
       if(!map){head.getObjectByName('features').visible=true;return;}
       const mat=M('#f3ded1',{map,vertexColors:true,roughness:.58,emissive:'#f3ded1',emissiveMap:map,emissiveIntensity:.08});
       // Eyelid shading uses the calibrated eye line in the player's own portrait.
       const lid=head.userData.lid={value:0};
-      const expressive=ch.id==='mederer'&&!p.classic;
+      const expressive=!p.classic;
       const effort=expressive?(head.userData.effort={value:new THREE.Vector2()}):null;
       mat.customProgramCacheKey=()=>expressive?'medero-expression':'player-eyelids';
       mat.onBeforeCompile=shader=>{
@@ -545,6 +553,11 @@ function buildRig(p){
           vec2 lip=vec2(abs(vUv.x-.5),vUv.y-.244);
           float part=1.-smoothstep(.001,.0065+.006*exertion.y,abs(lip.y+.002+.021*lip.x));
           diffuseColor.rgb*=1.-(.25+.49*exertion.y)*part*(1.-smoothstep(.068,.126,lip.x));
+          // 力んで口が開くと、上の歯がのぞく。
+          float open=1.-smoothstep(.55,1.,length(vec2(lip.x/.088,(lip.y+.012)/(.004+.024*exertion.y))));
+          open*=smoothstep(.25,.7,exertion.y);
+          float teeth=smoothstep(-.016,-.008,lip.y)*(1.-smoothstep(.052,.074,lip.x))*(.86+.14*cos(lip.x*330.));
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.16,.055,.05),vec3(.80,.77,.71),teeth),open);
           `:''}
           if(eyelid>0.001){
             vec2 eye=vec2(abs(vUv.x-.5)-.1625,vUv.y-.514);
@@ -572,7 +585,8 @@ function buildRig(p){
     const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.032, 3), skin); nose.rotation.x = -Math.PI / 2; nose.scale.set(0.85, 1, 1.5); nose.position.set(0, -0.016, -0.124); ex.add(nose); }
   const ua = [limbMesh(0.045, skin), limbMesh(0.045, skin)], sleeves = [limbMesh(0.058, shirt), limbMesh(0.058, shirt)], fa = [limbMesh(0.046, skin, geoCylT), limbMesh(0.046, skin, geoCylT)];
   const palmMaterial=skin.clone();palmMaterial.vertexColors=true;
-  palmMaterial.roughness=.82;
+  palmMaterial.roughness=.74;
+  palmMaterial.color.multiply(new THREE.Color(.95,.865,.80)); // 前腕と同じ日焼け
   palmMaterial.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <tonemapping_fragment>',skinHighlight);
   };

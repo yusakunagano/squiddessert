@@ -87,7 +87,8 @@ function render3d(){
 // Match play keeps the original single render and native multisampling.
 let closeLens;
 function drawCourt(){
-  if(!VIEWER || EDITOR || !renderer.capabilities.isWebGL2 || vw.dist>=7 || !rigs.length){
+  const replayFocus=!VIEWER&&replay?.live&&!(replay.wait>0)&&replay.cameraRig?.focus;
+  if(!(VIEWER&&vw.dist<7||replayFocus) || EDITOR || !renderer.capabilities.isWebGL2 || !rigs.length){
     renderer.render(scene,camera);
     return;
   }
@@ -144,10 +145,10 @@ function drawCourt(){
   const px=Math.min(renderer.getPixelRatio()*1.5,2,Math.sqrt(1080000/Math.max(1,cv.clientWidth*cv.clientHeight)));
   const w=Math.max(1,Math.round(cv.clientWidth*px)),h=Math.max(1,Math.round(cv.clientHeight*px));
   target.setSize(w,h);
-  const focus=vw.dist+((vw.portrait||vw.hands) ? .32 : 1.32);
-  const aperture=1-THREE.MathUtils.smoothstep(vw.dist,4.5,7);
+  const focus=replayFocus||vw.dist+((vw.portrait||vw.hands) ? .32 : 1.32);
+  const aperture=replayFocus?.8:1-THREE.MathUtils.smoothstep(vw.dist,4.5,7);
   uniforms.lens.value.set(1/camera.near,1/camera.far,focus,aperture);
-  const radius=Math.min(.009,.014/(vw.dist+.46));
+  const radius=replayFocus?.0062:Math.min(.009,.014/(vw.dist+.46));
   uniforms.size.value.set(radius*h/w,radius);
   renderer.setRenderTarget(target);
   renderer.render(scene,camera);

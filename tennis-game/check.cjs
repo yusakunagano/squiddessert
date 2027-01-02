@@ -9,6 +9,7 @@ const entries = [...html.matchAll(/<script defer src="([^"]+)"/g)].map(m => m[1]
 assert.ok(html.includes('src="models/human.js"'), 'The bodies must load before the player rig');
 assert.ok(html.indexOf('src="models/human.js"') < html.indexOf('src="graphics/body.js"'));
 assert.ok(entries.indexOf('graphics/body.js') < entries.indexOf('graphics/player.js'));
+assert.ok(html.includes('src="models/face.js"'), 'The heads must load before the player rig');
 assert.equal(entries.at(-1), 'main.js');
 assert.equal(new Set(entries).size, entries.length);
 for (const dir of ['game', 'graphics']) {
@@ -35,4 +36,7 @@ const table = vm.runInContext('crTable(JP_N, true)', ctx);
 assert.equal(table.length, 100);
 assert.ok(table.every((row, i) => row.r === i+1 && row.name));
 assert.equal(table[99].me, true);
+const faces = vm.createContext({window:{}});
+vm.runInContext(read('models/face.js'), faces);
+for (const c of roster) assert.ok(faces.window.FACES.heads[c.id], 'Missing head ' + c.id);
 console.log(entries.length, 'scripts and', roster.length, 'players checked');

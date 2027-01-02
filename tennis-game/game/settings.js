@@ -9,7 +9,7 @@ const HL = 11.885, DW = 5.485, SW = 4.115, SL = 6.4, NET_H = 0.914, G = 9.8;
 const VIEW_W = 16;
 
 // ---- settings ----
-let mode = 'singles', pos = 'back', level = 1, userLv = 1;
+let mode = 'singles', pos = 'back', level = 0, userLv = 0;
 const LV_NAME = ['やさしい', 'ふつう', 'つよい', '鬼', '世界トップ'];
 // ---- 選手（実在の名選手をもじった架空のキャラクター）----
 // 能力は 1〜5。歴史的な名選手（メデロ・フェルナンデス・ペトロビッチ）は合計18と少し高め、ほかは15〜17。

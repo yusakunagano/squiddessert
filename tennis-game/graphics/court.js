@@ -151,7 +151,7 @@ function applySurface(){
     if(surf==='hard')m.material.color.set(m===courtIn?'#52668c':'#528582');
     if(surf==='hard')m.material.map.repeat.set(m.geometry.parameters.width/1.85,m.geometry.parameters.height/1.85);
     m.material.bumpMap=m.material.map;
-    m.material.bumpScale=surf==='hard'?.002:surf==='grass'?.007:.005; m.material.roughness = surf === 'grass' ? 0.95 : surf === 'clay' ? 0.98 : 0.56; m.material.needsUpdate = true; }
+    m.material.bumpScale=surf==='hard'?.002:surf==='grass'?.007:.005; m.material.roughness = surf === 'grass' ? 0.95 : surf === 'clay' ? 0.98 : 0.74; m.material.needsUpdate = true; }
 }
 applySurface();
 { // 壁ぎわのうっすらした影

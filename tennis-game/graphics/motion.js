@@ -391,7 +391,7 @@ function computePose(p,onCourt=state==='rally'){
     // ボールつき：横向きのまま腰から前にかがみ、左手でつく
     const q = dribbleQ(timer);
     const pz = dribblePause(timer);
-    const D=SERVE_DRIB;
+    const D=serveStance();
     // The ball hand leads. Absorb each bounce with a small shift of the
     // shoulders, keeping the racket hand relaxed above the trailing hip.
     const dip=1-q;
@@ -1018,6 +1018,7 @@ function updateRig(R){
     const tracking=cp.rally||serviceFeet||p.prep>.1;
     R.head.userData.lid.value=tracking?0:serveEase(elapsed/.06)*(1-serveEase((elapsed-.07)/.094));
   }
+  animateFace(R);
   if(R.band){
     R.band.position.set(0,.059*R.kW,.004).applyQuaternion(R.head.quaternion).add(R.head.position);
     R.band.quaternion.copy(R.head.quaternion);
@@ -1700,6 +1701,11 @@ function formPose(base,add){
   for(const k in add)o[k]=Array.isArray(add[k])?base[k].map((v,i)=>v+add[k][i]):(base[k]||0)+add[k];
   return o;
 }
+// 試合で構える時は、調整済みのポーズから腰とひざをさらに深く曲げ、前足に重さをかけて相手を見すえる。
+function serveStance(){
+  const D=SERVE_DRIB;
+  return {...D,h:[D.h[0],D.h[1]-.02,D.h[2]-.08],l:[D.l[0],D.l[1]+.13,D.l[2]-.2],bend:D.bend+.4,cr:D.cr+.1};
+}
 function serveMotion(t,form=SERVE_FORMS.flat){
   const contact=formPose({...POSES.sm.hit,cr:0,tw:.13,er:.89,eu:.76},form.contact);
   const landing=formPose({...POSES.sm.mid,cr:.155,kr:.405,sl:.24,sr:-.56,bend:.49,l:[-.22,.22,1.16]},form.land);
@@ -1707,7 +1713,7 @@ function serveMotion(t,form=SERVE_FORMS.flat){
   const drop=formPose(SERVE_DROP,{tw:form.trophy.tw||0,bend:form.trophy.bend||0,sd:form.trophy.sd||0});
   const finish=formPose(SERVE_FINISH,form.finish);
   if(t<0){
-    const start={...SERVE_DRIB,l:[...SERVE_DRIB.l],bend:SERVE_DRIB.bend-.15};
+    const D=serveStance(),start={...D,l:[...D.l],bend:D.bend-.15};
     start.l[2]+=.18;
     if(tossT<.46){
       const lift=timedPose(start,trophy,tossT/.46,'toss');

@@ -2,10 +2,11 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
 <title>みなとドライブ 3D</title>
 <meta name="claude:search" content="A first-person 3D driving game seen from the driver's seat of a right-hand-drive car. Follow the navigation from narrow residential streets through a town with traffic lights, a school and a pedestrian bridge, onto a coastal road past factories and the sea. Avoid cars that run stop signs, pedestrians, dogs and cats, in sun, sunset, rain, snow or night, while the passenger offers snacks.">
 <style>
+*{touch-action:manipulation;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}canvas,.hud,.hud *,#touch,#touch *,#lookBtns,#lookBtns *{touch-action:none}html,body{overscroll-behavior:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 canvas#c{position:fixed;inset:0;z-index:1;display:block}
 #fx{position:fixed;inset:0;z-index:2;pointer-events:none}
@@ -2862,6 +2863,11 @@ for (const [id, k] of [['tL', 'L'], ['tR', 'R'], ['tA', 'A'], ['tB', 'B'], ['tH'
 }
 let lookState = 0, viewMode = 0, playerModel = null;
 function toggleView() { viewMode = 1 - viewMode; lookState = 0; if (viewMode) camera.layers.disable(1); else camera.layers.enable(1); if (playerModel) playerModel.visible = !!viewMode; showMsg(viewMode ? '後ろからの視点' : '運転席の視点', 1.2, '#fff'); } const flick = { id: null, x: 0, t: 0 };
+// ボタンの外をさわっても、ブラウザが画面を拡大・スクロールしないようにする (iPhone は user-scalable=no を無視する)。指の操作 (pointer/touch) は今まで通り届く
+{ const o = { passive: false, capture: true }, free = e => e.target.closest && e.target.closest('button,a,select,input,label,.screen,#cop,#tix'), stop = e => { if (e.cancelable) e.preventDefault(); };
+  document.addEventListener('touchstart', e => { if (!free(e) || e.touches.length > 1 && !e.target.closest('button')) stop(e); }, o); document.addEventListener('touchmove', e => { if (!free(e) || e.touches.length > 1) stop(e); }, o);
+  let last = 0; document.addEventListener('touchend', e => { const n = e.timeStamp; if (!free(e) || n - last < 320 && !e.target.closest('button,a,select,input,label,#strip')) stop(e); last = n; }, o);
+  for (const k of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(k, stop, o); }
 // drag/flick on screen = steering wheel (left/right); the 見る buttons look left/right
 flick.l0 = 0; let lookHold = 0, dragSteer = 0;
 function lookStart(id, x) { if (state !== 'play') return; flick.id = id; flick.x = x; flick.t = performance.now(); }

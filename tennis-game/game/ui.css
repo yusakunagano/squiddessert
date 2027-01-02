@@ -1,4 +1,9 @@
 html,body{margin:0;height:100%;background:#1d3b2a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
+  /* 2本指とダブルタップで画面が拡大しないように。縦横のスクロールだけ残す */
+  html *{touch-action:pan-x pan-y}
+  #c,#hud,#stamBox,#msg,#gcard,#rpBadge,#joy,#joy *,#pad,#pad *{touch-action:none}
+  #wrap{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #wrap input{-webkit-user-select:text;user-select:text}
   #wrap{position:relative;width:100%;height:100%;display:flex;justify-content:center;align-items:center}
   canvas{display:block;position:absolute;inset:0}
   #stamBox{position:absolute;top:46px;left:50%;transform:translateX(-50%);display:flex;gap:14px;font:700 11px system-ui;pointer-events:none;text-shadow:0 1px 2px #000}

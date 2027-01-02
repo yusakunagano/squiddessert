@@ -9,7 +9,7 @@ setTimeout(surfNote, 0);
 document.querySelectorAll('[data-surf]').forEach(b => b.onclick = () => { surfSel = b.dataset.surf; sel('[data-surf]', b); surfNote(); });
 document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { level = userLv = +b.dataset.lv; sel('[data-lv]', b); });
 function sel(q, b){ document.querySelectorAll(q).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); }
-document.getElementById('start').onclick = () => { online = false; wipe(() => { if (fmt === 'career') showCareer(); else if (fmt === 'tour' && mode === 'singles' && !myChar.jr) startTournament(); else startMatch(); }); };
+document.getElementById('start').onclick = () => { online = false; mode = document.querySelector('[data-mode].sel').dataset.mode; /* オンライン対戦のあとも、メニューで選んでいる種目に合わせる */ wipe(() => { if (fmt === 'career') showCareer(); else if (fmt === 'tour' && mode === 'singles' && !myChar.jr) startTournament(); else startMatch(); }); };
 // 選手カード（スポーツゲームのカード風。横にスクロールして選ぶ）
 function charSVG(c){ // 選手の上半身の絵（髪型・肌・シャツ・ヘアバンドから描く）
   const hc = c.hairC, sk = c.skin, sh = c.shirt, f = c.sex === 'f';
@@ -77,8 +77,11 @@ function wipe(cb){
   const w = document.getElementById('wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go');
   setTimeout(cb, 430); setTimeout(() => w.classList.remove('go'), 1050);
 }
+// The shared play link enters a CPU match without opening a tour or lobby.
+const lobbyLink = /[?&](host|join|localsig|room)/.test(location.search);
+const quickMatch = !VIEWER && !lobbyLink && new URLSearchParams(location.search).get('play') === 'medero';
 { const t = document.getElementById('title');
-  if (VIEWER || /[?&](host|join|localsig|room)/.test(location.search)) t.classList.add('hidden');
+  if (VIEWER || lobbyLink || quickMatch) t.classList.add('hidden');
   const go = () => { audio(); musicStart('menu'); wipe(() => { t.classList.add('hidden'); menu.classList.remove('hidden'); }); };
   t.onclick = e => { if (e.target.closest('a') || e.target.closest('#rankOv') || e.target.closest('#tMusic')) return;
     if (!music.on && !e.target.closest('#tPlay') && lsGet('tennis-music', '1') !== '0') { audio(); musicStart(); return; } // 1回目のタップは音楽だけ
@@ -120,7 +123,7 @@ function updateMatchUI(){
         const level=Math.round((q.stam??1)*100);
         if(bar.dataset.level===String(level))return;
         bar.dataset.level=level;bar.style.width=level+'%';
-        bar.style.background=level>60?'#4ade80':level>30?'#facc15':'#ef4444';
+        bar.style.background=level>60?'#6cce8e':level>30?'#e8c43e':'#dc524a';
       });
     }
     const key=[mt,server,faults,a,b,...sets,...score.games,nm(mt),nm(ot)].join('/');

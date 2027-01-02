@@ -62,6 +62,58 @@ FIGHTERS=[
  dict(eth={S:.65,C:.15,A:.2},muscle=1,wmix=-.1,height=-.4,face={'head/head-round':.3,'head/head-square':.25,'cheek/cheek-bones-incr':.5,'nose/nose-width2-incr':.35,'nose/nose-scale-horiz-incr':.3,'chin/chin-width-incr':.25,'eyebrows/eyebrows-trans-forward':.35}),
  dict(eth={S:1},muscle=.85,wmix=-.2,height=-.2,face={'head/head-oval':.3,'chin/chin-width-decr':.15,'chin/chin-prominent-incr':.2,'nose/nose-scale-horiz-decr':.15,'nose/nose-scale-depth-incr':.15,'eyebrows/eyebrows-trans-forward':.15,'cheek/cheek-inner-decr':.25}),
  dict(eth={S:.7,C:.3},muscle=.9,wmix=-.05,height=0), # the player
+ # short, thick-necked and barrel-chested pressure fighter
+ dict(eth={A:.85,C:.15},muscle=1,wmix=.34,height=-.35,face={'head/head-square':.35,'head/head-round':.25,'neck/neck-scale-horiz-incr':1.0,'cheek/cheek-volume-incr':.35,'chin/chin-width-incr':.4,'nose/nose-width2-incr':.4,'nose/nose-scale-horiz-incr':.3,'eyebrows/eyebrows-trans-forward':.5,'eyebrows/eyebrows-trans-down':.35,'forehead/forehead-trans-forward':.15,'torso/torso-muscle-pectoral-incr':.35,'armslegs/upperarm-muscle-incr':.45,'armslegs/upperarm-shoulder-muscle-incr':.5}),
+ # tall, long-limbed, smooth-muscled heavyweight who fights off the back foot
+ dict(eth={A:.7,C:.3},muscle=.85,wmix=.02,height=.4,face={'head/head-oval':.55,'cheek/cheek-bones-incr':.25,'cheek/cheek-volume-incr':.2,'chin/chin-width-incr':.1,'nose/nose-width2-incr':.2,'eyes/eye-scale-incr':.15,'eyebrows/eyebrows-trans-forward':.15}),
+ # --- second eight (invented faces; only the body type follows the fighting style)
+ # sleek all-rounder
+ dict(eth={A:.8,C:.2},muscle=.85,wmix=-.16,height=.12,face={'head/head-oval':.35,'head/head-rectangular':.25,'chin/chin-prominent-incr':.2,'nose/nose-scale-vert-incr':.2,'mouth/mouth-scale-horiz-incr':.25,'eyebrows/eyebrows-trans-forward':.2}),
+ # small, loose and wiry trickster
+ dict(eth={C:.6,S:.4},muscle=.7,wmix=-.28,height=-.45,face={'head/head-triangular':.35,'chin/chin-width-decr':.35,'nose/nose-hump-incr':.35,'nose/nose-scale-vert-incr':.35,'nose/nose-scale-depth-incr':.3,'eyes/eye-scale-incr':.25,'mouth/mouth-scale-horiz-incr':.35,'cheek/cheek-bones-incr':.2}),
+ # raw-boned brawler
+ dict(eth={A:1},muscle=.95,wmix=.08,height=.18,face={'head/head-rectangular':.4,'head/head-diamond':.25,'chin/chin-width-incr':.45,'chin/chin-bones-incr':.6,'nose/nose-width2-incr':.55,'nose/nose-scale-horiz-incr':.4,'eyebrows/eyebrows-trans-forward':.75,'eyebrows/eyebrows-trans-down':.55,'cheek/cheek-bones-incr':.5,'mouth/mouth-lowerlip-volume-incr':.4},old=.12),
+ # giant heavyweight
+ dict(eth={A:.9,C:.1},muscle=.95,wmix=.22,height=.72,face={'head/head-square':.45,'head/head-scale-vert-incr':.2,'chin/chin-width-incr':.3,'chin/chin-height-incr':.3,'nose/nose-scale-horiz-incr':.25,'neck/neck-scale-horiz-incr':.6,'eyebrows/eyebrows-trans-forward':.35,'cheek/cheek-volume-incr':.15,'torso/torso-muscle-pectoral-incr':.2,'armslegs/upperarm-muscle-incr':.25}),
+ # compact southpaw with thick calves and shoulders
+ dict(eth={S:.95,C:.05},muscle=1,wmix=-.02,height=-.45,face={'head/head-square':.3,'head/head-round':.2,'cheek/cheek-bones-incr':.35,'cheek/cheek-volume-incr':.2,'nose/nose-scale-horiz-incr':.35,'nose/nose-scale-depth-decr':.15,'chin/chin-prominent-decr':.1,'mouth/mouth-scale-vert-incr':.25,'armslegs/lowerleg-muscle-incr':.5,'armslegs/upperarm-shoulder-muscle-incr':.3}),
+ # neat, lean defensive master
+ dict(eth={A:.75,C:.25},muscle=.95,wmix=-.22,height=-.12,face={'head/head-round':.35,'head/head-oval':.2,'chin/chin-width-decr':.1,'nose/nose-width2-incr':.25,'mouth/mouth-scale-horiz-decr':.15,'eyebrows/eyebrows-trans-up':.3,'cheek/cheek-volume-incr':.1}),
+ # graceful flurry puncher
+ dict(eth={A:.65,C:.35},muscle=.8,wmix=-.12,height=-.02,face={'head/head-triangular':.2,'head/head-oval':.3,'cheek/cheek-bones-incr':.3,'chin/chin-prominent-incr':.3,'nose/nose-scale-horiz-decr':.15,'nose/nose-point-up':.3,'mouth/mouth-scale-horiz-incr':.2,'eyes/eye-scale-incr':.1}),
+ # sturdy body puncher
+ dict(eth={C:.5,S:.5},muscle=.85,wmix=.06,height=-.22,face={'head/head-square':.4,'chin/chin-width-incr':.3,'nose/nose-scale-horiz-incr':.25,'nose/nose-hump-incr':.25,'cheek/cheek-volume-incr':.3,'eyebrows/eyebrows-trans-forward':.4,'eyebrows/eyebrows-angle-down':.25,'neck/neck-scale-horiz-incr':.35}),
+ # the trainer: an older ex-fighter who has filled out
+ dict(eth={C:.8,A:.2},muscle=.55,wmix=.42,height=-.05,ideal=.3,old=.55,face={'head/head-round':.3,'head/head-square':.2,'nose/nose-width2-incr':.5,'nose/nose-hump-incr':.4,'cheek/cheek-volume-incr':.35,'chin/chin-width-incr':.25,'eyebrows/eyebrows-trans-forward':.35,'neck/neck-scale-horiz-incr':.4,'stomach/stomach-tone-incr':-.7}),
+ # --- third group (invented faces again), kept in human2.js
+ # 18 upright, handsome all-round puncher
+ dict(eth={C:.7,S:.3},muscle=.85,wmix=-.16,height=.10,face={'head/head-oval':.45,'chin/chin-width-incr':.15,'chin/chin-prominent-incr':.25,'nose/nose-scale-horiz-decr':.2,'eyes/eye-scale-incr':.15,'cheek/cheek-bones-incr':.25,'eyebrows/eyebrows-trans-forward':.25}),
+ # 19 wide-shouldered athlete with fast hands
+ dict(eth={A:.85,C:.15},muscle=1,wmix=-.10,height=.08,face={'head/head-square':.2,'head/head-oval':.25,'cheek/cheek-bones-incr':.35,'nose/nose-scale-horiz-incr':.2,'mouth/mouth-scale-horiz-incr':.2,'eyebrows/eyebrows-angle-down':.2,'torso/torso-muscle-pectoral-incr':.3,'armslegs/upperarm-shoulder-muscle-incr':.35}),
+ # 20 lean, neat technician
+ dict(eth={S:1},muscle=.8,wmix=-.26,height=-.42,face={'head/head-oval':.5,'chin/chin-width-decr':.3,'cheek/cheek-bones-incr':.3,'nose/nose-scale-vert-incr':.15,'eyebrows/eyebrows-angle-up':.2,'mouth/mouth-scale-horiz-decr':.15}),
+ # 21 slippery little southpaw
+ dict(eth={A:.7,C:.3},muscle=.8,wmix=-.2,height=-.22,face={'head/head-triangular':.25,'head/head-oval':.25,'nose/nose-width2-incr':.35,'nose/nose-scale-horiz-incr':.2,'chin/chin-prominent-decr':.2,'eyes/eye-scale-incr':.25,'eyebrows/eyebrows-trans-up':.35,'cheek/cheek-inner-decr':.3}),
+ # 22 enormous, thick-armed slugger
+ dict(eth={A:.9,C:.1},muscle=.9,wmix=.42,height=.5,face={'head/head-round':.4,'head/head-square':.35,'neck/neck-scale-horiz-incr':.9,'cheek/cheek-volume-incr':.4,'chin/chin-width-incr':.45,'nose/nose-width2-incr':.5,'nose/nose-scale-horiz-incr':.35,'eyebrows/eyebrows-trans-forward':.5,'armslegs/upperarm-muscle-incr':.6,'armslegs/upperarm-shoulder-muscle-incr':.45},old=.15),
+ # 23 sculpted cruiser-sized warrior
+ dict(eth={A:.95,C:.05},muscle=1,wmix=.10,height=.32,face={'head/head-rectangular':.3,'head/head-square':.25,'chin/chin-prominent-incr':.3,'chin/chin-bones-incr':.35,'nose/nose-scale-horiz-incr':.25,'cheek/cheek-bones-incr':.4,'neck/neck-scale-horiz-incr':.6,'torso/torso-muscle-pectoral-incr':.45,'armslegs/upperarm-shoulder-muscle-incr':.4}),
+ # 24 small, slim textbook boxer
+ dict(eth={C:.55,S:.45},muscle=.8,wmix=-.3,height=-.5,face={'head/head-oval':.3,'head/head-diamond':.25,'chin/chin-width-decr':.2,'nose/nose-scale-depth-incr':.2,'nose/nose-hump-incr':.2,'eyebrows/eyebrows-trans-forward':.2,'cheek/cheek-bones-incr':.3}),
+ # 25 stocky whirlwind with a cloud of hair
+ dict(eth={S:.9,C:.1},muscle=.95,wmix=-.04,height=-.55,face={'head/head-square':.35,'head/head-diamond':.2,'cheek/cheek-bones-incr':.5,'chin/chin-width-incr':.2,'eyebrows/eyebrows-trans-forward':.45,'eyebrows/eyebrows-trans-down':.25,'nose/nose-scale-horiz-incr':.25}),
+ # 26 hard, sinewy southpaw body puncher
+ dict(eth={S:.8,A:.2},muscle=.95,wmix=-.12,height=-.48,face={'head/head-diamond':.35,'cheek/cheek-bones-incr':.6,'cheek/cheek-inner-decr':.35,'nose/nose-width2-incr':.35,'nose/nose-scale-horiz-incr':.3,'mouth/mouth-scale-vert-incr':.3,'mouth/mouth-lowerlip-volume-incr':.3}),
+ # 27 tireless rusher
+ dict(eth={S:1},muscle=.85,wmix=.0,height=-.5,face={'head/head-round':.45,'cheek/cheek-volume-incr':.3,'nose/nose-width2-incr':.45,'nose/nose-scale-depth-decr':.2,'chin/chin-width-incr':.25,'eyebrows/eyebrows-angle-up':.15,'neck/neck-scale-horiz-incr':.35}),
+ # 28 cocky showman
+ dict(eth={S:.9,C:.1},muscle=.85,wmix=-.2,height=-.38,face={'head/head-triangular':.35,'head/head-diamond':.15,'chin/chin-prominent-incr':.3,'chin/chin-width-decr':.2,'eyebrows/eyebrows-angle-down':.35,'eyebrows/eyebrows-trans-forward':.3,'mouth/mouth-scale-horiz-incr':.25,'nose/nose-point-up':.2}),
+ # 29 square-jawed, granite-chinned stalker
+ dict(eth={S:.5,C:.5},muscle=.9,wmix=-.06,height=.06,face={'head/head-square':.35,'head/head-rectangular':.2,'chin/chin-width-incr':.35,'chin/chin-bones-incr':.3,'nose/nose-width2-incr':.25,'eyebrows/eyebrows-trans-forward':.35,'cheek/cheek-bones-incr':.3,'neck/neck-scale-horiz-incr':.4}),
+ # 30 thick-necked counter puncher
+ dict(eth={C:.85,S:.15},muscle=1,wmix=.10,height=-.12,face={'head/head-round':.3,'head/head-square':.3,'neck/neck-scale-horiz-incr':.85,'chin/chin-width-incr':.3,'cheek/cheek-volume-incr':.2,'nose/nose-scale-horiz-incr':.2,'nose/nose-hump-incr':.3,'eyebrows/eyebrows-trans-forward':.4,'armslegs/upperarm-muscle-incr':.4,'armslegs/upperarm-shoulder-muscle-incr':.35}),
+ # 31 light-footed southpaw who works the angles
+ dict(eth={C:1},muscle=.85,wmix=-.2,height=-.25,face={'head/head-oval':.35,'head/head-square':.2,'chin/chin-width-incr':.1,'chin/chin-prominent-incr':.2,'nose/nose-scale-vert-incr':.2,'nose/nose-point-down':.2,'cheek/cheek-bones-incr':.3,'cheek/cheek-inner-decr':.2,'eyebrows/eyebrows-trans-forward':.3,'eyebrows/eyebrows-angle-down':.15}),
 ]
 # ---------- skeleton: collapse 163 bones to the ones we animate
 rig=json.load(open(D+'/rigs/default.mhskel'));B=rig['bones']

@@ -11,7 +11,7 @@ const JP_NAMES = (() => { // 日本ツアーの架空の選手（毎回同じ顔
   const fam = ['佐藤','鈴木','高橋','田中','伊藤','渡辺','山本','中村','小林','加藤','吉田','山田','佐々木','山口','松本','井上','木村','林','斎藤','清水','山崎','森','池田','橋本','阿部','石川','前田','藤田','小川','岡田','後藤','長谷川'];
   const giv = ['翔','蓮','大翔','悠真','陽向','湊','樹','颯','蒼','律','健太','拓海','優','直樹','亮','誠','航','海斗','隼','陸'];
   let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, out = [];
-  while (out.length < JP_N - 1) { const n = fam[Math.floor(rnd() * fam.length)] + ' ' + giv[Math.floor(rnd() * giv.length)]; if (!out.includes(n)) out.push(n); }
+  while (out.length < 120) { const n = fam[Math.floor(rnd() * fam.length)] + ' ' + giv[Math.floor(rnd() * giv.length)]; if (!out.includes(n)) out.push(n); }
   return out; })();
 function crBlank(n){ return { rank: n, best: n, w: 0, l: 0, streak: 0 }; }
 function crLoad(){ let d = null; try { d = JSON.parse(localStorage.getItem(CR_KEY)); } catch (e) {}
@@ -27,11 +27,12 @@ function showCareer(){
   const d = crLoad(); crSave(d); career = { d };
   const jp = d.stage === 'jp', t = d[d.stage], N = jp ? JP_N : WD_N;
   // 相手：自分より少し上〜すぐ下の選手
-  const lo = Math.max(1, t.rank - (jp ? 4 : 6)), hi = Math.min(N, t.rank + 2), cand = crTable(t.rank, jp).filter(x => !x.me && x.r >= lo && x.r <= hi);
-  const o = cand[Math.floor(Math.random() * cand.length)], base = shuffle(CHARS.filter(c => c !== myChar && !c.jr))[0];
+  const lo = Math.max(1, t.rank - 6), hi = Math.min(N, t.rank + 2), cand = crTable(t.rank, jp).filter(x => !x.me && x.r >= lo && x.r <= hi);
+  const o = cand[Math.floor(Math.random() * cand.length)], [base, base2] = shuffle(CHARS.filter(c => c !== myChar && !c.jr));
+  const two = mode === 'doubles', near = crTable(t.rank, jp).filter(x => !x.me && x.r !== o.r).sort((a, b) => Math.abs(a.r - o.r) - Math.abs(b.r - o.r))[0]; // ダブルスでは順位の近い選手と組んでくる
   // 日本ツアー：えらんだ強さ（やさしい・ふつう・つよい）を基準に、上位ほど少し強い。ワールドツアー：強さはランキングだけで決まる
-  const lv = jp ? Math.max(0, Math.min(3, userLv + (o.r <= 3 ? 1 : 0) - (o.r > 20 && userLv > 0 ? 1 : 0))) : (o.r > 60 ? 1 : o.r > 35 ? 2 : o.r > 10 ? 3 : 4);
-  career.opp = { rank: o.r, name: o.name, lv, char: Object.assign({}, base, { name: o.name }) };
+  const lv = jp ? Math.max(0, Math.min(3, userLv + (o.r <= 10 ? 1 : 0) - (o.r > 60 && userLv > 0 ? 1 : 0))) : (o.r > 60 ? 1 : o.r > 35 ? 2 : o.r > 10 ? 3 : 4);
+  career.opp = { rank: o.r, name: o.name, lv, char: Object.assign({}, base, { name: o.name }), mate: Object.assign({}, base2, { name: near.name }), ids: [base.id, base2.id] };
   const el = document.getElementById('bracket'); menu.classList.add('hidden'); el.classList.remove('hidden');
   const rows = crTable(t.rank, jp).filter(x => jp || Math.abs(x.r - t.rank) <= 5 || x.r <= 3);
   const tabs = d.open ? `<div class="row crTabs"><button data-st="jp" class="${jp ? '' : 'sub'}">日本ツアー</button><button data-st="wd" class="${jp ? 'sub' : ''}">ワールドツアー</button></div>` : '';
@@ -39,7 +40,7 @@ function showCareer(){
   el.innerHTML = `${tabs}<div class="crHead"><small>${jp ? 'JAPAN TOUR' : 'ACE OPEN WORLD TOUR'}</small><h1>${jp ? '日本ランキング' : '世界ランキング'}</h1><div class="crRank"><b>${t.rank}</b><span>位</span></div>
       <div class="crStat">${t.w}勝 ${t.l}敗　最高 ${t.best}位${t.streak > 1 ? `　🔥${t.streak}連勝中` : ''}</div>${d.decay ? `<div class="crDecay">試合をしていない間に ${d.decay} 位さがりました</div>` : ''}${goal}</div>
     <div class="round crList${jp ? ' jpList' : ''}">${rows.map((x, i) => `${i > 0 && x.r - rows[i - 1].r > 1 ? '<div class="crGap">⋮</div>' : ''}<div class="mt${x.me ? ' me' : ''}${x.r === o.r ? ' opp' : ''}"><span>${x.r}位</span><span>${x.name}</span><span>${x.r === o.r ? '次の相手' : ''}</span></div>`).join('')}</div>
-    <div>次の相手：<b>${o.name}</b>（${o.r}位${jp ? '・CPU ' + LV_NAME[lv] : ''}）　3セットマッチ（2セット先取・1セット${gamesPerSet}ゲーム）</div>
+    <div>${two ? 'ダブルス　' : ''}次の相手：<b>${o.name}${two ? '・' + near.name : ''}</b>（${o.r}位${two ? '・' + near.r + '位' : ''}${jp ? '・CPU ' + LV_NAME[lv] : ''}）　3セットマッチ（2セット先取・1セット${gamesPerSet}ゲーム）</div>
     ${jp ? '' : '<div class="crGoal" style="opacity:.75;font-size:12px">ワールドツアーには強さの設定はありません。上位の選手ほど強くなります</div>'}
     <div class="row"><button id="brGo">試合開始 <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button id="brQuit" class="sub">やめる</button></div>`;
   if (jp) {
@@ -53,9 +54,11 @@ function showCareer(){
 function crEnd(){ level = userLv; career = null; SETS_TO_WIN = 2; }
 function crAfter(won){ // 勝てば上がり、連勝でさらに上がる。負けると少し下がる
   const d = career.d, o = career.opp, jp = d.stage === 'jp', t = d[d.stage], N = jp ? JP_N : WD_N, before = t.rank, wasOpen = d.open;
-  if (won) { t.streak++; t.w++; let gain;
-    if (jp) { gain = 1 + Math.min(3, t.streak) + Math.max(0, t.rank - o.rank) * 0.5; if (t.rank <= 10) gain = Math.min(gain, 2); }
-    else { gain = 2 + Math.min(6, t.streak) + Math.max(0, t.rank - o.rank) * 0.6 + (t.rank > 50 ? 2 : 0); if (t.rank <= 30) gain *= 0.6; if (t.rank <= 10) gain = Math.min(gain, 2); } // 上位ほど上がりにくい
+  if (won) {
+    t.streak++; t.w++;
+    let gain = 2 + Math.min(6, t.streak) + Math.max(0, t.rank - o.rank) * 0.6 + (t.rank > 50 ? 2 : 0);
+    if (t.rank <= 30) gain *= 0.6;
+    if (t.rank <= 10) gain = Math.min(gain, 2);
     gain = Math.max(1, Math.round(gain)); t.rank = Math.max(1, t.rank - gain); }
   else { t.streak = 0; t.l++; t.rank = Math.min(N, t.rank + 1 + (o.rank > t.rank ? 2 : 0) + (t.rank <= 10 ? 1 : 0)); }
   t.best = Math.min(t.best, t.rank); d.last = Date.now();
@@ -89,7 +92,7 @@ function gameCard(big, line, score, mine){
   el.className = mine ? 'mine' : 'opp';
   el.innerHTML = `<i class="gb1"></i><i class="gb2"></i><div class="gIn"><div class="gBig" data-t="${big}">${big}</div><div class="gLine">${line}</div><div class="gSc">${score}</div></div>`;
   void el.offsetWidth; el.classList.add('show'); msgEl.textContent = '';
-  if (mine) playCrowd(true);
+  if (mine) playCrowd(true, .8);
   clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2500);
   return true;
 }
@@ -167,7 +170,7 @@ function matchOver(won){
     el.innerHTML = won ? page('champ', 'VICTORY', `${myChar.name} の勝利！`, '🏆', toM) : page('lose', 'DEFEAT', `${teamName(1)} に敗れました`, '😤', toM);
   }
   el.className = win === true ? 'rwin' : win === 'round' ? 'rwin' : 'rlose';
-  if (win) { setTimeout(confetti, 600); playCrowd(true); setTimeout(() => playCrowd(true), 700); }
+  if (win) { setTimeout(confetti, 600); playCrowd(true, 1); setTimeout(() => playCrowd(true, 1), 1600); }
   el.classList.remove('hidden');
   countUp(document.getElementById('rsNum'), ms.score, 1.5 + ms.rows.length * 0.12);
   rankAfterMatch({ score: ms.score, won: !!won, char: myChar.id, level, gps: gamesPerSet });

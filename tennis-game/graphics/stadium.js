@@ -1,14 +1,8 @@
 // Blenderで作った小物（観客・線審・ボールパーソン・看板・ネット・ボール・髪型）
-const STAFF = { ads: [], people: [], crowd: null, adMat: null }; let PROPS = null;
+let PROPS = null;
 
 function applyProps(){
   const o = n => PROPS.getObjectByName(n), geoOf = n => { let g = null; o(n).traverse(m => { if (m.isMesh && !g) g = m.geometry; }); return g; };
-  if (STAFF.crowd) { STAFF.crowd[0].geometry = geoOf('SpecBody'); STAFF.crowd[1].geometry = geoOf('SpecHead'); }
-  for (const b of STAFF.ads) { const g = new THREE.Group(); g.position.set(b.position.x, 0, b.position.z); const fr = o('AdBoard').clone(), fc = o('AdFace').clone(); fc.material = STAFF.adMat.clone(); fc.material.map = STAFF.adMat.map.clone(); fc.material.map.wrapT = THREE.RepeatWrapping; fc.material.map.repeat.y = -1; fc.material.map.needsUpdate = true;
-    fr.traverse(m => { if (m.isMesh) { m.material = M('#1b2a4a', { roughness: 0.6 }); m.castShadow = true; } }); g.add(fr, fc); scene.add(g); b.visible = false; }
-  for (const P of STAFF.people) { const src = o(P.kind === 'judge' ? 'Judge' : 'Kid').clone(); src.traverse(m => { if (!m.isMesh) return; m.castShadow = true;
-      m.material = { Top: P.top, Low: P.low, Skin: P.sk, Cap: P.kind === 'judge' ? M('#e8e2d0') : P.top, Chair: M('#3a3f45'), Shoe: M('#f2f2f2') }[m.material.name] || m.material; });
-    while (P.g.children.length) P.g.remove(P.g.children[0]); P.g.add(src); }
   { const nt = o('Net').clone(); nt.material = new THREE.MeshStandardMaterial({ map: NET_TEX, transparent: true, side: THREE.DoubleSide, alphaTest: 0.05, color: '#222' }); nt.castShadow = true;
     const nf = o('NetFrame').clone(); nf.traverse(m => { if (m.isMesh) { m.castShadow = true; m.material = m.material.name === 'Tape' ? M('#ffffff') : M('#2f4f3a', { metalness: 0.4, roughness: 0.4 }); } });
     scene.remove(netOld); scene.add(nt, nf); }
@@ -21,17 +15,11 @@ function applyProps(){
   const backZ = -HL - 4.2, sideX = DW + 2.6;
   const wall = (w, x, z, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, 0.3), wallMat); m.position.set(x, 0.55, z); m.rotation.y = ry; m.receiveShadow = true; oldSt.add(m); };
   wall(sideX * 2 + 0.3, 0, backZ, 0); wall(HL * 2 + 8.4, -sideX, 0, Math.PI / 2); wall(HL * 2 + 8.4, sideX, 0, Math.PI / 2);
-  // 看板
-  const ac = document.createElement('canvas'); ac.width = 256; ac.height = 64;
-  const ag = ac.getContext('2d'); ag.fillStyle = '#1b2a4a'; ag.fillRect(0, 0, 256, 64);
-  ag.fillStyle = '#ffffff'; ag.font = 'bold italic 34px sans-serif'; ag.textAlign = 'center'; ag.textBaseline = 'middle'; ag.fillText('ACE OPEN', 128, 34);
-  const adMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(ac), roughness: 0.6 });
-  for (let i = -3; i <= 3; i += 2) { const b = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 0.15), adMat); b.position.set(i * 2.2, 0.45, backZ + 0.6); b.castShadow = true; scene.add(b); STAFF.ads.push(b); }
-  STAFF.adMat = adMat;
   // 観客席：コートを四方から囲むすり鉢状のスタジアム（濃い緑の段に、ぎっしりの観客）
   const standMat = M('#5f7068'), standMat2 = M('#516159'); // グレーと濃い緑の間
-  const AISLE_X = [-13, -6, 6, 13], AISLE_Z = [-12, -5, 5, 12], rows = 16, RH = 0.55, RD = 0.78, bodies = [], heads = [];
+  const AISLE_X = [-13, -6, 6, 13], AISLE_Z = [-12, -5, 5, 12], rows = 16, RH = 0.55, RD = 0.78, bodies = [], groups = [];
   const addStand = (cx, cz, len, ry, nr = rows) => {
+    const people = []; groups.push(people);
     for (let r = 0; r < nr; r++) {
       const st = new THREE.Mesh(new THREE.BoxGeometry(len + r * RD * 2, RH, RD), r % 2 ? standMat : standMat2); // 上の段ほど長く（角がつながる）
       const off = RD * r + 0.6, y = 1.1 + r * RH;
@@ -43,7 +31,7 @@ function applyProps(){
         const t = -L / 2 + 0.24 + k * 0.48 + (Math.random() - .5) * 0.08;
         const px = cx - dx + Math.cos(ry) * t, pz = cz - dz - Math.sin(ry) * t;
         if (Math.abs(Math.sin(ry)) < 0.5 ? AISLE_X.some(a => Math.abs(px - a) < 0.6) : AISLE_Z.some(a => Math.abs(pz - a) < 0.6)) continue; // 通路の階段には座らせない
-        const seatY=y+(Math.random()-.5)*.12, turn=ry+Math.PI+(Math.random()-.5)*.55; bodies.push([px,seatY+.2,pz,turn]);heads.push([px,seatY+.5,pz,turn]);
+        const seatY=y+(Math.random()-.5)*.12, turn=ry+Math.PI+(Math.random()-.5)*.55; bodies.push([px,seatY+.2,pz,turn]);people.push([px,y+.04,pz,turn+Math.PI]);
       }
     }
   };
@@ -92,40 +80,21 @@ function applyProps(){
     seats.setMatrixAt(i,m);seats.setColorAt(i,new THREE.Color(i%5?'#244361':'#315577'));
   });
   scene.add(seats);
-  const bodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.32, 0.42, 0.26), M('#ffffff'), bodies.length);
-  const headIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 8, 6), M('#ffffff'), heads.length);
-  const mtx = new THREE.Matrix4(), col = new THREE.Color();
-  const shirtCols = ['#ffffff', '#f4f1ea', '#dfe7f0', '#c9dcf2', '#2f3b52', '#e9d8a6', '#9fb8d6', '#ac5357', '#6396be', '#dacc87', '#479883', '#81688b', '#f3e3d8', '#7ea5a7', '#e4acac', '#34495e']; // 白っぽい服と、色とりどりの服をまぜる
-  const skinCols = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-  const qy = new THREE.Quaternion(), one = new V3(1, 1, 1);
-  bodies.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); bodyIM.setMatrixAt(i, mtx); bodyIM.setColorAt(i, col.set(shirtCols[(Math.random() * shirtCols.length) | 0]).lerp(new THREE.Color('#394861'),.42).multiplyScalar(.71)); });
-  heads.forEach((b, i) => { mtx.compose(new V3(b[0], b[1], b[2]), qy.setFromAxisAngle(new V3(0, 1, 0), b[3]), one); headIM.setMatrixAt(i, mtx); headIM.setColorAt(i, col.set(skinCols[(Math.random() * skinCols.length) | 0]).multiplyScalar(.76)); });
-  scene.add(bodyIM, headIM); STAFF.crowd = [bodyIM, headIM]; STAFF.crowdBase = { bodies, heads, ph: bodies.map(() => Math.random() * 6.28), amp: bodies.map(() => 0.4 + Math.random() * 0.6) };
-  // コートのまわりの人：線審（いすに座る）とボールパーソン（しゃがむ）
-  { const skinC = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'];
-    const person = (x, z, kind) => { const g = new THREE.Group(), sk = M(skinC[(Math.random() * 5) | 0]);
-      const judge = kind === 'judge', top = M(judge ? '#26355a' : '#4b3a7a'), low = M(judge ? '#e8e2d0' : '#2b2b33');
-      if (judge) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), M('#3a3f45')); ch.position.y = 0.22; g.add(ch); }
-      const hy = judge ? 0.45 : 0.0; // 座る／しゃがむ
-      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.42), low); legs.position.set(0, hy + 0.08 + (judge ? 0 : 0.18), -0.12); g.add(legs);
-      if (judge) { const shin = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.45, 0.14), low); shin.position.set(0, 0.22, -0.32); g.add(shin); }
-      else { const shin = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.14), low); shin.position.set(0, 0.15, -0.28); g.add(shin); }
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.5, 0.24), top); body.position.set(0, hy + 0.42 + (judge ? 0 : 0.12), judge ? 0 : -0.06); body.rotation.x = judge ? 0 : -0.35; g.add(body);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), sk); head.position.set(0, hy + 0.8 + (judge ? 0 : 0.08), judge ? 0 : -0.16); g.add(head);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), judge ? M('#e8e2d0') : top); cap.position.copy(head.position).add(new V3(0, 0.02, 0)); g.add(cap);
-      g.traverse(m => { if (m.isMesh) m.castShadow = true; });
-      g.position.set(x, 0, z); g.lookAt(x === 0 ? 0 : x * 0.2, 0, z === 0 ? 0 : z * 0.2); g.rotateY(Math.PI); scene.add(g); STAFF.people.push({ g, kind, top, low, sk }); };
+  buildCrowd(groups);
+  // コートのまわりの人：線審（いすに座る）とボールパーソン（ひざをつく・立つ）
+  { const person = (x, z, kind) => { const g = staffPerson(kind); g.position.set(x, 0, z);
+      g.lookAt(x === 0 ? 0 : x * 0.2, 0, z === 0 ? 0 : z * 0.2); g.rotateY(Math.PI); scene.add(g); };
     const sxp = sideX - 0.55, bzp = -backZ - 0.9;
     for (const sz of [-1, 1]) {
       person(-sxp, sz * (HL - 0.5), 'judge'); person(-sxp, sz * SL, 'judge'); person(sxp, sz * (HL - 0.5), 'judge'); // 横の線審（右側は審判台があるのでネット寄りは置かない）
       person(sz * 2.6, sz * bzp, 'judge'); person(-sz * 4.6, sz * bzp, 'judge'); // 後ろの線審
-      person(sz * 6.2, sz * (bzp + 0.2), 'kid'); person(-sz * 6.2, sz * (bzp + 0.2), 'kid'); // 後ろの角のボールパーソン
+      person(sz * 6.2, sz * (bzp + 0.2), 'runner'); person(-sz * 6.2, sz * (bzp + 0.2), 'runner'); // 後ろの角のボールパーソン（手を後ろで組んで立つ）
     }
     person(-(DW + 0.9), 0.0, 'kid'); person(DW + 0.9, -0.9, 'kid'); // ネットぎわのボールパーソン
   }
   // 審判台
   const chair = new THREE.Group();
-  const cm = M('#e9eef2'), cb = M('#3aa3c9');
+  const cm = M('#e9eef2'), cb = M('#4488a4');
   const leg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.8, 0.7), cb); leg.position.y = 0.9; chair.add(leg);
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.12, 0.9), cm); seat.position.y = 1.86; chair.add(seat);
   const backr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.9), cm); backr.position.set(0.42, 2.3, 0); chair.add(backr);
@@ -135,9 +104,9 @@ function applyProps(){
     const sbc = document.createElement('canvas'); sbc.width = 512; sbc.height = 184; const sg = sbc.getContext('2d'); sg.fillStyle = '#0d1a2e'; sg.fillRect(0, 0, 512, 184);
     sg.fillStyle = '#ffffff'; sg.font = 'bold italic 64px sans-serif'; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('ACE OPEN', 256, 78); sg.fillStyle = '#dfff3a'; sg.font = 'bold 30px sans-serif'; sg.fillText('CENTRE COURT', 256, 140);
     const finishes=new Map();
-    gl.scene.traverse(m => { if (!m.isMesh) return; m.receiveShadow = true; m.material.side = THREE.DoubleSide; if (m.material.name === 'RoofTop' || m.material.name === 'Steel' || m.material.name === 'Concrete') m.castShadow = true; // 屋根と鉄骨の影を落とす
+    gl.scene.traverse(m => { if (!m.isMesh) return; m.receiveShadow = true; m.material.side = THREE.DoubleSide; if (m.material.name === 'Concrete') m.castShadow = true;
       if (m.material.name === 'ChairW' || m.material.name === 'ChairB') m.castShadow = true;
-      const finish={Floor:'#20473e',Wall:'#163651',Steel:'#526075',StepA:'#304354',StepB:'#34495a',Concrete:'#687582',Aisle:'#85919d'}[m.material.name];
+      const finish={Floor:'#2d4b44',Wall:'#163651',Steel:'#526075',StepA:'#304354',StepB:'#34495a',Concrete:'#687582',Aisle:'#85919d'}[m.material.name];
       if(finish){finishes.set(m.material,finish);m.material.color.set(finish);m.material.emissive.set(finish).multiplyScalar(.16);}
       if (m.material.name === 'Screen') m.visible = false; });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(8, 2.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sbc) })); scr.position.set(0, 8.385, -(HL + 6.2 + 3.2) + 0.06); gl.scene.add(scr);
@@ -198,23 +167,23 @@ function applyProps(){
       }
       boardMap.needsUpdate=true;
     };
-    const colors={Floor:'#305638',Wall:'#124534',Steel:'#396250',StepA:'#193e32',StepB:'#23493b',Concrete:'#bbc2aa',Aisle:'#879587'};
+    const colors={Floor:'#3b563a',Wall:'#184234',Steel:'#396250',StepA:'#193e32',StepB:'#23493b',Concrete:'#bbc2aa',Aisle:'#879587'};
     // Grass pavilion: group repeated architectural details into two draws.
     const pavilion=new THREE.Group(), boxes=[], foliage=[];
     const block=(...args)=>boxes.push(args);
-    const ivory='#e2d9ba', pine='#114435', copper='#357661';
+    const ivory='#e2d9ba', pine='#114435', copper='#407060';
     block(0,7.1,-24,39,3.6,1,pine);
     block(0,7.6,-23.43,38,2.15,.14,'#142d2a');
     for(let i=-12;i<=12;i++){
       const x=i*1.55;
       block(x,7.61,-23.21,.105,2.35,.3,ivory);
       block(x,8.57,-23.19,.29,.19,.32,ivory);
-      block(x+.76,7.95,-23.32,1.4,1.03,.07,i%3?'#396362':'#294849');
+      block(x+.76,7.95,-23.32,1.4,1.03,.07,i%3?'#3e5e5e':'#2c4646');
       for(let j=1;j<6;j++)block(x+j*.255,6.99,-22.97,.042,.78,.06,ivory);
     }
     for(const y of [6.54,7.34,8.69])block(0,y,-22.98,39,.095,.13,ivory);
     block(0,9.39,-24.6,40,.23,5,copper,.32);
-    for(let i=-38;i<=38;i++)block(i*.52,9.52,-24.6,.035,.06,5,'#598d79',.32);
+    for(let i=-38;i<=38;i++)block(i*.52,9.52,-24.6,.035,.06,5,'#60897a',.32);
     for(const x of [-12,0,12]){
       const w=x?3.1:4.65;
       for(let j=0;j<32;j++)block(x,8.72+j*w/53,-22.85,2*w*(1-j/32),w/51,1.85,pine);
@@ -228,8 +197,8 @@ function applyProps(){
       block(side*3.6,.21,-15.05,2.9,.42,.46,pine);
       for(let i=0;i<39;i++){
         const x=side*(2.28+i*.069);
-        foliage.push([x,.44,-15.04,.18,.16,.24,'#356632'],
-          [x,.52+.05*Math.sin(i*13),-14.91,.075,.086,.08,i%3?ivory:'#8564ae']);
+        foliage.push([x,.44,-15.04,.18,.16,.24,'#3a6135'],
+          [x,.52+.05*Math.sin(i*13),-14.91,.075,.086,.08,i%3?ivory:'#8068a1']);
       }
     }
     for(const [parts,geometry] of [[boxes,new THREE.BoxGeometry()],[foliage,new THREE.IcosahedronGeometry(1,1)]]){
@@ -245,12 +214,13 @@ function applyProps(){
     const canopy=gl.scene.children.filter(m=>['RoofTop','Steel'].includes(m.material?.name));
     let grove,gallery;
     styleVenue=kind=>{
+      dressVenue(kind);
       lastScore='';
       const lawn=kind==='grass',clay=kind==='clay';
       padding.material.color.set(clay?'#14372f':lawn?'#164536':'#163651');
       if(clay&&!gallery){gallery=clayGallery();gl.scene.add(gallery);}
       if(gallery)gallery.visible=clay;
-      const clayColors={Floor:'#813e30',Wall:'#10362d',Steel:'#45494a',StepA:'#4b4947',StepB:'#424340',Concrete:'#aa9c8c',Aisle:'#938577'};
+      const clayColors={Floor:'#625f53',Wall:'#10362d',Steel:'#45494a',StepA:'#4b4947',StepB:'#424340',Concrete:'#aa9c8c',Aisle:'#938577'};
       for(const [mat,regular] of finishes){
         const tint=lawn?colors[mat.name]:clay?clayColors[mat.name]:regular;
         mat.color.set(tint);mat.emissive.set(tint).multiplyScalar(.16);
@@ -258,7 +228,7 @@ function applyProps(){
       if(lawn&&!grove){grove=grassGrove();pavilion.add(grove);}
       pavilion.visible=lawn;
       for(const part of canopy)part.visible=!lawn;
-      seats.material.color.set(lawn?'#64b76d':clay?'#ccae91':'#ffffff');
+      seats.material.color.set(lawn?'#68a370':clay?'#ccae91':'#ffffff');
       scr.position.set(0,lawn?9.47:8.385,lawn?-21.78:-(HL+9.4)+.06);
       scr.scale.setScalar(lawn?.62:clay?.77:1);
       scr.material.map=lawn?lawnMap:original;
@@ -267,20 +237,7 @@ function applyProps(){
     scene.remove(oldSt); scene.add(gl.scene); }); } catch (e) {}
 }
 
-// 点が入った時の観客：1.6秒ほど、ひとりひとり少しずつずれて体を上下・左右に揺らす
-const cheerTilt=new THREE.Quaternion(),cheerAxis=new V3(0,0,1);
-let _cm, _cq, _cv, _c1, _cy;
-function crowdCheer(){
-  if (!_cm) { _cm = new THREE.Matrix4(); _cq = new THREE.Quaternion(); _cv = new THREE.Vector3(); _c1 = new THREE.Vector3(1, 1, 1); _cy = new THREE.Vector3(0, 1, 0); }
-  const C = STAFF.crowd, B = STAFF.crowdBase; if (!C || !B || STAFF.cheerT == null) return;
-  const t = gtime - STAFF.cheerT, D = 1.6, done = t > D, f = done ? 0 : Math.sin(Math.PI * Math.min(1, t / D)) ;
-  B.bodies.forEach((b, i) => { const a = B.amp[i] * f, up = Math.max(0, Math.sin(t * 11 + B.ph[i])) * 0.13 * a, sw = Math.sin(t * 7 + B.ph[i]) * 0.12 * a;
-    _cq.setFromAxisAngle(_cy,b[3]).multiply(cheerTilt.setFromAxisAngle(cheerAxis,sw));
-    C[0].setMatrixAt(i, _cm.compose(_cv.set(b[0], b[1] + up, b[2]), _cq, _c1));
-    const h = B.heads[i]; C[1].setMatrixAt(i, _cm.compose(_cv.set(h[0] + Math.cos(b[3]) * sw * 0.25, h[1] + up, h[2] - Math.sin(b[3]) * sw * 0.25), _cq, _c1)); });
-  C[0].instanceMatrix.needsUpdate = C[1].instanceMatrix.needsUpdate = true;
-  if (done) STAFF.cheerT = null; // 元の位置に戻したら止める
-}
+dressVenue(surf);
 
 // Distant trees: bake four branching silhouettes into a single cutout atlas.
 // Keep separate rows in world space for parallax when the camera moves.
@@ -322,7 +279,7 @@ function grassGrove(){
         const angle=rand()*Math.PI*2,d=Math.sqrt(rand()),dx=Math.cos(angle)*d,dy=Math.sin(angle)*d;
         const value=Math.max(.04,light-.31*dy-.12*dx+rand()*.33-.38);
         const size=(1.35-d)*9+rand()*4;
-        g.fillStyle='rgb('+Math.round(18+94*value)+','+Math.round(46+122*value)+','+Math.round(27+32*value+k*3)+')';
+        g.fillStyle='rgb('+Math.round(22+86*value)+','+Math.round(42+105*value)+','+Math.round(27+35*value+k*3)+')';
         g.beginPath();g.ellipse(cx+dx*r,cy+dy*r*.8,size,size*.65,angle,0,Math.PI*2);g.fill();
       }
     }

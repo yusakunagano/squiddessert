@@ -73,7 +73,7 @@ const venueKit=(()=>{
     const r=g.createLinearGradient(0,0,0,128);r.addColorStop(0,'rgba(255,255,255,.55)');r.addColorStop(.3,'rgba(255,255,255,.16)');r.addColorStop(1,'rgba(255,255,255,0)');
     g.fillStyle=r;g.fillRect(0,0,8,128);return new THREE.CanvasTexture(c);
   })();
-  const spill=new THREE.MeshBasicMaterial({map:spillMap,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:'#1c2f7a',fog:false});
+  const spill=new THREE.MeshBasicMaterial({map:spillMap,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:'#121d48',fog:false});
   const lights=new THREE.Group();group.add(lights);
   const ends=[];
   for(const end of [-1,1]){
@@ -140,8 +140,8 @@ function updateBroadcast(){
     boards.flash-=frameDt;boards.at+=frameDt;
     map.offset.x=-boards.at*.09;
     kit.face.color.setScalar(look.power*(boards.at<.5&&Math.floor(boards.at*12)%2?.55:1));
-    kit.spill.color.set('#87471b');
-    if(boards.flash<=0){kit.face.color.setScalar(look.power);kit.spill.color.set('#1c2f7a');}
+    kit.spill.color.set('#573012');
+    if(boards.flash<=0){kit.face.color.setScalar(look.power);kit.spill.color.set('#121d48');}
   }
   // 試合時計：1秒ごとにだけ描き直す
   const s=Math.max(0,Math.floor(gtime-(boards.start||0))),text=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;

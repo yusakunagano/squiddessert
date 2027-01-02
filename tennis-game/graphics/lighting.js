@@ -23,7 +23,23 @@ THREE.ShaderChunk.encodings_fragment=`
 // 影：足元はくっきり、体や頭の影は離れるほどぼける。shadow.radius には「深さ1あたりのぼけ幅」を入れる。
 {
   const src=THREE.ShaderChunk.shadowmap_pars_fragment,from=src.indexOf('float getShadow('),to=src.indexOf('vec2 cubeToUV');
-  THREE.ShaderChunk.shadowmap_pars_fragment=src.slice(0,from)+`float getShadow(sampler2D shadowMap,vec2 shadowMapSize,float shadowBias,float shadowRadius,vec4 shadowCoord){
+  THREE.ShaderChunk.shadowmap_pars_fragment=src.slice(0,from)+`
+  // 木漏れ日：晴れた会場では、枝葉の影がコートの端にかかる。中央はボールが見やすいように空けておく。
+  float leafCell(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  float leafNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    return mix(mix(leafCell(i),leafCell(i+vec2(1,0)),f.x),mix(leafCell(i+vec2(0,1)),leafCell(i+vec2(1,1)),f.x),f.y);}
+  float leafShade(float kind,vec2 uv){
+    if(kind>.12)return 1.;
+    vec2 m=(uv-.5)*38.;
+    float crown=0.;
+    crown=max(crown,1.-length((m-vec2(12.5,-6.4))/vec2(5.2,3.6)));
+    crown=max(crown,1.-length((m-vec2(-10.5,4.4))/vec2(5.6,4.2)));
+    crown=max(crown,1.-length((m-vec2(3.,8.8))/vec2(7.0,2.8)));
+    if(crown<=0.)return 1.;
+    float leaf=leafNoise(m*.9)*.50+leafNoise(m*2.6+4.)*.30+leafNoise(m*7.+9.)*.20;
+    return 1.-.86*smoothstep(.50,.60,leaf+.42*crown-.06);
+  }
+  float getShadow(sampler2D shadowMap,vec2 shadowMapSize,float shadowBias,float shadowRadius,vec4 shadowCoord){
     shadowCoord.xyz/=shadowCoord.w;
     float z=shadowCoord.z+shadowBias;vec2 uv=shadowCoord.xy;
     if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.||z>1.)return 1.;
@@ -35,13 +51,13 @@ THREE.ShaderChunk.encodings_fragment=`
       float d=unpackRGBAToDepth(texture2D(shadowMap,uv+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/6.)*wide));
       if(d<z){sum+=d;hits+=1.;}
     }
-    if(hits<.5)return 1.;
+    if(hits<.5)return leafShade(shadowRadius,uv);
     float soft=clamp((z-sum/hits)*shadowRadius,1.1*texel.x,wide),lit=0.;
     for(int i=0;i<14;i++){
       float a=float(i)*2.3999632+turn;
       lit+=texture2DCompare(shadowMap,uv+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/14.)*soft,z);
     }
-    return lit/14.;
+    return lit/14.*leafShade(shadowRadius,uv);
   }
   `+src.slice(to);
 }
@@ -72,14 +88,14 @@ sun.shadow.normalBias=.012;
 
 // 会場ごとの時間帯。ハードはナイトセッション、クレーは夕方、芝は晴れた午後。
 const MOODS={
-  hard:{sky:'night',fog:['#0a1220',46,150],hemi:['#c3d0ee','#6c7f92',.5],
-    key:['#fff1dc',1.5,17,17,-11],rim:['#e2ecff',.72,-15,13,17],
+  hard:{sky:'night',fog:['#0a1220',46,150],hemi:['#c3d0ee','#6c7f92',.47],
+    key:['#fff1dc',1.78,17,17,-11],rim:['#e2ecff',.72,-15,13,17],
     soft:.05,crowd:['#cfdcff',.42,.6,6.2],flash:1},
-  clay:{sky:'dusk',fog:['#c7bfcb',60,170],hemi:['#d6d6ec','#a27a69',.9],
-    key:['#ffdfbd',1.45,-20,12.5,7],rim:['#b9c8f5',.55,14,10,-14],
+  clay:{sky:'dusk',fog:['#c7bfcb',60,170],hemi:['#cdd4f0','#a27a69',.60],
+    key:['#ffd9b0',1.95,-20,12.5,7],rim:['#b9c8f5',.55,14,10,-14],
     soft:.034,crowd:['#ffe2cc',.66,.72,6.5],flash:.35},
-  grass:{sky:'day',fog:['#cfe3f2',70,140],hemi:['#cfe2ff','#8f9a72',.7],
-    key:['#fff1d6',1.95,-15,23,9],rim:['#c0dbff',.4,6,4,-9],
+  grass:{sky:'day',fog:['#cfe3f2',70,140],hemi:['#c9deff','#8f9078',.46],
+    key:['#ffeccc',2.35,-15,23,9],rim:['#c0dbff',.4,6,4,-9],
     soft:.022,crowd:['#fff6e6',.9,.55,5.4]}
 };
 // 描画が遅い端末では、解像度→2つ目の影の順に軽くする。効果がなければ（省電力の30fps制限など）元に戻す。

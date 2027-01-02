@@ -101,22 +101,27 @@ addEventListener('resize', resize);
 
 function replayCamera(){ // 打った人・相手・ボールが入るよう、少し引いて斜め横から追う
   if (!replay || replay.wait > 0 || !replay.live || !ball) return;
-  const m = viewSign(), hp = human || players[0], op = players.find(p => p.team !== hp.team) || hp;
-  // Cross the net continuously instead of jumping between player centres.
-  const bz=Math.max(.5,ball.z);
-  const near=Math.abs(ball.y-hp.y),far=Math.abs(ball.y-op.y);
-  const weight=THREE.MathUtils.smoothstep(near-far,-6,6);
-  const refX=hp.x+(op.x-hp.x)*weight,refY=hp.y+(op.y-hp.y)*weight;
-  const span=Math.min(Math.hypot(ball.x-hp.x,ball.y-hp.y),Math.hypot(ball.x-op.x,ball.y-op.y));
-  const targetX=ball.x*.68+refX*.32,targetY=ball.y*.68+refY*.32;
-  const desired=Math.max(6.5,span*1.1+4);
+  const m = viewSign();
+  // 打つ選手を1人ずつ追い、ボールが相手に近づいたら中継のようにカメラを切り替える。
+  const bz=Math.max(.5,ball.z),away=p=>Math.hypot(ball.x-p.x,ball.y-p.y);
+  const near=players.reduce((a,b)=>away(b)<away(a)?b:a);
+  if(!players.includes(replay.subject))replay.subject=near;
+  else if(away(near)<away(replay.subject)-5){replay.subject=near;replay.cameraRig=null;}
+  const who=replay.subject;
+  const pull=(a,b)=>b+THREE.MathUtils.clamp((a-b)*.25,-.6,.6);
+  const targetX=pull(ball.x,who.x),targetY=pull(ball.y,who.y);
+  const desired=THREE.MathUtils.clamp(away(who)*.3+3.6,4,5.2)*(camera.aspect<1?1.35:1);
   const rig=replay.cameraRig??={x:targetX,z:targetY,d:desired};
-  const k=1-Math.exp(-Math.min(frameDt,.05)*15);
+  const k=1-Math.exp(-Math.min(frameDt,.05)*9);
   rig.x+=(targetX-rig.x)*k;rig.z+=(targetY-rig.z)*k;rig.d+=(desired-rig.d)*k;
   const {x:cx,z:cy,d:dist}=rig;
-  camera.fov = 42; camera.updateProjectionMatrix();
-  camera.position.set(cx + dist * 0.8 * m, 3 + dist * 0.18, cy + dist * 0.6 * m);
-  camera.lookAt(cx, 0.9 + bz * 0.25, cy);
+  // ネット側の低い位置から、打つ選手の顔と体を大きく写す。後ろの客席はぼかす。
+  camera.fov = 38; camera.updateProjectionMatrix();
+  const ahead=-Math.tanh(cy/5)*.72;
+  const eyeX=THREE.MathUtils.clamp(cx+dist*.68*m,-6.6,6.6);
+  camera.position.set(eyeX, .62 + dist * .14, cy + dist * ahead);
+  camera.lookAt(cx, .98 + Math.min(2,bz) * .16, cy);
+  rig.focus=dist+1.6;
 }
 
 const raycaster = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

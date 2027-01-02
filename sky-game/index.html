@@ -1373,12 +1373,12 @@ function strike(q,metal=true,large=false){
  }
 }
 let parts=[];
-let partCap=380,pOld=0;function spr(tex,col,add,pos,v,s0,s1,life,op=1,drag=1.5){if(parts.length+pOld>partCap)return null;s0=Math.min(s0,90);s1=Math.min(s1,110);const isS=tex===SMOKET;if(isS)tex=SMOKES[Math.random()*4|0];else if(tex===FIRET)tex=FIRES[Math.random()*4|0];const m=new Flight.Sprite(new Flight.SpriteMaterial({map:tex,color:col,transparent:true,depthWrite:false,opacity:op,blending:add?Flight.AdditiveBlending:Flight.NormalBlending,rotation:isS?rnd(-.3,.3):rnd(0,6)}));
- m.position.copy(pos);m.scale.setScalar(s0);S.add(m);parts.push({m,v,s0,s1,life,op,t:0,drag,fire:add&&FIRES.includes(tex)});return m}
+let partCap=380,pOld=0;function spr(tex,col,add,pos,v,s0,s1,life,op=1,drag=1.5){if(parts.length+pOld>partCap)return null;s0=Math.min(s0,90);s1=Math.min(s1,160);const isS=tex===SMOKET;if(isS)tex=SMOKES[Math.random()*4|0];else if(tex===FIRET)tex=FIRES[Math.random()*4|0];const m=new Flight.Sprite(new Flight.SpriteMaterial({map:tex,color:col,transparent:true,depthWrite:false,opacity:op,blending:add?Flight.AdditiveBlending:Flight.NormalBlending,rotation:isS?rnd(-.3,.3):rnd(0,6)}));
+ m.position.copy(pos);m.scale.setScalar(s0);S.add(m);parts.push({m,v,s0,s1,life,op,t:0,drag,fire:add&&FIRES.includes(tex),smk:isS});return m}
 function explode(pos,s=1,vz=0,force){combat.burst(pos,s,vz);SFX.boom(s);if(parts.length>partCap*.65&&!force)return;const c=pos.clone(),base=V(0,0,vz),Q=parts.length>partCap*.35?.5:1;
  spr(SPARKT,0xfff4d0,1,c,base.clone(),s*5,s*11,.145,.79);// 閃光
  for(let k=0;k<10*Q;k++){const d=V(rnd(-1,1),rnd(-.6,1),rnd(-1,1)).normalize();spr(FIRET,0xffd27a,1,c.clone().addScaledVector(d,s*rnd(0,1.2)),d.multiplyScalar(s*rnd(4,12)).add(base),s*rnd(1.5,2.5),s*rnd(4,6.5),rnd(.45,.9))}
- for(let k=0;k<9*Q;k++){const d=V(rnd(-1,1),rnd(-.2,1),rnd(-1,1)).normalize();spr(SMOKET,k%3?0x2b2722:0x55504a,0,c.clone().addScaledVector(d,s*rnd(.5,1.5)),d.multiplyScalar(s*rnd(2,5)).add(V(0,s*2,vz*.6)),s*rnd(2,3),s*rnd(7,11),rnd(1.6,2.8),.75,.8)}
+ for(let k=0;k<9*Q;k++){const d=V(rnd(-1,1),rnd(-.2,1),rnd(-1,1)).normalize();spr(SMOKET,k%3?0x2b2722:0x55504a,0,c.clone().addScaledVector(d,s*rnd(.8,2)),d.multiplyScalar(s*rnd(1,2.5)).add(V(0,s*1.2,vz*.6)),s*rnd(3,4.5),s*rnd(14,20),rnd(3.5,5),.6,1.2)}
  for(let k=0;k<14*Q;k++){const d=V(rnd(-1,1),rnd(-1,1),rnd(-1,1)).normalize();spr(SPARKT,0xffc860,1,c.clone(),d.multiplyScalar(s*rnd(25,55)).add(base),s*.5,s*.15,rnd(.3,.6),1,.3)}
  const ds=Math.min(s,5);for(let k=0;k<Math.min(16,Math.round(6+s*2))*Q;k++){const m=new Flight.Mesh(debG,debM);m.scale.setScalar(ds*rnd(.25,.7));m.position.copy(c);S.add(m);
   parts.push({m,deb:1,v:V(rnd(-1,1),rnd(-.3,1.2),rnd(-1,1)).normalize().multiplyScalar(Math.min(s,8)*rnd(12,28)).add(base),av:V(rnd(-9,9),rnd(-9,9),rnd(-9,9)),life:rnd(1.2,2.2),t:0,puff:0,s:ds})}
@@ -1388,8 +1388,8 @@ function updateParts(dt){const old=parts;parts=[];pOld=old.length;const kept=old
   q.puff-=dt;if(q.puff<=0&&k<.8){q.puff=.09;spr(SMOKET,0x3a3632,0,m.position,V(0,1,0),q.s*.6,q.s*2.2,.9,.55);if(k<.4)spr(FIRET,0xff9a40,1,m.position,V(),q.s*.6,q.s*.2,.25)}
   if(m.position.y<0){m.position.y=0;q.v.multiplyScalar(.3);q.v.y=Math.abs(q.v.y)}}
  else if(q.ring){m.position.addScaledVector(q.v,dt);m.scale.setScalar(q.s*(1+k*11));m.material.opacity=.18*(1-k)*(1-k)}
- else{m.position.addScaledVector(q.v,dt);q.v.multiplyScalar(Math.max(0,1-q.drag*dt));m.scale.setScalar(q.s0+(q.s1-q.s0)*(1-Math.pow(1-k,2)));
-  m.material.opacity=q.op*(k<.1&&!q.fire?k/.1:1)*Math.pow(1-k,q.fire?1.4:1.1);if(q.fire){m.material.opacity*=.69;m.material.color.setRGB(1,.64-.49*k,.32-.29*k)}}
+ else{m.position.addScaledVector(q.v,dt);q.v.multiplyScalar(Math.max(0,1-q.drag*dt));m.scale.setScalar(q.s0+(q.s1-q.s0)*(1-Math.pow(1-k,q.smk?3:2)));if(q.smk){const dc=m.position.distanceTo(C.position),sc=m.scale.x;q.near=Math.min(1,Math.max(0,(dc-sc*.35)/(sc*.6+6)))}
+  m.material.opacity=q.op*(k<.1&&!q.fire?k/.1:1)*(q.smk?1-k*k*k:Math.pow(1-k,q.fire?1.4:1.1))*(q.smk&&q.near!==undefined?q.near:1);if(q.fire){m.material.opacity*=.69;m.material.color.setRGB(1,.64-.49*k,.32-.29*k)}}
  if(k>=1){S.remove(m);if(!q.deb)m.material.dispose();return false}return true});pOld=0;parts=kept.concat(parts)}
 function mkB(){const b=new Flight.Mesh(bGeo,bMat);b.add(new Flight.Mesh(bGlowG,bGlowM));return b}// 曳光弾：白熱した芯＋オレンジの光
 function hurt(e,n,pos,quiet){if(e.hp<=0)return;e.hp-=n;

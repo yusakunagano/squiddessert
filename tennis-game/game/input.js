@@ -21,9 +21,18 @@ function toWorldInput(i, team, tch){
   if (team === 1) { o.mx = -i.mx; o.my = -i.my; o.left = i.right; o.right = i.left; }
   return o;
 }
-cv.addEventListener('touchstart', e => { touch = tennisView.toCourt(e.touches[0]); serveRequest = true; e.preventDefault(); }, { passive: false });
-cv.addEventListener('touchmove', e => { touch = tennisView.toCourt(e.touches[0]); e.preventDefault(); }, { passive: false });
+cv.addEventListener('touchstart', e => { touch = tennisView.toCourt(e.targetTouches[0]); serveRequest = true; e.preventDefault(); }, { passive: false });
+cv.addEventListener('touchmove', e => { touch = tennisView.toCourt(e.targetTouches[0]); e.preventDefault(); }, { passive: false });
 cv.addEventListener('touchend', () => { touch = null; });
+// iPhoneは拡大禁止の指定を無視するので、試合画面の指の操作をブラウザに渡さない。
+{
+  const surface='#c,#joy,#pad,#hud,#stamBox,#msg,#gcard',opt={passive:false,capture:true};
+  const stop=e=>{if(e.cancelable)e.preventDefault();};
+  const play=t=>t===document.body||t===document.documentElement||t.id==='wrap'||!!t.closest?.(surface);
+  document.addEventListener('touchstart',e=>{if(play(e.target)||e.touches.length>1&&!e.target.closest?.('button,a,input'))stop(e);},opt);
+  document.addEventListener('touchmove',e=>{if(play(e.target)||e.touches.length>1)stop(e);},opt);
+  for(const type of ['gesturestart','gesturechange','dblclick'])document.addEventListener(type,stop,opt);
+}
 cv.addEventListener('mousedown', () => { serveRequest = true; });
 // ---- 画面のコントローラー ----
 const joy = { active: false, x: 0, y: 0, id: null };

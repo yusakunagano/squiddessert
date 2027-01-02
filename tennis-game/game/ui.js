@@ -9,7 +9,7 @@ setTimeout(surfNote, 0);
 document.querySelectorAll('[data-surf]').forEach(b => b.onclick = () => { surfSel = b.dataset.surf; sel('[data-surf]', b); surfNote(); });
 document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { level = userLv = +b.dataset.lv; sel('[data-lv]', b); });
 function sel(q, b){ document.querySelectorAll(q).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); }
-document.getElementById('start').onclick = () => { online = false; wipe(() => { if (fmt === 'career') showCareer(); else if (fmt === 'tour' && mode === 'singles' && !myChar.jr) startTournament(); else startMatch(); }); };
+document.getElementById('start').onclick = () => { online = false; mode = document.querySelector('[data-mode].sel').dataset.mode; /* オンライン対戦のあとも、メニューで選んでいる種目に合わせる */ wipe(() => { if (fmt === 'career') showCareer(); else if (fmt === 'tour' && mode === 'singles' && !myChar.jr) startTournament(); else startMatch(); }); };
 // 選手カード（スポーツゲームのカード風。横にスクロールして選ぶ）
 function charSVG(c){ // 選手の上半身の絵（髪型・肌・シャツ・ヘアバンドから描く）
   const hc = c.hairC, sk = c.skin, sh = c.shirt, f = c.sex === 'f';
@@ -123,7 +123,7 @@ function updateMatchUI(){
         const level=Math.round((q.stam??1)*100);
         if(bar.dataset.level===String(level))return;
         bar.dataset.level=level;bar.style.width=level+'%';
-        bar.style.background=level>60?'#4ade80':level>30?'#facc15':'#ef4444';
+        bar.style.background=level>60?'#6cce8e':level>30?'#e8c43e':'#dc524a';
       });
     }
     const key=[mt,server,faults,a,b,...sets,...score.games,nm(mt),nm(ot)].join('/');

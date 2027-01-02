@@ -6,6 +6,7 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
+const SKIES = {}; let skyKind = 'day';
 { // 空（グラデーションと雲）：高解像度で、雲は小さな玉を重ねて輪郭を出す
   const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -26,8 +27,35 @@ const scene = new THREE.Scene();
     g.restore();
   }
   const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.anisotropy = 4;
-  scene.background = tex;
-  new THREE.TextureLoader().load('img/sky.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = renderer.outputEncoding; scene.background = t; }); // 本物の空の写真（360度パノラマ）
+  SKIES.fallback = tex;
+  new THREE.TextureLoader().load('img/sky.jpg', t => { t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = renderer.outputEncoding; SKIES.day = t; delete SKIES.night; delete SKIES.dusk; setSky(skyKind); }); // 本物の空の写真（360度パノラマ）
+}
+// 夕方と夜の空は、同じ空の写真に色を重ねて作る。写真が読めるまではグラデーションだけ。
+function setSky(kind){
+  skyKind=kind;
+  if(kind==='day'){scene.background=SKIES.day||SKIES.fallback;return;}
+  if(!SKIES[kind]){
+    const c=document.createElement('canvas');c.width=1536;c.height=768;
+    const g=c.getContext('2d'),fill=(stops,mode='source-over')=>{
+      const ramp=g.createLinearGradient(0,0,0,c.height*.56);
+      stops.forEach((color,i)=>ramp.addColorStop(i/(stops.length-1),color));
+      g.globalCompositeOperation=mode;g.fillStyle=ramp;g.fillRect(0,0,c.width,c.height);
+    };
+    const night=kind==='night',stops=night?['#03060f','#0a1428','#24304a']:['#7484ad','#b3aec6','#f3cdb0'];
+    fill(stops);
+    if(SKIES.day)try{
+      g.globalCompositeOperation='source-over';
+      g.drawImage(SKIES.day.image,0,0,c.width,c.height);
+      fill(['#808080','#808080'],'saturation');
+      fill(night?['#0b1428','#131f38','#33405c']:['#8da2d2','#c8cbe4','#ffe3cd'],'multiply');
+      if(!night)fill(['rgba(150,170,215,.42)','rgba(205,205,228,.45)','rgba(255,214,184,.62)']);
+      c.getContext('2d').getImageData(0,0,1,1);
+    }catch(e){fill(stops);}
+    const map=new THREE.CanvasTexture(c);map.mapping=THREE.EquirectangularReflectionMapping;
+    map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;
+    SKIES[kind]=map;
+  }
+  scene.background=SKIES[kind];
 }
 scene.fog = new THREE.Fog('#cfe3f2', 70, 140);
 const camera = new THREE.PerspectiveCamera(45, 1, EDITOR ? 0.05 : 0.5, 300);
@@ -65,7 +93,7 @@ function resize(){
   if (EDITOR) { if (w >= h) w = Math.max(200, w - ED_PANEL_W); else h = Math.round(h * (1 - ED_PANEL_H)); }
   renderer.setSize(w, h, false); cv.style.width = w + 'px'; cv.style.height = h + 'px';
   camera.aspect = w / h;
-  camBase = w >= h ? { fov: 52, y: 3.8, z: HL + 5.8, ly: 0.7, lz: -6 } : { fov: 65, y: 4.6, z: HL + 7.25, ly: 0.6, lz: -3.5 };
+  camBase = w >= h ? { fov: 48, y: 5.3, z: HL + 7.9, ly: 0.5, lz: -3.2 } : { fov: 65, y: 4.6, z: HL + 7.25, ly: 0.6, lz: -3.5 };
   camera.fov = camBase.fov; placeCamera(0);
   camera.updateProjectionMatrix();
 }
@@ -73,22 +101,27 @@ addEventListener('resize', resize);
 
 function replayCamera(){ // 打った人・相手・ボールが入るよう、少し引いて斜め横から追う
   if (!replay || replay.wait > 0 || !replay.live || !ball) return;
-  const m = viewSign(), hp = human || players[0], op = players.find(p => p.team !== hp.team) || hp;
-  // Cross the net continuously instead of jumping between player centres.
-  const bz=Math.max(.5,ball.z);
-  const near=Math.abs(ball.y-hp.y),far=Math.abs(ball.y-op.y);
-  const weight=THREE.MathUtils.smoothstep(near-far,-6,6);
-  const refX=hp.x+(op.x-hp.x)*weight,refY=hp.y+(op.y-hp.y)*weight;
-  const span=Math.min(Math.hypot(ball.x-hp.x,ball.y-hp.y),Math.hypot(ball.x-op.x,ball.y-op.y));
-  const targetX=ball.x*.68+refX*.32,targetY=ball.y*.68+refY*.32;
-  const desired=Math.max(6.5,span*1.1+4);
+  const m = viewSign();
+  // 打つ選手を1人ずつ追い、ボールが相手に近づいたら中継のようにカメラを切り替える。
+  const bz=Math.max(.5,ball.z),away=p=>Math.hypot(ball.x-p.x,ball.y-p.y);
+  const near=players.reduce((a,b)=>away(b)<away(a)?b:a);
+  if(!players.includes(replay.subject))replay.subject=near;
+  else if(away(near)<away(replay.subject)-5){replay.subject=near;replay.cameraRig=null;}
+  const who=replay.subject;
+  const pull=(a,b)=>b+THREE.MathUtils.clamp((a-b)*.25,-.6,.6);
+  const targetX=pull(ball.x,who.x),targetY=pull(ball.y,who.y);
+  const desired=THREE.MathUtils.clamp(away(who)*.3+3.6,4,5.2)*(camera.aspect<1?1.35:1);
   const rig=replay.cameraRig??={x:targetX,z:targetY,d:desired};
-  const k=1-Math.exp(-Math.min(frameDt,.05)*15);
+  const k=1-Math.exp(-Math.min(frameDt,.05)*9);
   rig.x+=(targetX-rig.x)*k;rig.z+=(targetY-rig.z)*k;rig.d+=(desired-rig.d)*k;
   const {x:cx,z:cy,d:dist}=rig;
-  camera.fov = 42; camera.updateProjectionMatrix();
-  camera.position.set(cx + dist * 0.8 * m, 3 + dist * 0.18, cy + dist * 0.6 * m);
-  camera.lookAt(cx, 0.9 + bz * 0.25, cy);
+  // ネット側の低い位置から、打つ選手の顔と体を大きく写す。後ろの客席はぼかす。
+  camera.fov = 38; camera.updateProjectionMatrix();
+  const ahead=-Math.tanh(cy/5)*.72;
+  const eyeX=THREE.MathUtils.clamp(cx+dist*.68*m,-6.6,6.6);
+  camera.position.set(eyeX, .62 + dist * .14, cy + dist * ahead);
+  camera.lookAt(cx, .98 + Math.min(2,bz) * .16, cy);
+  rig.focus=dist+1.6;
 }
 
 const raycaster = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

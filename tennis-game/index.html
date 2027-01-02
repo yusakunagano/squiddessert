@@ -10,13 +10,14 @@
 <script src="lib/GLTFLoader.js"></script>
 <script src="models/racket.js"></script>
 <script src="models/shoe.js"></script>
-<script src="lib/SkeletonUtils.js"></script>
-<script src="models/body.js"></script>
-<script src="models/mederer.js"></script>
+<script src="models/human.js"></script>
 <script src="models/head.js"></script>
+<script src="models/face.js"></script>
 
 <script src="models/stadium.js"></script>
 <script src="models/props.js"></script>
+<script src="models/crowd.js"></script>
+<script src="models/staff.js"></script>
 <link rel="stylesheet" href="game/ui.css">
 </head>
 <body>
@@ -84,7 +85,7 @@
           <div class="opt hidden" id="posBox"><span class="ol">ポジション</span><div class="seg"><button data-pos="back" class="sel">後衛</button><button data-pos="front">前衛</button></div></div>
           <div class="opt"><span class="ol">1セット</span><div class="seg"><button data-gps="1" class="sel">1ゲーム</button><button data-gps="3">3ゲーム</button><button data-gps="6">6ゲーム</button></div><span class="on">2セット先取</span></div>
           <div class="opt"><span class="ol">コート</span><div class="seg"><button data-surf="random" class="sel">ランダム</button><button data-surf="hard">ハード</button><button data-surf="clay">クレー</button><button data-surf="grass">芝</button></div><span class="on" id="surfNote"></span></div>
-          <div class="opt"><span class="ol">CPUの強さ</span><div class="seg"><button data-lv="0">やさしい</button><button data-lv="1" class="sel">ふつう</button><button data-lv="2">つよい</button></div></div>
+          <div class="opt"><span class="ol">CPUの強さ</span><div class="seg"><button data-lv="0" class="sel">やさしい</button><button data-lv="1">ふつう</button><button data-lv="2">つよい</button></div></div>
         </div>
       </section>
       <div class="startbar"><button id="start" class="cta">試合開始 <svg class="chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
@@ -129,15 +130,22 @@
 <script defer src="game/career.js"></script>
 <script defer src="game/ranking.js"></script>
 <script defer src="game/online.js"></script>
+<script defer src="game/ball.js"></script>
 <script defer src="game/rules.js"></script>
 <script defer src="game/simulation.js"></script>
 <script defer src="game/ui.js"></script>
 <script defer src="graphics/camera.js"></script>
 <script defer src="graphics/lighting.js"></script>
 <script defer src="graphics/court.js"></script>
+<script defer src="graphics/broadcast.js"></script>
+<script defer src="graphics/crowd.js"></script>
+<script defer src="graphics/staff.js"></script>
 <script defer src="graphics/stadium.js"></script>
+<script defer src="graphics/body.js"></script>
 <script defer src="graphics/player.js"></script>
+<script defer src="graphics/face.js"></script>
 <script defer src="graphics/motion.js"></script>
+<script defer src="graphics/effects.js"></script>
 <script defer src="graphics/render.js"></script>
 <script defer src="graphics/viewer.js"></script>
 <script defer src="graphics/editor.js"></script>

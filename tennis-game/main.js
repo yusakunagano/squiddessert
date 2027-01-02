@@ -17,7 +17,7 @@ else if (quickMatch) {
   onMenu.observe(menu, {attributes: true, attributeFilter: ['class']});
 } else setTimeout(makePortraits, 0);
 
-let last = performance.now();
+let last = performance.now(), evenDt = 1 / 60;
 function replayFrame(dt){
   const r = replay, el = document.getElementById('rpBadge');
   if (!r.live) { r.live = { ps: players.map(p => RP_KEYS.map(k => p[k])), b: [ball.x, ball.y, ball.z], fov: camera.fov }; el.classList.remove('hidden'); document.getElementById('rpSkip').classList.remove('hidden'); msgEl.style.visibility = 'hidden'; }
@@ -32,7 +32,7 @@ function replayFrame(dt){
   const next=r.frames[i+1];
   if(next){
     const mix=Math.min(1,Math.max(0,(r.t-acc)/Math.max(.0001,f.dt)));
-    const clocks=['st','jumpT','lungeT','fallT'];
+    const clocks=['st','jumpT','lungeT','fallT','braceT'];
     players.forEach((p,j)=>{
       const a=f.ps[j],b=next.ps[j];
       if(!a||!b)return;
@@ -49,9 +49,11 @@ function replayFrame(dt){
   if (r.t >= r.len || r.skip) { apply(r.live); camera.fov = r.live.fov; camera.updateProjectionMatrix(); replay = null; el.classList.add('hidden'); document.getElementById('rpSkip').classList.add('hidden'); msgEl.style.visibility = ''; timer = 0.4; }
 }
 function loop(now){
-  let dt = Math.min(0.05, (now - last) / 1000); last = now; frameDt = dt;
+  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  // 画面の更新間隔の細かなばらつきをならす（動きがカクつかないように）
+  evenDt += (dt - evenDt) * (Math.abs(dt - evenDt) > .012 ? 1 : .15); dt = evenDt; frameDt = dt;
   const steps = 4;
-  crowdCheer();
+  crowdCheer(); soundArena();
   if (VIEWER) viewerUpdate(dt);
   else if (net.role === 'guest' && online) guestFrame(dt, now);
   else if (replay && replay.wait <= 0) replayFrame(dt);

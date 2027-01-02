@@ -9,7 +9,7 @@ const HL = 11.885, DW = 5.485, SW = 4.115, SL = 6.4, NET_H = 0.914, G = 9.8;
 const VIEW_W = 16;
 
 // ---- settings ----
-let mode = 'singles', pos = 'back', level = 1, userLv = 1;
+let mode = 'singles', pos = 'back', level = 0, userLv = 0;
 const LV_NAME = ['やさしい', 'ふつう', 'つよい', '鬼', '世界トップ'];
 // ---- 選手（実在の名選手をもじった架空のキャラクター）----
 // 能力は 1〜5。歴史的な名選手（メデロ・フェルナンデス・ペトロビッチ）は合計18と少し高め、ほかは15〜17。
@@ -42,10 +42,10 @@ function clutchK(p){ if (!p || !score || !score.games) return 0; const t = p.tea
   return Math.min(1, c) * (stK(p, 'men') - 3) / 2; }
 function shuffle(a){ for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function applyChar(p, c){ p.char = c; p.color = c.shirt; p.lefty = c.lefty; p.oneBH = c.oneBH; return p; }
-// コートの種類：はずみ方・球の速さ・スピンの効き方がちがう
+// コートの種類：e＝はね返り、mu＝まさつ、pace＝弾んだあとの球足、run＝足の速さ
 const SURF = {
-  hard: { name: 'ハード', out: '#27506d', inn: '#305e89', bz: 1, keep: 1, kick: 1, slice: 1, run: 1, note: 'クセが少ない標準のコート' },
-  clay: { name: 'クレー', out: '#b06b4d', inn: '#a25e42', bz: 1.12, keep: 0.84, kick: 1.15, slice: 0.95, run: 0.94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
-  grass: { name: '芝', out: '#3b5a35', inn: '#42653b', bz: 0.74, keep: 1.12, kick: 0.85, slice: 1.15, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
+  hard: { name: 'ハード', out: '#27506d', inn: '#305e89', e: .77, mu: .6, pace: 1, run: 1, note: 'クセが少ない標準のコート' },
+  clay: { name: 'クレー', out: '#b06b4d', inn: '#a25e42', e: .84, mu: .85, pace: .87, run: .94, note: '高くはずんで球が遅くなる。キックがよく跳ね、ラリーが長い' },
+  grass: { name: '芝', out: '#3b5a35', inn: '#42653b', e: .65, mu: .42, pace: 1.03, run: 1, note: '低くすべって速い。スライスが伸び、サーブが決まりやすい' },
 };
 let surf = 'hard', surfSel = 'random';
